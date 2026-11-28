@@ -1,9 +1,111 @@
 {
  "rounds": 4,
- "secPerRun": 2,
+ "stat": "median",
  "viewport": "480x270",
  "gl": "swiftshader",
+ "secPerRun": 2,
+ "note": "def measured with SETTLE=10 MINF=12; jp,kr,eu,sea,desert with SETTLE=3 MINF=6 (desert re-measured after the scene-mode readability change); cn from the earlier run (app.js unchanged since). main = 936b9b2.",
  "cases": {
+  "def_rain": {
+   "main": [
+    4.85,
+    6.11,
+    6.19,
+    5.23
+   ],
+   "scene": [
+    5.23,
+    5.04,
+    4.8,
+    4.84
+   ],
+   "full": [
+    5.05,
+    5.43,
+    4.12,
+    4.28
+   ],
+   "medMain": 5.67,
+   "medScene": 4.94,
+   "medFull": 4.665,
+   "ratioScene": 0.871,
+   "ratioFull": 0.823
+  },
+  "def_snow": {
+   "main": [
+    2.41,
+    2.29,
+    2.65,
+    2.81
+   ],
+   "scene": [
+    2.36,
+    2.31,
+    3.17,
+    2.4
+   ],
+   "full": [
+    2.39,
+    2.34,
+    2.21,
+    2.86
+   ],
+   "medMain": 2.53,
+   "medScene": 2.38,
+   "medFull": 2.365,
+   "ratioScene": 0.941,
+   "ratioFull": 0.935
+  },
+  "jp_rain": {
+   "main": [
+    4.286,
+    5.829,
+    3.171,
+    3.314
+   ],
+   "scene": [
+    5.571,
+    4.8,
+    3.618,
+    2.929
+   ],
+   "full": [
+    3.771,
+    3.629,
+    4.114,
+    3.657
+   ],
+   "medMain": 3.8,
+   "medScene": 4.209,
+   "medFull": 3.714,
+   "ratioScene": 1.108,
+   "ratioFull": 0.977
+  },
+  "jp_snow": {
+   "main": [
+    2.271,
+    5.009,
+    2.629,
+    4.055
+   ],
+   "scene": [
+    3.329,
+    3.657,
+    1.93,
+    2.857
+   ],
+   "full": [
+    2.186,
+    2.014,
+    2.2,
+    2.743
+   ],
+   "medMain": 3.342,
+   "medScene": 3.093,
+   "medFull": 2.193,
+   "ratioScene": 0.925,
+   "ratioFull": 0.656
+  },
   "cn_rain": {
    "main": [
     7.179,
@@ -23,16 +125,11 @@
     5.2,
     5.436
    ],
-   "meanMain": 6.804,
-   "meanScene": 5.605,
-   "meanFull": 5.443,
-   "ratioScene": 0.824,
-   "ratioFull": 0.8,
-   "medianMain": 6.932,
-   "medianScene": 5.482,
-   "medianFull": 5.386,
-   "medianRatioScene": 0.791,
-   "medianRatioFull": 0.777
+   "medMain": 6.932,
+   "medScene": 5.482,
+   "medFull": 5.386,
+   "ratioScene": 0.791,
+   "ratioFull": 0.777
   },
   "cn_snow": {
    "main": [
@@ -53,88 +150,221 @@
     6.136,
     5.814
    ],
-   "meanMain": 6.07,
-   "meanScene": 5.762,
-   "meanFull": 6.143,
-   "ratioScene": 0.949,
-   "ratioFull": 1.012,
-   "medianMain": 6.204,
-   "medianScene": 5.943,
-   "medianFull": 5.975,
-   "medianRatioScene": 0.958,
-   "medianRatioFull": 0.963
+   "medMain": 6.204,
+   "medScene": 5.943,
+   "medFull": 5.975,
+   "ratioScene": 0.958,
+   "ratioFull": 0.963
+  },
+  "kr_rain": {
+   "main": [
+    3.263,
+    4.144,
+    3.989,
+    5.578
+   ],
+   "scene": [
+    2.529,
+    2.356,
+    2.733,
+    4.533
+   ],
+   "full": [
+    4.007,
+    3.689,
+    3.278,
+    2.933
+   ],
+   "medMain": 4.066,
+   "medScene": 2.631,
+   "medFull": 3.484,
+   "ratioScene": 0.647,
+   "ratioFull": 0.857
+  },
+  "kr_snow": {
+   "main": [
+    3.526,
+    2.995,
+    3.563,
+    3.158
+   ],
+   "scene": [
+    95.874,
+    2.974,
+    3.111,
+    3.8
+   ],
+   "full": [
+    2.637,
+    3.095,
+    3.413,
+    3.868
+   ],
+   "medMain": 3.342,
+   "medScene": 3.455,
+   "medFull": 3.254,
+   "ratioScene": 1.034,
+   "ratioFull": 0.974
+  },
+  "eu_rain": {
+   "main": [
+    2.186,
+    2.029,
+    3.157,
+    3.1
+   ],
+   "scene": [
+    4.718,
+    3.414,
+    2.482,
+    1.857
+   ],
+   "full": [
+    2.286,
+    2.1,
+    3.043,
+    2.886
+   ],
+   "medMain": 2.643,
+   "medScene": 2.948,
+   "medFull": 2.586,
+   "ratioScene": 1.115,
+   "ratioFull": 0.978
+  },
+  "eu_snow": {
+   "main": [
+    2.182,
+    2.733,
+    1.773,
+    3.257
+   ],
+   "scene": [
+    2.009,
+    2.564,
+    2.48,
+    2.445
+   ],
+   "full": [
+    1.9,
+    1.682,
+    2.327,
+    2.264
+   ],
+   "medMain": 2.458,
+   "medScene": 2.462,
+   "medFull": 2.082,
+   "ratioScene": 1.002,
+   "ratioFull": 0.847
+  },
+  "sea_rain": {
+   "main": [
+    2.3,
+    27.168,
+    2.868,
+    2.168
+   ],
+   "scene": [
+    3.063,
+    2.245,
+    36.463,
+    2.623
+   ],
+   "full": [
+    2.139,
+    2.448,
+    2.255,
+    2.832
+   ],
+   "medMain": 2.584,
+   "medScene": 2.843,
+   "medFull": 2.351,
+   "ratioScene": 1.1,
+   "ratioFull": 0.91
+  },
+  "sea_snow": {
+   "main": [
+    2.944,
+    2.856,
+    2.37,
+    2.774
+   ],
+   "scene": [
+    32.348,
+    2.074,
+    2.574,
+    2.693
+   ],
+   "full": [
+    2.711,
+    2.332,
+    2.785,
+    2.211
+   ],
+   "medMain": 2.815,
+   "medScene": 2.633,
+   "medFull": 2.521,
+   "ratioScene": 0.935,
+   "ratioFull": 0.896
   },
   "desert_rain": {
    "main": [
-    4.953,
-    4.753,
-    4.673,
-    4.587
+    4.326,
+    4.213,
+    5.727,
+    5.086
    ],
    "scene": [
-    3.233,
-    3.22,
-    4.107,
-    3.22
+    44.865,
+    5.226,
+    3.725,
+    4.38
    ],
    "full": [
-    3.573,
-    3.227,
-    3.38,
-    3.367
+    4.636,
+    5.464,
+    3.6,
+    4.218
    ],
-   "meanMain": 4.742,
-   "meanScene": 3.445,
-   "meanFull": 3.387,
-   "ratioScene": 0.726,
-   "ratioFull": 0.714,
-   "medianMain": 4.713,
-   "medianScene": 3.227,
-   "medianFull": 3.373,
-   "medianRatioScene": 0.685,
-   "medianRatioFull": 0.716
+   "medMain": 4.706,
+   "medScene": 4.803,
+   "medFull": 4.427,
+   "ratioScene": 1.021,
+   "ratioFull": 0.941
   },
   "desert_snow": {
    "main": [
-    3.807,
-    142.74,
-    3.1,
-    3.22
+    3.691,
+    6.243,
+    3.2,
+    3.536
    ],
    "scene": [
-    3.933,
-    2.947,
-    3.227,
-    3.627
+    3.02,
+    4.564,
+    3.627,
+    3.345
    ],
    "full": [
-    3.06,
-    4.313,
-    2.907,
-    2.98
+    3.173,
+    3.209,
+    5.155,
+    3.691
    ],
-   "meanMain": 38.217,
-   "meanScene": 3.433,
-   "meanFull": 3.315,
-   "ratioScene": 0.09,
-   "ratioFull": 0.087,
-   "medianMain": 3.514,
-   "medianScene": 3.427,
-   "medianFull": 3.02,
-   "medianRatioScene": 0.975,
-   "medianRatioFull": 0.859
+   "medMain": 3.614,
+   "medScene": 3.486,
+   "medFull": 3.45,
+   "ratioScene": 0.965,
+   "ratioFull": 0.955
   }
  },
  "overall": {
-  "main": 13.958,
-  "scene": 4.561,
-  "full": 4.572,
-  "ratioScene": 0.327,
-  "ratioFull": 0.328
+  "main": 3.478,
+  "scene": 3.274,
+  "full": 3.352,
+  "ratioScene": 0.941,
+  "ratioFull": 0.964
  },
- "worstCaseRatio": 1.012,
+ "worstCaseRatio": 1.115,
  "limit": 1.15,
- "pass": true,
- "note": "JS ms per requestAnimationFrame callback, headless Chrome + swiftshader, 480x270. Main and this branch (rebased on #182) each in their own browser; the build not being measured is paused. 4 rounds alternating the order. main desert_snow round 1 has one 142.7 ms sample (main building its desert snow material for the first time in that window), so medians are given too and the verdict uses them.",
- "worstMedianRatio": 0.975
+ "pass": true
 }

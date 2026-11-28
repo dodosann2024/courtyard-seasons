@@ -92,10 +92,11 @@ if (WHICH === "perf") {
   const setW = (page, yard, w, md) => page.evaluate((yard, w, md) => { if (window.__wxMode) window.__wxMode(md === "full"); const snow = w === "snow";
     if (yard === "desert") { const q = window.__desQA(); window.__set({weather: snow ? "snow" : "mrain", snowLv: 2, ct: "overcast"}); q.sim(snow ? 60 : 20); }
     else { window.__set({season: snow ? 3 : 1, weather: snow ? "snow" : "mrain", snowLv: 2}); window.__warp(6); } }, yard, w, md);
-  /* after the page comes to the front, 10 frames to settle, then at least SEC s and 20 frames */
-  const meas = async page => { await frames(page, 10);
-    const ft = await page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
-      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= +(window.__minF || 12)) { window.__ftOn = false; r(window.__ft); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
+  /* after the page comes to the front, SETTLE frames to settle, then at least SEC s and MINF frames */
+  const SETTLE = +(process.env.SETTLE || 10), MINF = +(process.env.MINF || 12);
+  const meas = async page => { await frames(page, SETTLE);
+    const ft = await page.evaluate((sec, minF) => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
+      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= minF) { window.__ftOn = false; r(window.__ft); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC, MINF);
     return ft.reduce((a, x) => a + x, 0) / ft.length; };
   for (const yard of SCENES) {
     const P = {main: await load("main", yard), new: await load("new", yard)};

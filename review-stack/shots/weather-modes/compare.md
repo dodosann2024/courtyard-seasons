@@ -46,4 +46,13 @@ Individual stills are in `review-stack/shots/weather-modes/stills/` (`new_<yard>
 
 ## Perf
 
-See `perf.json`.
+`node tools/e2e/wx-proof.mjs perf` (VW=480 VH=270 SCENES=cn,desert ROUNDS=4 SEC=2): JS ms per frame, main vs this branch rebased on #182, 4 rounds alternating which build goes first. Each build runs in its own headless browser, and the one not being measured is paused. cn stands for the courtyards (they share one weather code path); sea uses the same layer. Full numbers are in `perf.json`.
+
+| Case | main median (ms) | scene median (ms) | full median (ms) | scene ÷ main | full ÷ main |
+|---|---|---|---|---|---|
+| cn_rain | 6.932 | 5.482 | 5.386 | 0.791 | 0.777 |
+| cn_snow | 6.204 | 5.943 | 5.975 | 0.958 | 0.963 |
+| desert_rain | 4.713 | 3.227 | 3.373 | 0.685 | 0.716 |
+| desert_snow | 3.514 | 3.427 | 3.02 | 0.975 | 0.859 |
+
+Worst median ratio is 0.975, within the ×1.15 limit in both modes. Desert rain is cheaper in scene mode because the two camera rain boxes are not drawn. Main's desert-snow mean is skewed by one 142.7 ms sample (its snow material being built), which is why the medians are used.

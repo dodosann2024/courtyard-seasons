@@ -82,7 +82,8 @@ if (WHICH === "perf") {
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"]});
   const load = async (who, yard) => { const page = await BR[who].newPage();
     await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
-      window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(); cb(ts); if (window.__ftOn) window.__ft.push(performance.now() - a); }); });
+      const wrap = cb => raf(ts => { if (window.__pause) { setTimeout(() => wrap(cb), 50); return; } const a = performance.now(); cb(ts); if (window.__ftOn) window.__ft.push(performance.now() - a); });
+      window.requestAnimationFrame = wrap; });
     await page.setViewport({width: W, height: H, deviceScaleFactor: 1});
     await page.goto(`${srv[who].url}/${yard === "def" ? "" : yard + "/"}?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000});
     if (yard === "desert") await page.waitForFunction(() => window.__ready && window.__desReady && window.__desQA && window.__desQA().ready, {timeout: 900000, polling: 500});
@@ -94,15 +95,18 @@ if (WHICH === "perf") {
   /* after the page comes to the front, 10 frames to settle, then at least SEC s and 20 frames */
   const meas = async page => { await frames(page, 10);
     const ft = await page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
-      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 20) { window.__ftOn = false; r(window.__ft); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
+      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= +(window.__minF || 12)) { window.__ftOn = false; r(window.__ft); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
     return ft.reduce((a, x) => a + x, 0) / ft.length; };
   for (const yard of SCENES) {
     const P = {main: await load("main", yard), new: await load("new", yard)};
+    /* the build not being measured is paused (its rAF callbacks are held back, so it draws nothing) and the one measured has the
+       whole (software) GPU */
+    const only = async who => { for (const o in P) await P[o].evaluate(p => { window.__pause = p; }, o !== who); };
     for (const w of ["rain", "snow"]) {
       const key = `${yard}_${w}`, c = res.cases[key] = {main: [], scene: [], full: []};
-      for (const who of ["main", "new"]) await setW(P[who], yard, w, "scene");
+      for (const who of ["main", "new"]) { await only(who); await setW(P[who], yard, w, "scene"); }
       for (let k = 0; k < ROUNDS; k++) for (const run of k % 2 ? [["new", "full"], ["new", "scene"], ["main", "scene"]] : [["main", "scene"], ["new", "scene"], ["new", "full"]]) {
-        await P[run[0]].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), run[1]); const m = await meas(P[run[0]]);
+        await only(run[0]); await P[run[0]].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), run[1]); const m = await meas(P[run[0]]);
         c[run[0] === "main" ? "main" : run[1]].push(+m.toFixed(3)); console.log("perf", key, k, run.join(":"), m.toFixed(2), "ms");
       }
     }

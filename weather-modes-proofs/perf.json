@@ -1,0 +1,140 @@
+{
+ "rounds": 4,
+ "secPerRun": 2,
+ "viewport": "480x270",
+ "gl": "swiftshader",
+ "cases": {
+  "cn_rain": {
+   "main": [
+    7.179,
+    6.171,
+    7.164,
+    6.7
+   ],
+   "scene": [
+    6.45,
+    5.921,
+    5.043,
+    5.007
+   ],
+   "full": [
+    5.8,
+    5.336,
+    5.2,
+    5.436
+   ],
+   "meanMain": 6.804,
+   "meanScene": 5.605,
+   "meanFull": 5.443,
+   "ratioScene": 0.824,
+   "ratioFull": 0.8,
+   "medianMain": 6.932,
+   "medianScene": 5.482,
+   "medianFull": 5.386,
+   "medianRatioScene": 0.791,
+   "medianRatioFull": 0.777
+  },
+  "cn_snow": {
+   "main": [
+    6.121,
+    6.686,
+    5.186,
+    6.286
+   ],
+   "scene": [
+    5.707,
+    4.95,
+    6.179,
+    6.214
+   ],
+   "full": [
+    5.636,
+    6.986,
+    6.136,
+    5.814
+   ],
+   "meanMain": 6.07,
+   "meanScene": 5.762,
+   "meanFull": 6.143,
+   "ratioScene": 0.949,
+   "ratioFull": 1.012,
+   "medianMain": 6.204,
+   "medianScene": 5.943,
+   "medianFull": 5.975,
+   "medianRatioScene": 0.958,
+   "medianRatioFull": 0.963
+  },
+  "desert_rain": {
+   "main": [
+    4.953,
+    4.753,
+    4.673,
+    4.587
+   ],
+   "scene": [
+    3.233,
+    3.22,
+    4.107,
+    3.22
+   ],
+   "full": [
+    3.573,
+    3.227,
+    3.38,
+    3.367
+   ],
+   "meanMain": 4.742,
+   "meanScene": 3.445,
+   "meanFull": 3.387,
+   "ratioScene": 0.726,
+   "ratioFull": 0.714,
+   "medianMain": 4.713,
+   "medianScene": 3.227,
+   "medianFull": 3.373,
+   "medianRatioScene": 0.685,
+   "medianRatioFull": 0.716
+  },
+  "desert_snow": {
+   "main": [
+    3.807,
+    142.74,
+    3.1,
+    3.22
+   ],
+   "scene": [
+    3.933,
+    2.947,
+    3.227,
+    3.627
+   ],
+   "full": [
+    3.06,
+    4.313,
+    2.907,
+    2.98
+   ],
+   "meanMain": 38.217,
+   "meanScene": 3.433,
+   "meanFull": 3.315,
+   "ratioScene": 0.09,
+   "ratioFull": 0.087,
+   "medianMain": 3.514,
+   "medianScene": 3.427,
+   "medianFull": 3.02,
+   "medianRatioScene": 0.975,
+   "medianRatioFull": 0.859
+  }
+ },
+ "overall": {
+  "main": 13.958,
+  "scene": 4.561,
+  "full": 4.572,
+  "ratioScene": 0.327,
+  "ratioFull": 0.328
+ },
+ "worstCaseRatio": 1.012,
+ "limit": 1.15,
+ "pass": true,
+ "note": "JS ms per requestAnimationFrame callback, headless Chrome + swiftshader, 480x270. Main and this branch (rebased on #182) each in their own browser; the build not being measured is paused. 4 rounds alternating the order. main desert_snow round 1 has one 142.7 ms sample (main building its desert snow material for the first time in that window), so medians are given too and the verdict uses them.",
+ "worstMedianRatio": 0.975
+}

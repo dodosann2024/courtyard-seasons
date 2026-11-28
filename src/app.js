@@ -4175,7 +4175,7 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),B=16,U={
    vertexShader:"attribute vec4 aR;"+WRAP+"varying float vT,vRot;void main(){float sp=.75+.5*aR.w,s2=aR.z*6.283;vec3 q=vec3(aR.x,aR.z,aR.y)*2.*uB;q.y-=uT*sp;"+
     "q.xz+=uW*uT*(.8+.4*aR.w)+vec2(sin(uT*(.9+aR.z)+aR.w*40.),cos(uT*(.8+aR.w)+s2))*.35;vec3 p=wrap(q);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;"+
     "float d=-mv.z,px=(.028+.03*aR.z*aR.z)*projectionMatrix[1][1]*uRes.y*.5/max(.05,d);vT=floor(aR.w*3.99);vRot=s2+uT*(.5+aR.x);"+
-    "vA=step(aR.w,uK)*look(p)*smoothstep(.8,2.4,d)*clamp(px*.6,.25,1.);gl_PointSize=clamp(px*2.2,1.,24.);}",
+    "vA=step(aR.w,min(1.,.3+uK))*step(.01,uK)*look(p)*smoothstep(.8,2.4,d)*clamp(px*.6,.25,1.);gl_PointSize=clamp(px*2.2,1.,24.);}",
    fragmentShader:"uniform sampler2D map;uniform vec3 uCol;varying float vA,vT,vRot;void main(){vec2 c=gl_PointCoord-.5;float cs=cos(vRot),sn=sin(vRot);c=vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs);"+
     "vec2 cell=vec2(mod(vT,2.),floor(vT/2.));vec2 uv=(c+.5)*.5+cell*.5;uv.y=1.-uv.y;float ta=texture2D(map,uv).a,a=ta*vA;if(a<.01)discard;gl_FragColor=vec4(uCol*mix(vec3(.5,.56,.66),vec3(1.),smoothstep(.3,.85,ta)),a*.95);\n#include <colorspace_fragment>\n}"});
   const o=new Si(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;Jt.add(o);return o},

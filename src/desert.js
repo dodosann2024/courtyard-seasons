@@ -303,7 +303,7 @@ function sandMat(){
         /* in a gale the wind dries the bank in irregular patches: the damp margin, the soaked band and the trail break into islands
            and flecks of dark, with gaps a few decimetres long along the shore (what reads from afar) and small fragments in between
            (close up). bk grows from nothing at 0.5; never in rain, after it, under ice or at night. bm: 1 on an island, 0 in a gap */
-        float bk=smoothstep(.5,1.,uPW)*(1.-shK)*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
+        float bk=smoothstep(.5,1.,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
         if(bk>.001&&pn<1.15&&vSP.y-uWy<.3){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.25*bk;
           bm=mix(1.,smoothstep(bt-.035,bt+.035,bn),bk);bmG=mix(1.,smoothstep(bt-.07,bt,bn),bk);}
         sc=mix(sc,uWet,wet*mix(1.,.2+.8*bm,smoothstep(.32,.2,vSP.y-uWy)));

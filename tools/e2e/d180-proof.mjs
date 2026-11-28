@@ -97,7 +97,7 @@ if (WHICH === "pair") {
     console.log("pair", n + ext);
   }
   /* the sweeps: one row per build, one column per wind */
-  const winds = (process.env.WINDS || ".3,.5,.65,.8,1").split(","), kk = w => "w" + w.replace(".", "");
+  const winds = (process.env.WINDS || ".3,.5,.65,.8,1").split(","), kk = w => "w" + String(+w).replace(".", "");
   for (const [v, sc] of [["trail", 384], ["rimzoom", 384]]) {
     const files = cols.flatMap(([k]) => winds.map(w => path.join(OUT, `${k}_wind_${kk(w)}_${v}.png`)));
     if (!files.every(p => fs.existsSync(p))) continue;

@@ -59,7 +59,7 @@ if (WHICH === "shots") {
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"]});
   for (const yard of SCENES) {
     const page = await open(browser, url, yard);
-    for (const w of (process.env.WX || "rain,snow").split(",")) for (const md of ["scene", "full"]) {
+    for (const w of (process.env.WX || "rain,snow").split(",")) for (const md of (process.env.MODES || "scene,full").split(",")) {
       const has = await setWx(page, yard, w, md);
       if (!has && md === "full") continue;
       await frames(page, 4); await sleep(100);

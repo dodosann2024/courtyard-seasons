@@ -4169,15 +4169,15 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),B=16,U={
   uC:{value:new P},uO:{value:new P},uI:{value:new qe(0,1,0,10)},uCol:{value:Vt("#ffffff")}},rnd=Math.random,
  WRAP="uniform float uT,uK,uB;uniform vec2 uW,uRes;uniform vec3 uC,uO;uniform vec4 uI;varying float vA;vec3 wrap(vec3 q){return uC+mod(q-uC+uB,2.*uB)-uB;}"+
   "float look(vec3 p){vec3 e=p-uO;float d=length(e);vec3 r=e/max(d,1e-3),o=uI.xyz-uO;float t=dot(o,r),pp=length(o-r*t);"+
-  "vec3 bx=abs(p-uC)/uB;return (1.-smoothstep(.8,1.,max(bx.x,max(bx.y,bx.z))))*(1.-.55*(1.-smoothstep(uI.w*.75,uI.w*1.25,pp))*step(d,t-uI.w*.5))*mix(1.,.3,smoothstep(3.,uB*1.5,d));}",
+  "vec3 bx=abs(p-uC)/uB;return (1.-smoothstep(.8,1.,max(bx.x,max(bx.y,bx.z))))*(1.-.55*(1.-smoothstep(uI.w*.75,uI.w*1.25,pp))*step(d,t-uI.w*.5))*mix(1.,.4,smoothstep(3.,uB*1.5,d));}",
  mkS=n=>{const R=new Float32Array(n*4);for(let i=0;i<n*4;i++)R[i]=rnd();const g=new ge;g.setAttribute("position",new Re(new Float32Array(n*3),3));g.setAttribute("aR",new Re(R,4));
   const m=new Ne({uniforms:Object.assign({map:{value:wy}},U),transparent:!0,depthWrite:!1,fog:!1,
    vertexShader:"attribute vec4 aR;"+WRAP+"varying float vT,vRot;void main(){float sp=.75+.5*aR.w,s2=aR.z*6.283;vec3 q=vec3(aR.x,aR.z,aR.y)*2.*uB;q.y-=uT*sp;"+
     "q.xz+=uW*uT*(.8+.4*aR.w)+vec2(sin(uT*(.9+aR.z)+aR.w*40.),cos(uT*(.8+aR.w)+s2))*.35;vec3 p=wrap(q);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;"+
-    "float d=-mv.z,px=(.02+.022*aR.z*aR.z)*projectionMatrix[1][1]*uRes.y*.5/max(.05,d);vT=floor(aR.w*3.99);vRot=s2+uT*(.5+aR.x);"+
+    "float d=-mv.z,px=(.028+.03*aR.z*aR.z)*projectionMatrix[1][1]*uRes.y*.5/max(.05,d);vT=floor(aR.w*3.99);vRot=s2+uT*(.5+aR.x);"+
     "vA=step(aR.w,uK)*look(p)*smoothstep(.8,2.4,d)*clamp(px*.6,.25,1.);gl_PointSize=clamp(px*2.2,1.,24.);}",
    fragmentShader:"uniform sampler2D map;uniform vec3 uCol;varying float vA,vT,vRot;void main(){vec2 c=gl_PointCoord-.5;float cs=cos(vRot),sn=sin(vRot);c=vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs);"+
-    "vec2 cell=vec2(mod(vT,2.),floor(vT/2.));vec2 uv=(c+.5)*.5+cell*.5;uv.y=1.-uv.y;float ta=texture2D(map,uv).a,a=ta*vA;if(a<.01)discard;gl_FragColor=vec4(uCol*mix(vec3(.5,.56,.66),vec3(1.),smoothstep(.3,.85,ta)),a*.85);\n#include <colorspace_fragment>\n}"});
+    "vec2 cell=vec2(mod(vT,2.),floor(vT/2.));vec2 uv=(c+.5)*.5+cell*.5;uv.y=1.-uv.y;float ta=texture2D(map,uv).a,a=ta*vA;if(a<.01)discard;gl_FragColor=vec4(uCol*mix(vec3(.5,.56,.66),vec3(1.),smoothstep(.3,.85,ta)),a*.95);\n#include <colorspace_fragment>\n}"});
   const o=new Si(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;Jt.add(o);return o},
  mkR=n=>{const R=new Float32Array(n*16),C=new Float32Array(n*8),I=[],cs=[-1,0,1,0,-1,1,1,1];
   for(let i=0;i<n;i++){const a=rnd(),b=rnd(),c=rnd(),d=rnd();for(let e=0;e<4;e++){const k=(i*4+e);R.set([a,b,c,d],k*4);C[k*2]=cs[e*2];C[k*2+1]=cs[e*2+1]}const q=i*4;I.push(q,q+1,q+2,q+2,q+1,q+3)}
@@ -4191,7 +4191,7 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),B=16,U={
    fragmentShader:"uniform vec3 uCol;varying float vA;varying vec2 vC;void main(){float a=vA*(1.-vC.x*vC.x)*smoothstep(0.,.35,vC.y)*(.5+.5*vC.y);if(a<.004)discard;gl_FragColor=vec4(uCol*(1.+.2*vC.y),a*.42);\n#include <colorspace_fragment>\n}"});
   const o=new j(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;Jt.add(o);return o};
  let S=null,Rn=null;const f=new P;
- return(dt,w,rain,snow)=>{const on=CYwx.full&&Qc!=="desert",rK=on?rain:0,sK=on?snow:0;if(!S&&!(rK>.01||sK>.01))return;if(!S){S=mkS(MB?1300:2600);Rn=mkR(MB?1400:2800)}
+ return(dt,w,rain,snow)=>{const on=CYwx.full&&Qc!=="desert",rK=on?rain:0,sK=on?snow:0;if(!S&&!(rK>.01||sK>.01))return;if(!S){S=mkS(MB?2000:4400);Rn=mkR(MB?1400:2800)}
   S.visible=sK>.01;Rn.visible=rK>.01;if(!S.visible&&!Rn.visible)return;
   U.uT.value=oe;U.uW.value.set(w*7,w*2);U.uO.value.copy(De.position);De.getWorldDirection(f);U.uC.value.copy(De.position).addScaledVector(f,B*.8);Cn.getDrawingBufferSize(U.uRes.value);
   const nt=Math.min(1,Math.max(0,qt.night||0));S.material.uniforms.uK.value=sK;Rn.material.uniforms.uK.value=rK;

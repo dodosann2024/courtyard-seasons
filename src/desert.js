@@ -2887,8 +2887,8 @@ function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Fl
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,d)*smoothstep(.12,.45,d);
           else vA*=1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.)));
           vec4 mv=modelViewMatrix*vec4(H,1.);gl_Position=projectionMatrix*mv;
-          float px=(.05+.07*aR.z*aR.z)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
-          vA*=min(1.,.6+px*.45);gl_PointSize=clamp(px*2.4,2.5,14.);}`,
+          float px=(.075+.09*aR.z*aR.z)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
+          vA*=min(1.,.7+px*.4);gl_PointSize=clamp(px*2.4,3.,15.);}`,
       fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.25,d);
         if(a<.004)discard;gl_FragColor=vec4(uCol,a*.92);
         #include <tonemapping_fragment>

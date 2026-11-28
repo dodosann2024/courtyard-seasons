@@ -1,0 +1,14 @@
+crab census  {"minutes":6,"crabs":8,"crabSecondsOnBank":1684.8,"freshSeconds":590.8,"freshShareOfBank":0.3507,"nearShareOfBank":0.9862,"secondsUnderLap":3.2,"secondsCaughtByLapAtShore":0,"secondsInPondAfterFlight":3.2,"flightsIntoWater":1,"dodges":262,"trailFollows":270,"calm":false,"shuffle":{"stops":413,"meanStopS":1.91,"lateralStepsPerStop":1.49,"otherMovesPerStop":0,"stopsWith2PlusLateral":185,"stopsLeftAndRight":163,"stepsPerSecondAtShore":0.779,"meanStepMm":24.1,"slideMmPerStop":1.68,"slideMmPerSecond":0.88}}
+crab census calm {"minutes":6,"crabs":8,"crabSecondsOnBank":2869.3,"freshSeconds":1021,"freshShareOfBank":0.3558,"nearShareOfBank":0.9997,"secondsUnderLap":0,"secondsCaughtByLapAtShore":0,"secondsInPondAfterFlight":0,"flightsIntoWater":0,"dodges":461,"trailFollows":465,"calm":true,"shuffle":{"stops":748,"meanStopS":1.91,"lateralStepsPerStop":1.55,"otherMovesPerStop":0,"stopsWith2PlusLateral":352,"stopsLeftAndRight":322,"stepsPerSecondAtShore":0.811,"meanStepMm":24,"slideMmPerStop":1.82,"slideMmPerSecond":0.95}}
+crab trials {"secondsEach":12,"n":14,"freshShare":0.349,"nearShare":0.883,"underShare":0.045,"stops":31,"lateralStepsPerStop":1.872,"slideMmPerSecond":1.082}
+ERR TargetCloseError: Protocol error (Page.captureScreenshot): Target closed
+    at CallbackRegistry.clear (file:///agent/repos/courtyard-seasons/tools/e2e/node_modules/puppeteer-core/lib/esm/puppeteer/common/CallbackRegistry.js:77:36)
+    at CdpCDPSession._onClosed (file:///agent/repos/courtyard-seasons/tools/e2e/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/CDPSession.js:105:25)
+    at #onClose (file:///agent/repos/courtyard-seasons/tools/e2e/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/Connection.js:171:21)
+    at WebSocket.<anonymous> (file:///agent/repos/courtyard-seasons/tools/e2e/node_modules/puppeteer-core/lib/esm/puppeteer/node/NodeWebSocketTransport.js:43:30)
+    at callListener (/agent/repos/courtyard-seasons/tools/e2e/node_modules/ws/lib/event-target.js:290:14)
+    at WebSocket.onClose (/agent/repos/courtyard-seasons/tools/e2e/node_modules/ws/lib/event-target.js:220:9)
+    at WebSocket.emit (node:events:519:28)
+    at WebSocket.emitClose (/agent/repos/courtyard-seasons/tools/e2e/node_modules/ws/lib/websocket.js:300:10)
+    at Socket.socketOnClose (/agent/repos/courtyard-seasons/tools/e2e/node_modules/ws/lib/websocket.js:1436:15)
+    at Socket.emit (node:events:519:28)

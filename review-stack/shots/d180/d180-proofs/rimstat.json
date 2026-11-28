@@ -1,0 +1,47 @@
+{
+ "w03": {
+  "rimPixels": 4927,
+  "medianBrighterThanMain": 0,
+  "p90BrighterThanMain": 0,
+  "gapPixelShare": 0.01,
+  "gapClusters": 2,
+  "meanGapClusterPx": 21,
+  "largestGapClusterPx": 26
+ },
+ "w05": {
+  "rimPixels": 4927,
+  "medianBrighterThanMain": 0,
+  "p90BrighterThanMain": 0,
+  "gapPixelShare": 0.011,
+  "gapClusters": 2,
+  "meanGapClusterPx": 25.5,
+  "largestGapClusterPx": 27
+ },
+ "w065": {
+  "rimPixels": 4927,
+  "medianBrighterThanMain": 0,
+  "p90BrighterThanMain": 0,
+  "gapPixelShare": 0.013,
+  "gapClusters": 4,
+  "meanGapClusterPx": 14.3,
+  "largestGapClusterPx": 28
+ },
+ "w08": {
+  "rimPixels": 4927,
+  "medianBrighterThanMain": 0,
+  "p90BrighterThanMain": 0.072,
+  "gapPixelShare": 0.036,
+  "gapClusters": 5,
+  "meanGapClusterPx": 33.4,
+  "largestGapClusterPx": 75
+ },
+ "w1": {
+  "rimPixels": 4927,
+  "medianBrighterThanMain": 0,
+  "p90BrighterThanMain": 0.213,
+  "gapPixelShare": 0.058,
+  "gapClusters": 4,
+  "meanGapClusterPx": 66.5,
+  "largestGapClusterPx": 119
+ }
+}

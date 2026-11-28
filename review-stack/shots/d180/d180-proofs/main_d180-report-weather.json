@@ -1,0 +1,231 @@
+{
+ "bundle": "assets/desert.84f2b42026.js",
+ "weather": {
+  "rain_w045": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.45,
+   "rain": 0.62,
+   "wet": 1,
+   "ice": 0,
+   "night": 0,
+   "uT": 65.7,
+   "lumByHeight": {
+    "0-1cm": 80.5,
+    "2-3cm": 97.1,
+    "4-5cm": 100.2,
+    "6-7cm": 97.2,
+    "8-9cm": 95.8,
+    "15-16cm": null,
+    "18-19cm": null
+   },
+   "patch": {
+    "cells": 13552,
+    "dryLum": 105.4,
+    "wetShare": 0.323,
+    "wetComponents": 90,
+    "dryHolesInBand": 22,
+    "largestWetShare": 0.335,
+    "edgeDensity": 0.147,
+    "wetShareByCm": {
+     "0-1cm": 0.87,
+     "1-2cm": 0.852,
+     "2-3cm": 0.275,
+     "3-4cm": 0.136,
+     "4-5cm": 0.139,
+     "5-6cm": 0.212,
+     "6-7cm": 0.216,
+     "7-8cm": 0.24,
+     "8-9cm": 0.22,
+     "9-10cm": 0.327,
+     "10-11cm": 0.409
+    }
+   }
+  },
+  "rain_w1": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 1,
+   "rain": 0.62,
+   "wet": 1,
+   "ice": 0,
+   "night": 0,
+   "uT": 126.03,
+   "lumByHeight": {
+    "0-1cm": 95.4,
+    "2-3cm": 100.8,
+    "4-5cm": 112.3,
+    "6-7cm": 106.3,
+    "8-9cm": 106.6,
+    "15-16cm": null,
+    "18-19cm": null
+   },
+   "patch": {
+    "cells": 13552,
+    "dryLum": 99.8,
+    "wetShare": 0.14,
+    "wetComponents": 111,
+    "dryHolesInBand": 7,
+    "largestWetShare": 0.114,
+    "edgeDensity": 0.123,
+    "wetShareByCm": {
+     "0-1cm": 0.432,
+     "1-2cm": 0.119,
+     "2-3cm": 0.141,
+     "3-4cm": 0.122,
+     "4-5cm": 0.086,
+     "5-6cm": 0.129,
+     "6-7cm": 0.131,
+     "7-8cm": 0.133,
+     "8-9cm": 0.103,
+     "9-10cm": 0.119,
+     "10-11cm": 0.091
+    }
+   }
+  },
+  "night_w045": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.45,
+   "rain": 0,
+   "wet": 0.906,
+   "ice": 0,
+   "night": 1,
+   "uT": 186.37,
+   "lumByHeight": {
+    "0-1cm": 43.3,
+    "2-3cm": 47.8,
+    "4-5cm": 54,
+    "6-7cm": 44.8,
+    "8-9cm": 44.1,
+    "15-16cm": null,
+    "18-19cm": null
+   },
+   "patch": {
+    "cells": 13552,
+    "dryLum": 48,
+    "wetShare": 0.776,
+    "wetComponents": 12,
+    "dryHolesInBand": 57,
+    "largestWetShare": 0.702,
+    "edgeDensity": 0.108,
+    "wetShareByCm": {
+     "0-1cm": 0.815,
+     "1-2cm": 0.777,
+     "2-3cm": 0.786,
+     "3-4cm": 0.744,
+     "4-5cm": 0.739,
+     "5-6cm": 0.766,
+     "6-7cm": 0.781,
+     "7-8cm": 0.767,
+     "8-9cm": 0.813,
+     "9-10cm": 0.778,
+     "10-11cm": 0.955
+    }
+   }
+  },
+  "night_w1": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 1,
+   "rain": 0,
+   "wet": 0.765,
+   "ice": 0,
+   "night": 1,
+   "uT": 246.7,
+   "lumByHeight": {
+    "0-1cm": 41.3,
+    "2-3cm": 45.7,
+    "4-5cm": 56.8,
+    "6-7cm": 50.2,
+    "8-9cm": 49.4,
+    "15-16cm": null,
+    "18-19cm": null
+   },
+   "patch": {
+    "cells": 12697,
+    "dryLum": 52.1,
+    "wetShare": 0.51,
+    "wetComponents": 37,
+    "dryHolesInBand": 47,
+    "largestWetShare": 0.336,
+    "edgeDensity": 0.142,
+    "wetShareByCm": {
+     "0-1cm": 0.84,
+     "1-2cm": 0.814,
+     "2-3cm": 0.627,
+     "3-4cm": 0.328,
+     "4-5cm": 0.228,
+     "5-6cm": 0.24,
+     "6-7cm": 0.317,
+     "7-8cm": 0.474,
+     "8-9cm": 0.684,
+     "9-10cm": 0.755,
+     "10-11cm": 0.818
+    }
+   }
+  },
+  "frozen": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.35,
+   "rain": 0,
+   "wet": 0.055,
+   "ice": 0.793,
+   "night": 0,
+   "uT": 691.03,
+   "lumByHeight": {
+    "0-1cm": 125.8,
+    "2-3cm": 123.5,
+    "4-5cm": 126.4,
+    "6-7cm": 125.5,
+    "8-9cm": 134.3,
+    "15-16cm": null,
+    "18-19cm": null
+   },
+   "patch": {
+    "cells": 13501,
+    "dryLum": 154.3,
+    "wetShare": 0.654,
+    "wetComponents": 8,
+    "dryHolesInBand": 13,
+    "largestWetShare": 0.759,
+    "edgeDensity": 0.051,
+    "wetShareByCm": {
+     "0-1cm": 0.84,
+     "1-2cm": 0.866,
+     "2-3cm": 0.883,
+     "3-4cm": 0.861,
+     "4-5cm": 0.834,
+     "5-6cm": 0.881,
+     "6-7cm": 0.827,
+     "7-8cm": 0.588,
+     "8-9cm": 0.301,
+     "9-10cm": 0.117,
+     "10-11cm": 0.091
+    }
+   }
+  }
+ },
+ "fails": []
+}

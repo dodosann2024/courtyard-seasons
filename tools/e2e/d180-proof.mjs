@@ -63,7 +63,7 @@ async function rim(file, R) {
 
 /* rimstat (no browser): from the default camera the band is a few pixels wide, so it is read against main directly. The rim's pixels
    (within 3 px of the bank 1-11 cm over the still water, OUT/rim_geo.json from rimgeo) in the branch's shot against main's at the same
-   wind: the gaps are pixels the branch shows >= 5 levels brighter, the islands those it shows as dark as main or darker; per wind
+   wind (an animal walking over the rim moves a mean, so the median and 90th percentile): the gaps are pixels the branch shows >= 5 levels brighter, the islands those it shows as dark as main or darker; per wind
    the share of rim pixels in gaps and the gaps as 8-connected clusters of >= 4 px (count, mean size) */
 if (WHICH === "rimstat") {
   const G = JSON.parse(fs.readFileSync(path.join(OUT, "rim_geo.json"), "utf8")), roi = new Set(), res = {};
@@ -72,14 +72,15 @@ if (WHICH === "rimstat") {
   const Y = (b, k) => .2126 * b[k * 3] + .7152 * b[k * 3 + 1] + .0722 * b[k * 3 + 2];
   for (const w of (process.env.WINDS || ".3,.5,.65,.8,1").split(",").map(x => "w" + String(+x).replace(".", ""))) {
     const a = path.join(OUT, `main_wind_${w}_default.png`), b = path.join(OUT, `new_wind_${w}_default.png`); if (!fs.existsSync(a) || !fs.existsSync(b)) continue;
-    const A = await pixels(a), B = await pixels(b), gap = new Set(); let darker = 0, sum = 0;
-    for (const k of roi) { const d = Y(B, k) - Y(A, k); sum += d; if (d >= 5) gap.add(k); else if (d <= 1) darker++; }
+    const A = await pixels(a), B = await pixels(b), gap = new Set(), ds = [];
+    for (const k of roi) { const d = Y(B, k) - Y(A, k); ds.push(d); if (d >= 5) gap.add(k); }
+    ds.sort((x, y) => x - y);
     const seen = new Set(), sizes = [];
     for (const k0 of gap) { if (seen.has(k0)) continue; let n = 0; const st = [k0]; seen.add(k0);
       while (st.length) { const k = st.pop(); n++; const x = k % W, y = (k - x) / W; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const kk = (y + dy) * W + x + dx; if (gap.has(kk) && !seen.has(kk)) { seen.add(kk); st.push(kk); } } }
       sizes.push(n); }
     const big = sizes.filter(n => n >= 4);
-    res[w] = {rimPixels: roi.size, meanBrighterThanMain: r3(sum / roi.size), gapPixelShare: r3(gap.size / roi.size), gapClusters: big.length, meanGapClusterPx: r1(mean(big)), largestGapClusterPx: big.length ? Math.max(...big) : 0};
+    res[w] = {rimPixels: roi.size, medianBrighterThanMain: r3(ds[ds.length >> 1]), p90BrighterThanMain: r3(ds[Math.floor(ds.length * .9)]), gapPixelShare: r3(gap.size / roi.size), gapClusters: big.length, meanGapClusterPx: r1(mean(big)), largestGapClusterPx: big.length ? Math.max(...big) : 0};
     console.log("rim", w, JSON.stringify(res[w])); }
   fs.writeFileSync(path.join(OUT, "rimstat.json"), JSON.stringify(res, null, 1));
   process.exit(0);

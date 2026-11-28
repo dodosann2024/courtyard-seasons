@@ -2737,13 +2737,14 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
             p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*(fall-1.5)-uCamL.xz+uNear,B)-uNear;}
           else{const float TOP=26.,HC=66.;y=TOP-mod(uT*sp+aR.z*HC,HC);fall=(TOP-y)/sp;p=aR.xy+uWD*uWS*(fall-1.5);}
           float g=gH(p);vec3 H=vec3(p.x,y,p.y),dir=normalize(vec3(uWD.x*uWS,-sp,uWD.y*uWS));
-          float d=length(H-uCamL),len=mix(.3,uLen,smoothstep(1.5,22.,d));
+          /* in scene mode only this island layer falls, so it carries the shower alone: longer, wider, stronger streaks */
+          float sK=uNear>0.?0.:uScn,d=length(H-uCamL),len=mix(.3,uLen,smoothstep(1.5,22.,d))*(1.+1.5*sK);
           vec4 h=projectionMatrix*modelViewMatrix*vec4(H,1.),t=projectionMatrix*modelViewMatrix*vec4(H-dir*len,1.);
-          vC=aC;vA=step(g,y)*cellK(p)*step(aR.w*.9,uRain*1.6)*(.35+.65*smoothstep(260.,25.,d))*smoothstep(-36.,-20.,y)*step(.02,t.w)*step(.02,h.w);
+          vC=aC;vA=step(g,y)*mix(cellK(p),1.,.4*sK)*step(aR.w*.9,uRain*1.6)*(.35+.65*smoothstep(260.,25.,d))*smoothstep(-36.,-20.,y)*step(.02,t.w)*step(.02,h.w);
           if(uNear>0.)vA*=.6*smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(uIn,uIn+.35+.4*uIn,d);
-          else vA*=1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.)));
+          else vA*=(1.+.9*sK)*(1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
-          vec4 c=mix(t,h,aC.y);float px=.004*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,1.3);
+          vec4 c=mix(t,h,aC.y);float px=.004*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,1.3+.5*sK);
           vA*=clamp(px/wp*1.6,.55,1.)*mix(1.,.5,smoothstep(2.,6.,px));c.xy+=nd*aC.x*wp/uRes*c.w;gl_Position=c;}`,
       fragmentShader:`uniform vec3 uCol;varying float vA;varying vec2 vC;void main(){float a=vA*(1.-vC.x*vC.x)*smoothstep(0.,.35,vC.y)*(.5+.5*vC.y);
         if(a<.004)discard;gl_FragColor=vec4(uCol*(1.+.25*vC.y),a*.85);
@@ -2751,7 +2752,7 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
         #include <colorspace_fragment>
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);return o};
-  const far=mk(MOB?1000:2800,0),near=mk(MOB?2000:6000,4.5),mid=mk(MOB?3000:9000,12,3.);return{far,near,mid,set visible(v){far.visible=near.visible=mid.visible=v}}})();
+  const far=mk(MOB?1600:4800,0),near=mk(MOB?2000:6000,4.5),mid=mk(MOB?3000:9000,12,3.);return{far,near,mid,set visible(v){far.visible=near.visible=mid.visible=v}}})();
 /* splashes: each fires about once a second where the shower is falling; on the pond they are left to the water's rings */
 const SPL=(()=>{const n=MOB?450:1400,S0=new Float32Array(n*4),P=new Float32Array(n*3);let k=0;
   while(k<n){const x=rr(-25,25),z=rr(-20,20);if(sN(x,z)>.93||pN(x,z)<1.02)continue;const o=k*4;S0[o]=x;S0[o+1]=z;S0[o+2]=rnd();S0[o+3]=rnd();P[k*3]=x;P[k*3+1]=hTop0(x,z);P[k*3+2]=z;k++}
@@ -2887,15 +2888,15 @@ function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Fl
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,d)*smoothstep(.12,.45,d);
           else vA*=1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.)));
           vec4 mv=modelViewMatrix*vec4(H,1.);gl_Position=projectionMatrix*mv;
-          float px=(.075+.09*aR.z*aR.z)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
-          vA*=min(1.,.7+px*.4);gl_PointSize=clamp(px*2.4,3.,15.);}`,
+          float sK=uNear>0.?0.:uScn,px=(.075+.09*aR.z*aR.z)*(1.+.45*sK)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
+          vA*=min(1.,.7+px*.4+.25*sK);gl_PointSize=clamp(px*2.4,3.+sK,15.+3.*sK);}`,
       fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.25,d);
         if(a<.004)discard;gl_FragColor=vec4(uCol,a*.92);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
     const o=new T.Points(g,m);o.frustumCulled=false;o.renderOrder=8;W.add(o);onDes(o);return o};
-  SNF=[mk(MOB?1500:3600,0),mk(MOB?260:640,1)]}
+  SNF=[mk(MOB?2200:5400,0),mk(MOB?260:640,1)]}
 UPD.push((dt,t)=>{const on=WX.sf>.004;if(!SNF){if(!on)return;snowFlakes()}
   {const fu=!!(window.__wx&&window.__wx.full);SNF[0].visible=on;SNF[1].visible=on&&fu;SNU.uScn.value=fu?0:1}if(!on)return;
   SNU.uT.value=t;SNU.uCamL.value.copy(_cl);SNU.uSnow.value=ss(0,.9,WX.sf);SNU.uWS.value=.6+st.wn*4.2;SNU.uH.value=innerHeight;

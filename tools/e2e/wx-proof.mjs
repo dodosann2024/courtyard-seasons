@@ -112,14 +112,15 @@ if (WHICH === "perf") {
     }
     await P.main.close(); await P.new.close();
   }
-  const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+  /* medians, so one stalled software-GL frame batch does not swing a case */
+  const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   let worst = 0;
-  for (const c of Object.values(res.cases)) { c.meanMain = +avg(c.main).toFixed(3); c.meanScene = +avg(c.scene).toFixed(3); c.meanFull = +avg(c.full).toFixed(3);
-    c.ratioScene = +(c.meanScene / c.meanMain).toFixed(3); c.ratioFull = +(c.meanFull / c.meanMain).toFixed(3); worst = Math.max(worst, c.ratioScene, c.ratioFull); }
-  const all = m => avg(Object.values(res.cases).map(c => c[m]));
-  res.overall = {main: +all("meanMain").toFixed(3), scene: +all("meanScene").toFixed(3), full: +all("meanFull").toFixed(3)};
+  for (const c of Object.values(res.cases)) { c.medMain = +med(c.main).toFixed(3); c.medScene = +med(c.scene).toFixed(3); c.medFull = +med(c.full).toFixed(3);
+    c.ratioScene = +(c.medScene / c.medMain).toFixed(3); c.ratioFull = +(c.medFull / c.medMain).toFixed(3); worst = Math.max(worst, c.ratioScene, c.ratioFull); }
+  const all = m => med(Object.values(res.cases).map(c => c[m]));
+  res.overall = {main: +all("medMain").toFixed(3), scene: +all("medScene").toFixed(3), full: +all("medFull").toFixed(3)};
   res.overall.ratioScene = +(res.overall.scene / res.overall.main).toFixed(3); res.overall.ratioFull = +(res.overall.full / res.overall.main).toFixed(3);
-  res.worstCaseRatio = +worst.toFixed(3); res.limit = 1.15; res.pass = res.overall.ratioScene <= 1.15 && res.overall.ratioFull <= 1.15;
+  res.worstCaseRatio = +worst.toFixed(3); res.limit = 1.15; res.stat = "median"; res.pass = worst <= 1.15;
   fs.writeFileSync(path.join(OUT, process.env.PERFOUT || "perf.json"), JSON.stringify(res, null, 1)); console.log(JSON.stringify(res.overall), "worst", res.worstCaseRatio, "pass", res.pass);
   for (const b of Object.values(BR)) await b.close(); srv.new.s.close(); srv.main.s.close(); process.exit(0);
 }
@@ -136,6 +137,11 @@ if (WHICH === "grid") {
   if (pairs.every(([p]) => fs.existsSync(p))) {
     const fc = pairs.map(([, t], i) => `[${i}:v]scale=960:-2,${lab("沙漠 · 雪 · " + t)}[c${i}]`).join(";") + ";[c0][c1][c2]hstack=inputs=3";
     await ffmpeg([...pairs.flatMap(([p]) => ["-i", p]), "-filter_complex", fc, "-q:v", "3", path.join(OUT, "desert_snow_before_after.jpg")]); console.log("grid desert snow");
+  }
+  const rp = [["main_desert_rain_scene.png", "main（默认机位）"], ["new_desert_rain_scene.png", "本分支 · 场景模式（默认）"]].map(([f, t]) => [path.join(OUT, f), t]);
+  if (rp.every(([p]) => fs.existsSync(p))) {
+    const fc = rp.map(([, t], i) => `[${i}:v]scale=960:-2,${lab("沙漠 · 中雨 · " + t)}[c${i}]`).join(";") + ";[c0][c1]hstack";
+    await ffmpeg([...rp.flatMap(([p]) => ["-i", p]), "-filter_complex", fc, "-q:v", "3", path.join(OUT, "desert_rain_main_vs_branch.jpg")]); console.log("grid desert rain");
   }
   process.exit(0);
 }

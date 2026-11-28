@@ -488,12 +488,12 @@ function sandMat(){
           /* the stripes follow the fine ripples (a hand apart); on flat sand the coarse troughs hold more of them than the coarse ridges */
           float kM=mix(.5,.3,vDn.x),kF=mix(.4,.18,vDn.x),nrK=1.-smoothstep(.07,.3,fwS),tr=mix(kM*trM+(1.-kM)*.45,kF*trM+(1.-kF)*trF,nrK),nn=dn2(q*.7+3.1)*.6+dn2(q*2.3)*.4;
           float B0=1.55*lee+.3*nf-1.1*ww-2.4*crs+(nn-.5)*.32-.5*smoothstep(1.35,1.,pn),B=B0+(tr-.5)*1.95,ew=.13+fwS*.5;
-          float lv=B+.38*uSnow-.31-wet*1.5-.3*(1.-smoothstep(.0,.25,uSnow));
+          float lv=B+.47*uSnow-.31-wet*1.5-.3*(1.-smoothstep(.0,.25,uSnow));
           /* close up the dusting is not a set of patches but a thin line of grains in the bottom of each ripple trough: the slope,
              shade and coarse troughs only set how much there is, which widens the lines until they merge on the lee face. Up close
              the line breaks into single grains a few millimetres across, packed in its middle and scattered at its edges. */
           float gK=0.,gB=1.;
-          if(nrK>.001){float cv=smoothstep(-.65,.45,B0+(kF*trM+(1.-kF)*.45-.5)*1.6+.38*uSnow-.31-wet*1.5-.3*(1.-smoothstep(.0,.25,uSnow)));
+          if(nrK>.001){float cv=smoothstep(-.65,.45,B0+(kF*trM+(1.-kF)*.45-.5)*1.6+.47*uSnow-.31-wet*1.5-.3*(1.-smoothstep(.0,.25,uSnow)));
             float gr=dn2(q*61.)*.55+dn2(q*23.)*.45,fl=smoothstep(.2,-.32,hn+(gr-.5)*.3+(dn2(q*9.)-.5)*.24-mix(-.96,-.55,cv)-2.4*lee*smoothstep(.4,1.,cv))*smoothstep(.0,.12,cv);
             /* three sizes of grain on turned grids (5 mm grains, 9 mm and 2 cm clumps), each faded to its mean once it is under a pixel */
             float gs=1.,gm=0.;
@@ -512,7 +512,7 @@ function sandMat(){
           ${TRK?"lv-=1.4*smoothstep(.08,.4,trk.r+.5*trk.g);":""}
           /* melt water soaks into the sand where the snow lay: dark, slightly cool patches that dry back to the sand's own colour */
           if(uMW>.003){float wm=uMW*smoothstep(-ew-.06,ew,B+.38*uSnP-.27-.3*(1.-smoothstep(.0,.25,uSnP)))*(.7+.3*nn);sc*=mix(vec3(1.),vec3(.5,.45,.42),wm);}
-          snM=uSnow>.003?smoothstep(-ew,ew,lv)*(.42+.36*smoothstep(.0,.6,uSnow))*(1.-.4*uSnM)*(1.+.2*gK):0.;
+          snM=uSnow>.003?smoothstep(-ew,ew,lv)*(.46+.38*smoothstep(.0,.6,uSnow))*(1.-.4*uSnM)*(1.+.2*gK):0.;
           snM*=mix(mix(1.,.3+.95*(dn2(q*61.)*.55+dn2(q*23.)*.45),1.-smoothstep(.006,.03,fwS)),gB,gK);
           vec3 slush=mix(sc,vec3(.58,.56,.53),.5)*vec3(1.,.97,.92);
           vec3 snC=mix(vec3(.85,.88,.93),slush,clamp(uSnM*.75+(1.-smoothstep(-ew,ew*5.,lv-.1))*.5,0.,1.)*.7);
@@ -2614,7 +2614,7 @@ UPD.push((dt,t)=>{
   sandU.uWetK.value=Math.max(WX.wet,.1*WX.dew);sandU.uSnow.value=WX.sc;sandU.uSnM.value=WX.sm;sandU.uSnP.value=WX.sp;sandU.uMW.value=WX.mw;sandU.uHC.value=WX.hc;sandU.uHP.value=WX.hp;sandU.uHM.value=WX.hm;sandU.uPitK.value=WX.pit;sandU.uHeat.value=WX.heat;sandU.uTm.value=t;tentU.uT.value=t;tentU.uRn.value=Math.max(ss(.03,.4,WX.rain),ss(.9,1,WX.after));if(jt){sandU.uMirC.value.copy(jt.bot.value).lerp(jt.top.value,.08);sandU.uMirB.value.copy(jt.bot.value).lerp(jt.top.value,.7)}
   mirP.enabled=root.visible&&WX.heat>.01;mirM.uniforms.uT.value=t;mirM.uniforms.uSky.value.copy(sandU.uMirC.value);
   /* the low sun warms the air layer, so the mirrored sky comes back amber at dusk */
-  mirM.uniforms.uTint.value.set(.95,.95,.95).lerp(_mirW,Math.max(LK.sunset,LK.sunrise*.7));rockU.uWetK.value=WX.wet;tentU.uWetC.value=Math.max(WX.wet,.42*WX.dew);propU.uDew.value=WX.dew;coatU.uDew.value=WX.dew;propU.uFrost.value=WX.frost;tentU.uFrost.value=.8*WX.frost;propU.uSnL.value=WX.scp;tentU.uSnL.value=WX.scp;rockU.uT.value=t;rockU.uVen.value=(.8+.18*Math.min(sfU.uFR.value,1.6))*(1-.3*WX.wet);
+  mirM.uniforms.uTint.value.set(.95,.95,.95).lerp(_mirW,Math.max(LK.sunset,LK.sunrise*.7));rockU.uWetK.value=WX.wet;tentU.uWetC.value=Math.max(WX.wet,.42*WX.dew);propU.uDew.value=WX.dew;coatU.uDew.value=WX.dew;propU.uFrost.value=WX.frost;tentU.uFrost.value=.8*WX.frost;propU.uSnL.value=WX.scp;tentU.uSnL.value=Math.min(1,WX.scp*1.3);rockU.uT.value=t;rockU.uVen.value=(.8+.18*Math.min(sfU.uFR.value,1.6))*(1-.3*WX.wet);
   pondU.uRainP.value=WX.rain;pondU.uIce.value=WX.ice;pondU.uOvc.value=WX.ovc;if(Jt.fog){pondU.uFogC.value.copy(Jt.fog.color);pondU.uFogNF.value.set(Jt.fog.near,Jt.fog.far)}
   sandU.uRainS.value=WX.rain;
   if(pi){sandU.uLd.value.copy(pi.position).normalize();sandU.uLc.value.copy(pi.color).multiplyScalar(pi.intensity*(1-.85*WX.ovc));
@@ -2716,7 +2716,7 @@ const FOGD=(()=>{const N=MOB?6:9,y0=-.36,y1=2.15,G=new T.Plane(54,46,1,1);G.rota
     #include <colorspace_fragment>
     }`});const o=new T.Mesh(G,m);o.position.y=y;o.renderOrder=9;o.frustumCulled=false;g.add(o);L.push(o)}
   onDes(g);return{g,L,U}})();
-const rainU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:{value:new T.V2(WIND.x,WIND.z)},uCamL:{value:new V3()},uCol:{value:new C3()},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uLen:{value:1.1},uRes:{value:new T.V2(1,1)}};
+const rainU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:{value:new T.V2(WIND.x,WIND.z)},uCamL:{value:new V3()},uCol:{value:new C3()},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uLen:{value:1.1},uRes:{value:new T.V2(1,1)},uScn:{value:1}};
 const GLSL_CELL=`float hc(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float nc(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hc(i),hc(i+vec2(1,0)),f.x),mix(hc(i+vec2(0,1)),hc(i+vec2(1,1)),f.x),f.y);}
   float cellK(vec2 p){float n=nc(p*.03-uWD*uT*.11)*.65+nc(p*.08+uWD*uT*.05+3.)*.35;return smoothstep(.0,.3,n+uRain*1.05-.62);}`;
@@ -2731,7 +2731,7 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
       const b=i*4;I.push(b,b+1,b+2,b+2,b+1,b+3)}
     const g=new T.BG();g.setAttribute("position",new T.BA(P,3));g.setAttribute("aR",new T.BA(R,4));g.setAttribute("aC",new T.BA(C,2));g.setIndex(I);
     const m=new T.SM({uniforms:Object.assign({uNear:{value:near||0},uIn:{value:inner||.15}},rainU),transparent:true,depthWrite:false,side:2,
-      vertexShader:`attribute vec4 aR;attribute vec2 aC;uniform float uT,uRain,uWS,uLen,uNear,uIn;uniform vec2 uWD,uRes;uniform vec3 uCamL;varying float vA;varying vec2 vC;${GLSL_HM}${GLSL_CELL}
+      vertexShader:`attribute vec4 aR;attribute vec2 aC;uniform float uT,uRain,uWS,uLen,uNear,uIn,uScn;uniform vec2 uWD,uRes;uniform vec3 uCamL;varying float vA;varying vec2 vC;${GLSL_HM}${GLSL_CELL}
         void main(){float sp=6.5+3.*aR.w,y,fall;vec2 p;
           if(uNear>0.){float B=2.*uNear;y=uCamL.y+mod(-uT*sp-aR.z*B-uCamL.y+uNear,B)-uNear;fall=(uCamL.y+uNear-y)/sp;
             p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*(fall-1.5)-uCamL.xz+uNear,B)-uNear;}
@@ -2740,7 +2740,8 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
           float d=length(H-uCamL),len=mix(.3,uLen,smoothstep(1.5,22.,d));
           vec4 h=projectionMatrix*modelViewMatrix*vec4(H,1.),t=projectionMatrix*modelViewMatrix*vec4(H-dir*len,1.);
           vC=aC;vA=step(g,y)*cellK(p)*step(aR.w*.9,uRain*1.6)*(.35+.65*smoothstep(260.,25.,d))*smoothstep(-36.,-20.,y)*step(.02,t.w)*step(.02,h.w);
-          if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(uIn,uIn+.35+.4*uIn,d);
+          if(uNear>0.)vA*=.6*smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(uIn,uIn+.35+.4*uIn,d);
+          else vA*=1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.)));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
           vec4 c=mix(t,h,aC.y);float px=.004*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,1.3);
           vA*=clamp(px/wp*1.6,.55,1.)*mix(1.,.5,smoothstep(2.,6.,px));c.xy+=nd*aC.x*wp/uRes*c.w;gl_Position=c;}`,
@@ -2855,7 +2856,7 @@ function dustSeed(q){const L=rr(-28,22),lat=rr(-24,24);q.x=-WIND.x*30+L*WIND.x-l
 DUST.Q.forEach(q=>{dustSeed(q);q.life=rnd()});
 UPD.push((dt,t)=>{
   const R=WX.rain,nk=st.night,on=R>.004;
-  RAIN.visible=on;SPL.o.visible=on;
+  {const fu=!!(window.__wx&&window.__wx.full);RAIN.far.visible=on;RAIN.near.visible=RAIN.mid.visible=on&&fu;rainU.uScn.value=fu?0:1}SPL.o.visible=on;
   if(on){rainU.uT.value=t;rainU.uRain.value=R;rainU.uWS.value=.8+st.wn*3.2;rainU.uCamL.value.copy(_cl);rainU.uLen.value=MOB?1.25:1.1;
     _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(.55).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.12*(pi?pi.intensity:1)));
     rainU.uCol.value.copy(_c1).multiplyScalar(1.2+WX.flash*1.5);SPL.m.uniforms.uH.value=innerHeight;Cn.getDrawingBufferSize(rainU.uRes.value)}
@@ -2870,13 +2871,13 @@ UPD.push((dt,t)=>{
 });
 /* desert snow: sparse, tiny dry flakes that fall slowly (about 1 m/s), drift far on the wind and flutter as they come down.
    One layer over the island and one in a box round the camera. Built the first time it snows, so entry pays nothing for it. */
-const SNU={uT:{value:0},uSnow:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uH:{value:innerHeight},uHT:{value:HMAP.t},uHM:{value:HMAP.v}};
+const SNU={uT:{value:0},uSnow:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uH:{value:innerHeight},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uScn:{value:1}};
 let SNF=null;
 function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Float32Array(n*3);
     for(let i=0;i<n;i++){R[i*4]=near?rr(-1,1):rr(-32,32);R[i*4+1]=near?rr(-1,1):rr(-28,28);R[i*4+2]=rnd();R[i*4+3]=rnd()}
     const g=new T.BG();g.setAttribute("position",new T.BA(P,3));g.setAttribute("aR",new T.BA(R,4));
     const m=new T.SM({uniforms:Object.assign({uNear:{value:near?4.5:0}},SNU),transparent:true,depthWrite:false,
-      vertexShader:`attribute vec4 aR;uniform float uT,uSnow,uWS,uNear,uH;uniform vec2 uWD;uniform vec3 uCamL;varying float vA;${GLSL_HM}
+      vertexShader:`attribute vec4 aR;uniform float uT,uSnow,uWS,uNear,uH,uScn;uniform vec2 uWD;uniform vec3 uCamL;varying float vA;${GLSL_HM}
         void main(){float sp=.75+.55*aR.w,y,fall;vec2 p,sw=vec2(sin(uT*(1.1+.7*aR.z)+aR.w*40.),cos(uT*(.9+.6*aR.w)+aR.z*30.))*(.22+.2*aR.z);
           if(uNear>0.){float B=2.*uNear;y=uCamL.y+mod(-uT*sp-aR.z*B-uCamL.y+uNear,B)-uNear;fall=(uCamL.y+uNear-y)/sp;
             p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*fall+sw-uCamL.xz+uNear,B)-uNear;}
@@ -2884,21 +2885,22 @@ function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Fl
           vec3 H=vec3(p.x,y,p.y);float d=length(H-uCamL);
           vA=step(gH(p),y)*step(aR.w*.95,uSnow*1.1)*smoothstep(-26.,-12.,y)*(.4+.6*smoothstep(220.,20.,d));
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,d)*smoothstep(.12,.45,d);
+          else vA*=1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.)));
           vec4 mv=modelViewMatrix*vec4(H,1.);gl_Position=projectionMatrix*mv;
-          float px=(.01+.008*aR.z)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
-          vA*=min(1.,px*px*.6);gl_PointSize=clamp(px*2.4,1.3,9.);}`,
+          float px=(.05+.07*aR.z*aR.z)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
+          vA*=min(1.,.6+px*.45);gl_PointSize=clamp(px*2.4,2.5,14.);}`,
       fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.25,d);
-        if(a<.004)discard;gl_FragColor=vec4(uCol,a*.9);
+        if(a<.004)discard;gl_FragColor=vec4(uCol,a*.92);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
     const o=new T.Points(g,m);o.frustumCulled=false;o.renderOrder=8;W.add(o);onDes(o);return o};
-  SNF=[mk(MOB?1100:2600,0),mk(MOB?260:640,1)]}
+  SNF=[mk(MOB?1500:3600,0),mk(MOB?260:640,1)]}
 UPD.push((dt,t)=>{const on=WX.sf>.004;if(!SNF){if(!on)return;snowFlakes()}
-  SNF[0].visible=SNF[1].visible=on;if(!on)return;
+  {const fu=!!(window.__wx&&window.__wx.full);SNF[0].visible=on;SNF[1].visible=on&&fu;SNU.uScn.value=fu?0:1}if(!on)return;
   SNU.uT.value=t;SNU.uCamL.value.copy(_cl);SNU.uSnow.value=ss(0,.9,WX.sf);SNU.uWS.value=.6+st.wn*4.2;SNU.uH.value=innerHeight;
   _c1.copy(dc?dc.color:_c1.set("#aab")).multiplyScalar(dc?dc.intensity*.55:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.16*(pi?pi.intensity:1)));
-  SNU.uCol.value.copy(_c1).multiplyScalar(1.15).lerp(_c2.set("#eef3fa"),.35*(1-st.night))});
+  SNU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f2f6fb"),.6*(1-st.night))});
 /* steam fog over the pond on cold days: thin wisps rise off the water, drift downwind and fade within a metre or so.
    As the snow on the tops melts or the wind takes it, clumps drop from the palm crowns and slide off the tent roof. */
 const STM=softPoints(MOB?22:40,"#e6e9ec",3.2,false);STM.o.renderOrder=9;STM.o.visible=false;W.add(STM.o);onDes(STM.o);

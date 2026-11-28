@@ -5118,14 +5118,16 @@ function crLap(c,dt){if(c.mode!=="out"&&c.mode!=="dig"&&!(c.mode==="walk"&&(c.go
    next wash will reach. c.sv: the step under way (its length, signed), c.tn: turning (its direction) */
 function crStep(c,dt){const A=(.006+.022*pondU.uWind.value)*(1-pondU.uIce.value),hh=c.y-POND.wy;
   if(A<.003||!(c.go==="trail"||c.go==="dodge"||c.go==="shore")||hh>A+.04){c.sv=0;c.tn=0;return}
-  if(c.ax==null){c.ax=c.x;c.az=c.z;c.sp=rr(.1,.25);c.sd=rnd()<.5?1:-1;c.fo=rr(-.3,.3)}
+  if(c.ax==null){c.ax=c.x;c.az=c.z;c.sp=rr(.05,.2);c.sd=rnd()<.5?1:-1;c.fo=rr(-.3,.3)}
   const rx=Math.cos(c.yaw),rz=-Math.sin(c.yaw);
   if(c.sv){c.su+=dt/c.sT;const u=Math.min(c.su,1),w=c.sv*(1-Math.cos(Math.PI*u))/2,d=w-c.sw;c.sw=w;c.x+=rx*d;c.z+=rz*d;
-    c.v=Math.abs(c.sv)*Math.PI/(2*c.sT)*Math.sin(Math.PI*u);if(u>=1){c.sv=0;c.v=0;c.sp=rr(.3,.75)}return}
-  const fy=Math.atan2(POND.x-c.x,POND.z-c.z)+c.fo,dy=wrapA(fy-c.yaw);
-  if(Math.abs(dy)>.12){c.tn=Math.sign(dy);c.yaw=wrapA(c.yaw+cl(dy,-4.5*dt,4.5*dt));return}
-  c.tn=0;c.sp-=dt;if(c.sp>0)return;
-  const o=(c.x-c.ax)*rx+(c.z-c.az)*rz,t=pondU.uT.value,L=rr(.018,.032);
+    c.v=Math.abs(c.sv)*Math.PI/(2*c.sT)*Math.sin(Math.PI*u);if(u>=1){c.sv=0;c.v=0;c.sp=rr(.25,.65)}return}
+  /* a wash due within the next .85 s: back side-on to the water, ready to skip up the bank the moment it comes */
+  const t=pondU.uT.value,lf=lapAt(c.x,c.z,t+.85),wash=lf>hh-.012&&lf>lapAt(c.x,c.z,t),ys=Math.atan2(POND.z-c.z,c.x-POND.x);
+  const fy=wash?Math.abs(wrapA(ys-c.yaw))<Math.PI/2?ys:ys+Math.PI:Math.atan2(POND.x-c.x,POND.z-c.z)+c.fo,dy=wrapA(fy-c.yaw);
+  if(Math.abs(dy)>.12){c.tn=Math.sign(dy);c.yaw=wrapA(c.yaw+cl(dy,-6*dt,6*dt));return}
+  c.tn=0;c.sp-=dt;if(c.sp>0||wash)return;
+  const o=(c.x-c.ax)*rx+(c.z-c.az)*rz,L=rr(.018,.032);
   let sg=Math.abs(o)>.024?-Math.sign(o):rnd()<.75?-c.sd:c.sd;
   for(let k=0;k<2;k++,sg=-sg){const x=c.x+rx*L*sg,z=c.z+rz*L*sg,h=lkY(x,z)-POND.wy;let mx=-1;for(let ta=0;ta<=1.2;ta+=.2)mx=Math.max(mx,lapAt(x,z,t+ta));
     if(h>mx+.004){c.sd=sg;c.sv=L*sg;c.sw=0;c.su=0;c.sT=L/.07;c.tx=x;c.tz=z;return}}

@@ -1,7 +1,8 @@
 // Desert d180 proofs, on any checkout (DIR, default this one; assets are committed, nothing is built). Not part of CI.
 //   wind     at WINDS (default .3,.5,.65,.8,1), crabs held in their burrows: the east beach from 1.6 m (d176-d178's trail view) one second
 //            after a wash turns back, and the default camera. Patchiness of the wet sand from the trail view: a 5 mm world grid over the bank
-//            from the water up to 10 cm, each cell wet when its pixel is under 86% of the dry sand above (16-20 cm, past the reach of every term this change touches); the wet cells' 4-connected
+//            from the water up to 10 cm, each cell wet when its pixel is under 86% of the dry sand above (12-20 cm: the top of the view; the branch's damp-margin
+//            breakup lightens its gaps a little from 15 cm down, which raises the branch's reference and so only counts more of its cells wet); the wet cells' 4-connected
 //            components (>= 4 cells), the dry holes inside the wet region, and the edge density (wet/dry neighbour pairs over all pairs).
 //            From the default camera: round the whole rim, the band 3.5 cm up against the sand 16 cm up, the dark runs and the gaps between
 //            them. A real-time clip at the trail view (WF frames, default 45) each
@@ -35,9 +36,9 @@ const lum = (buf, x, y, r = 1) => { let s = 0, n = 0; for (let dy = -r; dy <= r;
   if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const i = (Y * W + X) * 3; s += .2126 * buf[i] + .7152 * buf[i + 1] + .0722 * buf[i + 2]; n++; } return n ? s / n : null; };
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null, r1 = x => x == null ? null : +x.toFixed(1), r3 = x => x == null ? null : +x.toFixed(3);
 
-/* the trail-view grid: cells {i (across), j (up the slope), hh, p}; wet below 86% of the dry sand 16-20 cm up */
+/* the trail-view grid: cells {i (across), j (up the slope), hh, p}; wet below 86% of the dry sand 12-20 cm up */
 async function patchiness(file, G) {
-  const buf = await pixels(file), L = G.cells.map(c => lum(buf, c.p[0], c.p[1], 0)), dry = mean(G.cells.map((c, k) => c.hh > .16 ? L[k] : null).filter(x => x != null));
+  const buf = await pixels(file), L = G.cells.map(c => lum(buf, c.p[0], c.p[1], 0)), dry = mean(G.cells.map((c, k) => c.hh > .12 ? L[k] : null).filter(x => x != null));
   const key = (i, j) => i * 10000 + j, cell = new Map(); G.cells.forEach((c, k) => { if (c.hh > G.lapNow + .002 && c.hh < .1) cell.set(key(c.i, c.j), L[k] < dry * .86 ? 1 : 0); });
   const comps = v => { const seen = new Set(), sizes = []; for (const [k0, x] of cell) { if (x !== v || seen.has(k0)) continue; let n = 0; const st = [k0]; seen.add(k0);
       while (st.length) { const k = st.pop(); n++; const i = Math.floor(k / 10000), j = k % 10000; for (const kk of [key(i + 1, j), key(i - 1, j), key(i, j + 1), key(i, j - 1)])
@@ -156,7 +157,7 @@ try {
         for (; k < 600; k++) { const t = q.pondU.uT.value, a = q.lapAt(wx, wz, t), b = q.lapAt(wx, wz, t + 1 / 30), c0 = q.lapAt(wx, wz, t - 1 / 30);
           if (k > 3 && a >= b && a >= c0 && a > window.__A() * .3) break; q.step(1, 1 / 30); } q.step(30, 1 / 30); return +(k / 30).toFixed(2); });
       r.uT = await E(() => +window.__desQA().pondU.uT.value.toFixed(3));
-      const G = await E(() => window.__grid());
+      const G = await E(() => window.__grid()); fs.writeFileSync(path.join(OUT, `${TAG}wind_${k}_grid.json`), JSON.stringify(G));
       const fT = path.join(OUT, `${TAG}wind_${k}_trail.png`); await raw(fT); r.trail = await patchiness(fT, G);
       await E(() => window.__homeView()); const R = await E(() => window.__rim()), pp = await E(() => window.__pondPx());
       const fD = path.join(OUT, `${TAG}wind_${k}_default.png`); await raw(fD); r.defaultView = await rim(fD, R);

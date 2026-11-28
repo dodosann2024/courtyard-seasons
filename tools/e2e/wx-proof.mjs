@@ -73,13 +73,14 @@ if (WHICH === "shots") {
 if (WHICH === "perf") {
   /* per yard and weather: main and this build open side by side (each loaded once), then ROUNDS rounds alternating which goes first, each
      round SEC s of main, this build in scene mode and in full mode. JS ms per frame: time inside the page's own requestAnimationFrame
-     callbacks (wall time would be swiftshader's GPU). The page measured is brought to the front so the other one idles. */
+     callbacks (wall time would be swiftshader's GPU). Each build runs in its own browser. */
   const BASE = path.resolve(process.env.BASE || "/tmp/wx-main"), ROUNDS = +(process.env.ROUNDS || 4), SEC = +(process.env.SEC || 5);
   const res = {rounds: ROUNDS, secPerRun: SEC, viewport: `${W}x${H}`, gl: "swiftshader", cases: {}};
   const srv = {new: await serve(ROOT), main: await serve(BASE)};
-  const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 3600000,
+  /* one browser per build, so each page stays the front tab and keeps getting frames */
+  const BR = {}; for (const who of ["main", "new"]) BR[who] = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 3600000,
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"]});
-  const load = async (who, yard) => { const page = await browser.newPage();
+  const load = async (who, yard) => { const page = await BR[who].newPage();
     await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
       window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(); cb(ts); if (window.__ftOn) window.__ft.push(performance.now() - a); }); });
     await page.setViewport({width: W, height: H, deviceScaleFactor: 1});
@@ -91,7 +92,7 @@ if (WHICH === "perf") {
     if (yard === "desert") { const q = window.__desQA(); window.__set({weather: snow ? "snow" : "mrain", snowLv: 2, ct: "overcast"}); q.sim(snow ? 60 : 20); }
     else { window.__set({season: snow ? 3 : 1, weather: snow ? "snow" : "mrain", snowLv: 2}); window.__warp(6); } }, yard, w, md);
   /* after the page comes to the front, 10 frames to settle, then at least SEC s and 20 frames */
-  const meas = async page => { await page.bringToFront(); await frames(page, 10);
+  const meas = async page => { await frames(page, 10);
     const ft = await page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
       const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 20) { window.__ftOn = false; r(window.__ft); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
     return ft.reduce((a, x) => a + x, 0) / ft.length; };
@@ -99,7 +100,7 @@ if (WHICH === "perf") {
     const P = {main: await load("main", yard), new: await load("new", yard)};
     for (const w of ["rain", "snow"]) {
       const key = `${yard}_${w}`, c = res.cases[key] = {main: [], scene: [], full: []};
-      for (const who of ["main", "new"]) { await P[who].bringToFront(); await setW(P[who], yard, w, "scene"); }
+      for (const who of ["main", "new"]) await setW(P[who], yard, w, "scene");
       for (let k = 0; k < ROUNDS; k++) for (const run of k % 2 ? [["new", "full"], ["new", "scene"], ["main", "scene"]] : [["main", "scene"], ["new", "scene"], ["new", "full"]]) {
         await P[run[0]].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), run[1]); const m = await meas(P[run[0]]);
         c[run[0] === "main" ? "main" : run[1]].push(+m.toFixed(3)); console.log("perf", key, k, run.join(":"), m.toFixed(2), "ms");
@@ -116,7 +117,7 @@ if (WHICH === "perf") {
   res.overall.ratioScene = +(res.overall.scene / res.overall.main).toFixed(3); res.overall.ratioFull = +(res.overall.full / res.overall.main).toFixed(3);
   res.worstCaseRatio = +worst.toFixed(3); res.limit = 1.15; res.pass = res.overall.ratioScene <= 1.15 && res.overall.ratioFull <= 1.15;
   fs.writeFileSync(path.join(OUT, process.env.PERFOUT || "perf.json"), JSON.stringify(res, null, 1)); console.log(JSON.stringify(res.overall), "worst", res.worstCaseRatio, "pass", res.pass);
-  await browser.close(); srv.new.s.close(); srv.main.s.close(); process.exit(0);
+  for (const b of Object.values(BR)) await b.close(); srv.new.s.close(); srv.main.s.close(); process.exit(0);
 }
 
 if (WHICH === "grid") {

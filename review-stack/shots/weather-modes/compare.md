@@ -51,7 +51,7 @@ On main, the desert flakes were 1–1.8 cm (local) and fell under a pixel at the
 dusting lay only in thin trough lines. Now:
 
 - Flakes are 7.5–16.5 cm local (about 2–5 cm world at the island's 0.3 scale, the same visual convention as the courtyards'
-  flakes), at least 3 px, alpha at least 0.7, and a little whiter in daylight. There are 3,600 in the island layer (1,500 on mobile).
+  flakes), at least 3 px, alpha at least 0.7, and a little whiter in daylight. There are 5,400 in the island layer (2,200 on mobile), and in scene mode they are drawn 1.45× larger again (see above).
 - On the ground, a little more of each ripple trough and lee face holds the dusting (`lv`: `.38·uSnow` raised to `.47·uSnow`) and
   it is a little whiter (`.42+.36` raised to `.46+.38`). Crests and windward faces still stay bare, because the crest and
   windward terms are unchanged.

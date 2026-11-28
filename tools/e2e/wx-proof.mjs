@@ -16,7 +16,7 @@ const ROOT = path.resolve(process.env.DIR || path.join(HERE, "../.."));
 const OUT = process.env.OUT || "/tmp/wx", TAG = process.env.TAG ?? "new_";
 const SCENES = (process.env.SCENES || "def,jp,cn,kr,eu,sea,desert").split(",");
 const WHICH = process.argv[2] || "shots";
-const W = 1280, H = 720;
+const W = +(process.env.VW || 1280), H = +(process.env.VH || 720);
 fs.mkdirSync(OUT, {recursive: true});
 const FONT = "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc";
 const ffmpeg = args => new Promise((res, rej) => execFile("ffmpeg", ["-y", "-loglevel", "error", ...args], {maxBuffer: 1e8}, (e, _o, se) => e ? rej(new Error(String(se).slice(-500))) : res()));
@@ -90,16 +90,18 @@ if (WHICH === "perf") {
   const setW = (page, yard, w, md) => page.evaluate((yard, w, md) => { if (window.__wxMode) window.__wxMode(md === "full"); const snow = w === "snow";
     if (yard === "desert") { const q = window.__desQA(); window.__set({weather: snow ? "snow" : "mrain", snowLv: 2, ct: "overcast"}); q.sim(snow ? 60 : 20); }
     else { window.__set({season: snow ? 3 : 1, weather: snow ? "snow" : "mrain", snowLv: 2}); window.__warp(6); } }, yard, w, md);
-  const meas = async page => { await page.bringToFront(); await sleep(700);
-    const ft = await page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; setTimeout(() => { window.__ftOn = false; r(window.__ft); }, sec * 1000); }), SEC);
-    return ft.reduce((a, x) => a + x, 0) / Math.max(1, ft.length); };
+  /* after the page comes to the front, 10 frames to settle, then at least SEC s and 20 frames */
+  const meas = async page => { await page.bringToFront(); await frames(page, 10);
+    const ft = await page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
+      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 20) { window.__ftOn = false; r(window.__ft); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
+    return ft.reduce((a, x) => a + x, 0) / ft.length; };
   for (const yard of SCENES) {
     const P = {main: await load("main", yard), new: await load("new", yard)};
     for (const w of ["rain", "snow"]) {
       const key = `${yard}_${w}`, c = res.cases[key] = {main: [], scene: [], full: []};
-      await setW(P.main, yard, w, "scene");
+      for (const who of ["main", "new"]) { await P[who].bringToFront(); await setW(P[who], yard, w, "scene"); }
       for (let k = 0; k < ROUNDS; k++) for (const run of k % 2 ? [["new", "full"], ["new", "scene"], ["main", "scene"]] : [["main", "scene"], ["new", "scene"], ["new", "full"]]) {
-        await setW(P[run[0]], yard, w, run[1]); const m = await meas(P[run[0]]);
+        await P[run[0]].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), run[1]); const m = await meas(P[run[0]]);
         c[run[0] === "main" ? "main" : run[1]].push(+m.toFixed(3)); console.log("perf", key, k, run.join(":"), m.toFixed(2), "ms");
       }
     }

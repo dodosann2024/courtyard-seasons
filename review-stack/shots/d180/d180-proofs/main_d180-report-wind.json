@@ -1,0 +1,220 @@
+{
+ "bundle": "assets/desert.84f2b42026.js",
+ "wind": {
+  "w03": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.3,
+   "lapAmpCm": 1.26,
+   "waitedS": 3.77,
+   "uT": 30.373,
+   "trail": {
+    "cells": 12820,
+    "dryLum": 178.5,
+    "wetShare": 0.792,
+    "wetComponents": 8,
+    "dryHolesInBand": 11,
+    "largestWetShare": 0.782,
+    "edgeDensity": 0.045,
+    "wetShareByCm": {
+     "0-1cm": 0.902,
+     "1-2cm": 0.893,
+     "2-3cm": 0.889,
+     "3-4cm": 0.865,
+     "4-5cm": 0.837,
+     "5-6cm": 0.871,
+     "6-7cm": 0.935,
+     "7-8cm": 0.966,
+     "8-9cm": 0.827,
+     "9-10cm": 0.257,
+     "10-11cm": 0.045
+    }
+   },
+   "defaultView": {
+    "samples": 2095,
+    "wetShare": 0.139,
+    "meanRatio": 0.965,
+    "darkRuns": 14,
+    "gaps": 13,
+    "transitions": 28,
+    "meanDarkRun": 20.7
+   }
+  },
+  "w05": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.5,
+   "lapAmpCm": 1.7,
+   "waitedS": 0.53,
+   "uT": 52.239,
+   "trail": {
+    "cells": 13410,
+    "dryLum": 176.3,
+    "wetShare": 0.886,
+    "wetComponents": 6,
+    "dryHolesInBand": 16,
+    "largestWetShare": 0.8,
+    "edgeDensity": 0.04,
+    "wetShareByCm": {
+     "0-1cm": 0.866,
+     "1-2cm": 0.887,
+     "2-3cm": 0.907,
+     "3-4cm": 0.871,
+     "4-5cm": 0.838,
+     "5-6cm": 0.884,
+     "6-7cm": 0.912,
+     "7-8cm": 0.932,
+     "8-9cm": 0.965,
+     "9-10cm": 0.799,
+     "10-11cm": 0.545
+    }
+   },
+   "defaultView": {
+    "samples": 2095,
+    "wetShare": 0.173,
+    "meanRatio": 0.966,
+    "darkRuns": 22,
+    "gaps": 20,
+    "transitions": 54,
+    "meanDarkRun": 16.2
+   }
+  },
+  "w065": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.65,
+   "lapAmpCm": 2.03,
+   "waitedS": 1.4,
+   "uT": 74.972,
+   "trail": {
+    "cells": 13303,
+    "dryLum": 179.1,
+    "wetShare": 0.758,
+    "wetComponents": 3,
+    "dryHolesInBand": 12,
+    "largestWetShare": 0.779,
+    "edgeDensity": 0.043,
+    "wetShareByCm": {
+     "0-1cm": 0.912,
+     "1-2cm": 0.925,
+     "2-3cm": 0.915,
+     "3-4cm": 0.884,
+     "4-5cm": 0.863,
+     "5-6cm": 0.897,
+     "6-7cm": 0.916,
+     "7-8cm": 0.904,
+     "8-9cm": 0.615,
+     "9-10cm": 0.149,
+     "10-11cm": 0.091
+    }
+   },
+   "defaultView": {
+    "samples": 2095,
+    "wetShare": 0.166,
+    "meanRatio": 0.967,
+    "darkRuns": 20,
+    "gaps": 20,
+    "transitions": 42,
+    "meanDarkRun": 17.3
+   }
+  },
+  "w08": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 0.8,
+   "lapAmpCm": 2.36,
+   "waitedS": 11.53,
+   "uT": 107.839,
+   "trail": {
+    "cells": 12777,
+    "dryLum": 181.3,
+    "wetShare": 0.67,
+    "wetComponents": 7,
+    "dryHolesInBand": 16,
+    "largestWetShare": 0.762,
+    "edgeDensity": 0.049,
+    "wetShareByCm": {
+     "0-1cm": 0.908,
+     "1-2cm": 0.893,
+     "2-3cm": 0.907,
+     "3-4cm": 0.879,
+     "4-5cm": 0.853,
+     "5-6cm": 0.893,
+     "6-7cm": 0.917,
+     "7-8cm": 0.664,
+     "8-9cm": 0.279,
+     "9-10cm": 0.119,
+     "10-11cm": 0.091
+    }
+   },
+   "defaultView": {
+    "samples": 2095,
+    "wetShare": 0.149,
+    "meanRatio": 0.971,
+    "darkRuns": 21,
+    "gaps": 19,
+    "transitions": 42,
+    "meanDarkRun": 14.9
+   }
+  },
+  "w1": {
+   "cam": [
+    0.08,
+    1.33,
+    3.76
+   ],
+   "eyeAboveSand": 1.6,
+   "wind": 1,
+   "lapAmpCm": 2.8,
+   "waitedS": 5.87,
+   "uT": 135.039,
+   "trail": {
+    "cells": 12220,
+    "dryLum": 181,
+    "wetShare": 0.66,
+    "wetComponents": 4,
+    "dryHolesInBand": 7,
+    "largestWetShare": 0.753,
+    "edgeDensity": 0.038,
+    "wetShareByCm": {
+     "1-2cm": 0.931,
+     "2-3cm": 0.93,
+     "3-4cm": 0.912,
+     "4-5cm": 0.89,
+     "5-6cm": 0.927,
+     "6-7cm": 0.904,
+     "7-8cm": 0.636,
+     "8-9cm": 0.252,
+     "9-10cm": 0.08,
+     "10-11cm": 0.045
+    }
+   },
+   "defaultView": {
+    "samples": 2095,
+    "wetShare": 0.2,
+    "meanRatio": 0.952,
+    "darkRuns": 31,
+    "gaps": 30,
+    "transitions": 68,
+    "meanDarkRun": 13.4
+   }
+  }
+ },
+ "fails": []
+}

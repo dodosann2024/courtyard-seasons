@@ -1,0 +1,22 @@
+{
+ "weather_frozen": {
+  "meanAbs": 0.655,
+  "over8Share": 0.012
+ },
+ "weather_night_w045": {
+  "meanAbs": 0.715,
+  "over8Share": 0.008
+ },
+ "weather_night_w1": {
+  "meanAbs": 0.829,
+  "over8Share": 0.01
+ },
+ "weather_rain_w045": {
+  "meanAbs": 1.922,
+  "over8Share": 0.029
+ },
+ "weather_rain_w1": {
+  "meanAbs": 3.185,
+  "over8Share": 0.063
+ }
+}

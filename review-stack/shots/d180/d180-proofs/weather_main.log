@@ -1,0 +1,10 @@
+shot /tmp/d180/final/main_weather_rain_w045.png
+weather rain_w045 {"cam":[0.08,1.33,3.76],"eyeAboveSand":1.6,"wind":0.45,"rain":0.62,"wet":1,"ice":0,"night":0,"uT":65.7,"lumByHeight":{"0-1cm":80.5,"2-3cm":97.1,"4-5cm":100.2,"6-7cm":97.2,"8-9cm":95.8,"15-16cm":null,"18-19cm":null},"patch":{"cells":13552,"dryLum":105.4,"wetShare":0.323,"wetComponents":90,"dryHolesInBand":22,"largestWetShare":0.335,"edgeDensity":0.147}}
+shot /tmp/d180/final/main_weather_rain_w1.png
+weather rain_w1 {"cam":[0.08,1.33,3.76],"eyeAboveSand":1.6,"wind":1,"rain":0.62,"wet":1,"ice":0,"night":0,"uT":126.03,"lumByHeight":{"0-1cm":95.4,"2-3cm":100.8,"4-5cm":112.3,"6-7cm":106.3,"8-9cm":106.6,"15-16cm":null,"18-19cm":null},"patch":{"cells":13552,"dryLum":99.8,"wetShare":0.14,"wetComponents":111,"dryHolesInBand":7,"largestWetShare":0.114,"edgeDensity":0.123}}
+shot /tmp/d180/final/main_weather_night_w045.png
+weather night_w045 {"cam":[0.08,1.33,3.76],"eyeAboveSand":1.6,"wind":0.45,"rain":0,"wet":0.906,"ice":0,"night":1,"uT":186.37,"lumByHeight":{"0-1cm":43.3,"2-3cm":47.8,"4-5cm":54,"6-7cm":44.8,"8-9cm":44.1,"15-16cm":null,"18-19cm":null},"patch":{"cells":13552,"dryLum":48,"wetShare":0.776,"wetComponents":12,"dryHolesInBand":57,"largestWetShare":0.702,"edgeDensity":0.108}}
+shot /tmp/d180/final/main_weather_night_w1.png
+weather night_w1 {"cam":[0.08,1.33,3.76],"eyeAboveSand":1.6,"wind":1,"rain":0,"wet":0.765,"ice":0,"night":1,"uT":246.7,"lumByHeight":{"0-1cm":41.3,"2-3cm":45.7,"4-5cm":56.8,"6-7cm":50.2,"8-9cm":49.4,"15-16cm":null,"18-19cm":null},"patch":{"cells":12697,"dryLum":52.1,"wetShare":0.51,"wetComponents":37,"dryHolesInBand":47,"largestWetShare":0.336,"edgeDensity":0.142}}
+shot /tmp/d180/final/main_weather_frozen.png
+weather frozen {"cam":[0.08,1.33,3.76],"eyeAboveSand":1.6,"wind":0.35,"rain":0,"wet":0.055,"ice":0.793,"night":0,"uT":691.03,"lumByHeight":{"0-1cm":125.8,"2-3cm":123.5,"4-5cm":126.4,"6-7cm":125.5,"8-9cm":134.3,"15-16cm":null,"18-19cm":null},"patch":{"cells":13501,"dryLum":154.3,"wetShare":0.654,"wetComponents":8,"dryHolesInBand":13,"largestWetShare":0.759,"edgeDensity":0.051}}

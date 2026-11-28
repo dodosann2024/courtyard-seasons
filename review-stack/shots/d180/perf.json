@@ -1,0 +1,74 @@
+{
+ "order": [
+  "pr",
+  "main",
+  "main",
+  "pr",
+  "pr",
+  "main",
+  "main",
+  "pr"
+ ],
+ "R": {
+  "pr": [
+   {
+    "frames": 51,
+    "jsMean": 14.3,
+    "jsP95": 47.8,
+    "max": 51,
+    "over200": 0
+   },
+   {
+    "frames": 54,
+    "jsMean": 17.4,
+    "jsP95": 65.5,
+    "max": 75,
+    "over200": 0
+   },
+   {
+    "frames": 51,
+    "jsMean": 16.6,
+    "jsP95": 60.9,
+    "max": 65,
+    "over200": 0
+   },
+   {
+    "frames": 54,
+    "jsMean": 15.7,
+    "jsP95": 53.6,
+    "max": 56,
+    "over200": 0
+   }
+  ],
+  "main": [
+   {
+    "frames": 60,
+    "jsMean": 15.5,
+    "jsP95": 59.9,
+    "max": 69,
+    "over200": 0
+   },
+   {
+    "frames": 48,
+    "jsMean": 15.3,
+    "jsP95": 48.9,
+    "max": 56,
+    "over200": 0
+   },
+   {
+    "frames": 57,
+    "jsMean": 14.7,
+    "jsP95": 51.4,
+    "max": 53,
+    "over200": 0
+   },
+   {
+    "frames": 57,
+    "jsMean": 14.1,
+    "jsP95": 51.9,
+    "max": 59,
+    "over200": 0
+   }
+  ]
+ }
+}

@@ -2,7 +2,7 @@
 //   wind     at WINDS (default .3,.5,.65,.8,1), crabs held in their burrows: the east beach from 1.6 m (d176-d178's trail view) one second
 //            after a wash turns back, and the default camera. Patchiness of the wet sand from the trail view: a 5 mm world grid over the bank
 //            from the water up to 10 cm, each cell wet when its pixel is under 86% of the dry sand above (12-20 cm: the top of the view; the branch's damp-margin
-//            breakup lightens its gaps a little from 15 cm down, which raises the branch's reference and so only counts more of its cells wet); the wet cells' 4-connected
+//            breakup lightens its gaps up to 32 cm, which raises the branch's reference and so only counts more of its cells wet); the wet cells' 4-connected
 //            components (>= 4 cells), the dry holes inside the wet region, and the edge density (wet/dry neighbour pairs over all pairs).
 //            From the default camera: round the whole rim, the band 3.5 cm up against the sand 16 cm up, the dark runs and the gaps between
 //            them. A real-time clip at the trail view (WF frames, default 45) each
@@ -14,6 +14,7 @@
 //            after a flight into the water (from its "sub" until it stands on the bank again). calm: the same with CR.calm (no threats). trials: each crab set down at its own shore, 12 s from the low shore camera
 //            (TRIALS rounds, default 2). clip: crab CRABI (default 0) the same way, 12 s at 15 fps, and a frame strip of one shuffle
 //   weather  the trail view in rain and at night, each at wind .45 and 1, and frozen (crabs held in): the band and trail luminance
+//   rimgeo   the default view's rim points (for rimstat); rimstat (no browser): the default-camera shots, branch against main, on the rim
 //   pair     (no browser) OUT/main_<n>.png|.mp4 + OUT/new_<n>.png|.mp4 -> <n>_before_after.jpg|.mp4, the wind sweeps, pixel diffs
 // Usage: node tools/e2e/d180-proof.mjs <mode[,mode]>   (OUT=/tmp/d180/out DIR=<checkout> TAG=<prefix>)
 import fs from "node:fs";
@@ -58,6 +59,30 @@ async function rim(file, R) {
   for (const w of wet) { if (w === cur) n++; else { if (cur != null) (cur ? runs : gaps).push(n); cur = w; n = 1; } } (cur ? runs : gaps).push(n);
   return {samples: s.length, wetShare: r3(wet.filter(Boolean).length / s.length), meanRatio: r3(mean(s)), darkRuns: runs.filter(n => n >= 2).length, gaps: gaps.filter(n => n >= 2).length,
     transitions: wet.reduce((a, w, i) => a + (i && w !== wet[i - 1] ? 1 : 0), 0), meanDarkRun: r1(mean(runs.filter(n => n >= 2)))};
+}
+
+/* rimstat (no browser): from the default camera the band is a few pixels wide, so it is read against main directly. The rim's pixels
+   (within 3 px of the bank 1-11 cm over the still water, OUT/rim_geo.json from rimgeo) in the branch's shot against main's at the same
+   wind: the gaps are pixels the branch shows >= 5 levels brighter, the islands those it shows as dark as main or darker; per wind
+   the share of rim pixels in gaps and the gaps as 8-connected clusters of >= 4 px (count, mean size) */
+if (WHICH === "rimstat") {
+  const G = JSON.parse(fs.readFileSync(path.join(OUT, "rim_geo.json"), "utf8")), roi = new Set(), res = {};
+  for (const r of G.pts) for (const p of Object.values(r.h)) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const X = Math.round(p[0]) + dx, Y = Math.round(p[1]) + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && dx * dx + dy * dy <= 9) roi.add(Y * W + X); }
+  const Y = (b, k) => .2126 * b[k * 3] + .7152 * b[k * 3 + 1] + .0722 * b[k * 3 + 2];
+  for (const w of (process.env.WINDS || ".3,.5,.65,.8,1").split(",").map(x => "w" + String(+x).replace(".", ""))) {
+    const a = path.join(OUT, `main_wind_${w}_default.png`), b = path.join(OUT, `new_wind_${w}_default.png`); if (!fs.existsSync(a) || !fs.existsSync(b)) continue;
+    const A = await pixels(a), B = await pixels(b), gap = new Set(); let darker = 0, sum = 0;
+    for (const k of roi) { const d = Y(B, k) - Y(A, k); sum += d; if (d >= 5) gap.add(k); else if (d <= 1) darker++; }
+    const seen = new Set(), sizes = [];
+    for (const k0 of gap) { if (seen.has(k0)) continue; let n = 0; const st = [k0]; seen.add(k0);
+      while (st.length) { const k = st.pop(); n++; const x = k % W, y = (k - x) / W; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const kk = (y + dy) * W + x + dx; if (gap.has(kk) && !seen.has(kk)) { seen.add(kk); st.push(kk); } } }
+      sizes.push(n); }
+    const big = sizes.filter(n => n >= 4);
+    res[w] = {rimPixels: roi.size, meanBrighterThanMain: r3(sum / roi.size), gapPixelShare: r3(gap.size / roi.size), gapClusters: big.length, meanGapClusterPx: r1(mean(big)), largestGapClusterPx: big.length ? Math.max(...big) : 0};
+    console.log("rim", w, JSON.stringify(res[w])); }
+  fs.writeFileSync(path.join(OUT, "rimstat.json"), JSON.stringify(res, null, 1));
+  process.exit(0);
 }
 
 if (WHICH === "pair") {
@@ -146,6 +171,15 @@ await E(() => {
 });
 
 try {
+  /* the default view's rim, for rimstat: per angle the bank 1, 2, 3.5, 5, 8 and 11 cm over the still water and the sand 1 m further out */
+  if (want("rimgeo")) {
+    await E(() => window.__homeView());
+    const pts = await E(() => { const q = window.__desQA(), P = q.POND, o = [], HS = [.01, .02, .035, .05, .08, .11];
+      for (let th = 0; th < Math.PI * 2; th += .003) { const [ex, ez] = window.__edge(th), ux = Math.cos(th), uz = Math.sin(th), h = {}; let k = 0, s = 0;
+        for (; s < 3 && k < HS.length; s += .004) { const x = ex + ux * s, z = ez + uz * s; if (q.hTop(x, z) - P.wy >= HS[k]) { const p = window.__px(x, q.hTop(x, z), z); if (!p) break; h[`${+(HS[k] * 100).toFixed(1)}cm`] = p; k++; } }
+        if (k < HS.length) continue; const rx = ex + ux * (s + 1), rz = ez + uz * (s + 1), ref = window.__px(rx, q.hTop(rx, rz), rz); if (ref) o.push({th: +th.toFixed(3), h, ref}); } return o; });
+    fs.writeFileSync(path.join(OUT, "rim_geo.json"), JSON.stringify({pts})); console.log("rimgeo", pts.length);
+  }
   if (want("wind")) {
     report.wind = {};
     for (const wv of (process.env.WINDS || ".3,.5,.65,.8,1").split(",").map(Number)) {

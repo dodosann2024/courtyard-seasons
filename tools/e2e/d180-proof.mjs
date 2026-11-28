@@ -1,15 +1,16 @@
 // Desert d180 proofs, on any checkout (DIR, default this one; assets are committed, nothing is built). Not part of CI.
 //   wind     at WINDS (default .3,.5,.65,.8,1), crabs held in their burrows: the east beach from 1.6 m (d176-d178's trail view) one second
 //            after a wash turns back, and the default camera. Patchiness of the wet sand from the trail view: a 5 mm world grid over the bank
-//            from the water up to 10 cm, each cell wet when its pixel is under 86% of the dry sand above (22-30 cm, past the reach of any change); the wet cells' 4-connected
+//            from the water up to 10 cm, each cell wet when its pixel is under 86% of the dry sand above (16-20 cm, past the reach of every term this change touches); the wet cells' 4-connected
 //            components (>= 4 cells), the dry holes inside the wet region, and the edge density (wet/dry neighbour pairs over all pairs).
-//            From the default camera: round the whole rim, the band 3.5 cm up against the sand 25 cm up, the dark runs and the gaps between
+//            From the default camera: round the whole rim, the band 3.5 cm up against the sand 16 cm up, the dark runs and the gaps between
 //            them. A real-time clip at the trail view (WF frames, default 45) each
 //   crab     the shore shuffle. census: every crab over SHM sim minutes (default 6), far camera. A stop = the crab out (not walking) at the
 //            water's edge (its last walk was a trail follow, a dodge or a shore move, and it stands under the lap's reach + 4 cm) for >= 1 s.
 //            In it, a step = a run of frames moving faster than 1.5 cm/s that covers >= 8 mm, lateral when >= 90% of it lies along the
 //            crab's own x (the gait clip's direction); slide = ground covered while the gait clip is not playing (c.walk < .5).
-//            Fresh wet sand and under the lap as in d178. trials: each crab set down at its own shore, 12 s from the low shore camera
+//            Fresh wet sand and under the lap as in d178; the time under water is split into caught by the lap at the shore and in the pond
+//            after a flight into the water (from its "sub" until it stands on the bank again). calm: the same with CR.calm (no threats). trials: each crab set down at its own shore, 12 s from the low shore camera
 //            (TRIALS rounds, default 2). clip: crab CRABI (default 0) the same way, 12 s at 15 fps, and a frame strip of one shuffle
 //   weather  the trail view in rain and at night, each at wind .45 and 1, and frozen (crabs held in): the band and trail luminance
 //   pair     (no browser) OUT/main_<n>.png|.mp4 + OUT/new_<n>.png|.mp4 -> <n>_before_after.jpg|.mp4, the wind sweeps, pixel diffs
@@ -34,9 +35,9 @@ const lum = (buf, x, y, r = 1) => { let s = 0, n = 0; for (let dy = -r; dy <= r;
   if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const i = (Y * W + X) * 3; s += .2126 * buf[i] + .7152 * buf[i + 1] + .0722 * buf[i + 2]; n++; } return n ? s / n : null; };
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null, r1 = x => x == null ? null : +x.toFixed(1), r3 = x => x == null ? null : +x.toFixed(3);
 
-/* the trail-view grid: cells {i (across), j (up the slope), hh, p}; wet below 86% of the dry sand 22-30 cm up */
+/* the trail-view grid: cells {i (across), j (up the slope), hh, p}; wet below 86% of the dry sand 16-20 cm up */
 async function patchiness(file, G) {
-  const buf = await pixels(file), L = G.cells.map(c => lum(buf, c.p[0], c.p[1], 0)), dry = mean(G.cells.map((c, k) => c.hh > .22 ? L[k] : null).filter(x => x != null));
+  const buf = await pixels(file), L = G.cells.map(c => lum(buf, c.p[0], c.p[1], 0)), dry = mean(G.cells.map((c, k) => c.hh > .16 ? L[k] : null).filter(x => x != null));
   const key = (i, j) => i * 10000 + j, cell = new Map(); G.cells.forEach((c, k) => { if (c.hh > G.lapNow + .002 && c.hh < .1) cell.set(key(c.i, c.j), L[k] < dry * .86 ? 1 : 0); });
   const comps = v => { const seen = new Set(), sizes = []; for (const [k0, x] of cell) { if (x !== v || seen.has(k0)) continue; let n = 0; const st = [k0]; seen.add(k0);
       while (st.length) { const k = st.pop(); n++; const i = Math.floor(k / 10000), j = k % 10000; for (const kk of [key(i + 1, j), key(i - 1, j), key(i, j + 1), key(i, j - 1)])
@@ -49,7 +50,7 @@ async function patchiness(file, G) {
     largestWetShare: r3(wc.length ? Math.max(...wc) / Math.max(1, wet) : 0), edgeDensity: r3(edges / Math.max(1, pairs)),
     wetShareByCm: Object.fromEntries(Object.entries(byH).map(([b, [w, n]]) => [`${b}-${+b + 1}cm`, r3(w / n)]))};
 }
-/* the default camera's rim samples: per angle the darkest of the bank 1, 2, 3.5 and 5 cm up against the sand 25 cm up */
+/* the default camera's rim samples: per angle the darkest of the bank 1, 2, 3.5 and 5 cm up against the sand 16 cm up */
 async function rim(file, R) {
   const buf = await pixels(file), s = R.map(r => { const a = Math.min(...r.b.map(p => lum(buf, p[0], p[1], 0))), d = lum(buf, r.d[0], r.d[1], 1); return d ? a / d : null; }).filter(x => x != null);
   const wet = s.map(x => x < .88), runs = [], gaps = []; let cur = null, n = 0;
@@ -113,11 +114,11 @@ await E(() => {
   /* the trail view's bank grid (5 mm), the lap over the view's middle now */
   window.__grid = () => { const P = q.POND, v = window.__cur, [ux, uz] = [v.t[0] - v.e[0], v.t[2] - v.e[2]].map((a, _, A) => a / Math.hypot(A[0], A[1])), sx = -uz, sz = ux, cells = [];
     const [wx, wz] = window.__edge(-.35); let i = 0; for (let a = -.6; a <= .6; a += .005, i++) { let j = 0; for (let d = -1.2; d < 2.4; d += .005, j++) { const x = wx - ux * d + sx * a, z = wz - uz * d + sz * a, hh = q.hTop(x, z) - P.wy;
-      if (hh < 0 || hh > .3) continue; const p = window.__px(x, q.hTop(x, z), z); if (p && p[0] > 2 && p[1] > 2 && p[0] < innerWidth - 2 && p[1] < innerHeight - 2) cells.push({i, j, hh: +hh.toFixed(4), p}); } }
+      if (hh < 0 || hh > .2) continue; const p = window.__px(x, q.hTop(x, z), z); if (p && p[0] > 2 && p[1] > 2 && p[0] < innerWidth - 2 && p[1] < innerHeight - 2) cells.push({i, j, hh: +hh.toFixed(4), p}); } }
     return {cells, lapNow: Math.max(0, q.lapAt(wx, wz, q.pondU.uT.value))}; };
-  /* the default view's rim: per angle the points 1, 2, 3.5 and 5 cm and 25 cm up the bank from the still water */
+  /* the default view's rim: per angle the points 1, 2, 3.5 and 5 cm and 16 cm up the bank from the still water */
   window.__rim = () => { const P = q.POND, o = [], HS = [.01, .02, .035, .05]; for (let th = 0; th < Math.PI * 2; th += .003) { const [ex, ez] = window.__edge(th), ux = Math.cos(th), uz = Math.sin(th); const b = []; let d = null;
-      for (let s = 0; s < 3 && !d; s += .005) { const x = ex + ux * s, z = ez + uz * s, hh = q.hTop(x, z) - P.wy; if (b.length < HS.length && hh >= HS[b.length]) b.push([x, z]); if (hh >= .25) d = [x, z]; }
+      for (let s = 0; s < 3 && !d; s += .005) { const x = ex + ux * s, z = ez + uz * s, hh = q.hTop(x, z) - P.wy; if (b.length < HS.length && hh >= HS[b.length]) b.push([x, z]); if (hh >= .16) d = [x, z]; }
       if (b.length < HS.length || !d) continue; const pb = b.map(p => window.__px(p[0], q.hTop(...p), p[1])), pd = window.__px(d[0], q.hTop(...d), d[1]); if (pb.every(Boolean) && pd) o.push({th: +th.toFixed(3), b: pb, d: pd}); } return o; };
   window.__pondPx = () => window.__px(q.POND.x, q.POND.wy, q.POND.z);
   /* where a crab stands against the lap (d178): under it, on the bank, on fresh sand (left by the water in the last 3 s), near the shore */
@@ -175,16 +176,21 @@ try {
   if (want("crab")) {
     report.crab = {};
     const part = k => !process.env.CRAB || process.env.CRAB.split(",").includes(k);
-    if (part("census")) {
-      report.crab.census = await E(min => { const q = window.__desQA(), C = window.__C(); window.__set({weather: "sun", ct: "clear", wind: .45}); q.tod("day"); q.sim(10, .25);
+    for (const calm of [0, 1]) if (part(calm ? "calm" : "census")) {
+      report.crab[calm ? "censusCalm" : "census"] = await E(([min, calm]) => { const q = window.__desQA(), C = window.__C(); window.__set({weather: "sun", ct: "clear", wind: .45}); q.tod("day"); q.sim(10, .25);
         C.Ce.enabled = false; q.lookAt(30, 25, 30, 0, 0, 0); q.step(1, 1 / 30);
-        const L = q.CR.list, St = window.__stepper(); let bank = 0, fresh = 0, near = 0, under = 0, dodge = 0, trail = 0; const lastGo = L.map(c => c.go);
+        if (calm) q.CR.calm = 1;
+        const L = q.CR.list, St = window.__stepper(); let bank = 0, fresh = 0, near = 0, under = 0, uLap = 0, uPond = 0, dodge = 0, trail = 0, flights = 0; const lastGo = L.map(c => c.go), lastMode = L.map(c => c.mode), fled = L.map(() => 0);
         for (let f = 0; f < min * 60 * 30; f++) { q.step(1, 1 / 30); if (q.st.phase !== "day") q.tod("day");
           L.forEach((c, i) => { if (c.go !== lastGo[i]) { if (c.go === "dodge") dodge++; if (c.go === "trail") trail++; lastGo[i] = c.go; }
-            const s = window.__crabAt(c); if (s.under && c.go !== "water" && c.mode !== "run") under++; if (s.bank) bank++; if (s.fresh) fresh++; if (s.near) near++; St.tick(c, 1 / 30); }); }
+            if (c.mode !== lastMode[i]) { if (c.mode === "sub") { flights++; fled[i] = 1; } if (c.mode === "in" || c.mode === "down") fled[i] = 0; lastMode[i] = c.mode; }
+            const s = window.__crabAt(c); if (fled[i] && s.bank && s.hh > .002 && c.mode === "out") fled[i] = 0;
+            if (s.under && c.go !== "water" && c.mode !== "run") { under++; if (fled[i]) uPond++; else uLap++; } if (s.bank) bank++; if (s.fresh) fresh++; if (s.near) near++; St.tick(c, 1 / 30); }); }
         return {minutes: min, crabs: L.length, crabSecondsOnBank: +(bank / 30).toFixed(1), freshSeconds: +(fresh / 30).toFixed(1), freshShareOfBank: +(fresh / Math.max(1, bank)).toFixed(4),
-          nearShareOfBank: +(near / Math.max(1, bank)).toFixed(4), secondsUnderLap: +(under / 30).toFixed(1), dodges: dodge, trailFollows: trail, shuffle: St.done()}; }, +(process.env.SHM || 6));
-      console.log("crab census", JSON.stringify(report.crab.census)); }
+          nearShareOfBank: +(near / Math.max(1, bank)).toFixed(4), secondsUnderLap: +(under / 30).toFixed(1), secondsCaughtByLapAtShore: +(uLap / 30).toFixed(1),
+          secondsInPondAfterFlight: +(uPond / 30).toFixed(1), flightsIntoWater: flights, dodges: dodge, trailFollows: trail, calm: !!calm, shuffle: St.done()}; }, [+(process.env.SHM || 6), calm]);
+      console.log("crab census", calm ? "calm" : "", JSON.stringify(calm ? report.crab.censusCalm : report.crab.census)); }
+    await E(() => { window.__desQA().CR.calm = 0; });
     const place = i => E(i => { const q = window.__desQA(), P = q.POND, L = q.CR.list, c = L[i % L.length]; window.__restAll(); q.PA.noView = 1;
       for (const o of L) if (o !== c) Object.assign(o, {x: o.bx, z: o.bz, mode: "in", t: 1e9, sk: 1, go: null});
       const th = Math.atan2(c.bz - P.z, c.bx - P.x); let bx = c.bx, bz = c.bz;
@@ -239,7 +245,7 @@ try {
       const r = report.weather[n] = await E(() => { const q = window.__desQA(); return {...window.__look(window.__trailView()), wind: +q.pondU.uWind.value.toFixed(2), rain: +q.WX.rain.toFixed(3), wet: +q.WX.wet.toFixed(3), ice: +q.WX.ice.toFixed(3), night: +q.st.night.toFixed(2), uT: +q.pondU.uT.value.toFixed(2)}; });
       const G = await E(() => window.__grid()), fR = path.join(OUT, `${TAG}weather_${n}_raw.png`); await raw(fR);
       const buf = await pixels(fR), L = h0 => r1(mean(G.cells.filter(c => c.hh >= h0 && c.hh < h0 + .01).map(c => lum(buf, c.p[0], c.p[1], 0))));
-      r.lumByHeight = {"0-1cm": L(0), "2-3cm": L(.02), "4-5cm": L(.04), "6-7cm": L(.06), "8-9cm": L(.08), "15-16cm": L(.15), "25-26cm": L(.25)}; r.patch = await patchiness(fR, G);
+      r.lumByHeight = {"0-1cm": L(0), "2-3cm": L(.02), "4-5cm": L(.04), "6-7cm": L(.06), "8-9cm": L(.08), "15-16cm": L(.15), "18-19cm": L(.18)}; r.patch = await patchiness(fR, G);
       await cap(zh); await shot(path.join(OUT, `${TAG}weather_${n}.png`)); await cap("");
       console.log("weather", n, JSON.stringify({...r, patch: {...r.patch, wetShareByCm: undefined}}));
     }

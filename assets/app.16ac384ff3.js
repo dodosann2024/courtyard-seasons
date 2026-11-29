@@ -4181,7 +4181,8 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),B=16,U={
     "if(vH>.5){float r=length(c)*2.,a=vA*smoothstep(1.,.6,r);if(a<.01)discard;gl_FragColor=vec4(uCol*mix(vec3(.62,.68,.76),vec3(1.08),smoothstep(.95,.2,length(c*2.+vec2(.25,.3)))),min(1.,a*1.1));}else{"+
     "float cs=cos(vRot),sn=sin(vRot);c=vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs);"+
     "vec2 cell=vec2(mod(vT,2.),floor(vT/2.));vec2 uv=(c+.5)*.5+cell*.5;uv.y=1.-uv.y;float ta=texture2D(map,uv).a,a=ta*vA;if(a<.01)discard;gl_FragColor=vec4(uCol*mix(vec3(.42,.49,.62),vec3(1.),smoothstep(.4,.9,ta)),min(1.,a*1.1));}\n#include <colorspace_fragment>\n}"});
-  const o=new Si(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;Jt.add(o);return o},
+  /* layer 2 too: the sea yard's camera draws only that layer */
+  const o=new Si(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;o.layers.enable(2);Jt.add(o);return o},
  mkR=n=>{const R=new Float32Array(n*16),C=new Float32Array(n*8),I=[],cs=[-1,0,1,0,-1,1,1,1];
   for(let i=0;i<n;i++){const a=rnd(),b=rnd(),c=rnd(),d=rnd();for(let e=0;e<4;e++){const k=(i*4+e);R.set([a,b,c,d],k*4);C[k*2]=cs[e*2];C[k*2+1]=cs[e*2+1]}const q=i*4;I.push(q,q+1,q+2,q+2,q+1,q+3)}
   const g=new ge;g.setAttribute("position",new Re(new Float32Array(n*12),3));g.setAttribute("aR",new Re(R,4));g.setAttribute("aC",new Re(C,2));g.setIndex(I);
@@ -4192,7 +4193,7 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),B=16,U={
     "vec4 c=mix(t,h,aC.y);float px=.0065*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,1.6);"+
     "vA=step(aR.w,uK)*look(H)*smoothstep(1.,2.6,d)*step(.05,t.w)*step(.05,h.w)*clamp(px/wp*1.6,.45,1.);c.xy+=nd*aC.x*wp/uRes*c.w;gl_Position=c;vC=aC;}",
    fragmentShader:"uniform vec3 uCol;varying float vA;varying vec2 vC;void main(){float a=vA*(1.-vC.x*vC.x)*smoothstep(0.,.35,vC.y)*(.5+.5*vC.y);if(a<.004)discard;gl_FragColor=vec4(uCol*(1.+.3*vC.y),a*.78);\n#include <colorspace_fragment>\n}"});
-  const o=new j(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;Jt.add(o);return o};
+  const o=new j(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;o.layers.enable(2);Jt.add(o);return o};
  let S=null,Rn=null;const f=new P,Fc0=Vt("#ffffff");
  return(dt,w,rain,snow,hail)=>{const on=CYwx.full&&Qc!=="desert",hl=on?Math.min(1,hail||0):0,rK=on&&rain>.01?.45+.55*rain:0,sK=on?Math.max(snow>.01?.55+.45*snow:0,hl):0;if(!S&&!(rK>.01||sK>.01))return;if(!S){S=mkS(MB?3200:8000);Rn=mkR(MB?1800:3600)}
   S.visible=sK>.01;Rn.visible=rK>.01;if(!S.visible&&!Rn.visible)return;

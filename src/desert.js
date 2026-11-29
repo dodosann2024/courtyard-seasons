@@ -2981,7 +2981,7 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
         #include <colorspace_fragment>
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);onDes(o);return o};
-  HLF=[mk(MOB?1100:3000,0),mk(MOB?380:1000,1)]}
+  HLF=[mk(MOB?1100:3000,0),mk(MOB?600:1700,1)]}
 /* the tent's roof as a height grid in its own frame (0.2 m cells), read from the model, for stones landing on it */
 const TR={ok:0};
 function tentRoof(g){W.updateMatrixWorld(true);const Wi=new T.M4().copy(W.matrixWorld).invert(),M=new T.M4(),v=new V3(),ca=Math.cos(TENT.yaw),sa=Math.sin(TENT.yaw);

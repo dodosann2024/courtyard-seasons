@@ -111,11 +111,11 @@ if (WHICH !== "grid") {
       const md = [...v].sort((a, b) => a - b)[v.length >> 1]; r.wind[w] = {median: md, darkShare: +(v.filter(x => x < md * .88).length / v.length).toFixed(4)}; console.log("wind", w, JSON.stringify(r.wind[w])); }
     /* frozen lake steam at night */
     await reset(); await run("{weather:'snow',snowLv:2,ct:'overcast',wind:.35}", 400, "night"); await run("{weather:'sun',ct:'clear',wind:.3}", 25, "night");
-    await E(() => window.__desQA().lookAt(-9, 6, 12, -2, .5, 0)); await shot(path.join(OUT, `${TAG}steam_night.png`));
+    await E(() => { const q = window.__desQA(); q.lookAt(-9, 6, 12, -2, .5, 0); q.step(2, 1 / 30); }); await shot(path.join(OUT, `${TAG}steam_night.png`));
     r.steamCol = await E(() => window.__desQA().STM.m.uniforms.uC.value.toArray().map(x => +x.toFixed(3)));
     /* hail, day and night, close */
     for (const tod of ["day", "night"]) { await reset(); await run("{weather:'hail',ct:'overcast',wind:.35}", 30, tod);
-      await E(() => window.__desQA().lookAt(-7, 4.5, 11, -1, 1.5, 0)); await shot(path.join(OUT, `${TAG}hail_${tod}.png`));
+      await E(() => { const q = window.__desQA(); q.lookAt(-7, 4.5, 11, -1, 1.5, 0); q.step(2, 1 / 30); }); await shot(path.join(OUT, `${TAG}hail_${tod}.png`));
       r["hailCol_" + tod] = await E(() => window.__desQA().HLU.uCol.value.toArray().map(x => +x.toFixed(3))); }
     /* snow flakes over the white sand: same frame with the flakes on and off */
     await reset(); await run("{weather:'snow',snowLv:2,ct:'overcast',wind:.35}", 150, "day"); await defCam();

@@ -304,9 +304,15 @@ function sandMat(){
            and flecks of dark, with gaps a few decimetres long along the shore (what reads from afar) and small fragments in between
            (close up). bk grows from nothing at 0.5; never in rain, after it, under ice or at night. bm: 1 on an island, 0 in a gap */
         float bk=smoothstep(.5,1.,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
-        if(bk>.001&&pn<1.15&&vSP.y-uWy<.3){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
+        if(bk>.001&&pn<1.15&&vSP.y-uWy<.33){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
+          /* from about 0.6 a coarser octave takes over, so the gaps along the shore run a metre or two: what still shows as a broken
+             ring from the default camera, where the whole band is a few pixels wide */
+          float cK=smoothstep(.6,1.,uPW);bn=mix(bn,dn2(vSP.xz*.55+4.3)*.55+bn*.45,cK);bt-=.11*cK;
           bm=mix(1.,smoothstep(bt-.035,bt+.035,bn),bk);bmG=mix(1.,smoothstep(bt-.07,bt,bn),bk);}
-        sc=mix(sc,uWet,wet*mix(1.,.05+.95*bm,smoothstep(.32,.2,vSP.y-uWy)));
+        /* the wet islands the gale leaves hold their water a while longer than the calm margin does: they keep the soaked sand's own
+           colour and go a little darker, so they stand apart from the dry gaps between them */
+        float wI=bk*bm*smoothstep(1.15,1.,pn)*smoothstep(.33,.2,vSP.y-uWy);
+        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.8*wI));sc*=1.-.22*wI;
         /* the pond's edge laps exactly as the water does (its clock, wind and ice): above the highest reach a band of dark wet sand
            with a ragged top; below it, sand the water has just drawn back from stays dark and glossy and dries off over a few seconds */
         {float hh=vSP.y-uWy;if(pn<1.15&&hh<.3&&hh>-.06){float th=atan(vSP.z-uPond.y,vSP.x-uPond.x),A=(.006+.022*uPW)*(1.-uPI);
@@ -518,7 +524,9 @@ function sandMat(){
           vec3 snC=mix(vec3(.85,.88,.93),slush,clamp(uSnM*.75+(1.-smoothstep(-ew,ew*5.,lv-.1))*.5,0.,1.)*.7);
           sc=mix(sc,snC,snM);}
         diffuseColor.rgb=mix(sc,vec3(dot(sc`)
-      .replace("float k=uRip*","float k=(1.-.6*snM)*uRip*")}}
+      .replace("float k=uRip*","float k=(1.-.6*snM)*uRip*")
+      /* under the moon the dusting keeps more of its whiteness than the sand round it: snow is a far better reflector */
+      .replace("*mix(1.,.54,uNight);","*mix(1.,.54+.3*snM,uNight);")}}
   /* hail: white ice stones a centimetre or two across. They bounce and roll off crests and slopes and gather in the ripple troughs,
      the troughs of the coarser ridges and the hollows, where they pile into white pebble drifts; on the crests only a few lie.
      Each strike punches a pit with a thrown-up rim and a faint ring or two round it. Melting stones leave dark wet spots. */
@@ -2403,7 +2411,10 @@ const LIT={
   /* night: the moonlit sky fills the shade from every side (the sky sea's night is lit the same way), so the rim, the falls and
      the props keep their forms rather than going to flat silhouettes against a black sky */
   night:{el:21,az:0,sel:2.1,col:"#abc9f0",I:1.6,sky:"#22346a",gnd:"#12141c",hI:.15,exp:.7,con:.14,sat:.86,ray:0,vig:.33,tint:[.86,.93,1.12],lift:.004,top:"#0b1534",bot:"#28355a",glow:"#000000"}};
-const _c1=new C3(),_c2=new C3(),_c3=new C3();
+const _c1=new C3(),_c2=new C3(),_c3=new C3(),_cM=new C3();
+/* the moon's light on a weather particle (flakes, hail, dust, steam), taken without a surface's cosine. The dim key light alone
+   leaves them near black at night, darker than the moonlit sand they fall on */
+function moonFill(){return _cM.copy(pi?pi.color:_cM.set("#9bb5e3")).multiplyScalar(pi?pi.intensity*.7:.55)}
 let LK={sunset:1,sunrise:0,day:0,night:0};
 function blendL(k){let s=0;for(const p in LK)s+=LK[p]*LIT[p][k];return s}
 function blendC(k,out){out.setRGB(0,0,0);for(const p in LK){if(LK[p]>0){_c2.set(LIT[p][k]);out.r+=_c2.r*LK[p];out.g+=_c2.g*LK[p];out.b+=_c2.b*LK[p]}}return out}
@@ -2742,9 +2753,9 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
           vec4 h=projectionMatrix*modelViewMatrix*vec4(H,1.),t=projectionMatrix*modelViewMatrix*vec4(H-dir*len,1.);
           vC=aC;vA=step(g,y)*mix(cellK(p),1.,.4*sK)*step(aR.w*.9,uRain*1.6)*(.35+.65*smoothstep(260.,25.,d))*smoothstep(-36.,-20.,y)*step(.02,t.w)*step(.02,h.w);
           if(uNear>0.)vA*=.6*smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(uIn,uIn+.35+.4*uIn,d);
-          else vA*=(1.+.9*sK)*(1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.))));
+          else vA*=(1.+${MOB?1.15:.9}*sK)*(1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
-          vec4 c=mix(t,h,aC.y);float px=.004*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,1.3+.5*sK);
+          vec4 c=mix(t,h,aC.y);float px=.004*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,${MOB?"1.5+.6*sK":"1.3+.5*sK"});
           vA*=clamp(px/wp*1.6,.55,1.)*mix(1.,.5,smoothstep(2.,6.,px));c.xy+=nd*aC.x*wp/uRes*c.w;gl_Position=c;}`,
       fragmentShader:`uniform vec3 uCol;varying float vA;varying vec2 vC;void main(){float a=vA*(1.-vC.x*vC.x)*smoothstep(0.,.35,vC.y)*(.5+.5*vC.y);
         if(a<.004)discard;gl_FragColor=vec4(uCol*(1.+.25*vC.y),a*.85);
@@ -2752,9 +2763,10 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
         #include <colorspace_fragment>
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);return o};
-  const far=mk(MOB?1600:4800,0),near=mk(MOB?2000:6000,4.5),mid=mk(MOB?3000:9000,12,3.);return{far,near,mid,set visible(v){far.visible=near.visible=mid.visible=v}}})();
+  /* phones get fewer, slightly wider and stronger streaks: about the same rain on a small screen for a third less GPU work */
+  const far=mk(MOB?1100:4800,0),near=mk(MOB?1200:6000,4.5),mid=mk(MOB?1800:9000,12,3.);return{far,near,mid,set visible(v){far.visible=near.visible=mid.visible=v}}})();
 /* splashes: each fires about once a second where the shower is falling; on the pond they are left to the water's rings */
-const SPL=(()=>{const n=MOB?450:1400,S0=new Float32Array(n*4),P=new Float32Array(n*3);let k=0;
+const SPL=(()=>{const n=MOB?300:1400,S0=new Float32Array(n*4),P=new Float32Array(n*3);let k=0;
   while(k<n){const x=rr(-25,25),z=rr(-20,20);if(sN(x,z)>.93||pN(x,z)<1.02)continue;const o=k*4;S0[o]=x;S0[o+1]=z;S0[o+2]=rnd();S0[o+3]=rnd();P[k*3]=x;P[k*3+1]=hTop0(x,z);P[k*3+2]=z;k++}
   const g=new T.BG();g.setAttribute("position",new T.BA(P,3));g.setAttribute("aS",new T.BA(S0,4));
   const m=new T.SM({uniforms:Object.assign({uH:{value:innerHeight}},rainU),transparent:true,depthWrite:false,
@@ -2863,7 +2875,7 @@ UPD.push((dt,t)=>{
     rainU.uCol.value.copy(_c1).multiplyScalar(1.2+WX.flash*1.5);SPL.m.uniforms.uH.value=innerHeight;Cn.getDrawingBufferSize(rainU.uRes.value)}
   const dz=WX.dust;DUST.o.visible=dz>.01;
   if(DUST.o.visible){const sp=(4+10*dz)*(.6+st.wn);DUST.m.uniforms.uT.value=t;DUST.m.uniforms.uH.value=innerHeight;
-    DUST.m.uniforms.uC.value.copy(skyU.uDustC.value).multiplyScalar(1.05);
+    DUST.m.uniforms.uC.value.copy(skyU.uDustC.value).multiplyScalar(1.05).lerp(moonFill().multiply(_c3.setRGB(.8,.7,.58)),st.night);
     for(let i=0;i<DUST.n;i++){const q=DUST.Q[i];q.life+=dt/q.dur;q.x+=WIND.x*sp*dt*q.s;q.z+=WIND.z*sp*dt*q.s;
       const gx=hTop(q.x,q.z),inI=sN(q.x,q.z)<1;if(q.life>=1||Math.abs(q.x)>45||Math.abs(q.z)>40){dustSeed(q);continue}
       const o=i*3;DUST.P[o]=q.x;DUST.P[o+1]=(inI?gx:-1)+q.y+Math.sin(t*.7+i)*.4;DUST.P[o+2]=q.z;
@@ -2881,17 +2893,23 @@ function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Fl
       vertexShader:`attribute vec4 aR;uniform float uT,uSnow,uWS,uNear,uH,uScn;uniform vec2 uWD;uniform vec3 uCamL;varying float vA;${GLSL_HM}
         void main(){float sp=.75+.55*aR.w,y,fall;vec2 p,sw=vec2(sin(uT*(1.1+.7*aR.z)+aR.w*40.),cos(uT*(.9+.6*aR.w)+aR.z*30.))*(.22+.2*aR.z);
           if(uNear>0.){float B=2.*uNear;y=uCamL.y+mod(-uT*sp-aR.z*B-uCamL.y+uNear,B)-uNear;fall=(uCamL.y+uNear-y)/sp;
-            p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*fall+sw-uCamL.xz+uNear,B)-uNear;}
-          else{const float TOP=20.,HC=46.;y=TOP-mod(uT*sp+aR.z*HC,HC);fall=(TOP-y)/sp;p=mod(aR.xy+uWD*uWS*fall+sw+vec2(32.,28.),vec2(64.,56.))-vec2(32.,28.);}
+            p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*fall+sw-uCamL.xz+uNear,B)-uNear;vA=1.;}
+          else{/* like the courtyards' snow, the flakes come down out of the sky high over the island (about 3.5 island radii up, above
+               the default camera) and fall all the way to the sand; 38% of them only cycle through the lowest 22 m, so the air
+               near the sand stays as thick as it was, and fade in at its top among the flakes from above */
+            float lo=step(fract(aR.z*7.31+aR.w*3.7),.38),TOP=mix(84.,16.,lo),HC=mix(110.,22.,lo);
+            y=TOP-mod(uT*sp+aR.z*HC,HC);fall=(TOP-y)/sp;p=mod(aR.xy+uWD*uWS*fall+sw+vec2(32.,28.),vec2(64.,56.))-vec2(32.,28.);vA=smoothstep(TOP,TOP-mix(10.,6.,lo),y);}
           vec3 H=vec3(p.x,y,p.y);float d=length(H-uCamL);
-          vA=step(gH(p),y)*step(aR.w*.95,uSnow*1.1)*smoothstep(-26.,-12.,y)*(.4+.6*smoothstep(220.,20.,d));
+          vA*=step(gH(p),y)*step(aR.w*.95,uSnow*1.1)*smoothstep(-26.,-12.,y)*(.4+.6*smoothstep(220.,20.,d));
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,d)*smoothstep(.12,.45,d);
-          else vA*=1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.)));
+          /* in scene mode the snow stays over the island: none past its edge or below its rim (about 0.7 m under the sand's mean level) */
+          else vA*=(1.-uScn*smoothstep(1.,1.14,length(p/vec2(${AX}.,${AZ}.))))*(1.-uScn*smoothstep(-1.,-3.,y));
           vec4 mv=modelViewMatrix*vec4(H,1.);gl_Position=projectionMatrix*mv;
-          float sK=uNear>0.?0.:uScn,px=(.075+.09*aR.z*aR.z)*(1.+.45*sK)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
-          vA*=min(1.,.7+px*.4+.25*sK);gl_PointSize=clamp(px*2.4,3.+sK,15.+3.*sK);}`,
-      fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.25,d);
-        if(a<.004)discard;gl_FragColor=vec4(uCol,a*.92);
+          float sK=uNear>0.?0.:uScn,px=(.075+.09*aR.z*aR.z)*(1.+.75*sK)*${S.toFixed(3)}*projectionMatrix[1][1]*uH*.5/max(.02,-mv.z);
+          vA*=min(1.,.7+px*.4+.3*sK);gl_PointSize=clamp(px*2.4,3.+1.5*sK,15.+5.*sK);}`,
+      /* a cool-grey soft rim round a bright core: over the white dusting a flake still shows as a small shaded disc, not white on white */
+      fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.5,d);
+        if(a<.004)discard;gl_FragColor=vec4(mix(uCol*vec3(.46,.52,.66),uCol*vec3(1.,1.03,1.08),smoothstep(.75,.25,d)),a*.95);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
@@ -2901,7 +2919,9 @@ UPD.push((dt,t)=>{const on=WX.sf>.004;if(!SNF){if(!on)return;snowFlakes()}
   {const fu=!!(window.__wx&&window.__wx.full);SNF[0].visible=on;SNF[1].visible=on&&fu;SNU.uScn.value=fu?0:1}if(!on)return;
   SNU.uT.value=t;SNU.uCamL.value.copy(_cl);SNU.uSnow.value=ss(0,.9,WX.sf);SNU.uWS.value=.6+st.wn*4.2;SNU.uH.value=innerHeight;
   _c1.copy(dc?dc.color:_c1.set("#aab")).multiplyScalar(dc?dc.intensity*.55:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.16*(pi?pi.intensity:1)));
-  SNU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f2f6fb"),.6*(1-st.night))});
+  /* at night the flakes are moonlit: a cool bluish white about as bright as the dusting on the sand, not the near-black the
+     dim key light alone gives them */
+  SNU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f2f6fb"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.18),.9*st.night)});
 /* steam fog over the pond on cold days: thin wisps rise off the water, drift downwind and fade within a metre or so.
    As the snow on the tops melts or the wind takes it, clumps drop from the palm crowns and slide off the tent roof. */
 const STM=softPoints(MOB?22:40,"#e6e9ec",3.2,false);STM.o.renderOrder=9;STM.o.visible=false;W.add(STM.o);onDes(STM.o);
@@ -2916,7 +2936,7 @@ UPD.push((dt,t)=>{const k=WX.stm;STM.o.visible=k>.02;
       STM.P[o]=q.x+Math.sin(t*.3+i)*.15;STM.P[o+1]=q.y;STM.P[o+2]=q.z;STM.Z[i]=q.s*(.6+.8*q.life);
       STM.A[i]=k*.16*Math.sin(q.life*Math.PI)*(1-ss(.6,1.3,st.wn))*(pN(q.x,q.z)<1.1?1:.4)}
     STM.g.attributes.position.needsUpdate=STM.g.attributes.a.needsUpdate=STM.g.attributes.z.needsUpdate=true;STM.m.uniforms.uH.value=innerHeight;
-    STM.m.uniforms.uC.value.copy(_c1.copy(dc?dc.color:_c1.set("#ccc")).multiplyScalar(dc?dc.intensity*.8:.8)).lerp(_c2.set("#eef0f2"),.3*(1-st.night))}
+    STM.m.uniforms.uC.value.copy(_c1.copy(dc?dc.color:_c1.set("#ccc")).multiplyScalar(dc?dc.intensity*.8:.8)).lerp(_c2.set("#eef0f2"),.3*(1-st.night)).lerp(moonFill(),.85*st.night)}
   /* the snow on the tops lets go in clumps as it goes */
   const ds=_scp0-WX.scp;_scp0=WX.scp;
   if(ds>0&&WX.scp>.03&&dt>0&&rnd()<ds/dt*60*dt){const r=rnd();
@@ -3115,7 +3135,7 @@ UPD.push((dt,t)=>{const on=WX.hf>.004,act=on||HS.act>0;
   if(HLF){HLF[0].visible=HLF[1].visible=on;if(on){HLU.uT.value=t;HLU.uRain.value=WX.hf;HLU.uWS.value=.8+st.wn*4.5;HLU.uCamL.value.copy(_cl);Cn.getDrawingBufferSize(HLU.uRes.value)}}
   /* the stones and marks are lit like the sky-lit sand: fill plus a share of the sun */
   _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(dc?dc.intensity*.5:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.2*(pi?pi.intensity:1)));
-  HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#eef2f4"),.25*(1-st.night));
+  HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#eef2f4"),.25*(1-st.night)).lerp(moonFill().multiplyScalar(1.1),.85*st.night);
   if(act)hailSim(Math.min(dt,.05),t);
   if(HCR.live)hCrownStep(Math.min(dt,.05));
   HD.im.visible=st.t-HD.last<26;if(HD.im.visible){HD.im.material.uniforms.uT.value=st.t;HD.im.material.uniforms.uCol.value.copy(HLU.uCol.value);HD.im.material.uniforms.uSand.value.copy(_c1).multiply(_c2.set("#f3d2a2")).multiplyScalar(1.5)}

@@ -3,13 +3,15 @@
 //          (a checkout without the modes just renders its one behaviour; its stills are named _scene)
 //   perf   JS ms per frame in SCENES x weather x mode, ROUNDS rounds alternating DIR and BASE (main) -> OUT/perf.json
 //   grid   (no browser) per yard a 2x2 of OUT/new_<yard>_*: rain/snow x scene/full -> <yard>_modes.jpg; desert snow before/after
+//          MOBILE=1: an emulated iPhone 13 (the phone tier: fewer particles), THR=<n> its CPU throttle (default 1);
+//          WARM=<s>: after the weather is set, each build runs WARM s unmeasured first, so first-use shader compiles stay out of the rounds
 // Usage: node tools/e2e/wx-proof.mjs <mode>   (OUT=/tmp/wx DIR=<checkout> TAG=new_ BASE=<main checkout>)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import {execFile} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import puppeteer from "puppeteer-core";
+import puppeteer, {KnownDevices} from "puppeteer-core";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(process.env.DIR || path.join(HERE, "../.."));
@@ -75,7 +77,7 @@ if (WHICH === "perf") {
      round SEC s of main, this build in scene mode and in full mode. JS ms per frame: time inside the page's own requestAnimationFrame
      callbacks (wall time would be swiftshader's GPU). Each build runs in its own browser. */
   const BASE = path.resolve(process.env.BASE || "/tmp/wx-main"), ROUNDS = +(process.env.ROUNDS || 4), SEC = +(process.env.SEC || 5);
-  const res = {rounds: ROUNDS, secPerRun: SEC, viewport: `${W}x${H}`, gl: "swiftshader", cases: {}};
+  const res = {rounds: ROUNDS, secPerRun: SEC, viewport: process.env.MOBILE ? "iPhone 13 (emulated)" : `${W}x${H}`, cpuThrottle: +(process.env.THR || 1), warm: +(process.env.WARM || 0), gl: "swiftshader", cases: {}};
   const srv = {new: await serve(ROOT), main: await serve(BASE)};
   /* one browser per build, so each page stays the front tab and keeps getting frames */
   const BR = {}; for (const who of ["main", "new"]) BR[who] = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 3600000,
@@ -84,7 +86,9 @@ if (WHICH === "perf") {
     await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
       const wrap = cb => raf(ts => { if (window.__pause) { setTimeout(() => wrap(cb), 50); return; } const a = performance.now(); cb(ts); if (window.__ftOn) window.__ft.push(performance.now() - a); });
       window.requestAnimationFrame = wrap; });
-    await page.setViewport({width: W, height: H, deviceScaleFactor: 1});
+    if (process.env.MOBILE) { await page.emulate(KnownDevices["iPhone 13"]); const thr = +(process.env.THR || 1);
+      if (thr > 1) await (await page.target().createCDPSession()).send("Emulation.setCPUThrottlingRate", {rate: thr}); }
+    else await page.setViewport({width: W, height: H, deviceScaleFactor: 1});
     await page.goto(`${srv[who].url}/${yard === "def" ? "" : yard + "/"}?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000});
     if (yard === "desert") await page.waitForFunction(() => window.__ready && window.__desReady && window.__desQA && window.__desQA().ready, {timeout: 900000, polling: 500});
     else await page.waitForFunction(() => window.__ready, {timeout: 300000, polling: 300});
@@ -105,7 +109,8 @@ if (WHICH === "perf") {
     const only = async who => { for (const o in P) await P[o].evaluate(p => { window.__pause = p; }, o !== who); };
     for (const w of ["rain", "snow"]) {
       const key = `${yard}_${w}`, c = res.cases[key] = {main: [], scene: [], full: []};
-      for (const who of ["main", "new"]) { await only(who); await setW(P[who], yard, w, "scene"); }
+      for (const who of ["main", "new"]) { await only(who); await setW(P[who], yard, w, "scene");
+        for (const md of +(process.env.WARM || 0) ? ["full", "scene"] : []) { await P[who].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), md); await sleep(+process.env.WARM * 500); } }
       for (let k = 0; k < ROUNDS; k++) for (const run of k % 2 ? [["new", "full"], ["new", "scene"], ["main", "scene"]] : [["main", "scene"], ["new", "scene"], ["new", "full"]]) {
         await only(run[0]); await P[run[0]].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), run[1]); const m = await meas(P[run[0]]);
         c[run[0] === "main" ? "main" : run[1]].push(+m.toFixed(3)); console.log("perf", key, k, run.join(":"), m.toFixed(2), "ms");

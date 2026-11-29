@@ -1,0 +1,41 @@
+{
+ "wind_05": {
+  "main": {
+   "sandPx": 43864,
+   "median": 202.3,
+   "darkShare": 0.1903
+  },
+  "new": {
+   "sandPx": 43812,
+   "median": 201.8,
+   "darkShare": 0.2036
+  },
+  "meanAbsDiffMainVsBranch": 2.493
+ },
+ "wind_08": {
+  "main": {
+   "sandPx": 44177,
+   "median": 202.6,
+   "darkShare": 0.1731
+  },
+  "new": {
+   "sandPx": 43986,
+   "median": 202.2,
+   "darkShare": 0.2106
+  },
+  "meanAbsDiffMainVsBranch": 4.069
+ },
+ "wind_1": {
+  "main": {
+   "sandPx": 44316,
+   "median": 203.1,
+   "darkShare": 0.1576
+  },
+  "new": {
+   "sandPx": 44108,
+   "median": 202.5,
+   "darkShare": 0.1961
+  },
+  "meanAbsDiffMainVsBranch": 4.624
+ }
+}

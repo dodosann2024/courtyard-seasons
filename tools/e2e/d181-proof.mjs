@@ -3,12 +3,15 @@
 //          default camera: OUT/<TAG>night_<wx>_<scene|full>.png
 //   snow   snow in daylight from the side (the whole fall, sky to sand) and the default camera, both modes, plus a 3x crop of the
 //          default camera's sand: OUT/<TAG>snow_<view>_<mode>.png
+//   snowm  default-camera snow with the flakes on and off, scene mode: flake pixels over white sand -> OUT/<TAG>snowm.json
+//   clip   night snow from the side, scene mode, 4x time-lapse -> OUT/<TAG>snow_side_clip.mp4
 //   wind   clear day at wind .5, .8 and 1, default camera, and a 3x crop round the pond: OUT/<TAG>wind_<w>.png
 //   grid   (no browser) OUT/main_* + OUT/new_* -> the comparison sheets
 // Usage: node tools/e2e/d181-proof.mjs <mode[,mode]>   (OUT=/tmp/d181 DIR=<checkout> TAG=new_)
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {execFile} from "node:child_process";
 import {openScene, ffmpeg, sleep} from "./d172-lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +65,28 @@ if (WHICH !== "grid") {
     for (const md of ["scene", "full"]) { await mode(md); await shot(path.join(OUT, `${TAG}snow_sidenight_${md}.png`)); }
     await mode("scene");
   }
+  /* flake contrast over the dusting: the default camera in scene mode with the flakes shown and hidden (same frame). Over the snow-white
+     sand pixels (luminance >= 200 without flakes, island band of the frame) the share where a flake changes the luminance by >= 8 */
+  if (want("snowm")) {
+    await reset(); await run("{weather:'snow',snowLv:2,ct:'overcast',wind:.35}", 150, "day"); await mode("scene"); await defCam();
+    const a = path.join(OUT, `${TAG}snowm_on.png`), b = path.join(OUT, `${TAG}snowm_off.png`);
+    await shot(a); await E(() => { window.__desQA().flakes()[0].visible = false; }); await shot(b);
+    const px = f => new Promise((res, rej) => execFile("ffmpeg", ["-loglevel", "error", "-i", f, "-f", "rawvideo", "-pix_fmt", "gray", "-"], {encoding: "buffer", maxBuffer: 1e8}, (e, o) => e ? rej(e) : res(o)));
+    const [A, B] = [await px(a), await px(b)], Wd = 1280;
+    let white = 0, seen = 0, dsum = 0;
+    for (let y = 180; y < 470; y++) for (let x = 260; x < 1040; x++) { const i = y * Wd + x; if (B[i] < 200) continue; white++; const d = Math.abs(A[i] - B[i]); dsum += d; if (d >= 8) seen++; }
+    const r = {whitePx: white, flakePxOverWhite: seen, share: +(seen / white).toFixed(4), meanAbsDL: +(dsum / white).toFixed(3)};
+    console.log("snowm", JSON.stringify(r)); fs.writeFileSync(path.join(OUT, `${TAG}snowm.json`), JSON.stringify(r));
+  }
+  /* clip: night snow from the side, scene mode, 4x time-lapse (0.25 s of sim per frame, 15 fps): OUT/<TAG>snow_side_clip.mp4 */
+  if (want("clip")) {
+    await reset(); await run("{weather:'snow',snowLv:2,ct:'overcast',wind:.35}", 150, "night"); await mode("scene");
+    await E(() => window.__desQA().lookAt(-24, 18, 165, 0, 38, 0));
+    const dir = path.join(OUT, `${TAG}clip`); fs.mkdirSync(dir, {recursive: true});
+    for (let i = 0; i < +(process.env.CF || 60); i++) { await E(() => window.__desQA().step(1, .25)); await frames(2); await page.screenshot({path: path.join(dir, `f${String(i).padStart(3, "0")}.png`)}); }
+    await ffmpeg(["-framerate", "15", "-i", path.join(dir, "f%03d.png"), "-vf", "scale=960:-2,format=yuv420p", "-c:v", "libx264", "-crf", "24", path.join(OUT, `${TAG}snow_side_clip.mp4`)]);
+    console.log("clip", path.join(OUT, `${TAG}snow_side_clip.mp4`));
+  }
   if (want("wind")) for (const w of [.5, .8, 1]) {
     await reset(); await run(`{weather:'sun',ct:'clear',wind:${w}}`, 60, "day");
     await defCam(); await shot(path.join(OUT, `${TAG}wind_${String(w).replace(".", "")}.png`));
@@ -87,10 +112,10 @@ await sheet([["side", "侧视"], ["sidenight", "侧视·夜"], ["def", "默认�
   [P(`${b}_snow_${v}_${md}.png`), `${b === "main" ? "main" : "本分支"} · 雪 · ${zh} · ${M[md]}`])), "snow_before_after.jpg", 640);
 /* readability: a 3x crop of the default camera's sand (centre-left of the frame) */
 for (const b of ["main", "new"]) if (has(P(`${b}_snow_def_scene.png`)))
-  await ffmpeg(["-i", P(`${b}_snow_def_scene.png`), "-vf", "crop=320:180:420:330,scale=960:540:flags=neighbor", P(`${b}_snow_crop.png`)]);
+  await ffmpeg(["-i", P(`${b}_snow_def_scene.png`), "-vf", "crop=400:225:700:200,scale=960:540:flags=neighbor", P(`${b}_snow_crop.png`)]);
 await sheet([[[P("main_snow_crop.png"), "main · 雪 · 默认机位 3× 局部"], [P("new_snow_crop.png"), "本分支 · 雪 · 默认机位 3× 局部"]]], "snow_readability.jpg", 960);
 for (const w of ["05", "08", "1"]) for (const b of ["main", "new"]) if (has(P(`${b}_wind_${w}.png`)))
-  await ffmpeg(["-i", P(`${b}_wind_${w}.png`), "-vf", `crop=${process.env.WCROP || "427:240:600:300"},scale=1280:720:flags=lanczos`, P(`${b}_wind_${w}_crop.png`)]);
+  await ffmpeg(["-i", P(`${b}_wind_${w}.png`), "-vf", `crop=${process.env.WCROP || "427:240:300:250"},scale=1280:720:flags=lanczos`, P(`${b}_wind_${w}_crop.png`)]);
 await sheet(["05", "08", "1"].map(w => [["main", ""], ["new", ""], ["main", "_crop"], ["new", "_crop"]].map(([b, c]) =>
   [P(`${b}_wind_${w}${c}.png`), `${b === "main" ? "main" : "本分支"} · 风 ${w === "05" ? "0.5" : w === "08" ? "0.8" : "1.0"} · 默认机位${c ? " 3× 局部" : ""}`])), "wind_before_after.jpg", 480);
 process.exit(0);

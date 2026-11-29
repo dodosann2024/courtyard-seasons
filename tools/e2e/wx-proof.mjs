@@ -107,7 +107,7 @@ if (WHICH === "perf") {
     /* the build not being measured is paused (its rAF callbacks are held back, so it draws nothing) and the one measured has the
        whole (software) GPU */
     const only = async who => { for (const o in P) await P[o].evaluate(p => { window.__pause = p; }, o !== who); };
-    for (const w of ["rain", "snow"]) {
+    for (const w of (process.env.WXS || "rain,snow").split(",")) {
       const key = `${yard}_${w}`, c = res.cases[key] = {main: [], scene: [], full: []};
       for (const who of ["main", "new"]) { await only(who); await setW(P[who], yard, w, "scene");
         for (const md of +(process.env.WARM || 0) ? ["full", "scene"] : []) { await P[who].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), md); await sleep(+process.env.WARM * 500); } }

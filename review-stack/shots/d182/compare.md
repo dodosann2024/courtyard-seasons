@@ -1,6 +1,6 @@
 # d182 — 天气·全景模式 in every yard + #184 soft notes
 
-All numbers come from the final built bundle (app.16ac384ff3.js, desert.765e66ac4f.js), rendered in headless swiftshader Chrome with the settings panel hidden. "main" is the current origin/main, which includes #183 and #184.
+All numbers come from the final built bundle (app.61ab39dc2e.js after the perf fix, desert.5b41a38d5a.js; sections 1–6 were shot on app.16ac384ff3.js, and only the particle counts changed since, re-shot above), rendered in headless swiftshader Chrome with the settings panel hidden. "main" is the current origin/main, which includes #183 and #184.
 
 ## 1. 全景 vs 场景 matrix (7 yards × rain/snow)
 
@@ -17,6 +17,15 @@ Metric: the share of pixels with precipitation (more than 10 levels off their lo
 | desert | .15 / 2.70 | .15 / 2.77 | .54 / 1.38 | .54 / 1.27 |
 
 On main, 全景 equals 场景 in all six non-desert yards. On the branch it fills the view, and scene mode is unchanged. The desert already worked on main.
+
+**After the perf fix (9b9d1e4)**, fullscreen particle counts went down. They are now below main's on every device: rain 2000 desktop / 900 mobile (main 2800 / 1400), snow and hail 3600 / 1400 (main 4400 / 2000). I re-shot the fullscreen edge share for the four perf-checked yards (`matrix_side_v2.json`, `stills/v2_*`). It stays far above main:
+
+| yard | branch rain scene / full | branch snow scene / full | main full rain / snow |
+|---|---|---|---|
+| jp | .19 / **1.43** | 0 / **.45** | .17 / 0 |
+| kr | .18 / **1.36** | 0 / **.48** | .22 / 0 |
+| eu | .21 / **2.16** | 0 / **.53** | .19 / 0 |
+| sea | .55 / **2.41** | .02 / **.46** | .62 / .03 |
 
 There were three root causes, all in the `FSW` camera-box weather in `src/app.js`:
 1. **Snow:** the snow material spread the rain material's uniform objects (`uK`, `uCol`), so the rain's `uK=0` overwrote the snow's every frame and fullscreen snow never drew. The snow material now has its own uniforms.
@@ -73,6 +82,29 @@ Hail uCol: day (.459,.507,.508) → (.673,.710,.719). Night (.195,.233,.248) →
 The flake fragment uses a cool blue rim, `uCol*vec3(.40,.47,.62)`, with a bright `1.0/1.03/1.08` core. The contrast comes from the cool edge, so the flakes do not turn grey or dirty.
 
 ## 7. Perf — `perf.json`
+
+### Decision run (after fix 9b9d1e4): kr, eu, sea desktop + kr, eu mobile
+
+The fix:
+- **Zero work in scene mode.** When fullscreen is off (scene mode, desert, or dry weather), `FSW` returns on its first check and its meshes are removed from the scene graph. So nothing is traversed, nothing goes into the render list, and no uniforms are touched. Nothing else in app.js runs per frame differently from main; `sea.js` is byte-identical to main.
+- **Fewer particles**, now below main's counts. Rain: 2000 desktop / 900 mobile (main 2800 / 1400). Snow and hail: 3600 / 1400 (main 4400 / 2000).
+
+Method: each browser ran alone, 6 rounds alternating main/branch with the order flipped each round. The stat is a trimmed median: drop each case's single highest and lowest sample, then take the median of the remaining 4. Desktop ran at 640×360, 1.5 s runs. Desktop sea was re-measured at 3 s runs, because at ~2.2 ms/frame the 1.5 s runs were too noisy. Mobile ran in iPhone 13 emulation with 3 s runs.
+
+| case | main ms | branch scene ms | × | branch full ms | × |
+|---|---|---|---|---|---|
+| desktop kr | 4.49 | 3.37 | **.75** | 3.37 | **.75** |
+| desktop eu | 3.27 | 3.41 | **1.04** | 3.25 | **.99** |
+| desktop sea (3 s runs) | 3.23 | 3.30 | **1.02** | 3.42 | **1.06** |
+| mobile kr | 3.55 | 2.99 | **.84** | 3.45 | **.97** |
+| mobile eu | 7.15 | 3.66 | **.51** | 3.75 | **.53** |
+
+**Worst case: ×1.06, so every case is within ×1.15.**
+- The desktop sea run at 1.5 s gave scene ×1.17 / full ×1.11 (kept in `perf.json` as `desktopSeaSec1_5`). Its main samples alone were bimodal, at 2.1–2.3 or 3.1–3.3 ms.
+- In the 3 s sea run, two fullscreen samples stalled at 63 and 89 ms. Trimming drops one; the other stays among the middle four, but the median is still 3.42 ms.
+
+### First pass (before the fix): all 7 yards, 4 rounds, plain median, desktop and mobile run in parallel
+
 
 Metric: JS ms per frame inside the page's rAF callbacks, measured in headless swiftshader Chrome on 4 shared cores. Main and branch alternate within each of 4 rounds, and the order flips every round. Each case is the median of the 4 rounds. "scene" is the branch with fullscreen off, and "full" is the branch with fullscreen on; both are compared with main in scene mode. All yards ran in fullscreen rain.
 

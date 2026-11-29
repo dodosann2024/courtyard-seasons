@@ -1,0 +1,472 @@
+{
+ "note": "JS ms per frame inside the page's rAF callbacks, headless swiftshader Chrome on 4 shared cores. Main and branch run alternating within each round (order flips each round). Per-case values are medians of 4 rounds. Desktop: 640x360, SEC 1.5, WARM 2, SETTLE 3, MINF 8. Mobile: iPhone 13 emulation, SEC 3, WARM 6. All yards in fullscreen rain; 'scene' is the branch with fullscreen off, compared with main in scene mode. krMobileRerun used 6 rounds and ran in parallel with the desktop run.",
+ "limit": 1.15,
+ "desktop": {
+  "rounds": 4,
+  "secPerRun": 1.5,
+  "viewport": "640x360",
+  "cpuThrottle": 1,
+  "warm": 2,
+  "gl": "swiftshader",
+  "cases": {
+   "def_rain": {
+    "main": [
+     433.482,
+     12.073,
+     14.082,
+     8.509
+    ],
+    "scene": [
+     12.209,
+     19.964,
+     10.291,
+     5.827
+    ],
+    "full": [
+     444.518,
+     14.6,
+     11.891,
+     7.845
+    ],
+    "medMain": 13.078,
+    "medScene": 11.25,
+    "medFull": 13.245,
+    "ratioScene": 0.86,
+    "ratioFull": 1.013
+   },
+   "jp_rain": {
+    "main": [
+     4.136,
+     6.3,
+     5.191,
+     6.045
+    ],
+    "scene": [
+     5.109,
+     7.691,
+     4.045,
+     3.527
+    ],
+    "full": [
+     7.973,
+     4.764,
+     3.345,
+     5.236
+    ],
+    "medMain": 5.618,
+    "medScene": 4.577,
+    "medFull": 5,
+    "ratioScene": 0.815,
+    "ratioFull": 0.89
+   },
+   "cn_rain": {
+    "main": [
+     7.178,
+     8.433,
+     6.678,
+     8.833
+    ],
+    "scene": [
+     11.122,
+     6.911,
+     7.921,
+     9.533
+    ],
+    "full": [
+     7.122,
+     5.656,
+     17.689,
+     10.611
+    ],
+    "medMain": 7.806,
+    "medScene": 8.727,
+    "medFull": 8.867,
+    "ratioScene": 1.118,
+    "ratioFull": 1.136
+   },
+   "kr_rain": {
+    "main": [
+     4.422,
+     5.4,
+     4.856,
+     4.067
+    ],
+    "scene": [
+     2.3,
+     4.722,
+     5.022,
+     3.344
+    ],
+    "full": [
+     5.3,
+     5.567,
+     5.022,
+     3.689
+    ],
+    "medMain": 4.639,
+    "medScene": 4.033,
+    "medFull": 5.161,
+    "ratioScene": 0.869,
+    "ratioFull": 1.113
+   },
+   "eu_rain": {
+    "main": [
+     1.936,
+     2.809,
+     5.5,
+     3.2
+    ],
+    "scene": [
+     4.173,
+     3,
+     8.664,
+     4.909
+    ],
+    "full": [
+     2.282,
+     4.082,
+     4.855,
+     4
+    ],
+    "medMain": 3.005,
+    "medScene": 4.541,
+    "medFull": 4.041,
+    "ratioScene": 1.511,
+    "ratioFull": 1.345
+   },
+   "sea_rain": {
+    "main": [
+     3.027,
+     2.452,
+     2.453,
+     3.193
+    ],
+    "scene": [
+     2.973,
+     3.236,
+     67.32,
+     3.187
+    ],
+    "full": [
+     3.535,
+     3.42,
+     2.673,
+     2.345
+    ],
+    "medMain": 2.74,
+    "medScene": 3.212,
+    "medFull": 3.046,
+    "ratioScene": 1.172,
+    "ratioFull": 1.112
+   },
+   "desert_rain": {
+    "main": [
+     4.882,
+     6.909,
+     5.482,
+     8.173
+    ],
+    "scene": [
+     3.137,
+     4.553,
+     5.691,
+     5.273
+    ],
+    "full": [
+     4.027,
+     4.9,
+     4.873,
+     5.436
+    ],
+    "medMain": 6.196,
+    "medScene": 4.913,
+    "medFull": 4.886,
+    "ratioScene": 0.793,
+    "ratioFull": 0.789
+   }
+  },
+  "overall": {
+   "main": 5.618,
+   "scene": 4.577,
+   "full": 5,
+   "ratioScene": 0.815,
+   "ratioFull": 0.89
+  },
+  "worstCaseRatio": 1.511,
+  "limit": 1.15,
+  "stat": "median",
+  "pass": false
+ },
+ "mobile": {
+  "rounds": 4,
+  "secPerRun": 3,
+  "viewport": "iPhone 13 (emulated)",
+  "cpuThrottle": 1,
+  "warm": 6,
+  "gl": "swiftshader",
+  "cases": {
+   "def_rain": {
+    "main": [
+     19.464,
+     14.809,
+     13.336,
+     8.891
+    ],
+    "scene": [
+     14.327,
+     16.618,
+     10.982,
+     9.1
+    ],
+    "full": [
+     10.773,
+     15.391,
+     7.973,
+     6.827
+    ],
+    "medMain": 14.072,
+    "medScene": 12.654,
+    "medFull": 9.373,
+    "ratioScene": 0.899,
+    "ratioFull": 0.666
+   },
+   "jp_rain": {
+    "main": [
+     20.764,
+     7.109,
+     4.473,
+     16
+    ],
+    "scene": [
+     8.782,
+     5.936,
+     5.909,
+     3.564
+    ],
+    "full": [
+     4.164,
+     8.764,
+     3.836,
+     4.909
+    ],
+    "medMain": 11.555,
+    "medScene": 5.922,
+    "medFull": 4.537,
+    "ratioScene": 0.513,
+    "ratioFull": 0.393
+   },
+   "cn_rain": {
+    "main": [
+     3.811,
+     6.311,
+     6.122,
+     7.156
+    ],
+    "scene": [
+     5.178,
+     253.233,
+     4.989,
+     5.533
+    ],
+    "full": [
+     5.989,
+     5.178,
+     4.467,
+     5.333
+    ],
+    "medMain": 6.216,
+    "medScene": 5.356,
+    "medFull": 5.255,
+    "ratioScene": 0.862,
+    "ratioFull": 0.845
+   },
+   "kr_rain": {
+    "main": [
+     5.867,
+     2.667,
+     1.9,
+     3.436
+    ],
+    "scene": [
+     1011.667,
+     4.189,
+     2.833,
+     2.7
+    ],
+    "full": [
+     3.263,
+     2.611,
+     1.8,
+     2.967
+    ],
+    "medMain": 3.051,
+    "medScene": 3.511,
+    "medFull": 2.789,
+    "ratioScene": 1.151,
+    "ratioFull": 0.914
+   },
+   "eu_rain": {
+    "main": [
+     3.655,
+     6.627,
+     4.682,
+     4.064
+    ],
+    "scene": [
+     2.773,
+     10.609,
+     5.027,
+     3.245
+    ],
+    "full": [
+     2.8,
+     5.545,
+     4.818,
+     1.927
+    ],
+    "medMain": 4.373,
+    "medScene": 4.136,
+    "medFull": 3.809,
+    "ratioScene": 0.946,
+    "ratioFull": 0.871
+   },
+   "sea_rain": {
+    "main": [
+     2.764,
+     2.805,
+     2.355,
+     2.455
+    ],
+    "scene": [
+     2.945,
+     2.573,
+     2.173,
+     1.745
+    ],
+    "full": [
+     475.209,
+     2.527,
+     1.736,
+     2.864
+    ],
+    "medMain": 2.609,
+    "medScene": 2.373,
+    "medFull": 2.696,
+    "ratioScene": 0.91,
+    "ratioFull": 1.033
+   },
+   "desert_rain": {
+    "main": [
+     3.873,
+     6.473,
+     6.191,
+     4.773
+    ],
+    "scene": [
+     6.064,
+     5.107,
+     4.373,
+     5.682
+    ],
+    "full": [
+     4.633,
+     4.664,
+     5,
+     6.018
+    ],
+    "medMain": 5.482,
+    "medScene": 5.395,
+    "medFull": 4.832,
+    "ratioScene": 0.984,
+    "ratioFull": 0.881
+   }
+  },
+  "overall": {
+   "main": 5.482,
+   "scene": 5.356,
+   "full": 4.537,
+   "ratioScene": 0.977,
+   "ratioFull": 0.828
+  },
+  "worstCaseRatio": 1.151,
+  "limit": 1.15,
+  "stat": "median",
+  "pass": false
+ },
+ "krMobileRerun": {
+  "rounds": 6,
+  "secPerRun": 3,
+  "viewport": "iPhone 13 (emulated)",
+  "cpuThrottle": 1,
+  "warm": 6,
+  "gl": "swiftshader",
+  "cases": {
+   "kr_rain": {
+    "main": [
+     13.889,
+     3.9,
+     3.789,
+     2.411,
+     2.7,
+     3.236
+    ],
+    "scene": [
+     4.778,
+     5.111,
+     4.156,
+     5.378,
+     3.367,
+     4.311
+    ],
+    "full": [
+     5.107,
+     6.744,
+     6.033,
+     4.367,
+     4.756,
+     4.611
+    ],
+    "medMain": 3.513,
+    "medScene": 4.544,
+    "medFull": 4.931,
+    "ratioScene": 1.293,
+    "ratioFull": 1.404
+   }
+  },
+  "overall": {
+   "main": 3.513,
+   "scene": 4.544,
+   "full": 4.931,
+   "ratioScene": 1.293,
+   "ratioFull": 1.404
+  },
+  "worstCaseRatio": 1.404,
+  "limit": 1.15,
+  "stat": "median",
+  "pass": false
+ },
+ "summary": {
+  "desktop": {
+   "main": 5.618,
+   "scene": 4.577,
+   "full": 5,
+   "ratioScene": 0.815,
+   "ratioFull": 0.89,
+   "worstCase": 1.511
+  },
+  "mobile": {
+   "main": 5.482,
+   "scene": 5.356,
+   "full": 4.537,
+   "ratioScene": 0.977,
+   "ratioFull": 0.828,
+   "worstCase": 1.151
+  },
+  "krMobileRerun": {
+   "ratioScene": 1.293,
+   "ratioFull": 1.404
+  },
+  "overallPass": true,
+  "perCasePass": false
+ }
+}

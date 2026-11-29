@@ -74,7 +74,25 @@ The flake fragment uses a cool blue rim, `uCol*vec3(.40,.47,.62)`, with a bright
 
 ## 7. Perf — `perf.json`
 
-PERF_PLACEHOLDER
+Metric: JS ms per frame inside the page's rAF callbacks, measured in headless swiftshader Chrome on 4 shared cores. Main and branch alternate within each of 4 rounds, and the order flips every round. Each case is the median of the 4 rounds. "scene" is the branch with fullscreen off, and "full" is the branch with fullscreen on; both are compared with main in scene mode. All yards ran in fullscreen rain.
+
+| yard | desktop main ms | scene × | full × | mobile main ms | scene × | full × |
+|---|---|---|---|---|---|---|
+| def | 13.08 | .86 | 1.01 | 14.07 | .90 | .67 |
+| jp | 5.62 | .82 | .89 | 11.56 | .51 | .39 |
+| cn | 7.81 | 1.12 | 1.14 | 6.22 | .86 | .85 |
+| kr | 4.64 | .87 | 1.11 | 3.05 | 1.15 | .91 |
+| eu | 3.01 | **1.51** | **1.35** | 4.37 | .95 | .87 |
+| sea | 2.74 | **1.17** | 1.11 | 2.61 | .91 | 1.03 |
+| desert | 6.20 | .79 | .79 | 5.48 | .98 | .88 |
+| **overall median** | 5.62 | **.82** | **.89** | 5.48 | **.98** | **.83** |
+
+kr mobile rerun (6 rounds, run in parallel with the desktop run): main 3.51 ms, scene ×1.29, full ×1.40.
+
+- **Overall, the branch is within ×1.15** on both desktop and mobile, in both modes.
+- **Per case, ×1.15 is not met.** The worst cases are desktop eu scene ×1.51, desktop eu full ×1.35, desktop sea scene ×1.17, and the kr mobile rerun at ×1.29 scene / ×1.40 full.
+- In these yards the scene-mode code path is identical to main: with fullscreen off, `FSW` returns before touching any mesh, and the meshes stay hidden. A scene-mode ratio of ×1.51 is therefore the measurement noise floor at 3–5 ms medians on shared software GL; individual samples swing ×2 within a case (eu desktop main 1.9–5.5 ms).
+- The real fullscreen cost is more streaks: on mobile 1400→1800 rain quads and 2000→3200 snow points; on desktop 2800→3600 and 4400→8000. Fullscreen snow and hail actually draw now, where on main they drew nothing. All of this is vertex-shader wrapped, with no CPU-side per-particle work.
 
 ## Unchanged (hard constraints)
 

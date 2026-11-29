@@ -303,16 +303,16 @@ function sandMat(){
         /* in a gale the wind dries the bank in irregular patches: the damp margin, the soaked band and the trail break into islands
            and flecks of dark, with gaps a few decimetres long along the shore (what reads from afar) and small fragments in between
            (close up). bk grows from nothing at 0.5; never in rain, after it, under ice or at night. bm: 1 on an island, 0 in a gap */
-        float bk=smoothstep(.5,1.,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
-        if(bk>.001&&pn<1.15&&vSP.y-uWy<.33){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
+        float bk=smoothstep(.6,.85,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
+        if(bk>.001&&pn<1.42&&vSP.y-uWy<.46){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
           /* from about 0.6 a coarser octave takes over, so the gaps along the shore run a metre or two: what still shows as a broken
              ring from the default camera, where the whole band is a few pixels wide */
           float cK=smoothstep(.6,1.,uPW);bn=mix(bn,dn2(vSP.xz*.55+4.3)*.55+bn*.45,cK);bt-=.11*cK;
           bm=mix(1.,smoothstep(bt-.035,bt+.035,bn),bk);bmG=mix(1.,smoothstep(bt-.07,bt,bn),bk);}
         /* the wet islands the gale leaves hold their water a while longer than the calm margin does: they keep the soaked sand's own
            colour and go a little darker, so they stand apart from the dry gaps between them */
-        float wI=bk*bm*smoothstep(1.15,1.,pn)*smoothstep(.33,.2,vSP.y-uWy);
-        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.8*wI));sc*=1.-.22*wI;
+        float wI=bk*bm*smoothstep(1.42,1.2,pn)*smoothstep(.46,.3,vSP.y-uWy);
+        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.85*wI));sc*=1.-.42*wI;
         /* the pond's edge laps exactly as the water does (its clock, wind and ice): above the highest reach a band of dark wet sand
            with a ragged top; below it, sand the water has just drawn back from stays dark and glossy and dries off over a few seconds */
         {float hh=vSP.y-uWy;if(pn<1.15&&hh<.3&&hh>-.06){float th=atan(vSP.z-uPond.y,vSP.x-uPond.x),A=(.006+.022*uPW)*(1.-uPI);
@@ -2909,7 +2909,7 @@ function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Fl
           vA*=min(1.,.7+px*.4+.3*sK);gl_PointSize=clamp(px*2.4,3.+1.5*sK,15.+5.*sK);}`,
       /* a cool-grey soft rim round a bright core: over the white dusting a flake still shows as a small shaded disc, not white on white */
       fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.5,d);
-        if(a<.004)discard;gl_FragColor=vec4(mix(uCol*vec3(.46,.52,.66),uCol*vec3(1.,1.03,1.08),smoothstep(.75,.25,d)),a*.95);
+        if(a<.004)discard;gl_FragColor=vec4(mix(uCol*vec3(.4,.47,.62),uCol*vec3(1.,1.03,1.08),smoothstep(.6,.15,d)),a*.95);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
@@ -2936,7 +2936,7 @@ UPD.push((dt,t)=>{const k=WX.stm;STM.o.visible=k>.02;
       STM.P[o]=q.x+Math.sin(t*.3+i)*.15;STM.P[o+1]=q.y;STM.P[o+2]=q.z;STM.Z[i]=q.s*(.6+.8*q.life);
       STM.A[i]=k*.16*Math.sin(q.life*Math.PI)*(1-ss(.6,1.3,st.wn))*(pN(q.x,q.z)<1.1?1:.4)}
     STM.g.attributes.position.needsUpdate=STM.g.attributes.a.needsUpdate=STM.g.attributes.z.needsUpdate=true;STM.m.uniforms.uH.value=innerHeight;
-    STM.m.uniforms.uC.value.copy(_c1.copy(dc?dc.color:_c1.set("#ccc")).multiplyScalar(dc?dc.intensity*.8:.8)).lerp(_c2.set("#eef0f2"),.3*(1-st.night)).lerp(moonFill(),.85*st.night)}
+    STM.m.uniforms.uC.value.copy(_c1.copy(dc?dc.color:_c1.set("#ccc")).multiplyScalar(dc?dc.intensity*.8:.8)).lerp(_c2.set("#eef0f2"),.3*(1-st.night)).lerp(moonFill(),.5*st.night)}
   /* the snow on the tops lets go in clumps as it goes */
   const ds=_scp0-WX.scp;_scp0=WX.scp;
   if(ds>0&&WX.scp>.03&&dt>0&&rnd()<ds/dt*60*dt){const r=rnd();
@@ -2949,7 +2949,7 @@ UPD.push((dt,t)=>{const k=WX.stm;STM.o.visible=k>.02;
    reach a trough lie longer and join the drift the sand shader draws there. They glance off the tent cloth (which shivers and
    drums), crackle through the palm fronds (which twitch and shed shreds), knock the cacti and throw thin white crowns off the
    pond, where they float a moment before they melt. Every strike near the camera is heard on its own surface. */
-const HLU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uRes:{value:new T.V2(1,1)}};
+const HLU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uRes:{value:new T.V2(1,1)},uScn:{value:1}};
 let HLF=null;
 function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new Float32Array(n*8),P=new Float32Array(n*12),I=[],cs=[-1,0,1,0,-1,1,1,1];
     for(let i=0;i<n;i++){const x=near?rr(-1,1):rr(-30,30),z=near?rr(-1,1):rr(-26,26),ph=rnd(),sj=rnd();
@@ -2957,7 +2957,7 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
       const b=i*4;I.push(b,b+1,b+2,b+2,b+1,b+3)}
     const g=new T.BG();g.setAttribute("position",new T.BA(P,3));g.setAttribute("aR",new T.BA(R,4));g.setAttribute("aC",new T.BA(C,2));g.setIndex(I);
     const m=new T.SM({uniforms:Object.assign({uNear:{value:near?3.5:0}},HLU),transparent:true,depthWrite:false,side:2,
-      vertexShader:`attribute vec4 aR;attribute vec2 aC;uniform float uT,uRain,uWS,uNear;uniform vec2 uWD,uRes;uniform vec3 uCamL;varying float vA,vL,vS;varying vec2 vC;${GLSL_HM}${GLSL_CELL}
+      vertexShader:`attribute vec4 aR;attribute vec2 aC;uniform float uT,uRain,uWS,uNear,uScn;uniform vec2 uWD,uRes;uniform vec3 uCamL;varying float vA,vL,vS;varying vec2 vC;${GLSL_HM}${GLSL_CELL}
         void main(){float sp=9.+3.*aR.w,y,fall;vec2 p;
           if(uNear>0.){float B=2.*uNear;y=uCamL.y+mod(-uT*sp-aR.z*B-uCamL.y+uNear,B)-uNear;fall=(uCamL.y+uNear-y)/sp;
             p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*(fall-1.)-uCamL.xz+uNear,B)-uNear;}
@@ -2966,21 +2966,22 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
           float d=length(H-uCamL),len=mix(.011*(.6+.6*aR.w),.06,smoothstep(6.,30.,d));
           vec4 h=projectionMatrix*modelViewMatrix*vec4(H,1.),t=projectionMatrix*modelViewMatrix*vec4(H-dir*len,1.);
           vC=aC;vA=step(g,y)*cellK(p)*step(aR.w*.9,uRain*1.5)*(.45+.55*smoothstep(260.,25.,d))*smoothstep(-36.,-20.,y)*step(.02,t.w)*step(.02,h.w);
-          if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d);
+          /* the box round the camera: in scene mode only where it is over the island */
+          if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d)*(1.-uScn*smoothstep(1.,1.08,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
-          vec4 c=mix(t,h,aC.y);float px=.019*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,1.5);
-          vA*=clamp(px/wp*1.8,.6,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
+          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,2.4);
+          vA*=clamp(px/wp*2.2,.8,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
           c.xy+=(nd*aC.x+normalize(sd+1e-5)*(aC.y*2.-1.))*wp/uRes*c.w;gl_Position=c;}`,
       /* a stone, not a dash: a lumpy round body a little smeared back along its fall, lit from above */
       fragmentShader:`uniform vec3 uCol;varying float vA,vL,vS;varying vec2 vC;void main(){float u=mix(-1.,vL+1.,vC.y),dx=u-clamp(u,0.,vL),an=atan(vC.x,dx);
         float r=.86+.1*sin(3.*an+vS)+.06*sin(5.*an+2.*vS),dd=length(vec2(vC.x,dx));
         float a=vA*smoothstep(r,r-.35,dd)*mix(.55,1.,smoothstep(-1.,vL,u));
-        if(a<.004)discard;gl_FragColor=vec4(uCol*(1.1-.22*vC.x*vC.x+.12*clamp(dx,-1.,1.)),min(1.,a*1.1));
+        if(a<.004)discard;gl_FragColor=vec4(uCol*(1.15-.5*vC.x*vC.x+.12*clamp(dx,-1.,1.)),min(1.,a*1.2));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);onDes(o);return o};
-  HLF=[mk(MOB?700:1800,0),mk(MOB?380:1000,1)]}
+  HLF=[mk(MOB?1100:3000,0),mk(MOB?600:1700,1)]}
 /* the tent's roof as a height grid in its own frame (0.2 m cells), read from the model, for stones landing on it */
 const TR={ok:0};
 function tentRoof(g){W.updateMatrixWorld(true);const Wi=new T.M4().copy(W.matrixWorld).invert(),M=new T.M4(),v=new V3(),ca=Math.cos(TENT.yaw),sa=Math.sin(TENT.yaw);
@@ -3132,10 +3133,10 @@ function hailSim(dt,t){const S0=HS,P=S0.P,hf=WX.hf,wn=st.wn;
 const TENTH={k:0};
 UPD.push((dt,t)=>{const on=WX.hf>.004,act=on||HS.act>0;
   if(on&&!HLF)hailStreaks();
-  if(HLF){HLF[0].visible=HLF[1].visible=on;if(on){HLU.uT.value=t;HLU.uRain.value=WX.hf;HLU.uWS.value=.8+st.wn*4.5;HLU.uCamL.value.copy(_cl);Cn.getDrawingBufferSize(HLU.uRes.value)}}
+  if(HLF){HLF[0].visible=HLF[1].visible=on;HLU.uScn.value=window.__wx&&window.__wx.full?0:1;if(on){HLU.uT.value=t;HLU.uRain.value=WX.hf;HLU.uWS.value=.8+st.wn*4.5;HLU.uCamL.value.copy(_cl);Cn.getDrawingBufferSize(HLU.uRes.value)}}
   /* the stones and marks are lit like the sky-lit sand: fill plus a share of the sun */
   _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(dc?dc.intensity*.5:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.2*(pi?pi.intensity:1)));
-  HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#eef2f4"),.25*(1-st.night)).lerp(moonFill().multiplyScalar(1.1),.85*st.night);
+  HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f4f7f9"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.5),.85*st.night);
   if(act)hailSim(Math.min(dt,.05),t);
   if(HCR.live)hCrownStep(Math.min(dt,.05));
   HD.im.visible=st.t-HD.last<26;if(HD.im.visible){HD.im.material.uniforms.uT.value=st.t;HD.im.material.uniforms.uCol.value.copy(HLU.uCol.value);HD.im.material.uniforms.uSand.value.copy(_c1).multiply(_c2.set("#f3d2a2")).multiplyScalar(1.5)}

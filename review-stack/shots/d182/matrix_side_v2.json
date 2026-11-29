@@ -1,0 +1,34 @@
+{
+ "jp": {
+  "new_rain_scene": 0.19,
+  "new_rain_full": 1.43,
+  "new_snow_scene": 0,
+  "new_snow_full": 0.45,
+  "new_rain_ratio": 7.53,
+  "new_snow_ratio": 45
+ },
+ "kr": {
+  "new_rain_scene": 0.18,
+  "new_rain_full": 1.36,
+  "new_snow_scene": 0,
+  "new_snow_full": 0.48,
+  "new_rain_ratio": 7.56,
+  "new_snow_ratio": 48
+ },
+ "eu": {
+  "new_rain_scene": 0.21,
+  "new_rain_full": 2.16,
+  "new_snow_scene": 0,
+  "new_snow_full": 0.53,
+  "new_rain_ratio": 10.29,
+  "new_snow_ratio": 53
+ },
+ "sea": {
+  "new_rain_scene": 0.55,
+  "new_rain_full": 2.41,
+  "new_snow_scene": 0.02,
+  "new_snow_full": 0.46,
+  "new_rain_ratio": 4.38,
+  "new_snow_ratio": 23
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "main": {
+  "wind": {
+   "1": {
+    "median": 202,
+    "darkShare": 0.326
+   },
+   "0.5": {
+    "median": 199,
+    "darkShare": 0.3271
+   },
+   "0.7": {
+    "median": 201,
+    "darkShare": 0.3249
+   },
+   "0.8": {
+    "median": 201,
+    "darkShare": 0.3262
+   }
+  },
+  "steamCol": [
+   0.388,
+   0.557,
+   0.832
+  ],
+  "hailCol_day": [
+   0.459,
+   0.507,
+   0.508
+  ],
+  "hailCol_night": [
+   0.195,
+   0.233,
+   0.248
+  ],
+  "snow": {
+   "whitePx": 127345,
+   "flakePx": 4127,
+   "share": 0.0324,
+   "meanAbsDL": 0.761,
+   "meanAbsDLOnFlakes": 13.18,
+   "darkerShareOfFlakes": 0.787
+  }
+ },
+ "branch": {
+  "wind": {
+   "1": {
+    "median": 201,
+    "darkShare": 0.3553
+   },
+   "0.5": {
+    "median": 200,
+    "darkShare": 0.3228
+   },
+   "0.7": {
+    "median": 198,
+    "darkShare": 0.321
+   },
+   "0.8": {
+    "median": 199,
+    "darkShare": 0.3494
+   }
+  },
+  "steamCol": [
+   0.229,
+   0.329,
+   0.497
+  ],
+  "hailCol_day": [
+   0.673,
+   0.71,
+   0.719
+  ],
+  "hailCol_night": [
+   0.263,
+   0.314,
+   0.333
+  ],
+  "snow": {
+   "whitePx": 126836,
+   "flakePx": 4573,
+   "share": 0.0361,
+   "meanAbsDL": 0.852,
+   "meanAbsDLOnFlakes": 17.12,
+   "darkerShareOfFlakes": 0.919
+  }
+ }
+}

@@ -107,7 +107,7 @@ if (WHICH === "perf") {
     /* the build not being measured is paused (its rAF callbacks are held back, so it draws nothing) and the one measured has the
        whole (software) GPU */
     const only = async who => { for (const o in P) await P[o].evaluate(p => { window.__pause = p; }, o !== who); };
-    for (const w of ["rain", "snow"]) {
+    for (const w of (process.env.WXS || "rain,snow").split(",")) {
       const key = `${yard}_${w}`, c = res.cases[key] = {main: [], scene: [], full: []};
       for (const who of ["main", "new"]) { await only(who); await setW(P[who], yard, w, "scene");
         for (const md of +(process.env.WARM || 0) ? ["full", "scene"] : []) { await P[who].evaluate(md => window.__wxMode && window.__wxMode(md === "full"), md); await sleep(+process.env.WARM * 500); } }
@@ -120,13 +120,15 @@ if (WHICH === "perf") {
   }
   /* medians, so one stalled software-GL frame batch does not swing a case */
   const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+  /* trimmed: the single highest and lowest sample of each case dropped before the median (with 5+ rounds) */
+  const tmed = a => med(a.length >= 5 ? [...a].sort((x, y) => x - y).slice(1, -1) : a);
   let worst = 0;
-  for (const c of Object.values(res.cases)) { c.medMain = +med(c.main).toFixed(3); c.medScene = +med(c.scene).toFixed(3); c.medFull = +med(c.full).toFixed(3);
+  for (const c of Object.values(res.cases)) { c.medMain = +tmed(c.main).toFixed(3); c.medScene = +tmed(c.scene).toFixed(3); c.medFull = +tmed(c.full).toFixed(3);
     c.ratioScene = +(c.medScene / c.medMain).toFixed(3); c.ratioFull = +(c.medFull / c.medMain).toFixed(3); worst = Math.max(worst, c.ratioScene, c.ratioFull); }
   const all = m => med(Object.values(res.cases).map(c => c[m]));
   res.overall = {main: +all("medMain").toFixed(3), scene: +all("medScene").toFixed(3), full: +all("medFull").toFixed(3)};
   res.overall.ratioScene = +(res.overall.scene / res.overall.main).toFixed(3); res.overall.ratioFull = +(res.overall.full / res.overall.main).toFixed(3);
-  res.worstCaseRatio = +worst.toFixed(3); res.limit = 1.15; res.stat = "median"; res.pass = worst <= 1.15;
+  res.worstCaseRatio = +worst.toFixed(3); res.limit = 1.15; res.stat = process.env.ROUNDS >= 5 ? "trimmed median (min+max dropped)" : "median"; res.pass = worst <= 1.15;
   fs.writeFileSync(path.join(OUT, process.env.PERFOUT || "perf.json"), JSON.stringify(res, null, 1)); console.log(JSON.stringify(res.overall), "worst", res.worstCaseRatio, "pass", res.pass);
   for (const b of Object.values(BR)) await b.close(); srv.new.s.close(); srv.main.s.close(); process.exit(0);
 }

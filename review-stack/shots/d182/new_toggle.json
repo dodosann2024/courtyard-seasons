@@ -1,0 +1,34 @@
+{
+ "scene": {
+  "full": false,
+  "btn": "天气·场景模式",
+  "ls": "scene",
+  "precip": 0.2857,
+  "border": 0.0329,
+  "sidePct": 0.09
+ },
+ "clickFull": {
+  "full": true,
+  "btn": "天气·全景模式",
+  "ls": "full",
+  "precip": 0.313,
+  "border": 0.0563,
+  "sidePct": 2.89
+ },
+ "reloadFull": {
+  "full": true,
+  "btn": "天气·全景模式",
+  "ls": "full",
+  "precip": 0.317,
+  "border": 0.0559,
+  "sidePct": 3.04
+ },
+ "clickScene": {
+  "full": false,
+  "btn": "天气·场景模式",
+  "ls": "scene",
+  "precip": 0.2809,
+  "border": 0.0334,
+  "sidePct": 0.11
+ }
+}

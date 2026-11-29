@@ -4195,8 +4195,10 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),B=16,U={
    fragmentShader:"uniform vec3 uCol;varying float vA;varying vec2 vC;void main(){float a=vA*(1.-vC.x*vC.x)*smoothstep(0.,.35,vC.y)*(.5+.5*vC.y);if(a<.004)discard;gl_FragColor=vec4(uCol*(1.+.3*vC.y),a*.78);\n#include <colorspace_fragment>\n}"});
   const o=new j(g,m);o.frustumCulled=!1;o.visible=!1;o.renderOrder=6;o.layers.enable(2);Jt.add(o);return o};
  let S=null,Rn=null;const f=new P,Fc0=Vt("#ffffff");
- return(dt,w,rain,snow,hail)=>{const on=CYwx.full&&Qc!=="desert",hl=on?Math.min(1,hail||0):0,rK=on&&rain>.01?.45+.55*rain:0,sK=on?Math.max(snow>.01?.55+.45*snow:0,hl):0;if(!S&&!(rK>.01||sK>.01))return;if(!S){S=mkS(MB?3200:8000);Rn=mkR(MB?1800:3600)}
-  S.visible=sK>.01;Rn.visible=rK>.01;if(!S.visible&&!Rn.visible)return;
+ /* off (scene mode, desert, dry): out of the scene graph entirely, no uniform work */
+ const off=()=>{if(S&&S.parent)Jt.remove(S,Rn)};
+ return(dt,w,rain,snow,hail)=>{if(!CYwx.full||Qc==="desert")return off();const hl=Math.min(1,hail||0),rK=rain>.01?.45+.55*rain:0,sK=Math.max(snow>.01?.55+.45*snow:0,hl);
+  if(rK<=.01&&sK<=.01)return off();if(!S){S=mkS(MB?1400:3600);Rn=mkR(MB?900:2000)}if(!S.parent)Jt.add(S,Rn);S.visible=sK>.01;Rn.visible=rK>.01;
   U.uT.value=oe;U.uW.value.set(w*7,w*2);U.uO.value.copy(De.position);De.getWorldDirection(f);U.uC.value.copy(De.position).addScaledVector(f,B*.8);Cn.getDrawingBufferSize(U.uRes.value);
   const nt=Math.min(1,Math.max(0,qt.night||0)),hk=hl>snow?1:0;S.material.uniforms.uK.value=sK;S.material.uniforms.uHl.value=hk;Rn.material.uniforms.uK.value=rK;
   S.material.uniforms.uCol.value.setRGB(1,1,1).multiplyScalar(1-(hk?.42:.5)*nt);Rn.material.uniforms.uCol.value.set(Dc.material.color).lerp(Fc0.setRGB(1,1,1),.7).multiplyScalar(1.15*(1-.55*nt))}})();

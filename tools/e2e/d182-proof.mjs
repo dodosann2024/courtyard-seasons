@@ -126,6 +126,26 @@ if (WHICH !== "grid") {
     r.snow = {whitePx: white, flakePx: seen, share: +(seen / white).toFixed(4), meanAbsDL: +(dsum / white).toFixed(3), meanAbsDLOnFlakes: +(ds / Math.max(1, seen)).toFixed(2), darkerShareOfFlakes: +(dk / Math.max(1, seen)).toFixed(3)};
     console.log(JSON.stringify(r)); fs.writeFileSync(path.join(OUT, `${TAG}desert.json`), JSON.stringify(r, null, 1)); await page.close();
   }
+  /* hail pellets in the close-up: the same frozen frame with the hail layers (streaks, near box, simulated stones) on and off; pellet
+     pixels change the luminance by >= 8, and their mean sRGB colour is taken from the "on" frame */
+  if (want("hailm")) {
+    const page = await open(browser, url, "desert"), E = (f, ...a) => page.evaluate(f, ...a), r = {};
+    await E(() => window.__wxMode && window.__wxMode(false));
+    for (const tod of ["day", "night"]) {
+      await E(tod => { const q = window.__desQA(); q.freeze(true); window.__set({mode: "manual", weather: "sun", ct: "clear", wind: .35}); q.tod("day"); q.sim(400, .5);
+        window.__set({weather: "hail", ct: "overcast", wind: .35}); q.tod(tod); q.sim(30, .25); q.lookAt(-7, 4.5, 11, -1, 1.5, 0); q.step(2, 1 / 30); }, tod);
+      const on = path.join(OUT, `${TAG}hailm_${tod}_on.png`), off = path.join(OUT, `${TAG}hailm_${tod}_off.png`);
+      await frames(page, 3); await sleep(80); await page.screenshot({path: on});
+      await E(() => { const q = window.__desQA(); q.W.traverse(o => { if (o.material && o.material.uniforms && o.material.uniforms.uNear && o.material.uniforms.uRes) o.visible = false; }); q.HS.im.visible = false; });
+      await frames(page, 3); await sleep(80); await page.screenshot({path: off});
+      const rgb = f => new Promise((res, rej) => execFile("ffmpeg", ["-loglevel", "error", "-i", f, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], {encoding: "buffer", maxBuffer: 1e8}, (e, o) => e ? rej(e) : res(o)));
+      const [A, B] = [await rgb(on), await rgb(off)]; let n = 0, dl = 0; const c = [0, 0, 0];
+      for (let i = 0; i < W * H; i++) { const la = .299 * A[i * 3] + .587 * A[i * 3 + 1] + .114 * A[i * 3 + 2], lb = .299 * B[i * 3] + .587 * B[i * 3 + 1] + .114 * B[i * 3 + 2];
+        if (Math.abs(la - lb) >= 8) { n++; dl += Math.abs(la - lb); for (let k = 0; k < 3; k++) c[k] += A[i * 3 + k]; } }
+      r[tod] = {pelletPx: n, share: +(n / (W * H) * 100).toFixed(3), meanAbsDL: +(dl / Math.max(1, n)).toFixed(1), meanSRGB: c.map(x => Math.round(x / Math.max(1, n)))};
+      console.log("hailm", tod, JSON.stringify(r[tod])); }
+    fs.writeFileSync(path.join(OUT, `${TAG}hailm.json`), JSON.stringify(r, null, 1)); await page.close();
+  }
   await browser.close(); s.close(); process.exit(0);
 }
 

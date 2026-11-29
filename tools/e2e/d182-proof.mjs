@@ -44,7 +44,7 @@ async function open(browser, url, yard) {
   await page.setViewport({width: W, height: H, deviceScaleFactor: 1});
   await page.goto(`${url}/${yard === "def" ? "" : yard + "/"}?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000});
   if (yard === "desert") await page.waitForFunction(() => window.__ready && window.__desReady && window.__desQA && window.__desQA().ready, {timeout: 900000, polling: 500});
-  else await page.waitForFunction(() => window.__ready, {timeout: 300000, polling: 300});
+  else { await page.waitForFunction(() => window.__ready, {timeout: 300000, polling: 300}); await page.evaluate(y => window.__style && window.__style(y), yard); }
   await hidePanel(page); await sleep(1000);
   return page;
 }
@@ -74,7 +74,7 @@ if (WHICH !== "grid") {
   const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 3600000,
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"]});
   if (want("matrix")) {
-    const jf = path.join(OUT, `${TAG}matrix.json`), res = fs.existsSync(jf) ? JSON.parse(fs.readFileSync(jf)) : {};
+    const jf = path.join(OUT, process.env.MJ || `${TAG}matrix.json`), res = fs.existsSync(jf) ? JSON.parse(fs.readFileSync(jf)) : {};
     for (const yard of SCENES) { const page = await open(browser, url, yard);
       for (const w of (process.env.WX || "rain,snow").split(",")) { await setWx(page, yard, w);
         for (const md of ["scene", "full"]) { await setMode(page, yard, md); await sleep(300);
@@ -89,7 +89,7 @@ if (WHICH !== "grid") {
     r.scene = {...await st(), ...await motion(page, "jp", path.join(OUT, `${TAG}toggle_1_scene`))};
     await page.evaluate(() => document.querySelector("#wxm").click());
     r.clickFull = {...await st(), ...await motion(page, "jp", path.join(OUT, `${TAG}toggle_2_click_full`))};
-    await page.reload({waitUntil: "domcontentloaded"}); await page.waitForFunction(() => window.__ready, {timeout: 300000, polling: 300}); await hidePanel(page); await sleep(800);
+    await page.reload({waitUntil: "domcontentloaded", timeout: 300000}); await page.waitForFunction(() => window.__ready, {timeout: 300000, polling: 300}); await hidePanel(page); await sleep(800);
     await setWx(page, "jp", "rain");
     r.reloadFull = {...await st(), ...await motion(page, "jp", path.join(OUT, `${TAG}toggle_3_reload_full`))};
     await page.evaluate(() => document.querySelector("#wxm").click());
@@ -131,6 +131,18 @@ if (WHICH !== "grid") {
 
 /* grid */
 const P = f => path.join(OUT, f), has = fs.existsSync;
+/* the matrix metric from the saved stills: precipitation pixels (more than 10 levels off their 9x9 mean) in the outer 12 % left and right
+   columns, full height: open sky in every yard, where scene mode keeps no weather and fullscreen mode does */
+{ const res = {};
+  for (const b of ["main", "new"]) for (const y of SCENES) for (const w of ["rain", "snow"]) for (const md of ["scene", "full"]) {
+    const f = P(`${b}_${y}_${w}_${md}.png`); if (!has(f)) continue; const G = await gray(f), I = new Float64Array((W + 1) * (H + 1));
+    for (let yy = 0; yy < H; yy++) { let r = 0; for (let x = 0; x < W; x++) { r += G[yy * W + x]; I[(yy + 1) * (W + 1) + x + 1] = I[yy * (W + 1) + x + 1] + r; } }
+    let n = 0, k = 0; for (let yy = 4; yy < H - 4; yy++) for (let x = 4; x < W - 4; x++) { if (x >= W * .12 && x < W * .88) continue;
+      const s = I[(yy + 5) * (W + 1) + x + 5] - I[(yy - 4) * (W + 1) + x + 5] - I[(yy + 5) * (W + 1) + x - 4] + I[(yy - 4) * (W + 1) + x - 4]; n++; if (Math.abs(G[yy * W + x] - s / 81) > 10) k++; }
+    ((res[y] ||= {})[`${b}_${w}_${md}`] = +(k / n * 100).toFixed(2)); }
+  for (const y in res) for (const b of ["main", "new"]) for (const w of ["rain", "snow"]) { const r = res[y], sc = r[`${b}_${w}_scene`], fu = r[`${b}_${w}_full`];
+    if (sc != null && fu != null) r[`${b}_${w}_ratio`] = +(fu / Math.max(sc, .01)).toFixed(2); }
+  fs.writeFileSync(P("matrix_side.json"), JSON.stringify(res, null, 1)); console.log(JSON.stringify(res)); }
 const sheet = async (rows, out, w = 480) => {
   const ins = rows.flat().map(([f]) => f);
   if (!ins.every(has)) { console.log("skip", out, ins.filter(f => !has(f))); return; }

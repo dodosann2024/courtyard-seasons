@@ -2949,7 +2949,7 @@ UPD.push((dt,t)=>{const k=WX.stm;STM.o.visible=k>.02;
    reach a trough lie longer and join the drift the sand shader draws there. They glance off the tent cloth (which shivers and
    drums), crackle through the palm fronds (which twitch and shed shreds), knock the cacti and throw thin white crowns off the
    pond, where they float a moment before they melt. Every strike near the camera is heard on its own surface. */
-const HLU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uRes:{value:new T.V2(1,1)}};
+const HLU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uRes:{value:new T.V2(1,1)},uScn:{value:1}};
 let HLF=null;
 function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new Float32Array(n*8),P=new Float32Array(n*12),I=[],cs=[-1,0,1,0,-1,1,1,1];
     for(let i=0;i<n;i++){const x=near?rr(-1,1):rr(-30,30),z=near?rr(-1,1):rr(-26,26),ph=rnd(),sj=rnd();
@@ -2957,7 +2957,7 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
       const b=i*4;I.push(b,b+1,b+2,b+2,b+1,b+3)}
     const g=new T.BG();g.setAttribute("position",new T.BA(P,3));g.setAttribute("aR",new T.BA(R,4));g.setAttribute("aC",new T.BA(C,2));g.setIndex(I);
     const m=new T.SM({uniforms:Object.assign({uNear:{value:near?3.5:0}},HLU),transparent:true,depthWrite:false,side:2,
-      vertexShader:`attribute vec4 aR;attribute vec2 aC;uniform float uT,uRain,uWS,uNear;uniform vec2 uWD,uRes;uniform vec3 uCamL;varying float vA,vL,vS;varying vec2 vC;${GLSL_HM}${GLSL_CELL}
+      vertexShader:`attribute vec4 aR;attribute vec2 aC;uniform float uT,uRain,uWS,uNear,uScn;uniform vec2 uWD,uRes;uniform vec3 uCamL;varying float vA,vL,vS;varying vec2 vC;${GLSL_HM}${GLSL_CELL}
         void main(){float sp=9.+3.*aR.w,y,fall;vec2 p;
           if(uNear>0.){float B=2.*uNear;y=uCamL.y+mod(-uT*sp-aR.z*B-uCamL.y+uNear,B)-uNear;fall=(uCamL.y+uNear-y)/sp;
             p=uCamL.xz+mod(aR.xy*uNear+uWD*uWS*(fall-1.)-uCamL.xz+uNear,B)-uNear;}
@@ -2966,7 +2966,8 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
           float d=length(H-uCamL),len=mix(.011*(.6+.6*aR.w),.06,smoothstep(6.,30.,d));
           vec4 h=projectionMatrix*modelViewMatrix*vec4(H,1.),t=projectionMatrix*modelViewMatrix*vec4(H-dir*len,1.);
           vC=aC;vA=step(g,y)*cellK(p)*step(aR.w*.9,uRain*1.5)*(.45+.55*smoothstep(260.,25.,d))*smoothstep(-36.,-20.,y)*step(.02,t.w)*step(.02,h.w);
-          if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d);
+          /* the box round the camera: in scene mode only where it is over the island */
+          if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d)*(1.-uScn*smoothstep(1.,1.08,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
           vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,2.4);
           vA*=clamp(px/wp*2.2,.8,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
@@ -2975,12 +2976,12 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
       fragmentShader:`uniform vec3 uCol;varying float vA,vL,vS;varying vec2 vC;void main(){float u=mix(-1.,vL+1.,vC.y),dx=u-clamp(u,0.,vL),an=atan(vC.x,dx);
         float r=.86+.1*sin(3.*an+vS)+.06*sin(5.*an+2.*vS),dd=length(vec2(vC.x,dx));
         float a=vA*smoothstep(r,r-.35,dd)*mix(.55,1.,smoothstep(-1.,vL,u));
-        if(a<.004)discard;gl_FragColor=vec4(uCol*(1.1-.22*vC.x*vC.x+.12*clamp(dx,-1.,1.)),min(1.,a*1.1));
+        if(a<.004)discard;gl_FragColor=vec4(uCol*(1.15-.5*vC.x*vC.x+.12*clamp(dx,-1.,1.)),min(1.,a*1.2));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);onDes(o);return o};
-  HLF=[mk(MOB?700:1800,0),mk(MOB?380:1000,1)]}
+  HLF=[mk(MOB?1100:3000,0),mk(MOB?380:1000,1)]}
 /* the tent's roof as a height grid in its own frame (0.2 m cells), read from the model, for stones landing on it */
 const TR={ok:0};
 function tentRoof(g){W.updateMatrixWorld(true);const Wi=new T.M4().copy(W.matrixWorld).invert(),M=new T.M4(),v=new V3(),ca=Math.cos(TENT.yaw),sa=Math.sin(TENT.yaw);
@@ -3132,7 +3133,7 @@ function hailSim(dt,t){const S0=HS,P=S0.P,hf=WX.hf,wn=st.wn;
 const TENTH={k:0};
 UPD.push((dt,t)=>{const on=WX.hf>.004,act=on||HS.act>0;
   if(on&&!HLF)hailStreaks();
-  if(HLF){const fu=!!(window.__wx&&window.__wx.full);HLF[0].visible=on;HLF[1].visible=on&&fu;if(on){HLU.uT.value=t;HLU.uRain.value=WX.hf;HLU.uWS.value=.8+st.wn*4.5;HLU.uCamL.value.copy(_cl);Cn.getDrawingBufferSize(HLU.uRes.value)}}
+  if(HLF){HLF[0].visible=HLF[1].visible=on;HLU.uScn.value=window.__wx&&window.__wx.full?0:1;if(on){HLU.uT.value=t;HLU.uRain.value=WX.hf;HLU.uWS.value=.8+st.wn*4.5;HLU.uCamL.value.copy(_cl);Cn.getDrawingBufferSize(HLU.uRes.value)}}
   /* the stones and marks are lit like the sky-lit sand: fill plus a share of the sun */
   _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(dc?dc.intensity*.5:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.2*(pi?pi.intensity:1)));
   HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f4f7f9"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.5),.85*st.night);

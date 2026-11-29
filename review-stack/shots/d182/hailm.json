@@ -1,0 +1,46 @@
+{
+ "main": {
+  "day": {
+   "pelletPx": 54514,
+   "share": 5.915,
+   "meanAbsDL": 13.7,
+   "meanSRGB": [
+    173,
+    181,
+    179
+   ]
+  },
+  "night": {
+   "pelletPx": 45480,
+   "share": 4.935,
+   "meanAbsDL": 13.3,
+   "meanSRGB": [
+    127,
+    135,
+    133
+   ]
+  }
+ },
+ "branch": {
+  "day": {
+   "pelletPx": 60028,
+   "share": 6.513,
+   "meanAbsDL": 16.4,
+   "meanSRGB": [
+    175,
+    183,
+    181
+   ]
+  },
+  "night": {
+   "pelletPx": 54992,
+   "share": 5.967,
+   "meanAbsDL": 16.9,
+   "meanSRGB": [
+    128,
+    137,
+    135
+   ]
+  }
+ }
+}

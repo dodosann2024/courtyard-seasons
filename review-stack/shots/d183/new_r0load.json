@@ -1,0 +1,46 @@
+{
+ "cold_phone": {
+  "firstFrameMs": 4244,
+  "readyMs": 19893,
+  "modelsDoneMs": 42537,
+  "longTasks": 37,
+  "longTaskMs": 34389,
+  "longestMs": 8051,
+  "jsKB": 4456,
+  "glbKB": 30174,
+  "imgKB": 801
+ },
+ "switch_phone": {
+  "readyMs": 49994,
+  "modelsDoneMs": 72906,
+  "navigated": false,
+  "longTasks": 40,
+  "longTaskMs": 64906,
+  "longestMs": 32194,
+  "jsKB": 4456,
+  "glbKB": 30174,
+  "imgKB": 801
+ },
+ "cold_desk": {
+  "firstFrameMs": 2459,
+  "readyMs": 14051,
+  "modelsDoneMs": 32970,
+  "longTasks": 16,
+  "longTaskMs": 28776,
+  "longestMs": 8198,
+  "jsKB": 4456,
+  "glbKB": 33340,
+  "imgKB": 801
+ },
+ "switch_desk": {
+  "readyMs": 34215,
+  "modelsDoneMs": 61238,
+  "navigated": false,
+  "longTasks": 7,
+  "longTaskMs": 37368,
+  "longestMs": 19905,
+  "jsKB": 4456,
+  "glbKB": 66680,
+  "imgKB": 801
+ }
+}

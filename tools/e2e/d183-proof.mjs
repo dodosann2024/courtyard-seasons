@@ -63,11 +63,12 @@ async function open(browser, url, yard, v) {
 }
 const frames = (page, n) => page.evaluate(n => new Promise(r => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 /* w: sun | rain | snow | hail; night: bool */
-const setWx = (page, yard, w, night) => page.evaluate((yard, w, night) => {
+/* short: perf only needs the weather on (both builds get the same); the proofs let it settle */
+const setWx = (page, yard, w, night, short = false) => page.evaluate((yard, w, night, short) => {
   const wx = {sun: "sun", rain: "mrain", snow: "snow", hail: "hail"}[w];
-  if (yard === "desert") { const q = window.__desQA(); q.freeze(false); window.__set({mode: "manual", weather: wx, snowLv: 2, ct: w === "sun" ? "clear" : "overcast", wind: .35}); q.tod(night ? "night" : "day"); q.sim(w === "snow" ? 120 : 40); }
-  else { window.__set({mode: "manual", season: w === "snow" ? 3 : 1, weather: wx, snowLv: 2, wind: .35, night: !!night}); window.__warp(10); }
-}, yard, w, night);
+  if (yard === "desert") { const q = window.__desQA(); q.freeze(false); window.__set({mode: "manual", weather: wx, snowLv: 2, ct: w === "sun" ? "clear" : "overcast", wind: .35}); q.tod(night ? "night" : "day"); q.sim(short ? 6 : w === "snow" ? 120 : 40); }
+  else { window.__set({mode: "manual", season: w === "snow" ? 3 : 1, weather: wx, snowLv: 2, wind: .35, night: !!night}); window.__warp(short ? 3 : 10); }
+}, yard, w, night, short);
 const setMode = (page, full) => page.evaluate(full => { window.__wxMode && window.__wxMode(full); }, full);
 
 /* precipitation pixels: changed by more than 12 grey levels in 0.4 s and more than 10 off the 9x9 mean in either frame */
@@ -176,8 +177,8 @@ if (WHICH !== "grid") {
         if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard);
         await sleep(1500);
         /* warm: every weather and mode drawn once unmeasured, so first-use shader compiles stay out */
-        for (const w of WXS) for (const full of [false, true]) { await setMode(page, full); await setWx(page, yard, w, false); await frames(page, 6); }
-        for (const w of WXS) for (const full of [false, true]) { await setWx(page, yard, w, false); await setMode(page, full);
+        for (const w of WXS) for (const full of [false, true]) { await setMode(page, full); await setWx(page, yard, w, false, true); await frames(page, 6); }
+        for (const w of WXS) for (const full of [false, true]) { await setWx(page, yard, w, false, true); await setMode(page, full);
           const ms = await meas(page), c = (res.cases[`${yard}_${w}_${full ? "full" : "scene"}`] ||= {main: [], new: []}); c[who].push(+ms.toFixed(3));
           console.log("perf", dev, k, who, yard, w, full ? "full" : "scene", ms.toFixed(2)); }
         await page.close(); }

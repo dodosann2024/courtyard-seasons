@@ -229,6 +229,8 @@ async function go(y,dir,push){
   if(busy){pending=[y,dir,push];return}
   if(y===cur)return;
   busy=true;
+  /* not ready while a switch runs: true again once the new yard has drawn (__cySw holds its start and end) */
+  window.__ready=false;window.__cySw={y,t0:performance.now(),t1:0};
   const toD=y==="desert";desWant=toD;if(toD)desPre(1);
   /* on a phone the desert comes in without the page turn, and the old scene stops drawing at once: its snapshot, the turn's
      context and the desert's canvas resize all wait behind the frames the old scene has queued on the one GPU queue, which held
@@ -256,7 +258,7 @@ async function go(y,dir,push){
     await turn(shown?oldS:null,newS,dir,reduce);
     window.__turnP=1;
   }catch{hideGL();if(!desWant)pill(0)}
-  window.__cyHold=0;busy=false;
+  window.__cyHold=0;busy=false;window.__cySw.t1=performance.now();window.__ready=true;
   if(pending){const p=pending;pending=null;go(...p)}
 }
 window.__go=(y,dir=1)=>go(y,dir,true);

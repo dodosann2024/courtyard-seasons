@@ -2517,8 +2517,8 @@ function applyLighting(dt){
   if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}
   if(!(st.lock&&st.wxEase&&dt===0))wxUpdate(dt);
   const el=blendL("el")*D2R,nk=LK.night,ao=blendL("az")*D2R,snK=ss(0,.55,WX.sf),hK=ss(0,.5,Math.max(WX.hf,.75*WX.gf,.6*WX.hr));
-  /* gloom: under rain, snow or hail the deck is low and grey: less sun and sky light, a duller, darker sky, flatter colour (half as much at night, where the moonlight must stay readable) */
-  const gl=Math.max(ss(.02,.6,WX.rain),snK,hK)*(1-.5*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
+  /* gloom: under rain, snow or hail the deck is low and grey: less sun and sky light, a duller, darker sky, flatter colour (nearly as much at night: the moon's fill and disc are left as they are, so the moonlit sand stays readable) */
+  const gl=Math.max(ss(.02,.6,WX.rain),snK,hK)*(1-.15*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
   const a=nk>.5?moonAzL+YAW:SUN.lazL+YAW+ao;
   const d=new V3(Math.cos(el)*Math.sin(a),Math.sin(el),Math.cos(el)*Math.cos(a));
   if(pi){pi.position.copy(d).multiplyScalar(40);if(pi.target){pi.target.position.set(0,-1,0);pi.target.updateMatrixWorld()}
@@ -3144,7 +3144,7 @@ UPD.push((dt,t)=>{const on=WX.hf>.004,act=on||HS.act>0;
   _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(dc?dc.intensity*.5:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.2*(pi?pi.intensity:1)));
   HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f4f7f9"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.9),.85*st.night);
   /* 全景模式: the app's screen-wide layer draws the desert's weather in the desert's own light */
-  if(window.__wx){const D=window.__wx.des||(window.__wx.des={rc:rainU.uCol.value,sc:SNU.uCol.value,hc:HLU.uCol.value});D.rain=WX.rain>.004?WX.rain:0;D.snow=WX.sf>.004?WX.sf:0;D.hail=WX.hf>.004?WX.hf:0}
+  if(window.__wx){const D=window.__wx.des||(window.__wx.des={rc:rainU.uCol.value,sc:SNU.uCol.value,hc:HLU.uCol.value});D.rain=WX.rain>.004?WX.rain:0;D.snow=WX.sf>.004?WX.sf:0;D.hail=WX.hf>.004?WX.hf:0;D.storm=Ct.weather==="storm"}
   if(act)hailSim(Math.min(dt,.05),t);
   if(HCR.live)hCrownStep(Math.min(dt,.05));
   HD.im.visible=st.t-HD.last<26;if(HD.im.visible){HD.im.material.uniforms.uT.value=st.t;HD.im.material.uniforms.uCol.value.copy(HLU.uCol.value);HD.im.material.uniforms.uSand.value.copy(_c1).multiply(_c2.set("#f3d2a2")).multiplyScalar(1.5)}

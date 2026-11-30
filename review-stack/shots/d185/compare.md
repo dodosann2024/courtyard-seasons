@@ -34,7 +34,7 @@ The default yard path is unchanged since #187. `desert_night_rain_vs_clear.jpg`:
 | case | depth-tested (before #187) | not depth-tested (main) |
 |---|---|---|
 | desert hail | CV 0.061, edge 1.04, blob med/p90 8/156 px | CV 0.129, edge 0.92, blob med/p90 7/152 px |
-| jp rain | CV 0.086, edge 0.95, blob med/p90 4/86 px | - |
+| jp rain | CV 0.086, edge 0.95, blob med/p90 4/86 px | CV 0.105, edge 0.93, blob med/p90 4/87 px |
 | def snow | - | CV 0.149, edge 0.86, blob med/p90 3/32 px |
 | kr snow | - | CV 0.149, edge 1.09, blob med/p90 4/41 px |
 

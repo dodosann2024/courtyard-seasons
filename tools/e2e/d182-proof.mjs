@@ -109,6 +109,8 @@ if (WHICH !== "grid") {
       const f = await shot(path.join(OUT, `${TAG}wind_${String(w).replace(".", "")}.png`)), G = await gray(f), v = [];
       for (let y = 250; y < 490; y++) for (let x = 300; x < 727; x++) v.push(G[y * W + x]);
       const md = [...v].sort((a, b) => a - b)[v.length >> 1]; r.wind[w] = {median: md, darkShare: +(v.filter(x => x < md * .88).length / v.length).toFixed(4)}; console.log("wind", w, JSON.stringify(r.wind[w])); }
+    /* WINDONLY=1: just the shore under wind */
+    if (process.env.WINDONLY) { fs.writeFileSync(path.join(OUT, `${TAG}wind.json`), JSON.stringify(r.wind, null, 1)); process.exit(0); }
     /* frozen lake steam at night */
     await reset(); await run("{weather:'snow',snowLv:2,ct:'overcast',wind:.35}", 400, "night"); await run("{weather:'sun',ct:'clear',wind:.3}", 25, "night");
     await E(() => { const q = window.__desQA(); q.lookAt(-9, 6, 12, -2, .5, 0); q.step(2, 1 / 30); }); await shot(path.join(OUT, `${TAG}steam_night.png`));

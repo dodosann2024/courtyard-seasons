@@ -17,7 +17,17 @@ requestAnimationFrame(()=>setTimeout(()=>{let w="x";try{w=sessionStorage.getItem
     if(!w){try{sessionStorage.setItem("cyWd","1")}catch{}console.warn("[cy] app script failed to load, reloading");location.reload();return}
     fallback(C.names[cur],"场景文件未能载入，请检查网络后重试。",2)};document.head.appendChild(s)},0));
 let cur=C.cur,busy=false,pending=null,idx=0,ready=false;try{const s=history.state;if(s&&typeof s.i=="number")idx=s.i}catch{}
-if(cur==="desert")desPre();
+/* on the desert page its script and loader modules come down beside app.js rather than after it has run; on the other
+   yards they are pulled into the cache once the first scene is up and the browser is idle, so the page turn only waits for models */
+if(cur==="desert")desPre(1);
+/* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
+   link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
+   models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
+   at the click would be downloaded a second time) */
+{const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{if(cur==="desert")return;try{initGL()}catch{}if(cn.saveData)return;desWarm();
+    if(/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)||cn.effectiveType&&cn.effectiveType!=="4g")return;
+    desPre(1)},{timeout:4e3});
+  window.__cyIdleWarm=()=>setTimeout(w,2500)}
 /* the build tag in the panel: the desert bundle's hash, to tell which version a phone is really running */
 {const m=/desert\.(\w{6})/.exec(C.desert||""),v=$("#ver");if(v&&m)v.textContent="版本 "+m[1]}
 /* Safari brings tabs and home-screen apps back without navigating, so the worker is checked for an update whenever the page is
@@ -180,9 +190,10 @@ const desBusy=()=>!window.__desProg||!window.__desProg().done;
 /* the models are fetched the moment the desert is chosen, all at once and alongside the old scene's capture and the
    desert's start-up, instead of in stages once its script has run; desert.js parses these buffers (window.__desPre).
    `warm` also pulls its script and loader modules into the cache (plain fetches: an unused <link rel=preload> warns) */
+function desWarm(){if(desWarm.d)return;desWarm.d=1;const u=[C.desert,...["des-gltf","three.module.min","GLTFLoader","SkeletonUtils","meshopt_decoder.module"].map(f=>"assets/vendor/"+f+".js")];
+  for(const f of u)if(f)fetch(C.root+f).then(r=>r.arrayBuffer()).catch(()=>{})}
 function desPre(warm){if(window.__desPre)return;const ms=C.ms||{},mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),P=window.__desPre={};
-  if(warm){const u=[C.desert,...["des-gltf","three.module.min","GLTFLoader","SkeletonUtils","meshopt_decoder.module"].map(f=>"assets/vendor/"+f+".js")];
-    for(const f of u)if(f)fetch(C.root+f).then(r=>r.arrayBuffer()).catch(()=>{})}
+  if(warm)desWarm();
   /* on a phone the downloads go a few at a time, the landscape first, so the island fills in early and the
      buffers waiting to be parsed never all sit in memory at once */
   const lim=mob?4:1e9,q=[];let n=0;const run=()=>{while(n<lim&&q.length){n++;q.shift()().then(()=>{n--;run()})}};
@@ -279,7 +290,7 @@ window.__cyLoad=()=>{if(swPend)return"sw";if(!ready)return sceneCanvas()?"work":
 (async function wait(){if(!window.__ready){setTimeout(wait,25);return}
   const on=document.querySelector("[data-y].on");if(on&&on.dataset.y!==cur&&window.__style)window.__style(cur);
   {const w=window.__styleWait&&window.__styleWait(cur);if(w){swPend=true;try{await w}finally{swPend=false}}}
-  ready=true;
+  ready=true;window.__cyIdleWarm();
   built.add(cur);document.title=title(cur);
   try{const s=history.state||{};history.replaceState({cy:cur,i:typeof s.i=="number"?s.i:0},"",C.canon&&cur===C.cur?C.canon:location.href)}catch{}
   panels();

@@ -1,0 +1,22 @@
+{
+ "day": {
+  "pelletPx": 32862,
+  "share": 6.339,
+  "meanAbsDL": 18.2,
+  "meanSRGB": [
+   177,
+   185,
+   183
+  ]
+ },
+ "night": {
+  "pelletPx": 28191,
+  "share": 5.438,
+  "meanAbsDL": 15.9,
+  "meanSRGB": [
+   128,
+   136,
+   134
+  ]
+ }
+}

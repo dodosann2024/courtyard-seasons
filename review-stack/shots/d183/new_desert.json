@@ -1,0 +1,43 @@
+{
+ "wind": {
+  "1": {
+   "median": 205,
+   "darkShare": 0.2524
+  },
+  "0.5": {
+   "median": 205,
+   "darkShare": 0.229
+  },
+  "0.7": {
+   "median": 207,
+   "darkShare": 0.2468
+  },
+  "0.8": {
+   "median": 203,
+   "darkShare": 0.2376
+  }
+ },
+ "steamCol": [
+  0.229,
+  0.329,
+  0.497
+ ],
+ "hailCol_day": [
+  0.628,
+  0.652,
+  0.66
+ ],
+ "hailCol_night": [
+  0.21,
+  0.251,
+  0.266
+ ],
+ "snow": {
+  "whitePx": 62882,
+  "flakePx": 1739,
+  "share": 0.0277,
+  "meanAbsDL": 1.068,
+  "meanAbsDLOnFlakes": 35.71,
+  "darkerShareOfFlakes": 0.999
+ }
+}

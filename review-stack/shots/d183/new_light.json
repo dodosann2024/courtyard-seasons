@@ -1,0 +1,282 @@
+{
+ "def_day_sun": {
+  "meanL": 167.59,
+  "meanSat": 0.314,
+  "meanChroma": 0.2039
+ },
+ "def_day_rain": {
+  "meanL": 127.83,
+  "meanSat": 0.2486,
+  "meanChroma": 0.0808
+ },
+ "def_day_snow": {
+  "meanL": 167.65,
+  "meanSat": 0.109,
+  "meanChroma": 0.0341
+ },
+ "def_day_hail": {
+  "meanL": 120.92,
+  "meanSat": 0.2554,
+  "meanChroma": 0.0846
+ },
+ "def_night_sun": {
+  "meanL": 44.11,
+  "meanSat": 0.5884,
+  "meanChroma": 0.1256
+ },
+ "def_night_rain": {
+  "meanL": 57.55,
+  "meanSat": 0.3895,
+  "meanChroma": 0.0584
+ },
+ "def_night_snow": {
+  "meanL": 68.54,
+  "meanSat": 0.2643,
+  "meanChroma": 0.0685
+ },
+ "def_night_hail": {
+  "meanL": 57.76,
+  "meanSat": 0.3953,
+  "meanChroma": 0.0605
+ },
+ "jp_day_sun": {
+  "meanL": 162.26,
+  "meanSat": 0.2987,
+  "meanChroma": 0.1673
+ },
+ "jp_day_rain": {
+  "meanL": 119.55,
+  "meanSat": 0.2799,
+  "meanChroma": 0.0692
+ },
+ "jp_day_snow": {
+  "meanL": 167.39,
+  "meanSat": 0.1218,
+  "meanChroma": 0.047
+ },
+ "jp_day_hail": {
+  "meanL": 112.19,
+  "meanSat": 0.2928,
+  "meanChroma": 0.0744
+ },
+ "jp_night_sun": {
+  "meanL": 39.66,
+  "meanSat": 0.5725,
+  "meanChroma": 0.1036
+ },
+ "jp_night_rain": {
+  "meanL": 53.45,
+  "meanSat": 0.2833,
+  "meanChroma": 0.0455
+ },
+ "jp_night_snow": {
+  "meanL": 58.31,
+  "meanSat": 0.2331,
+  "meanChroma": 0.0426
+ },
+ "jp_night_hail": {
+  "meanL": 52.11,
+  "meanSat": 0.3028,
+  "meanChroma": 0.0455
+ },
+ "cn_day_sun": {
+  "meanL": 167.16,
+  "meanSat": 0.2104,
+  "meanChroma": 0.1296
+ },
+ "cn_day_rain": {
+  "meanL": 123.53,
+  "meanSat": 0.1903,
+  "meanChroma": 0.0571
+ },
+ "cn_day_snow": {
+  "meanL": 161.91,
+  "meanSat": 0.1045,
+  "meanChroma": 0.0379
+ },
+ "cn_day_hail": {
+  "meanL": 116.5,
+  "meanSat": 0.2011,
+  "meanChroma": 0.0612
+ },
+ "cn_night_sun": {
+  "meanL": 43.46,
+  "meanSat": 0.491,
+  "meanChroma": 0.1077
+ },
+ "cn_night_rain": {
+  "meanL": 55.19,
+  "meanSat": 0.2895,
+  "meanChroma": 0.0463
+ },
+ "cn_night_snow": {
+  "meanL": 59.81,
+  "meanSat": 0.2249,
+  "meanChroma": 0.0466
+ },
+ "cn_night_hail": {
+  "meanL": 54.32,
+  "meanSat": 0.297,
+  "meanChroma": 0.0467
+ },
+ "kr_day_sun": {
+  "meanL": 173.61,
+  "meanSat": 0.1946,
+  "meanChroma": 0.131
+ },
+ "kr_day_rain": {
+  "meanL": 128.28,
+  "meanSat": 0.1732,
+  "meanChroma": 0.056
+ },
+ "kr_day_snow": {
+  "meanL": 165.39,
+  "meanSat": 0.0891,
+  "meanChroma": 0.0397
+ },
+ "kr_day_hail": {
+  "meanL": 121.19,
+  "meanSat": 0.1809,
+  "meanChroma": 0.0606
+ },
+ "kr_night_sun": {
+  "meanL": 45.51,
+  "meanSat": 0.4776,
+  "meanChroma": 0.1118
+ },
+ "kr_night_rain": {
+  "meanL": 57.89,
+  "meanSat": 0.2993,
+  "meanChroma": 0.0498
+ },
+ "kr_night_snow": {
+  "meanL": 61.5,
+  "meanSat": 0.2196,
+  "meanChroma": 0.0478
+ },
+ "kr_night_hail": {
+  "meanL": 57.2,
+  "meanSat": 0.3,
+  "meanChroma": 0.0507
+ },
+ "eu_day_sun": {
+  "meanL": 168.2,
+  "meanSat": 0.2598,
+  "meanChroma": 0.1552
+ },
+ "eu_day_rain": {
+  "meanL": 125.08,
+  "meanSat": 0.2312,
+  "meanChroma": 0.0623
+ },
+ "eu_day_snow": {
+  "meanL": 163.97,
+  "meanSat": 0.1025,
+  "meanChroma": 0.0399
+ },
+ "eu_day_hail": {
+  "meanL": 117.56,
+  "meanSat": 0.2483,
+  "meanChroma": 0.0685
+ },
+ "eu_night_sun": {
+  "meanL": 44.52,
+  "meanSat": 0.5289,
+  "meanChroma": 0.1107
+ },
+ "eu_night_rain": {
+  "meanL": 56.82,
+  "meanSat": 0.346,
+  "meanChroma": 0.0485
+ },
+ "eu_night_snow": {
+  "meanL": 62.71,
+  "meanSat": 0.2327,
+  "meanChroma": 0.0472
+ },
+ "eu_night_hail": {
+  "meanL": 55.67,
+  "meanSat": 0.3634,
+  "meanChroma": 0.0494
+ },
+ "sea_day_sun": {
+  "meanL": 174.57,
+  "meanSat": 0.3285,
+  "meanChroma": 0.2398
+ },
+ "sea_day_rain": {
+  "meanL": 123.53,
+  "meanSat": 0.3447,
+  "meanChroma": 0.1348
+ },
+ "sea_day_snow": {
+  "meanL": 146.83,
+  "meanSat": 0.2551,
+  "meanChroma": 0.1119
+ },
+ "sea_day_hail": {
+  "meanL": 112.7,
+  "meanSat": 0.334,
+  "meanChroma": 0.119
+ },
+ "sea_night_sun": {
+  "meanL": 41.5,
+  "meanSat": 0.5714,
+  "meanChroma": 0.1128
+ },
+ "sea_night_rain": {
+  "meanL": 50.14,
+  "meanSat": 0.3825,
+  "meanChroma": 0.0507
+ },
+ "sea_night_snow": {
+  "meanL": 52.52,
+  "meanSat": 0.302,
+  "meanChroma": 0.0459
+ },
+ "sea_night_hail": {
+  "meanL": 48.78,
+  "meanSat": 0.3221,
+  "meanChroma": 0.0486
+ },
+ "desert_day_sun": {
+  "meanL": 208.43,
+  "meanSat": 0.1727,
+  "meanChroma": 0.1494
+ },
+ "desert_day_rain": {
+  "meanL": 143.3,
+  "meanSat": 0.1432,
+  "meanChroma": 0.0804
+ },
+ "desert_day_snow": {
+  "meanL": 168.54,
+  "meanSat": 0.0987,
+  "meanChroma": 0.0638
+ },
+ "desert_day_hail": {
+  "meanL": 120.88,
+  "meanSat": 0.1249,
+  "meanChroma": 0.0565
+ },
+ "desert_night_sun": {
+  "meanL": 41.06,
+  "meanSat": 0.5863,
+  "meanChroma": 0.0965
+ },
+ "desert_night_rain": {
+  "meanL": 32.84,
+  "meanSat": 0.4075,
+  "meanChroma": 0.0359
+ },
+ "desert_night_snow": {
+  "meanL": 39.89,
+  "meanSat": 0.3155,
+  "meanChroma": 0.0311
+ },
+ "desert_night_hail": {
+  "meanL": 36.94,
+  "meanSat": 0.1812,
+  "meanChroma": 0.0154
+ }
+}

@@ -180,7 +180,7 @@ if (WHICH !== "grid") {
         for (const w of WXS) for (const full of [false, true]) { await setMode(page, full); await setWx(page, yard, w, false, true); await frames(page, 6); }
         for (const w of WXS) for (const full of [false, true]) { await setWx(page, yard, w, false, true); await setMode(page, full);
           const ms = await meas(page), c = (res.cases[`${yard}_${w}_${full ? "full" : "scene"}`] ||= {main: [], new: []}); c[who].push(+ms.toFixed(3));
-          console.log("perf", dev, k, who, yard, w, full ? "full" : "scene", ms.toFixed(2)); }
+          console.log("perf", dev, k, who, yard, w, full ? "full" : "scene", ms.toFixed(2), new Date().toISOString().slice(11, 19)); }
         await page.close(); }
       await browser.close(); fs.writeFileSync(jf, JSON.stringify(all, null, 1)); }
     const tmed = a => { const s = [...a].sort((x, y) => x - y), t = s.length > 2 ? s.slice(1, -1) : s; return t.length % 2 ? t[t.length >> 1] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2; };

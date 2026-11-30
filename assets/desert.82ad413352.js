@@ -304,15 +304,16 @@ function sandMat(){
            and flecks of dark, with gaps a few decimetres long along the shore (what reads from afar) and small fragments in between
            (close up). bk grows from nothing at 0.56 (below that the branch costs nothing); never in rain, after it, under ice or at night. bm: 1 on an island, 0 in a gap */
         float bk=smoothstep(.56,.72,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
-        if(bk>.001&&pn<1.42&&vSP.y-uWy<.46){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
+        if(bk>.001&&pn<1.42+.6*bk&&vSP.y-uWy<.46+.36*bk){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.3*bk;
           /* from about 0.6 a coarser octave takes over, so the gaps along the shore run a metre or two: what still shows as a broken
              ring from the default camera, where the whole band is a few pixels wide */
           float cK=smoothstep(.6,1.,uPW);bn=mix(bn,dn2(vSP.xz*.55+4.3)*.55+bn*.45,cK);bt-=.11*cK;
           bm=mix(1.,smoothstep(bt-.035,bt+.035,bn),bk);bmG=mix(1.,smoothstep(bt-.07,bt,bn),bk);}
         /* the wet islands the gale leaves hold their water a while longer than the calm margin does: they keep the soaked sand's own
-           colour and go a little darker, so they stand apart from the dry gaps between them */
-        float wI=bk*bm*smoothstep(1.42,1.2,pn)*smoothstep(.46,.3,vSP.y-uWy);
-        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.85*wI));sc*=1.-.42*wI;
+           colour and go a little darker, so they stand apart from the dry gaps between them; spray carries them a few decimetres further
+           up the bank than the calm margin reaches (all of it scaled by bk, so nothing changes at 0.56 and below) */
+        float wI=bk*bm*smoothstep(1.42+.6*bk,1.2+.45*bk,pn)*smoothstep(.46+.36*bk,.3+.3*bk,vSP.y-uWy);
+        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.85*wI));sc*=1.-.56*wI;
         /* the pond's edge laps exactly as the water does (its clock, wind and ice): above the highest reach a band of dark wet sand
            with a ragged top; below it, sand the water has just drawn back from stays dark and glossy and dries off over a few seconds */
         {float hh=vSP.y-uWy;if(pn<1.15&&hh<.3&&hh>-.06){float th=atan(vSP.z-uPond.y,vSP.x-uPond.x),A=(.006+.022*uPW)*(1.-uPI);

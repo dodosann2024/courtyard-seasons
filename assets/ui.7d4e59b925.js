@@ -24,7 +24,7 @@ if(cur==="desert")desPre(1);
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
    models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
    at the click would be downloaded a second time) */
-{const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{if(cur==="desert")return;try{initGL()}catch{}if(cn.saveData)return;desWarm();
+{const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{if(cur==="desert")return;if(busy){setTimeout(w,3e3);return}try{initGL()}catch{}if(cn.saveData)return;desWarm();
     if(/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)||cn.effectiveType&&cn.effectiveType!=="4g")return;
     desPre(1)},{timeout:4e3});
   window.__cyIdleWarm=()=>setTimeout(w,2500)}
@@ -230,17 +230,21 @@ async function go(y,dir,push){
   if(y===cur)return;
   busy=true;
   const toD=y==="desert";desWant=toD;if(toD)desPre(1);
+  /* on a phone the desert comes in without the page turn, and the old scene stops drawing at once: its snapshot, the turn's
+     context and the desert's canvas resize all wait behind the frames the old scene has queued on the one GPU queue, which held
+     the switch up for tens of seconds; the desert's cover shows instead */
+  const flat=toD&&/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent);if(flat)window.__cyHold=1;
   /* capturing the old scene can hold the main thread for a moment: let the panel finish closing first */
   if(toD&&desBusy()){desLoad();await raf();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   try{
-    const oldS=await snap();
+    const oldS=flat?null:await snap();
     const shown=oldS?showFlat(oldS):false;
     cover(toD);
     const cold=!built.has(y);
     if(cold&&!toD)pill(1,y);
     await raf();await raf();
-    window.__style(y);cur=y;built.add(y);
+    try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);
     {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await w}finally{swPend=false}}}
     if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
     document.title=title(y);document.documentElement.dataset.yard=y;
@@ -252,7 +256,7 @@ async function go(y,dir,push){
     await turn(shown?oldS:null,newS,dir,reduce);
     window.__turnP=1;
   }catch{hideGL();if(!desWant)pill(0)}
-  busy=false;
+  window.__cyHold=0;busy=false;
   if(pending){const p=pending;pending=null;go(...p)}
 }
 window.__go=(y,dir=1)=>go(y,dir,true);

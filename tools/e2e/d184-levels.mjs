@@ -95,7 +95,8 @@ const setLv = (page, y, [k, v]) => page.evaluate((y, k, v, warp) => {
   const o = {mode: "manual", wind: .35, night: false, weather: k === "rain" ? v : k};
   if (k === "snow") o.snowLv = v; if (k === "hail") o.hailLv = v;
   if (y === "desert") { const q = window.__desQA(); q.freeze(false); window.__set({...o, ct: "overcast"}); q.tod("day"); q.sim(k === "hail" ? 40 : 25); }
-  else { window.__set({...o, season: k === "snow" ? 3 : 1}); window.__warp(warp); }
+  /* a season change repaints the ground for a while: let it finish so it is not counted as falling weather */
+  else { const ss = k === "snow" ? 3 : 1, ch = window.__cel && window.__set && window.__lvS !== ss; window.__lvS = ss; window.__set({...o, season: ss}); window.__warp(warp + (ch ? 40 : 0)); }
 }, y, k, v, +(process.env.WARP || 12));
 const drawn = page => page.evaluate(() => { const o = window.__C().Jt.children.filter(c => c.renderOrder === 6 && c.parent);
   return o.reduce((s, c) => s + (c.visible ? (c.isPoints ? c.geometry.drawRange.count : c.geometry.drawRange.count / 6) : 0), 0); });

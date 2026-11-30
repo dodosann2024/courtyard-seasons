@@ -1,0 +1,42 @@
+{
+ "desert_day_sun": {
+  "meanL": 208.41,
+  "meanSat": 0.1727,
+  "meanChroma": 0.1494
+ },
+ "desert_day_rain": {
+  "meanL": 142.9,
+  "meanSat": 0.145,
+  "meanChroma": 0.0812
+ },
+ "desert_day_snow": {
+  "meanL": 168.58,
+  "meanSat": 0.0988,
+  "meanChroma": 0.0638
+ },
+ "desert_day_hail": {
+  "meanL": 120.97,
+  "meanSat": 0.1249,
+  "meanChroma": 0.0565
+ },
+ "desert_night_sun": {
+  "meanL": 41.05,
+  "meanSat": 0.5861,
+  "meanChroma": 0.0964
+ },
+ "desert_night_rain": {
+  "meanL": 27.57,
+  "meanSat": 0.4006,
+  "meanChroma": 0.0293
+ },
+ "desert_night_snow": {
+  "meanL": 34.67,
+  "meanSat": 0.312,
+  "meanChroma": 0.0275
+ },
+ "desert_night_hail": {
+  "meanL": 32.05,
+  "meanSat": 0.1924,
+  "meanChroma": 0.0134
+ }
+}

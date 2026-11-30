@@ -1,0 +1,74 @@
+{
+ "phone_desert_hail_dt1": {
+  "cover": 7.65,
+  "colCV": 0.061,
+  "edge": 1.04,
+  "cols": [
+   7.7,
+   7.1,
+   7.7,
+   8.4,
+   7.3,
+   7.8,
+   7,
+   8.2
+  ],
+  "blobMed": 8,
+  "blobP90": 156,
+  "nBlobs": 558
+ },
+ "phone_desert_hail_dt0": {
+  "cover": 6.66,
+  "colCV": 0.129,
+  "edge": 0.92,
+  "cols": [
+   5.6,
+   7.9,
+   5.5,
+   6.7,
+   7,
+   6,
+   7.8,
+   6.7
+  ],
+  "blobMed": 7,
+  "blobP90": 152,
+  "nBlobs": 514
+ },
+ "phone_jp_rain_dt1": {
+  "cover": 8.23,
+  "colCV": 0.086,
+  "edge": 0.95,
+  "cols": [
+   7.4,
+   7.5,
+   8.8,
+   7.9,
+   7.9,
+   8.4,
+   9.7,
+   8.2
+  ],
+  "blobMed": 4,
+  "blobP90": 86,
+  "nBlobs": 918
+ },
+ "phone_jp_rain_dt0": {
+  "cover": 8.11,
+  "colCV": 0.105,
+  "edge": 0.93,
+  "cols": [
+   7.6,
+   7.8,
+   9.2,
+   7.4,
+   8.6,
+   7.3,
+   9.6,
+   7.4
+  ],
+  "blobMed": 4,
+  "blobP90": 87,
+  "nBlobs": 849
+ }
+}

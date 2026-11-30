@@ -1,0 +1,38 @@
+{
+ "phone_def_snow_dt0": {
+  "cover": 2.9,
+  "colCV": 0.149,
+  "edge": 0.86,
+  "cols": [
+   2.7,
+   2.6,
+   2.6,
+   2.8,
+   3.6,
+   3,
+   3.5,
+   2.3
+  ],
+  "blobMed": 3,
+  "blobP90": 32,
+  "nBlobs": 793
+ },
+ "phone_kr_snow_dt0": {
+  "cover": 3.06,
+  "colCV": 0.149,
+  "edge": 1.09,
+  "cols": [
+   3.9,
+   3.3,
+   3.3,
+   2.5,
+   3,
+   2.4,
+   3.2,
+   2.7
+  ],
+  "blobMed": 4,
+  "blobP90": 41,
+  "nBlobs": 537
+ }
+}

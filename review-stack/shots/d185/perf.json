@@ -1,0 +1,64 @@
+{
+ "desktop": {
+  "rounds": 4,
+  "viewport": "640x360",
+  "metric": "median per-frame rAF callback ms",
+  "protocol": "fresh page per round and build, 6 s settle after ready, one discarded warm-up case, then each case 1.5 s + 3 s measured; trimmed median over rounds",
+  "cases": {
+   "desert_rain_scene": {
+    "main": [
+     19.1,
+     13.2,
+     11.4,
+     13.5
+    ],
+    "new": [
+     23.1,
+     11.2,
+     14.4,
+     10.8
+    ],
+    "medMain": 13.35,
+    "medNew": 12.8,
+    "ratio": 0.959
+   },
+   "desert_rain_full": {
+    "main": [
+     17,
+     14.7,
+     11.5,
+     13.2
+    ],
+    "new": [
+     18,
+     10.4,
+     13.4,
+     10.4
+    ],
+    "medMain": 13.95,
+    "medNew": 11.9,
+    "ratio": 0.853
+   },
+   "desert_snow_full": {
+    "main": [
+     17.4,
+     13.2,
+     10.1,
+     16.5
+    ],
+    "new": [
+     17.9,
+     10.5,
+     14,
+     10.2
+    ],
+    "medMain": 14.85,
+    "medNew": 12.25,
+    "ratio": 0.825
+   }
+  },
+  "worstRatio": 0.959,
+  "limit": 1.15,
+  "ok": true
+ }
+}

@@ -4182,7 +4182,7 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),U={uT:{v
     "d=mix(2.,2.2,uHl)*pow(70./mix(2.,2.2,uHl),aR.z),s2=h2*6.283;vec2 j=vec2(sin(uT*(.9+h2)+aR.w*40.),.5*cos(uT*(.8+aR.w)+s2))*.35*(1.-uHl);"+
     "vec3 v=scr(aR.xy*2.-1.,d,sp,mix(.8+.4*aR.w,1.4,uHl),j);gl_Position=projectionMatrix*vec4(v,1.);"+
     "float px=mix(.05+.05*h2*h2,.011+.009*h2,uHl)*projectionMatrix[1][1]*uRes.y*.5/d;vT=floor(aR.w*3.99);vRot=s2+uT*(.5+aR.x);vH=uHl;"+
-    "vA=uOn*step(h,min(1.,.45+uK))*step(.01,uK)*clamp(px*.8,.6,1.)*mix(.75,1.,smoothstep(2.,6.,d));gl_PointSize=uOn*clamp(px*2.6,uRes.y*mix(.0032,.0038,uHl),uRes.y*.021);}",
+    "vA=uOn*step(h,min(1.,.45+uK))*step(.01,uK)*clamp(px*.8,.6,1.)*mix(.75,1.,smoothstep(2.,6.,d));gl_PointSize=uOn*clamp(px*2.6,max(uRes.y*mix(.0032,.0038,uHl),mix(3.,2.6,uHl)),uRes.y*.021);}",
    /* a cool grey-blue rim round a white core, so a flake reads on a bright overcast sky as well as on a dark wall */
    fragmentShader:"uniform sampler2D map;uniform vec3 uCol;varying float vA,vT,vRot,vH;void main(){vec2 c=gl_PointCoord-.5;"+
     "if(vH>.5){float r=length(c)*2.,a=vA*smoothstep(1.,.6,r);if(a<.01)discard;gl_FragColor=vec4(uCol*mix(vec3(.5,.56,.66),vec3(1.08),smoothstep(.95,.2,length(c*2.+vec2(.25,.3)))),min(1.,a*1.15));}else{"+

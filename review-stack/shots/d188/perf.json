@@ -1,0 +1,290 @@
+{
+ "mobile": {
+  "rounds": 4,
+  "secPerCase": 3,
+  "warmPerCase": 1.5,
+  "metric": "median per-frame rAF callback ms",
+  "viewport": "iPhone 13 (emulated)",
+  "gl": "swiftshader",
+  "stat": "trimmed median",
+  "cases": {
+   "desert_sun_scene": {
+    "main": [
+     10.4,
+     9.9,
+     10.5,
+     11.3
+    ],
+    "new": [
+     9.4,
+     10.6,
+     10.3,
+     9.3
+    ],
+    "medMain": 10.45,
+    "medNew": 9.85,
+    "ratio": 0.943
+   },
+   "desert_rain_scene": {
+    "main": [
+     10.8,
+     10.6,
+     10.2,
+     9.6
+    ],
+    "new": [
+     10.6,
+     10.6,
+     9.7,
+     11.3
+    ],
+    "medMain": 10.4,
+    "medNew": 10.6,
+    "ratio": 1.019
+   },
+   "desert_rain_full": {
+    "main": [
+     10,
+     9.7,
+     11.3,
+     9.5
+    ],
+    "new": [
+     9.9,
+     10.5,
+     10.6,
+     8.6
+    ],
+    "medMain": 9.85,
+    "medNew": 10.2,
+    "ratio": 1.036
+   },
+   "desert_snow_full": {
+    "main": [
+     10.3,
+     10.8,
+     9.1,
+     10.9
+    ],
+    "new": [
+     9.7,
+     10.6,
+     11.5,
+     12.5
+    ],
+    "medMain": 10.55,
+    "medNew": 11.05,
+    "ratio": 1.047
+   },
+   "desert_hail_full": {
+    "main": [
+     9.7,
+     10.4,
+     9,
+     10
+    ],
+    "new": [
+     11.2,
+     9.7,
+     9.7,
+     13.2
+    ],
+    "medMain": 9.85,
+    "medNew": 10.45,
+    "ratio": 1.061
+   },
+   "kr_rain_full": {
+    "main": [
+     9.4,
+     9.5,
+     9.7,
+     9.6
+    ],
+    "new": [
+     8.1,
+     11.5,
+     9.9,
+     8.9
+    ],
+    "medMain": 9.55,
+    "medNew": 9.4,
+    "ratio": 0.984
+   },
+   "kr_snow_full": {
+    "main": [
+     7.3,
+     7.2,
+     6.7,
+     6.7
+    ],
+    "new": [
+     10.4,
+     8.7,
+     11.3,
+     11.8
+    ],
+    "medMain": 6.95,
+    "medNew": 10.85,
+    "ratio": 1.561
+   }
+  },
+  "worstRatio": 1.561,
+  "limit": 1.15,
+  "ok": false,
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 3 s measured",
+   "cases": {
+    "kr_snow_full": {
+     "main": [
+      8.2,
+      10.7,
+      10.8,
+      8.5
+     ],
+     "new": [
+      8,
+      8.9,
+      9.5,
+      7.2
+     ],
+     "medMain": 9.6,
+     "medNew": 8.45,
+     "ratio": 0.88
+    }
+   }
+  }
+ },
+ "desktop": {
+  "rounds": 4,
+  "secPerCase": 3,
+  "warmPerCase": 1.5,
+  "metric": "median per-frame rAF callback ms",
+  "viewport": "640x360",
+  "gl": "swiftshader",
+  "stat": "trimmed median",
+  "cases": {
+   "desert_sun_scene": {
+    "main": [
+     14.7,
+     8.2,
+     12.4,
+     9.1
+    ],
+    "new": [
+     9.1,
+     14.1,
+     11,
+     10.3
+    ],
+    "medMain": 10.75,
+    "medNew": 10.65,
+    "ratio": 0.991
+   },
+   "desert_rain_scene": {
+    "main": [
+     12.6,
+     10.8,
+     11.1,
+     11.4
+    ],
+    "new": [
+     10.2,
+     11.1,
+     10.8,
+     12.7
+    ],
+    "medMain": 11.25,
+    "medNew": 10.95,
+    "ratio": 0.973
+   },
+   "desert_rain_full": {
+    "main": [
+     10.7,
+     12.1,
+     10.5,
+     12
+    ],
+    "new": [
+     10.4,
+     11.1,
+     11,
+     10.9
+    ],
+    "medMain": 11.35,
+    "medNew": 10.95,
+    "ratio": 0.965
+   },
+   "desert_snow_full": {
+    "main": [
+     10.4,
+     11.6,
+     11.5,
+     10.9
+    ],
+    "new": [
+     12.3,
+     11.1,
+     10.6,
+     12.8
+    ],
+    "medMain": 11.2,
+    "medNew": 11.7,
+    "ratio": 1.045
+   },
+   "desert_hail_full": {
+    "main": [
+     11.4,
+     11.7,
+     12.1,
+     13.5
+    ],
+    "new": [
+     13.2,
+     13.8,
+     14.4,
+     11.9
+    ],
+    "medMain": 11.9,
+    "medNew": 13.5,
+    "ratio": 1.134
+   },
+   "kr_rain_full": {
+    "main": [
+     12.6,
+     15.7,
+     14.1,
+     12.8
+    ],
+    "new": [
+     12.2,
+     13.7,
+     17.6,
+     11.9
+    ],
+    "medMain": 13.45,
+    "medNew": 12.95,
+    "ratio": 0.963
+   },
+   "kr_snow_full": {
+    "main": [
+     8.1,
+     10.5,
+     10.9,
+     8
+    ],
+    "new": [
+     9.1,
+     11.1,
+     9.8,
+     8
+    ],
+    "medMain": 9.3,
+    "medNew": 9.45,
+    "ratio": 1.016
+   }
+  },
+  "worstRatio": 1.134,
+  "limit": 1.15,
+  "ok": true
+ }
+}

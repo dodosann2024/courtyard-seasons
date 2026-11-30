@@ -2,7 +2,7 @@
 //   Each case: the yard in 全景模式 with the weather set (WX: rain = 中雨, snowN = snow level N, hail), the page clock frozen (FREEZE=1) so
 //   the scene does not move between shots; the same frame with the screen weather layer drawn and not drawn, |grey diff| > 10 (and steady
 //   between the two off frames) = weather pixels. cv12: CV of those pixels over a 3x4 grid of 12 cells (cv12f per frame set), cover %,
-//   colCV / edge over 8 column bands, blob size median / p90 (px). NSETS frame sets.
+//   colCV / edge over 8 column bands (colCVf per frame set), blob size median / p90 (px). NSETS frame sets.
 // Usage: FREEZE=1 NSETS=2 PLAN='[["jp",["rain"]],["desert",["snow1","hail"]]]' VIEWSET=desk,phone WOUT=/tmp/u186/x.json node tools/e2e/d186-even.mjs
 import http from "node:http";
 import fs from "node:fs";
@@ -76,7 +76,7 @@ const wxShot = async (pg, base, W, H) => { const out = {cols: new Float64Array(8
     await frames(pg, 1); await pg.screenshot({path: base + "b.png"}); await frames(pg, 1); await pg.screenshot({path: base + "c.png"});
     const A = await raw(base + "a.png", "gray"), B = await raw(base + "b.png", "gray"), Cc = await raw(base + "c.png", "gray"), M = new Uint8Array(W * H);
     for (let i = 0; i < W * H; i++) if (Math.abs(A[i] - B[i]) > 10 && Math.abs(B[i] - Cc[i]) <= 4) { M[i] = 1; out.cols[Math.min(7, Math.floor((i % W) / W * 8))]++; out.g[Math.min(2, Math.floor(i / W / H * 3)) * 4 + Math.min(3, Math.floor((i % W) / W * 4))]++; out.n++; }
-    { const g = [...out.g], d = out.gf.reduce((a, x) => a.map((v, i) => v - x[i]), g); out.gf.push(g); }
+    { const g = [...out.g], d = out.gf.reduce((a, x) => a.map((v, i) => v - x[i]), g); out.gf.push(g); } out.cf = out.cf || []; out.cf.push([...out.cols]);
     const st = []; for (let i = 0; i < W * H; i++) if (M[i] === 1) { let a = 0; st.push(i); M[i] = 2; while (st.length) { const j = st.pop(); a++; const x = j % W;
       for (const q of [j - 1, j + 1, j - W, j + W]) if (q >= 0 && q < W * H && M[q] === 1 && Math.abs((q % W) - x) <= 1) { M[q] = 2; st.push(q); } } if (a >= 2) out.blobs.push(a); }
     if (FZ) await pg.evaluate(() => { performance.now = window.__pn0; Date.now = window.__dn0; });
@@ -86,7 +86,8 @@ const wxShot = async (pg, base, W, H) => { const out = {cols: new Float64Array(8
   const cvf = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length) / m; };
   const fr = out.gf.map((g, k) => k ? g.map((v, i) => v - out.gf[k - 1][i]) : g);
   const b = out.blobs.sort((x, y) => x - y);
-  return {cv12: +cvf([...out.g]).toFixed(3), cv12f: fr.map(f => +cvf(f).toFixed(3)), g12: [...out.g].map(v => Math.round(v / NS)), cover: +mu.toFixed(2), colCV: +cv.toFixed(3), edge: +(((C[0] + C[7]) / 2) / mu).toFixed(2), cols: C.map(v => +v.toFixed(1)), blobMed: b[b.length >> 1] || 0, blobP90: b[Math.floor(b.length * .9)] || 0, nBlobs: Math.round(b.length / NS)}; };
+  const colf = out.cf.map((c, k) => k ? c.map((v, i) => v - out.cf[k - 1][i]) : c);
+  return {colCVf: colf.map(f => +cvf(f).toFixed(3)), cv12: +cvf([...out.g]).toFixed(3), cv12f: fr.map(f => +cvf(f).toFixed(3)), g12: [...out.g].map(v => Math.round(v / NS)), cover: +mu.toFixed(2), colCV: +cv.toFixed(3), edge: +(((C[0] + C[7]) / 2) / mu).toFixed(2), cols: C.map(v => +v.toFixed(1)), blobMed: b[b.length >> 1] || 0, blobP90: b[Math.floor(b.length * .9)] || 0, nBlobs: Math.round(b.length / NS)}; };
 const PLAN = JSON.parse(process.env.PLAN || '[["def",["snow"]],["kr",["snow","rain","hail"]],["jp",["rain"]],["desert",["snow","hail"]]]');
 const {s: sv, url: u} = await serve(ROOT); const br = await launch(); const res = {};
 for (const vn of (process.env.VIEWSET || "desk,phone").split(",")) { const v = VIEWS[vn];

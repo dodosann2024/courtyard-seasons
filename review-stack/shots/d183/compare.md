@@ -172,3 +172,31 @@
 | day meanAbsDL | 18.2 | 19.9 |
 | night pelletPx | 28191 | 31382 |
 | night meanAbsDL | 15.9 | 16.5 |
+
+### Perf desktop (640x360, 4 alternating rounds, median per-frame rAF callback ms, trimmed median over rounds): worst ratio 1.294 (limit 1.15) → FAIL
+
+| case | main | new | ratio | samples main/new |
+|---|---|---|---|---|
+| desert_sun_scene | 11.55 | 14.95 | 1.294 | 4/4 |
+| desert_rain_scene | 13 | 13.2 | 1.015 | 4/4 |
+| desert_rain_full | 15.4 | 12.95 | 0.841 | 4/4 |
+| desert_snow_full | 13.5 | 13.4 | 0.993 | 4/4 |
+| desert_hail_full | 14.55 | 14.8 | 1.017 | 4/4 |
+| kr_rain_full | 13.15 | 16.05 | 1.221 | 4/4 |
+| kr_snow_full | 12.35 | 13.4 | 1.085 | 4/4 |
+| eu_rain_full | 8.65 | 7.55 | 0.873 | 2/2 |
+| eu_snow_full | 9.45 | 5.5 | 0.582 | 2/2 |
+
+### Perf mobile (iPhone 13 (emulated), 4 alternating rounds, median per-frame rAF callback ms, trimmed median over rounds): worst ratio 1.405 (limit 1.15) → FAIL
+
+| case | main | new | ratio | samples main/new |
+|---|---|---|---|---|
+| desert_sun_scene | 12.65 | 10.4 | 0.822 | 4/4 |
+| desert_rain_scene | 12.25 | 11.85 | 0.967 | 4/4 |
+| desert_rain_full | 12 | 11.5 | 0.958 | 4/4 |
+| desert_snow_full | 13.9 | 11.3 | 0.813 | 4/4 |
+| desert_hail_full | 12.45 | 12.65 | 1.016 | 4/4 |
+| kr_rain_full | 9.75 | 12.7 | 1.303 | 4/4 |
+| kr_snow_full | 10.05 | 9.7 | 0.965 | 4/4 |
+| eu_rain_full | 10.5 | 9.05 | 0.862 | 2/2 |
+| eu_snow_full | 5.55 | 7.8 | 1.405 | 2/2 |

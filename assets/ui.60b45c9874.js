@@ -24,7 +24,7 @@ if(cur==="desert")desPre(1);
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
    models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
    at the click would be downloaded a second time) */
-{const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{try{initGL()}catch{}if(cur==="desert"||cn.saveData)return;desWarm();
+{const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{if(cur==="desert")return;try{initGL()}catch{}if(cn.saveData)return;desWarm();
     if(/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)||cn.effectiveType&&cn.effectiveType!=="4g")return;
     desPre(1)},{timeout:4e3});
   window.__cyIdleWarm=()=>setTimeout(w,2500)}

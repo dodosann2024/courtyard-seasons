@@ -1,5 +1,5 @@
 // d184 weather levels: every scene (SCENES) x every rain / snow / hail variant, scene mode (场景模式) and fullscreen (全景模式), desktop
-// 960x540. Per shot: the moving precipitation pixels (two frames 0.4 s apart, as in d183-proof uni) and, fullscreen, the particles the
+// 960x540 (SMALL=1: 640x360, for the heavy yards). Per shot: the moving precipitation pixels (two frames 0.4 s apart, as in d183-proof uni) and, fullscreen, the particles the
 // screen layer draws (its draw range). One sheet per scene -> OUT/levels_<scene>.jpg, numbers -> OUT/levels.json. Not part of CI.
 // Usage: OUT=/tmp/d184lv node tools/e2e/d184-levels.mjs   (DIR=<checkout> SCENES=desert,def,...)
 import http from "node:http";
@@ -91,12 +91,12 @@ const LV = y => y === "desert"
      ["snow", 1, "霜冻"], ["snow", 2, "薄雪"], ["snow", 3, "小雪"], ["hail", 1, "冰雹"], ["hail", 2, "冰雹夹雨"]]
   : [["rain", "lrain", "小雨"], ["rain", "mrain", "中雨"], ["rain", "hrain", "大雨"], ["rain", "storm", "雷雨"],
      ["snow", 1, "小雪"], ["snow", 2, "中雪"], ["snow", 3, "大雪"], ["snow", 4, "暴雪"], ["hail", 1, "冰雹"]];
-const setLv = (page, y, [k, v]) => page.evaluate((y, k, v) => {
+const setLv = (page, y, [k, v]) => page.evaluate((y, k, v, warp) => {
   const o = {mode: "manual", wind: .35, night: false, weather: k === "rain" ? v : k};
   if (k === "snow") o.snowLv = v; if (k === "hail") o.hailLv = v;
   if (y === "desert") { const q = window.__desQA(); q.freeze(false); window.__set({...o, ct: "overcast"}); q.tod("day"); q.sim(k === "hail" ? 40 : 25); }
-  else { window.__set({...o, season: k === "snow" ? 3 : 1}); window.__warp(12); }
-}, y, k, v);
+  else { window.__set({...o, season: k === "snow" ? 3 : 1}); window.__warp(warp); }
+}, y, k, v, +(process.env.WARP || 12));
 const drawn = page => page.evaluate(() => { const o = window.__C().Jt.children.filter(c => c.renderOrder === 6 && c.parent);
   return o.reduce((s, c) => s + (c.visible ? (c.isPoints ? c.geometry.drawRange.count : c.geometry.drawRange.count / 6) : 0), 0); });
 
@@ -110,10 +110,11 @@ async function sheet(y, rows) { const parts = [];
 if (process.env.SHEET) { const res = JSON.parse(fs.readFileSync(path.join(OUT, "levels.json")));
   for (const y of SCENES) { const rows = LV(y).filter(lv => res[`${y}_${lv[0]}_${lv[1]}`]).map(lv => [lv, res[`${y}_${lv[0]}_${lv[1]}`]]); if (rows.length) await sheet(y, rows); }
   process.exit(0); }
-const res = {}, jf = path.join(OUT, "levels.json");
-const {s, url} = await serve(ROOT), browser = await launch(), v = VIEWS.desk;
+const jf = path.join(OUT, "levels.json"), res = fs.existsSync(jf) ? JSON.parse(fs.readFileSync(jf)) : {};
+const {s, url} = await serve(ROOT), browser = await launch(), v = process.env.SMALL ? {w: 640, h: 360, mob: false} : VIEWS.desk;
 for (const y of SCENES) { const page = await open(browser, url, y, v), rows = [];
-  for (const lv of LV(y)) { await setLv(page, y, lv); const r = {};
+  for (const lv of LV(y)) { if (res[`${y}_${lv[0]}_${lv[1]}`]) { rows.push([lv, res[`${y}_${lv[0]}_${lv[1]}`]]); continue; }
+    const t0 = Date.now(); await setLv(page, y, lv); console.log("set", ((Date.now() - t0) / 1e3).toFixed(0), "s"); const r = {};
     for (const full of [false, true]) { await setMode(page, full); if (y === "desert") await page.evaluate(() => window.__desQA().step(3, 1 / 30)); else await page.evaluate(() => window.__warp(1));
       const base = path.join(OUT, `lv_${y}_${lv[0]}${lv[1]}_${full ? "full" : "scene"}`), m = await precip(page, base, v.w, v.h);
       r[full ? "full" : "scene"] = {px: m.all, edge: m.edgeCols, colCV: m.colCV, ...(full ? {particles: await drawn(page)} : {})}; }

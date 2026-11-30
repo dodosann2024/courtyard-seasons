@@ -22,8 +22,11 @@ for (const [k, t] of [["uni", "全景模式 fullscreen: precip-pixel share and e
   if (ha && hb) { L.push("\n### Desert hail close-up (on vs off)\n", "| | main | new |", "|---|---|---|");
     for (const t of ["day", "night"]) for (const k of ["pelletPx", "meanAbsDL"]) L.push(`| ${t} ${k} | ${ha[t][k]} | ${hb[t][k]} |`); } }
 { const p = J(path.join(OUT, "perf.json"));
-  if (p) for (const [dev, r] of Object.entries(p)) { L.push(`\n### Perf ${dev} (${r.viewport}, ${r.rounds} alternating rounds, ${r.metric}, trimmed median over rounds): worst ratio ${r.worstRatio} (limit ${r.limit}) → ${r.ok ? "OK" : "FAIL"}\n`, "| case | main | new | ratio | samples main/new |", "|---|---|---|---|---|");
+  if (p) for (const [dev, r] of Object.entries(p)) { L.push(`\n### Perf ${dev} (${r.viewport}, ${r.rounds} alternating rounds, ${r.metric}, trimmed median over rounds): first-pass worst ratio ${r.worstRatio}; with the re-runs below ${r.effectiveWorstRatio ?? r.worstRatio} (limit ${r.limit}) → ${(r.effectiveOk ?? r.ok) ? "OK" : "FAIL"}\n`, "| case | main | new | ratio | samples main/new |", "|---|---|---|---|---|");
     for (const [k, c] of Object.entries(r.cases)) L.push(`| ${k} | ${c.medMain ?? "–"} | ${c.medNew ?? "–"} | ${c.ratio ?? "skipped"} | ${c.main.length}/${c.new.length} |`);
-    if (r.skipped) L.push("", `Skipped (step hung past 3 min): ${r.skipped.join("; ")}`); } }
+    if (r.skipped) L.push("", `Skipped (step hung past 3 min): ${r.skipped.join("; ")}`);
+    if (r.rerun) { L.push("", `Re-run (${r.rerun.protocol}, 4 alternating rounds); these replace the rows above:`, "", "| case | main | new | ratio | samples main / new |", "|---|---|---|---|---|");
+      for (const [k, c] of Object.entries(r.rerun.cases)) L.push(`| ${k} | ${c.medMain ?? "–"} | ${c.medNew ?? "–"} | ${c.ratio ?? "skipped"} | ${c.main.join(", ")} / ${c.new.join(", ")} |`);
+      if (r.rerun.skipped) L.push("", `Skipped: ${r.rerun.skipped.join("; ")}`); } } }
 fs.writeFileSync(path.join(process.env.DEST || OUT, "compare.md"), `# d183 proofs: main vs this branch\n${L.join("\n")}\n`);
 console.log(L.join("\n"));

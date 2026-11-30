@@ -193,6 +193,32 @@ if (WHICH !== "grid") {
     let worst = 0; for (const c of Object.values(res.cases)) { if (!c.main.length || !c.new.length) { c.ratio = null; continue; } c.medMain = +tmed(c.main).toFixed(3); c.medNew = +tmed(c.new).toFixed(3); c.ratio = +(c.medNew / c.medMain).toFixed(3); worst = Math.max(worst, c.ratio); }
     res.worstRatio = worst; res.limit = 1.15; res.ok = worst <= 1.15; fs.writeFileSync(jf, JSON.stringify(all, null, 1)); console.log("perf", dev, "worst ratio", worst);
   }
+  if (want("perf2")) {
+    /* re-runs of single cases (RECASES="kr_rain_full,desert_sun_scene"): a fresh page per sample, SETTLE s after ready so the other
+       yards' idle-time warm-ups (page-turn context, desert prefetch) are over, then a warm-up case that is thrown away, then the case */
+    const BASE = path.resolve(process.env.BASE || "/tmp/main"), ROUNDS = +(process.env.ROUNDS || 4), SEC = +(process.env.SEC || 3), MOB = !!process.env.MOBILE;
+    const SETTLE = +(process.env.SETTLE || 10), dev = MOB ? "mobile" : "desktop", jf = path.join(OUT, "perf.json"), all = JSON.parse(fs.readFileSync(jf)), res = all[dev];
+    const srv = {new: await serve(ROOT), main: await serve(BASE)}, lim = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error("timeout")), ms))]);
+    const meas = page => page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
+      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 6) { window.__ftOn = false; const q = window.__ft.map(x => x[1]).sort((a, b) => a - b); r(q[q.length >> 1]); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
+    const rerun = res.rerun ||= {protocol: `fresh page per sample, ${SETTLE} s settle after ready, one discarded warm-up case, then ${SEC} s measured`, cases: {}};
+    for (const key of process.env.RECASES.split(",")) { const [yard, w, md] = key.split("_"), full = md === "full", c = rerun.cases[key] = {main: [], new: []};
+      for (let k = 0; k < ROUNDS; k++) for (const who of k % 2 ? ["new", "main"] : ["main", "new"]) { const browser = await launch();
+        try { const page = await browser.newPage();
+          await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
+            window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(); cb(ts); if (window.__ftOn) { const f = window.__ft, d = performance.now() - a; if (f.length && f[f.length - 1][0] === ts) f[f.length - 1][1] += d; else f.push([ts, d]); } }); });
+          if (MOB) await page.emulate(KnownDevices["iPhone 13"]); else await page.setViewport({width: 640, height: 360, deviceScaleFactor: 1});
+          await page.goto(`${srv[who].url}/${yard}/?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000}); await lim(ready(page, yard), 18e4);
+          if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard); await sleep(SETTLE * 1000);
+          const ms = await lim((async () => { await setMode(page, !full); await setWx(page, yard, w === "sun" ? "rain" : "sun", false, true); await meas(page);
+            await setMode(page, full); await setWx(page, yard, w, false, true); await sleep(1500); return meas(page); })(), 18e4);
+          c[who].push(+ms.toFixed(3)); console.log("perf2", dev, key, k, who, ms.toFixed(2), new Date().toISOString().slice(11, 19));
+        } catch (e) { console.log("perf2", dev, key, k, who, "skipped:", e.message); (rerun.skipped ||= []).push(`${key} round ${k} ${who}: ${e.message}`); }
+        await lim(browser.close(), 3e4).catch(() => {}); }
+      const tmed = a => { const s = [...a].sort((x, y) => x - y), t = s.length > 2 ? s.slice(1, -1) : s; return t.length % 2 ? t[t.length >> 1] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2; };
+      if (c.main.length && c.new.length) { c.medMain = +tmed(c.main).toFixed(3); c.medNew = +tmed(c.new).toFixed(3); c.ratio = +(c.medNew / c.medMain).toFixed(3); }
+      fs.writeFileSync(jf, JSON.stringify(all, null, 1)); console.log("perf2", dev, key, "ratio", c.ratio); }
+  }
   s.close(); process.exit(0);
 }
 

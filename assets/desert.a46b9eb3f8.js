@@ -2767,7 +2767,8 @@ const RAIN=(()=>{const mk=(n,near,inner)=>{const R=new Float32Array(n*16),C=new 
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);return o};
   /* phones get fewer, slightly wider and stronger streaks: about the same rain on a small screen for a third less GPU work */
-  const far=mk(MOB?1100:4800,0),near=mk(MOB?1200:6000,4.5),mid=mk(MOB?1800:9000,12,3.);return{far,near,mid,set visible(v){far.visible=near.visible=mid.visible=v}}})();
+  /* the seeded stream is put back, so particle counts never shift what is laid out after the rain */
+  const s0=sd,far=mk(MOB?1100:4800,0),near=mk(MOB?1200:6000,4.5),mid=mk(MOB?1800:9000,12,3.);sd=s0;return{far,near,mid,set visible(v){far.visible=near.visible=mid.visible=v}}})();
 /* splashes: each fires about once a second where the shower is falling; on the pond they are left to the water's rings */
 const SPL=(()=>{const n=MOB?300:1400,S0=new Float32Array(n*4),P=new Float32Array(n*3);let k=0;
   while(k<n){const x=rr(-25,25),z=rr(-20,20);if(sN(x,z)>.93||pN(x,z)<1.02)continue;const o=k*4;S0[o]=x;S0[o+1]=z;S0[o+2]=rnd();S0[o+3]=rnd();P[k*3]=x;P[k*3+1]=hTop0(x,z);P[k*3+2]=z;k++}
@@ -2985,7 +2986,7 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
         #include <colorspace_fragment>
         }`});
     const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=8;o.visible=false;W.add(o);onDes(o);return o};
-  HLF=[mk(MOB?1100:3000,0),mk(MOB?600:1700,1)]}
+  {const s0=sd;HLF=[mk(MOB?1100:3000,0),mk(MOB?600:1700,1)];sd=s0}}
 /* the tent's roof as a height grid in its own frame (0.2 m cells), read from the model, for stones landing on it */
 const TR={ok:0};
 function tentRoof(g){W.updateMatrixWorld(true);const Wi=new T.M4().copy(W.matrixWorld).invert(),M=new T.M4(),v=new V3(),ca=Math.cos(TENT.yaw),sa=Math.sin(TENT.yaw);

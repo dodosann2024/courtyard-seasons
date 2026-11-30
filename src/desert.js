@@ -303,7 +303,7 @@ function sandMat(){
         /* in a gale the wind dries the bank in irregular patches: the damp margin, the soaked band and the trail break into islands
            and flecks of dark, with gaps a few decimetres long along the shore (what reads from afar) and small fragments in between
            (close up). bk grows from nothing at 0.5; never in rain, after it, under ice or at night. bm: 1 on an island, 0 in a gap */
-        float bk=smoothstep(.6,.85,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
+        float bk=smoothstep(.48,.72,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
         if(bk>.001&&pn<1.42&&vSP.y-uWy<.46){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
           /* from about 0.6 a coarser octave takes over, so the gaps along the shore run a metre or two: what still shows as a broken
              ring from the default camera, where the whole band is a few pixels wide */

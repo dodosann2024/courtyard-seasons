@@ -1,4 +1,5 @@
 // d185: __ready during a yard switch (default yard, then the jp button): when it goes false and true again, and __cySw. Not part of CI. Usage: cd tools/e2e && node d185-ready.mjs
+import puppeteer from "puppeteer-core"; import http from "http"; import fs from "fs"; import path from "path";
 const root = path.resolve("../.."), T = {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".wasm": "application/wasm"};
 const s = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, "http://x").pathname); if (p.endsWith("/")) p += "index.html"; const f = path.join(root, p);
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, {"content-type": T[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(r); });

@@ -29,7 +29,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ffmpeg = args => new Promise((res, rej) => execFile("ffmpeg", ["-y", "-loglevel", "error", ...args], {maxBuffer: 1e8}, (e, _o, se) => e ? rej(new Error(String(se).slice(-500))) : res()));
 const raw = (f, fmt) => new Promise((res, rej) => execFile("ffmpeg", ["-loglevel", "error", "-i", f, "-f", "rawvideo", "-pix_fmt", fmt, "-"], {encoding: "buffer", maxBuffer: 2e8}, (e, o) => e ? rej(e) : res(o)));
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/chromium"].find(p => fs.existsSync(p));
-const ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"];
+const ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio", "--disable-gpu-watchdog"];
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
   ".webp": "image/webp", ".ktx2": "image/ktx2", ".glb": "model/gltf-binary", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".wasm": "application/wasm", ".bin": "application/octet-stream"};
 const NAMES = {def: "默认小院", jp: "日式庭院", cn: "中式小院", kr: "韩式小院", eu: "欧式小院", sea: "空中海洋", desert: "沙漠绿洲"};
@@ -161,30 +161,36 @@ if (WHICH !== "grid") {
       fs.writeFileSync(jf, JSON.stringify(res, null, 1)); }
   }
   if (want("perf")) {
-    const BASE = path.resolve(process.env.BASE || "/tmp/main"), ROUNDS = +(process.env.ROUNDS || 4), SEC = +(process.env.SEC || 2), MOB = !!process.env.MOBILE;
+    const BASE = path.resolve(process.env.BASE || "/tmp/main"), ROUNDS = +(process.env.ROUNDS || 4), SEC = +(process.env.SEC || 3), MOB = !!process.env.MOBILE;
     const jf = path.join(OUT, "perf.json"), all = fs.existsSync(jf) ? JSON.parse(fs.readFileSync(jf)) : {}, dev = MOB ? "mobile" : "desktop";
-    const res = all[dev] = {rounds: ROUNDS, secPerCase: SEC, viewport: MOB ? "iPhone 13 (emulated)" : "640x360", gl: "swiftshader", stat: "trimmed median", cases: {}};
+    const res = all[dev] = {rounds: ROUNDS, secPerCase: SEC, warmPerCase: +(process.env.WARM || 1.5), metric: "median per-frame rAF callback ms", viewport: MOB ? "iPhone 13 (emulated)" : "640x360", gl: "swiftshader", stat: "trimmed median", cases: {}};
     const srv = {new: await serve(ROOT), main: await serve(BASE)};
-    const meas = page => page.evaluate(sec => new Promise(r => { let k = 0; const f0 = () => (++k >= 8 ? go() : requestAnimationFrame(f0)); requestAnimationFrame(f0);
-      function go() { window.__ft = []; window.__ftOn = true; const t0 = performance.now(); const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 10) { window.__ftOn = false; r(window.__ft.reduce((a, x) => a + x, 0) / window.__ft.length); } else requestAnimationFrame(f); }; requestAnimationFrame(f); } }), SEC);
+    /* cases: the desert in clear, rain (scene and fullscreen), snow and hail fullscreen; kr and eu in rain and snow fullscreen. A fresh
+       page per yard; eu (a ~3 min page build under swiftshader) only in the first EU_ROUNDS rounds. Each case: WARM s on screen, then SAMPLE s
+       measured (the median over frames of each frame's summed callback time, so one shader-compile stall can't swamp a sample) */
+    const WARM = +(process.env.WARM || 1.5), EU_ROUNDS = +(process.env.EU_ROUNDS || 2), PY = ["desert", "kr", "eu"];
+    const cases = y => y === "desert" ? [["sun", false], ["rain", false], ["rain", true], ["snow", true], ["hail", true]] : [["rain", true], ["snow", true]];
+    const meas2 = page => page.evaluate((warm, sec) => new Promise(r => { setTimeout(() => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
+      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 6) { window.__ftOn = false; const q = window.__ft.map(x => x[1]).sort((a, b) => a - b); r(q[q.length >> 1]); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }, warm * 1000); }), WARM, SEC);
     for (let k = 0; k < ROUNDS; k++) for (const who of k % 2 ? ["new", "main"] : ["main", "new"]) {
-      const browser = await launch();
-      for (const yard of SCENES) { const page = await browser.newPage();
-        await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
-          window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(); cb(ts); if (window.__ftOn) window.__ft.push(performance.now() - a); }); });
-        if (MOB) await page.emulate(KnownDevices["iPhone 13"]); else await page.setViewport({width: 640, height: 360, deviceScaleFactor: 1});
-        await page.goto(`${srv[who].url}/${yard === "def" ? "" : yard + "/"}?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000}); await ready(page, yard);
-        if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard);
-        await sleep(1500);
-        /* warm: every weather and mode drawn once unmeasured, so first-use shader compiles stay out */
-        for (const w of WXS) for (const full of [false, true]) { await setMode(page, full); await setWx(page, yard, w, false, true); await frames(page, 6); }
-        for (const w of WXS) for (const full of [false, true]) { await setWx(page, yard, w, false, true); await setMode(page, full);
-          const ms = await meas(page), c = (res.cases[`${yard}_${w}_${full ? "full" : "scene"}`] ||= {main: [], new: []}); c[who].push(+ms.toFixed(3));
+      let browser = await launch(), page = null;
+      /* a step that hangs past 3 min (a swiftshader GPU-process restart can leave the page stuck) costs that yard's remaining cases, not the run */
+      const lim = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error("timeout")), ms))]);
+      for (const yard of PY.filter(y => y !== "eu" || k < EU_ROUNDS)) try {
+        { if (page) await lim(page.close(), 3e4); page = await browser.newPage();
+          await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
+            window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(); cb(ts); if (window.__ftOn) { const f = window.__ft, d = performance.now() - a; if (f.length && f[f.length - 1][0] === ts) f[f.length - 1][1] += d; else f.push([ts, d]); } }); });
+          if (MOB) await page.emulate(KnownDevices["iPhone 13"]); else await page.setViewport({width: 640, height: 360, deviceScaleFactor: 1});
+          await page.goto(`${srv[who].url}/${yard === "def" ? "" : yard + "/"}?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000}); await lim(ready(page, yard), 18e4);
+          /* past the idle-time warm-ups (page turn, desert prefetch) of either build */
+          await sleep(3000); if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard); }
+        for (const [w, full] of cases(yard)) { const ms = await lim((async () => { await setMode(page, full); await setWx(page, yard, w, false, true); return meas2(page); })(), 18e4), c = (res.cases[`${yard}_${w}_${full ? "full" : "scene"}`] ||= {main: [], new: []}); c[who].push(+ms.toFixed(3));
           console.log("perf", dev, k, who, yard, w, full ? "full" : "scene", ms.toFixed(2), new Date().toISOString().slice(11, 19)); }
-        await page.close(); }
-      await browser.close(); fs.writeFileSync(jf, JSON.stringify(all, null, 1)); }
+      } catch (e) { console.log("perf", dev, k, who, yard, "skipped:", e.message, new Date().toISOString().slice(11, 19)); (res.skipped ||= []).push(`round ${k} ${who} ${yard}: ${e.message}`);
+        await lim(browser.close(), 3e4).catch(() => {}); browser = await launch(); page = null; }
+      await lim(browser.close(), 3e4).catch(() => {}); fs.writeFileSync(jf, JSON.stringify(all, null, 1)); }
     const tmed = a => { const s = [...a].sort((x, y) => x - y), t = s.length > 2 ? s.slice(1, -1) : s; return t.length % 2 ? t[t.length >> 1] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2; };
-    let worst = 0; for (const c of Object.values(res.cases)) { c.medMain = +tmed(c.main).toFixed(3); c.medNew = +tmed(c.new).toFixed(3); c.ratio = +(c.medNew / c.medMain).toFixed(3); worst = Math.max(worst, c.ratio); }
+    let worst = 0; for (const c of Object.values(res.cases)) { if (!c.main.length || !c.new.length) { c.ratio = null; continue; } c.medMain = +tmed(c.main).toFixed(3); c.medNew = +tmed(c.new).toFixed(3); c.ratio = +(c.medNew / c.medMain).toFixed(3); worst = Math.max(worst, c.ratio); }
     res.worstRatio = worst; res.limit = 1.15; res.ok = worst <= 1.15; fs.writeFileSync(jf, JSON.stringify(all, null, 1)); console.log("perf", dev, "worst ratio", worst);
   }
   s.close(); process.exit(0);

@@ -23,7 +23,7 @@ width. The group still shares one depth and speed, with one particle per cell of
 | desert snow full | 10.55 / 11.05 / 1.047 | 11.2 / 11.7 / 1.045 |
 | desert hail full | 9.85 / 10.45 / 1.061 | 11.9 / 13.5 / 1.134 |
 | kr rain full | 9.55 / 9.4 / 0.984 | 13.45 / 12.95 / 0.963 |
-| kr snow full | 6.95 / 10.85 / 1.561 in the shared-page pass; **re-run with a fresh page per sample (perf2): 9.35 / 8.45 / 0.88** | 9.3 / 9.45 / 1.016 |
+| kr snow full | 6.95 / 10.85 / 1.561 in the shared-page pass; **re-run with a fresh page per sample (perf2): 9.6 / 8.45 / 0.88** | 9.3 / 9.45 / 1.016 |
 
 On phone, kr snow is the last case on the shared page. The fresh-page re-run (main 8.2, 10.7, 10.8, 8.5; branch 8.0, 8.9, 9.5, 7.2)
 puts it at x0.88. Every case is within x1.15; the worst is desktop desert hail at x1.134.

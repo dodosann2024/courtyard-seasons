@@ -4176,10 +4176,11 @@ var FSW=(()=>{const MB=/Mobi|iPhone|Android/i.test(navigator.userAgent),U={uT:{v
   "vec3 scr(vec2 b,float d,float sp,float wf,vec2 j){vec2 t=b*uE+(sp*uG+wf*uWv-uTr+j)/d+uPn;t=mod(t+uE,2.*uE)-uE;return vec3(t*d,-d);}",
  /* positions in groups of 12 sharing a depth and a speed, one in each cell of a 4x3 grid of the frame: a group drifts as one, so the
     frame stays evenly covered however the near, big ones fall (independent draws left whole cells bare); groups are whole in any draw range */
- strat=n=>{const R=new Float32Array(n*4);for(let i=0;i<n;i+=12){const z=rnd(),w=rnd();for(let k=0;k<12&&i+k<n;k++){const q=(i+k)*4;
-   R[q]=(k%4+rnd())/4;R[q+1]=((k>>2)+rnd())/3;R[q+2]=z;R[q+3]=w}}return R},
+ strat=(n,f)=>{const R=new Float32Array(n*4);for(let i=0;i<n;i+=12){const z=rnd(),w=rnd();for(let k=0;k<12&&i+k<n;k++){const q=(i+k)*4;
+   /* f: each of the 12 also in its own twelfth of the width (still one per cell), so a near, big hailstone group lies even across any column split */
+   R[q]=f?(k+rnd())/12:(k%4+rnd())/4;R[q+1]=f?(k%3+rnd())/3:((k>>2)+rnd())/3;R[q+2]=z;R[q+3]=w}}return R},
  hook=(o,m)=>{o.onBeforeRender=(r,s,c)=>{m.uniforms.uOn.value=c===De||c.position.distanceToSquared(De.position)<1e-6?1:0}},
- mkS=n=>{const R=strat(n);const g=new ge;g.setAttribute("position",new Re(new Float32Array(n*3),3));g.setAttribute("aR",new Re(R,4));
+ mkS=n=>{const R=strat(n,1);const g=new ge;g.setAttribute("position",new Re(new Float32Array(n*3),3));g.setAttribute("aR",new Re(R,4));
   /* its own density, colour and hail switch: sharing the rain's uniform objects let the rain's 0 overwrite the snow every frame */
   const m=new Ne({uniforms:Object.assign({map:{value:wy}},U,{uK:{value:0},uOn:{value:1},uHl:{value:0},uCol:{value:Vt("#ffffff")},uG:{value:new pt},uSz:{value:1},uSa:{value:1},uFr:{value:0}}),transparent:!0,depthWrite:!1,depthTest:!1,fog:!1,
    vertexShader:"attribute vec4 aR;uniform float uHl,uSz,uSa,uFr;"+POS+"varying float vT,vRot,vH,vF;void main(){float h=hs(aR.xy),h2=fract(h*7.31),sp=mix(.75+.5*aR.w,9.+4.*aR.w,uHl),"+

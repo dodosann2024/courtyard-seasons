@@ -99,6 +99,17 @@ const setLv = (page, y, [k, v]) => page.evaluate((y, k, v) => {
 }, y, k, v);
 const drawn = page => page.evaluate(() => { const o = window.__C().Jt.children.filter(c => c.renderOrder === 6 && c.parent);
   return o.reduce((s, c) => s + (c.visible ? (c.isPoints ? c.geometry.drawRange.count : c.geometry.drawRange.count / 6) : 0), 0); });
+
+/* the sheet: a row per variant, scene mode | fullscreen, 640x360 tiles */
+async function sheet(y, rows) { const parts = [];
+  for (const [lv, r] of rows) for (const full of [false, true]) { const f = path.join(OUT, `lv_${y}_${lv[0]}${lv[1]}_${full ? "full" : "scene"}`), q = full ? r.full : r.scene;
+    const t = `${NAMES[y]} ${lv[2]} ${full ? "全景" : "场景"}   precip px ${q.px}%${full ? "   particles " + q.particles : ""}`;
+    await ffmpeg(["-i", f + ".png", "-vf", `scale=640:360,drawtext=fontfile=${FONT}:expansion=none:text='${t}':x=10:y=10:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=5`, f + "_t.png"]); parts.push(f + "_t.png"); }
+  await ffmpeg([...parts.flatMap(p => ["-i", p]), "-filter_complex", `${parts.map((_, i) => `[${i}]`).join("")}xstack=inputs=${parts.length}:layout=${parts.map((_, i) => `${(i % 2) * 640}_${Math.floor(i / 2) * 360}`).join("|")}`, "-q:v", "4", path.join(OUT, `levels_${y}.jpg`)]);
+  console.log("sheet", y, rows.length, "rows"); }
+if (process.env.SHEET) { const res = JSON.parse(fs.readFileSync(path.join(OUT, "levels.json")));
+  for (const y of SCENES) { const rows = LV(y).filter(lv => res[`${y}_${lv[0]}_${lv[1]}`]).map(lv => [lv, res[`${y}_${lv[0]}_${lv[1]}`]]); if (rows.length) await sheet(y, rows); }
+  process.exit(0); }
 const res = {}, jf = path.join(OUT, "levels.json");
 const {s, url} = await serve(ROOT), browser = await launch(), v = VIEWS.desk;
 for (const y of SCENES) { const page = await open(browser, url, y, v), rows = [];
@@ -108,13 +119,5 @@ for (const y of SCENES) { const page = await open(browser, url, y, v), rows = []
       r[full ? "full" : "scene"] = {px: m.all, edge: m.edgeCols, colCV: m.colCV, ...(full ? {particles: await drawn(page)} : {})}; }
     res[`${y}_${lv[0]}_${lv[1]}`] = {name: lv[2], ...r}; rows.push([lv, r]);
     console.log(y, lv[0], lv[1], JSON.stringify(r)); fs.writeFileSync(jf, JSON.stringify(res, null, 1)); }
-  await page.close();
-  /* the sheet: a row per variant, scene mode | fullscreen */
-  const parts = [];
-  for (const [lv, r] of rows) for (const full of [false, true]) { const f = path.join(OUT, `lv_${y}_${lv[0]}${lv[1]}_${full ? "full" : "scene"}`), q = full ? r.full : r.scene;
-    const t = `${NAMES[y]} ${lv[2]} ${full ? "全景" : "场景"}  px ${q.px}%${full ? "  n " + q.particles : ""}`;
-    await ffmpeg(["-i", f + ".png", "-vf", `scale=480:270,drawtext=fontfile=${FONT}:text='${t}':x=8:y=8:fontsize=17:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=4`, f + "_t.png"]); parts.push(f + "_t.png"); }
-  const n = parts.length / 2;
-  await ffmpeg([...parts.flatMap(p => ["-i", p]), "-filter_complex", `${parts.map((_, i) => `[${i}]`).join("")}xstack=inputs=${parts.length}:layout=${parts.map((_, i) => `${(i % 2) * 480}_${Math.floor(i / 2) * 270}`).join("|")}`, "-q:v", "4", path.join(OUT, `levels_${y}.jpg`)]);
-  console.log("sheet", y, n, "rows"); }
+  await page.close(); await sheet(y, rows); }
 await browser.close(); s.close(); process.exit(0);

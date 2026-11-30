@@ -18,15 +18,16 @@ requestAnimationFrame(()=>setTimeout(()=>{let w="x";try{w=sessionStorage.getItem
     fallback(C.names[cur],"场景文件未能载入，请检查网络后重试。",2)};document.head.appendChild(s)},0));
 let cur=C.cur,busy=false,pending=null,idx=0,ready=false;try{const s=history.state;if(s&&typeof s.i=="number")idx=s.i}catch{}
 /* on the desert page its script and loader modules come down beside app.js rather than after it has run; on the other
-   yards they are pulled into the cache once the scene has settled and the browser is idle, so the page turn only waits for models */
+   yards they are pulled into the cache once the first scene is up and the browser is idle, so the page turn only waits for models */
 if(cur==="desert")desPre(1);
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
-   models are also prefetched (low priority, into the HTTP cache desPre reads from) */
+   models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
+   at the click would be downloaded a second time) */
 {const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{try{initGL()}catch{}if(cur==="desert"||cn.saveData)return;desWarm();
     if(/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)||cn.effectiveType&&cn.effectiveType!=="4g")return;
-    for(const k in C.ms||{})if(!/_mobile$/.test(k)){const l=document.createElement("link");l.rel="prefetch";l.href=C.root+"assets/models/"+k+".glb";l.as="fetch";l.crossOrigin="anonymous";document.head.appendChild(l)}},{timeout:4e3});
-  addEventListener("load",()=>setTimeout(w,6e3),{once:true})}
+    desPre(1)},{timeout:4e3});
+  window.__cyIdleWarm=()=>setTimeout(w,2500)}
 /* the build tag in the panel: the desert bundle's hash, to tell which version a phone is really running */
 {const m=/desert\.(\w{6})/.exec(C.desert||""),v=$("#ver");if(v&&m)v.textContent="版本 "+m[1]}
 /* Safari brings tabs and home-screen apps back without navigating, so the worker is checked for an update whenever the page is
@@ -289,7 +290,7 @@ window.__cyLoad=()=>{if(swPend)return"sw";if(!ready)return sceneCanvas()?"work":
 (async function wait(){if(!window.__ready){setTimeout(wait,25);return}
   const on=document.querySelector("[data-y].on");if(on&&on.dataset.y!==cur&&window.__style)window.__style(cur);
   {const w=window.__styleWait&&window.__styleWait(cur);if(w){swPend=true;try{await w}finally{swPend=false}}}
-  ready=true;
+  ready=true;window.__cyIdleWarm();
   built.add(cur);document.title=title(cur);
   try{const s=history.state||{};history.replaceState({cy:cur,i:typeof s.i=="number"?s.i:0},"",C.canon&&cur===C.cur?C.canon:location.href)}catch{}
   panels();

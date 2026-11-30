@@ -40,7 +40,7 @@ const PHONE_UA = KnownDevices["iPhone 13"].userAgent;
 const serve = root => new Promise(r => { const s = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p.endsWith("/")) p += "index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "no-store"}); fs.createReadStream(f).pipe(res); });
+  res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": WHICH === "load" ? "max-age=600" : "no-store"}); fs.createReadStream(f).pipe(res); });
   s.listen(0, "127.0.0.1", () => r({s, url: `http://127.0.0.1:${s.address().port}`})); });
 const launch = () => puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 3600000, args: ARGS});
 const hidePanel = page => page.evaluate(() => { document.body.classList.add("col", "snc"); for (const s of [".t", "#fab", "#sbtn", "#tp", "#ld", ".p"]) { const n = document.querySelector(s); if (n) n.style.display = "none"; } });
@@ -93,9 +93,10 @@ async function precip(page, base, W, H) {
     top6: pc(top, topn), rows10_40: pc(mid, midn), topRatio: +(top / topn / Math.max(mid / midn, 1e-6)).toFixed(3)};
 }
 async function lum(f) {
-  const P = await raw(f, "rgb24"); let L = 0, S = 0; const n = P.length / 3;
-  for (let i = 0; i < n; i++) { const r = P[i * 3], g = P[i * 3 + 1], b = P[i * 3 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); L += .2126 * r + .7152 * g + .0722 * b; S += mx ? (mx - mn) / mx : 0; }
-  return {meanL: +(L / n).toFixed(2), meanSat: +(S / n).toFixed(4)};
+  /* chroma: max-min of the sRGB channels over 255 (how colourful, independent of how dark) */
+  const P = await raw(f, "rgb24"); let L = 0, S = 0, K = 0; const n = P.length / 3;
+  for (let i = 0; i < n; i++) { const r = P[i * 3], g = P[i * 3 + 1], b = P[i * 3 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); L += .2126 * r + .7152 * g + .0722 * b; S += mx ? (mx - mn) / mx : 0; K += (mx - mn) / 255; }
+  return {meanL: +(L / n).toFixed(2), meanSat: +(S / n).toFixed(4), meanChroma: +(K / n).toFixed(4)};
 }
 
 if (WHICH !== "grid") {
@@ -121,10 +122,10 @@ if (WHICH !== "grid") {
   }
   if (want("load")) {
     const jf = path.join(OUT, `${TAG}load.json`), res = fs.existsSync(jf) ? JSON.parse(fs.readFileSync(jf)) : {};
-    const probe = () => { window.__lt = []; window.__ff = 0; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }).observe({type: "longtask", buffered: true}); } catch {}
+    const probe = () => { window.__lt = []; window.__cyFF = 0; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }).observe({type: "longtask", buffered: true}); } catch {}
       /* the first frame the app draws: the first rAF callback after the canvas exists and has a WebGL context */
       const raf = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = cb => raf(ts => { cb(ts); if (!window.__ff && document.querySelector("canvas[data-engine]")) window.__ff = performance.now(); }); };
+      window.requestAnimationFrame = cb => raf(ts => { cb(ts); if (!window.__cyFF && document.querySelector("canvas[data-engine]")) window.__cyFF = performance.now(); }); };
     const summary = async (page, t0) => page.evaluate(t0 => { const L = window.__lt.filter(([st]) => st >= t0), R = performance.getEntriesByType("resource");
       const by = k => R.filter(r => k.test(r.name)).reduce((s, r) => s + (r.encodedBodySize || r.transferSize || 0), 0);
       return {longTasks: L.length, longTaskMs: Math.round(L.reduce((s, [, d]) => s + d, 0)), longestMs: Math.round(Math.max(0, ...L.map(([, d]) => d))),
@@ -137,7 +138,7 @@ if (WHICH !== "grid") {
         else await page.setViewport({width: 1280, height: 720, deviceScaleFactor: 1});
         await page.evaluateOnNewDocument(probe);
         await page.goto(`${url}/desert/?nosw=1`, {waitUntil: "domcontentloaded", timeout: 600000});
-        await page.waitForFunction(() => window.__ff > 0, {timeout: 900000, polling: 100}); const ff = await page.evaluate(() => window.__ff);
+        await page.waitForFunction(() => window.__cyFF > 0, {timeout: 900000, polling: 100}); const ff = await page.evaluate(() => window.__cyFF);
         await page.waitForFunction(() => window.__desReady, {timeout: 900000, polling: 200}); const rdy = await page.evaluate(() => performance.now());
         await page.waitForFunction(() => window.__desProg && window.__desProg().done, {timeout: 900000, polling: 500}); const done = await page.evaluate(() => performance.now());
         await sleep(3000);

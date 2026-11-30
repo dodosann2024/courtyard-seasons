@@ -2517,7 +2517,7 @@ function applyLighting(dt){
   if(!(st.lock&&st.wxEase&&dt===0))wxUpdate(dt);
   const el=blendL("el")*D2R,nk=LK.night,ao=blendL("az")*D2R,snK=ss(0,.55,WX.sf),hK=ss(0,.5,Math.max(WX.hf,.75*WX.gf,.6*WX.hr));
   /* gloom: under rain, snow or hail the deck is low and grey: less sun and sky light, a duller, darker sky, flatter colour (half as much at night, where the moonlight must stay readable) */
-  const gl=Math.max(ss(.02,.6,WX.rain),.85*snK,hK)*(1-.5*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
+  const gl=Math.max(ss(.02,.6,WX.rain),snK,hK)*(1-.5*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
   const a=nk>.5?moonAzL+YAW:SUN.lazL+YAW+ao;
   const d=new V3(Math.cos(el)*Math.sin(a),Math.sin(el),Math.cos(el)*Math.cos(a));
   if(pi){pi.position.copy(d).multiplyScalar(40);if(pi.target){pi.target.position.set(0,-1,0);pi.target.updateMatrixWorld()}
@@ -2529,8 +2529,8 @@ function applyLighting(dt){
     if(pi.shadow.camera.layers.mask!==L3){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=L3}}
   if(dc){blendC("sky",dc.color);dc.color.lerp(_c1.set("#a4acb8").multiplyScalar(1-.9*nk),.6*WX.ovc).lerp(_c1.set("#c08e5c").multiplyScalar(1-.9*nk),.8*WX.dust).lerp(_c1.set("#d6dade").multiplyScalar(1-.85*nk),.6*WX.fa).lerp(_c1.set("#a9b8cf").multiplyScalar(1-.8*nk),.6*snK).lerp(_c1.set("#8a9d92").multiplyScalar(1-.85*nk),.6*hK);
     if(dc.groundColor)blendC("gnd",dc.groundColor);
-    gd(dc.color,.4*gl,0);dc.intensity=blendL("hI")*(1+.2*WX.ovc+.7*WX.dust+.55*WX.fa)*(1-.35*WX.dark)*(1-.3*gl)+WX.flash*1.6;dc.layers.enable(3)}
-  if(Cn){Cn.toneMappingExposure=blendL("exp")*(1+.1*WX.ovc)*(1-.16*gl);Cn.shadowMap.enabled=true}
+    gd(dc.color,.4*gl,0);dc.intensity=blendL("hI")*(1+.2*WX.ovc+.7*WX.dust+.55*WX.fa)*(1-.35*WX.dark)*(1-.36*gl)+WX.flash*1.6;dc.layers.enable(3)}
+  if(Cn){Cn.toneMappingExposure=blendL("exp")*(1+.1*WX.ovc)*(1-.22*gl);Cn.shadowMap.enabled=true}
   /* the shared sky: follows the camera, lowered onto the cloud sea's horizon, sun and colours from the desert's own light */
   const as=appSkyMesh();
   if(as){as.layers.enable(3);as.visible=true;as.position.set(De.position.x,De.position.y-VD_DROP,De.position.z)}
@@ -2543,7 +2543,7 @@ function applyLighting(dt){
     if(jt.uGlowC)blendC("glow",_c3),jt.uGlowC.value.set(_c3.r,_c3.g,_c3.b);
     blendC("top",_c1);blendC("bot",_c2);
     const oc=Math.min(.95,.85*WX.ovc+.35*WX.rain);_c3.set("#6e7786").multiplyScalar(mix(1,.1,nk));_c1.lerp(_c3,oc);_c3.set("#aab2bd").multiplyScalar(mix(1,.12,nk));_c2.lerp(_c3,oc);
-    _c1.multiplyScalar(1-.55*WX.dark);_c2.multiplyScalar(1-.5*WX.dark);gd(_c1,.45*gl,.2*gl);gd(_c2,.4*gl,.16*gl);
+    _c1.multiplyScalar(1-.55*WX.dark);_c2.multiplyScalar(1-.5*WX.dark);gd(_c1,.45*gl,.28*gl);gd(_c2,.4*gl,.24*gl);
     _c3.set("#86643f").multiplyScalar(mix(1,.08,nk));_c1.lerp(_c3,WX.dust);_c3.set("#c49564").multiplyScalar(mix(1,.08,nk));_c2.lerp(_c3,WX.dust);
     _c3.set("#c3c8cc").multiplyScalar(mix(1,.13,nk));_c1.lerp(_c3,.8*WX.fa);_c3.set("#dcdcd6").multiplyScalar(mix(1,.14,nk));_c2.lerp(_c3,.85*WX.fa);
     _c3.set("#7787a0").multiplyScalar(mix(1,.14,nk));_c1.lerp(_c3,.8*snK);_c3.set("#b4bfcf").multiplyScalar(mix(1,.15,nk));_c2.lerp(_c3,.82*snK);
@@ -2912,7 +2912,7 @@ function snowFlakes(){const mk=(n,near)=>{const R=new Float32Array(n*4),P=new Fl
           vA*=min(1.,.7+px*.4+.3*sK);gl_PointSize=clamp(px*2.4,3.+1.5*sK,15.+5.*sK);}`,
       /* a cool-grey soft rim round a bright core: over the white dusting a flake still shows as a small shaded disc, not white on white */
       fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.,a=vA*smoothstep(1.,.5,d);
-        if(a<.004)discard;gl_FragColor=vec4(mix(uCol*vec3(.4,.47,.62),uCol*vec3(1.,1.03,1.08),smoothstep(.6,.15,d)),a*.95);
+        if(a<.004)discard;gl_FragColor=vec4(mix(uCol*vec3(.3,.36,.5),uCol*vec3(1.,1.03,1.08),smoothstep(.5,.1,d)),min(1.,a*1.05));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
@@ -2972,14 +2972,14 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
           /* the box round the camera: in scene mode only where it is over the island */
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d)*(1.-uScn*smoothstep(1.,1.08,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
-          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,2.4);
+          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,2.8);
           vA*=clamp(px/wp*2.2,.8,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
           c.xy+=(nd*aC.x+normalize(sd+1e-5)*(aC.y*2.-1.))*wp/uRes*c.w;gl_Position=c;}`,
       /* a stone, not a dash: a lumpy round body a little smeared back along its fall, lit from above */
       fragmentShader:`uniform vec3 uCol;varying float vA,vL,vS;varying vec2 vC;void main(){float u=mix(-1.,vL+1.,vC.y),dx=u-clamp(u,0.,vL),an=atan(vC.x,dx);
         float r=.86+.1*sin(3.*an+vS)+.06*sin(5.*an+2.*vS),dd=length(vec2(vC.x,dx));
-        float a=vA*smoothstep(r,r-.35,dd)*mix(.55,1.,smoothstep(-1.,vL,u));
-        if(a<.004)discard;gl_FragColor=vec4(uCol*(1.15-.5*vC.x*vC.x+.12*clamp(dx,-1.,1.)),min(1.,a*1.2));
+        float a=vA*smoothstep(r,r-.25,dd)*mix(.55,1.,smoothstep(-1.,vL,u));
+        if(a<.004)discard;gl_FragColor=vec4(uCol*mix(vec3(.58,.64,.74),vec3(1.15-.5*vC.x*vC.x+.12*clamp(dx,-1.,1.)),smoothstep(r,r-.4,dd)),min(1.,a*1.25));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});

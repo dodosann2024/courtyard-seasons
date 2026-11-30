@@ -2972,14 +2972,15 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
           /* the box round the camera: in scene mode only where it is over the island */
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d)*(1.-uScn*smoothstep(1.,1.08,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
-          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,2.8);
+          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,3.2);
           vA*=clamp(px/wp*2.2,.8,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
           c.xy+=(nd*aC.x+normalize(sd+1e-5)*(aC.y*2.-1.))*wp/uRes*c.w;gl_Position=c;}`,
-      /* a stone, not a dash: a lumpy round body a little smeared back along its fall, lit from above */
+      /* a stone, not a dash: a lumpy round body a little smeared back along its fall, lit from above; by day a cool grey rim sets it off
+         the bright sky and sand, at night (a dim moonlit colour) the rim glints brighter instead, against the dark */
       fragmentShader:`uniform vec3 uCol;varying float vA,vL,vS;varying vec2 vC;void main(){float u=mix(-1.,vL+1.,vC.y),dx=u-clamp(u,0.,vL),an=atan(vC.x,dx);
         float r=.86+.1*sin(3.*an+vS)+.06*sin(5.*an+2.*vS),dd=length(vec2(vC.x,dx));
         float a=vA*smoothstep(r,r-.25,dd)*mix(.55,1.,smoothstep(-1.,vL,u));
-        if(a<.004)discard;gl_FragColor=vec4(uCol*mix(vec3(.58,.64,.74),vec3(1.15-.5*vC.x*vC.x+.12*clamp(dx,-1.,1.)),smoothstep(r,r-.4,dd)),min(1.,a*1.25));
+        if(a<.004)discard;gl_FragColor=vec4(uCol*mix(mix(vec3(1.25),vec3(.62,.68,.78),smoothstep(.3,.6,dot(uCol,vec3(.3,.59,.11)))),vec3(1.22-.45*vC.x*vC.x+.12*clamp(dx,-1.,1.)),smoothstep(r,r-.35,dd)),min(1.,a*1.35));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
@@ -3139,7 +3140,7 @@ UPD.push((dt,t)=>{const on=WX.hf>.004,act=on||HS.act>0;
   if(HLF){const fu=!!(window.__wx&&window.__wx.full);HLF[0].visible=HLF[1].visible=on&&!fu;HLU.uScn.value=fu?0:1;if(on){HLU.uT.value=t;HLU.uRain.value=WX.hf;HLU.uWS.value=.8+st.wn*4.5;HLU.uCamL.value.copy(_cl);Cn.getDrawingBufferSize(HLU.uRes.value)}}
   /* the stones and marks are lit like the sky-lit sand: fill plus a share of the sun */
   _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(dc?dc.intensity*.5:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.2*(pi?pi.intensity:1)));
-  HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f4f7f9"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.5),.85*st.night);
+  HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f4f7f9"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.9),.85*st.night);
   /* 全景模式: the app's screen-wide layer draws the desert's weather in the desert's own light */
   if(window.__wx){const D=window.__wx.des||(window.__wx.des={rc:rainU.uCol.value,sc:SNU.uCol.value,hc:HLU.uCol.value});D.rain=WX.rain>.004?WX.rain:0;D.snow=WX.sf>.004?WX.sf:0;D.hail=WX.hf>.004?WX.hf:0}
   if(act)hailSim(Math.min(dt,.05),t);

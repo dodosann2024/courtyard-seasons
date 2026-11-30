@@ -304,15 +304,16 @@ function sandMat(){
            and flecks of dark, with gaps a few decimetres long along the shore (what reads from afar) and small fragments in between
            (close up). bk grows from nothing at 0.56 (below that the branch costs nothing); never in rain, after it, under ice or at night. bm: 1 on an island, 0 in a gap */
         float bk=smoothstep(.56,.72,uPW)*(1.-smoothstep(.06,.2,shR))*(1.-smoothstep(0.,.3,uPI))*(1.-uNight),bm=1.,bmG=1.;
-        if(bk>.001&&pn<1.42&&vSP.y-uWy<.46){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.38*bk;
+        if(bk>.001&&pn<1.42+.6*bk&&vSP.y-uWy<.46+.36*bk){float bn=dn2(vSP.xz*1.5+11.7)*.4+dn2(vSP.xz*6.3+3.1)*.42+dn2(vSP.xz*21.+6.4)*.18,bt=.2+.3*bk;
           /* from about 0.6 a coarser octave takes over, so the gaps along the shore run a metre or two: what still shows as a broken
              ring from the default camera, where the whole band is a few pixels wide */
           float cK=smoothstep(.6,1.,uPW);bn=mix(bn,dn2(vSP.xz*.55+4.3)*.55+bn*.45,cK);bt-=.11*cK;
           bm=mix(1.,smoothstep(bt-.035,bt+.035,bn),bk);bmG=mix(1.,smoothstep(bt-.07,bt,bn),bk);}
         /* the wet islands the gale leaves hold their water a while longer than the calm margin does: they keep the soaked sand's own
-           colour and go a little darker, so they stand apart from the dry gaps between them */
-        float wI=bk*bm*smoothstep(1.42,1.2,pn)*smoothstep(.46,.3,vSP.y-uWy);
-        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.85*wI));sc*=1.-.42*wI;
+           colour and go a little darker, so they stand apart from the dry gaps between them; spray carries them a few decimetres further
+           up the bank than the calm margin reaches (all of it scaled by bk, so nothing changes at 0.56 and below) */
+        float wI=bk*bm*smoothstep(1.42+.6*bk,1.2+.45*bk,pn)*smoothstep(.46+.36*bk,.3+.3*bk,vSP.y-uWy);
+        sc=mix(sc,uWet,max(wet*mix(1.,.05+.95*bm,smoothstep(.33,.2,vSP.y-uWy)),.85*wI));sc*=1.-.56*wI;
         /* the pond's edge laps exactly as the water does (its clock, wind and ice): above the highest reach a band of dark wet sand
            with a ragged top; below it, sand the water has just drawn back from stays dark and glossy and dries off over a few seconds */
         {float hh=vSP.y-uWy;if(pn<1.15&&hh<.3&&hh>-.06){float th=atan(vSP.z-uPond.y,vSP.x-uPond.x),A=(.006+.022*uPW)*(1.-uPI);
@@ -2516,8 +2517,8 @@ function applyLighting(dt){
   if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}
   if(!(st.lock&&st.wxEase&&dt===0))wxUpdate(dt);
   const el=blendL("el")*D2R,nk=LK.night,ao=blendL("az")*D2R,snK=ss(0,.55,WX.sf),hK=ss(0,.5,Math.max(WX.hf,.75*WX.gf,.6*WX.hr));
-  /* gloom: under rain, snow or hail the deck is low and grey: less sun and sky light, a duller, darker sky, flatter colour (half as much at night, where the moonlight must stay readable) */
-  const gl=Math.max(ss(.02,.6,WX.rain),snK,hK)*(1-.5*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
+  /* gloom: under rain, snow or hail the deck is low and grey: less sun and sky light, a duller, darker sky, flatter colour (nearly as much at night: the moon's fill and disc are left as they are, so the moonlit sand stays readable) */
+  const gl=Math.max(ss(.02,.6,WX.rain),snK,hK)*(1-.15*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
   const a=nk>.5?moonAzL+YAW:SUN.lazL+YAW+ao;
   const d=new V3(Math.cos(el)*Math.sin(a),Math.sin(el),Math.cos(el)*Math.cos(a));
   if(pi){pi.position.copy(d).multiplyScalar(40);if(pi.target){pi.target.position.set(0,-1,0);pi.target.updateMatrixWorld()}
@@ -3143,7 +3144,7 @@ UPD.push((dt,t)=>{const on=WX.hf>.004,act=on||HS.act>0;
   _c1.copy(dc?dc.color:_c1.set("#999")).multiplyScalar(dc?dc.intensity*.5:.5).add(_c2.copy(pi?pi.color:_c1).multiplyScalar(.2*(pi?pi.intensity:1)));
   HLU.uCol.value.copy(_c1).multiplyScalar(1.25).lerp(_c2.set("#f4f7f9"),.6*(1-st.night)).lerp(moonFill().multiplyScalar(1.9),.85*st.night);
   /* 全景模式: the app's screen-wide layer draws the desert's weather in the desert's own light */
-  if(window.__wx){const D=window.__wx.des||(window.__wx.des={rc:rainU.uCol.value,sc:SNU.uCol.value,hc:HLU.uCol.value});D.rain=WX.rain>.004?WX.rain:0;D.snow=WX.sf>.004?WX.sf:0;D.hail=WX.hf>.004?WX.hf:0}
+  if(window.__wx){const D=window.__wx.des||(window.__wx.des={rc:rainU.uCol.value,sc:SNU.uCol.value,hc:HLU.uCol.value});D.rain=WX.rain>.004?WX.rain:0;D.snow=WX.sf>.004?WX.sf:0;D.hail=WX.hf>.004?WX.hf:0;D.storm=Ct.weather==="storm"}
   if(act)hailSim(Math.min(dt,.05),t);
   if(HCR.live)hCrownStep(Math.min(dt,.05));
   HD.im.visible=st.t-HD.last<26;if(HD.im.visible){HD.im.material.uniforms.uT.value=st.t;HD.im.material.uniforms.uCol.value.copy(HLU.uCol.value);HD.im.material.uniforms.uSand.value.copy(_c1).multiply(_c2.set("#f3d2a2")).multiplyScalar(1.5)}

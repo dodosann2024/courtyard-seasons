@@ -1,0 +1,18 @@
+{
+ "1": {
+  "median": 206,
+  "darkShare": 0.2553
+ },
+ "0.5": {
+  "median": 206,
+  "darkShare": 0.2305
+ },
+ "0.7": {
+  "median": 207,
+  "darkShare": 0.2437
+ },
+ "0.8": {
+  "median": 203,
+  "darkShare": 0.2346
+ }
+}

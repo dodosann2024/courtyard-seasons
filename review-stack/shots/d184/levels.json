@@ -1,0 +1,254 @@
+{
+ "desert_rain_lrain": {
+  "name": "小阵雨",
+  "scene": {
+   "px": 2.525,
+   "edge": 0,
+   "colCV": 0.998
+  },
+  "full": {
+   "px": 2.677,
+   "edge": 1.592,
+   "colCV": 0.558,
+   "particles": 256
+  }
+ },
+ "desert_rain_mrain": {
+  "name": "阵雨",
+  "scene": {
+   "px": 5.094,
+   "edge": 0,
+   "colCV": 0.855
+  },
+  "full": {
+   "px": 5.615,
+   "edge": 3.855,
+   "colCV": 0.327,
+   "particles": 496
+  }
+ },
+ "desert_rain_hrain": {
+  "name": "强阵雨",
+  "scene": {
+   "px": 5.84,
+   "edge": 0,
+   "colCV": 0.804
+  },
+  "full": {
+   "px": 9.248,
+   "edge": 7.359,
+   "colCV": 0.168,
+   "particles": 800
+  }
+ },
+ "desert_rain_storm": {
+  "name": "雷暴",
+  "scene": {
+   "px": 6.109,
+   "edge": 0,
+   "colCV": 0.728
+  },
+  "full": {
+   "px": 11.484,
+   "edge": 9.55,
+   "colCV": 0.144,
+   "particles": 800
+  }
+ },
+ "desert_snow_1": {
+  "name": "霜冻",
+  "scene": {
+   "px": 1.623,
+   "edge": 0,
+   "colCV": 1.07
+  },
+  "full": {
+   "px": 0.576,
+   "edge": 0,
+   "colCV": 1.845,
+   "particles": 70
+  }
+ },
+ "desert_snow_2": {
+  "name": "薄雪",
+  "scene": {
+   "px": 3.41,
+   "edge": 0,
+   "colCV": 0.835
+  },
+  "full": {
+   "px": 0.93,
+   "edge": 0.297,
+   "colCV": 1.102,
+   "particles": 350
+  }
+ },
+ "desert_snow_3": {
+  "name": "小雪",
+  "scene": {
+   "px": 3.833,
+   "edge": 0,
+   "colCV": 0.778
+  },
+  "full": {
+   "px": 2.381,
+   "edge": 1.355,
+   "colCV": 0.585,
+   "particles": 771
+  }
+ },
+ "desert_hail_1": {
+  "name": "冰雹",
+  "scene": {
+   "px": 3.026,
+   "edge": 1.8,
+   "colCV": 0.483
+  },
+  "full": {
+   "px": 6.124,
+   "edge": 5.677,
+   "colCV": 0.183,
+   "particles": 1222
+  }
+ },
+ "desert_hail_2": {
+  "name": "冰雹夹雨",
+  "scene": {
+   "px": 5.941,
+   "edge": 1.67,
+   "colCV": 0.533
+  },
+  "full": {
+   "px": 9.883,
+   "edge": 9.67,
+   "colCV": 0.107,
+   "particles": 1826
+  }
+ },
+ "def_rain_lrain": {
+  "name": "小雨",
+  "scene": {
+   "px": 5.068,
+   "edge": 0.088,
+   "colCV": 0.91
+  },
+  "full": {
+   "px": 6.671,
+   "edge": 1.682,
+   "colCV": 0.727,
+   "particles": 176
+  }
+ },
+ "def_rain_mrain": {
+  "name": "中雨",
+  "scene": {
+   "px": 9.475,
+   "edge": 0.706,
+   "colCV": 0.693
+  },
+  "full": {
+   "px": 10.321,
+   "edge": 5.951,
+   "colCV": 0.386,
+   "particles": 464
+  }
+ },
+ "def_rain_hrain": {
+  "name": "大雨",
+  "scene": {
+   "px": 15.048,
+   "edge": 1.77,
+   "colCV": 0.652
+  },
+  "full": {
+   "px": 14.219,
+   "edge": 11.031,
+   "colCV": 0.221,
+   "particles": 800
+  }
+ },
+ "def_rain_storm": {
+  "name": "雷雨",
+  "scene": {
+   "px": 15.685,
+   "edge": 1.697,
+   "colCV": 0.668
+  },
+  "full": {
+   "px": 16.997,
+   "edge": 13.431,
+   "colCV": 0.199,
+   "particles": 800
+  }
+ },
+ "def_snow_1": {
+  "name": "小雪",
+  "scene": {
+   "px": 3.83,
+   "edge": 0,
+   "colCV": 0.886
+  },
+  "full": {
+   "px": 2.598,
+   "edge": 0.283,
+   "colCV": 0.856,
+   "particles": 281
+  }
+ },
+ "def_snow_2": {
+  "name": "中雪",
+  "scene": {
+   "px": 5.867,
+   "edge": 0,
+   "colCV": 0.861
+  },
+  "full": {
+   "px": 3.726,
+   "edge": 0.767,
+   "colCV": 0.689,
+   "particles": 700
+  }
+ },
+ "def_snow_3": {
+  "name": "大雪",
+  "scene": {
+   "px": 8.289,
+   "edge": 0,
+   "colCV": 0.869
+  },
+  "full": {
+   "px": 6.223,
+   "edge": 1.859,
+   "colCV": 0.619,
+   "particles": 1190
+  }
+ },
+ "def_snow_4": {
+  "name": "暴雪",
+  "scene": {
+   "px": 8.813,
+   "edge": 0,
+   "colCV": 0.869
+  },
+  "full": {
+   "px": 7.363,
+   "edge": 2.491,
+   "colCV": 0.604,
+   "particles": 1400
+  }
+ },
+ "def_hail_1": {
+  "name": "冰雹",
+  "scene": {
+   "px": 6.217,
+   "edge": 0.179,
+   "colCV": 0.759
+  },
+  "full": {
+   "px": 11.83,
+   "edge": 7.209,
+   "colCV": 0.342,
+   "particles": 1496
+  }
+ }
+}

@@ -1,0 +1,204 @@
+{
+ "desktop": {
+  "rounds": 4,
+  "viewport": "640x360",
+  "metric": "median per-frame rAF callback ms",
+  "protocol": "fresh page per round and build, 6 s settle after ready, one discarded warm-up case, then each case 1.5 s + 3 s measured; trimmed median over rounds",
+  "cases": {
+   "desert_sun_scene": {
+    "main": [
+     14.5,
+     13.9,
+     11.4,
+     11.5
+    ],
+    "new": [
+     11.4,
+     17,
+     11.9,
+     11.8
+    ],
+    "medMain": 12.7,
+    "medNew": 11.85,
+    "ratio": 0.933
+   },
+   "desert_rain_scene": {
+    "main": [
+     13.7,
+     14.2,
+     9.7,
+     10.8
+    ],
+    "new": [
+     10.8,
+     14,
+     8.8,
+     10.5
+    ],
+    "medMain": 12.25,
+    "medNew": 10.65,
+    "ratio": 0.869
+   },
+   "desert_rain_full": {
+    "main": [
+     10.3,
+     14.3,
+     9.6,
+     10
+    ],
+    "new": [
+     10.7,
+     11.1,
+     10,
+     11.2
+    ],
+    "medMain": 10.15,
+    "medNew": 10.9,
+    "ratio": 1.074
+   },
+   "desert_snow_full": {
+    "main": [
+     10,
+     11.9,
+     10.3,
+     11.5
+    ],
+    "new": [
+     9.4,
+     11.6,
+     10.8,
+     11.9
+    ],
+    "medMain": 10.9,
+    "medNew": 11.2,
+    "ratio": 1.028
+   }
+  },
+  "worstRatio": 1.074,
+  "limit": 1.15,
+  "ok": true,
+  "effectiveWorstRatio": 1.074,
+  "effectiveOk": true
+ },
+ "mobile": {
+  "rounds": 4,
+  "viewport": "iPhone 13 (emulated)",
+  "metric": "median per-frame rAF callback ms",
+  "protocol": "fresh page per round and build, 6 s settle after ready, one discarded warm-up case, then each case 1.5 s + 3 s measured; trimmed median over rounds",
+  "cases": {
+   "desert_sun_scene": {
+    "main": [
+     11.4,
+     9.7,
+     13,
+     9
+    ],
+    "new": [
+     14.4,
+     18.9,
+     13.7,
+     11.4
+    ],
+    "medMain": 10.55,
+    "medNew": 14.05,
+    "ratio": 1.332
+   },
+   "desert_rain_scene": {
+    "main": [
+     10.5,
+     9.1,
+     11,
+     9
+    ],
+    "new": [
+     9.8,
+     12.2,
+     11.3,
+     9.7
+    ],
+    "medMain": 9.8,
+    "medNew": 10.55,
+    "ratio": 1.077
+   },
+   "desert_rain_full": {
+    "main": [
+     11.1,
+     10.8,
+     9.5,
+     9.5
+    ],
+    "new": [
+     9.1,
+     10.8,
+     12.5,
+     10.3
+    ],
+    "medMain": 10.15,
+    "medNew": 10.55,
+    "ratio": 1.039
+   },
+   "desert_snow_full": {
+    "main": [
+     10.5,
+     9.2,
+     10.6,
+     8.7
+    ],
+    "new": [
+     8.4,
+     12.3,
+     9.5,
+     10.6
+    ],
+    "medMain": 9.85,
+    "medNew": 10.05,
+    "ratio": 1.02
+   }
+  },
+  "worstRatio": 1.332,
+  "limit": 1.15,
+  "ok": false,
+  "rerun": {
+   "why": "desert_sun_scene was the first case after the discarded hail warm-up (main 9.0–13.0 ms, branch 11.4–18.9 ms); re-run with a rain case before it",
+   "protocol": "fresh page per round and build, 6 s settle after ready, one discarded warm-up case, then each case 1.5 s + 3 s measured; trimmed median over rounds",
+   "cases": {
+    "desert_rain_scene": {
+     "main": [
+      10.2,
+      11.6,
+      10.6,
+      10.3
+     ],
+     "new": [
+      12,
+      9.7,
+      12.7,
+      9.5
+     ],
+     "medMain": 10.45,
+     "medNew": 10.85,
+     "ratio": 1.038
+    },
+    "desert_sun_scene": {
+     "main": [
+      10.8,
+      12.6,
+      11.1,
+      13.7
+     ],
+     "new": [
+      12.9,
+      10.6,
+      12,
+      11.2
+     ],
+     "medMain": 11.85,
+     "medNew": 11.6,
+     "ratio": 0.979
+    }
+   }
+  },
+  "effectiveWorstRatio": 1.039,
+  "effectiveOk": true
+ }
+}

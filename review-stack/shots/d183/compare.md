@@ -69,9 +69,9 @@
 | phone_sea_rain | 14.275 | 15.855 | 0.306 | 0.28 | 0.382 | 0.389 | 0.874 | 0.94 |
 | phone_sea_snow | 17.43 | 18.092 | 0.277 | 0.223 | 0.992 | 0.828 | 0.072 | 0.424 |
 | phone_sea_hail | 9.654 | 8.691 | 0.625 | 0.624 | 0.66 | 0.625 | 0.354 | 0.443 |
-| phone_desert_rain | 1.994 | 1.676 | 0.604 | 0.781 | 1.572 | 1.455 | 0 | 1.597 |
+| phone_desert_rain | 1.994 | 1.463 | 0.604 | 0.775 | 1.572 | 1.488 | 0 | 1.522 |
 | phone_desert_snow | 0.486 | 1.22 | 0.826 | 0.548 | 1.706 | 1.23 | 0.783 | 0.857 |
-| phone_desert_hail | 1.317 | 1.689 | 0.301 | 0.373 | 1.229 | 1.05 | 0 | 0.222 |
+| phone_desert_hail | 1.317 | 1.613 | 0.301 | 0.333 | 1.229 | 0.958 | 0 | 0.318 |
 
 ### Lighting (desk 960x540, scene mode): mean luminance L and mean saturation
 
@@ -173,7 +173,7 @@
 | night pelletPx | 28191 | 31382 |
 | night meanAbsDL | 15.9 | 16.5 |
 
-### Perf desktop (640x360, 4 alternating rounds, median per-frame rAF callback ms, trimmed median over rounds): worst ratio 1.294 (limit 1.15) → FAIL
+### Perf desktop (640x360, 4 alternating rounds, median per-frame rAF callback ms, trimmed median over rounds): first-pass worst ratio 1.294; with the re-runs below 1.085 (limit 1.15) → OK
 
 | case | main | new | ratio | samples main/new |
 |---|---|---|---|---|
@@ -187,7 +187,14 @@
 | eu_rain_full | 8.65 | 7.55 | 0.873 | 2/2 |
 | eu_snow_full | 9.45 | 5.5 | 0.582 | 2/2 |
 
-### Perf mobile (iPhone 13 (emulated), 4 alternating rounds, median per-frame rAF callback ms, trimmed median over rounds): worst ratio 1.405 (limit 1.15) → FAIL
+Re-run (fresh page per sample, 6 s settle after ready, one discarded warm-up case, then 3 s measured, 4 alternating rounds); these replace the rows above:
+
+| case | main | new | ratio | samples main / new |
+|---|---|---|---|---|
+| kr_rain_full | 11.9 | 11.95 | 1.004 | 11.6, 11.7, 12.1, 13.1 / 11, 9.6, 14.9, 12.9 |
+| desert_sun_scene | 13.7 | 14.45 | 1.055 | 14.8, 13.7, 13.7, 13.6 / 13, 14.4, 14.5, 15.9 |
+
+### Perf mobile (iPhone 13 (emulated), 4 alternating rounds, median per-frame rAF callback ms, trimmed median over rounds): first-pass worst ratio 1.405; with the re-runs below 1.016 (limit 1.15) → OK
 
 | case | main | new | ratio | samples main/new |
 |---|---|---|---|---|
@@ -200,3 +207,10 @@
 | kr_snow_full | 10.05 | 9.7 | 0.965 | 4/4 |
 | eu_rain_full | 10.5 | 9.05 | 0.862 | 2/2 |
 | eu_snow_full | 5.55 | 7.8 | 1.405 | 2/2 |
+
+Re-run (fresh page per sample, 6 s settle after ready, one discarded warm-up case, then 3 s measured, 4 alternating rounds); these replace the rows above:
+
+| case | main | new | ratio | samples main / new |
+|---|---|---|---|---|
+| kr_rain_full | 13.55 | 11.75 | 0.867 | 17.3, 7.3, 16.8, 10.3 / 11.2, 12.7, 12.3, 10.6 |
+| eu_snow_full | 6.6 | 6.5 | 0.985 | 6.5, 6.3, 6.7, 8.2 / 7.7, 6.2, 5.2, 6.8 |

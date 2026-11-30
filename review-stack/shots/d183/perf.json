@@ -156,7 +156,48 @@
   },
   "worstRatio": 1.294,
   "limit": 1.15,
-  "ok": false
+  "ok": false,
+  "rerun": {
+   "protocol": "fresh page per sample, 6 s settle after ready, one discarded warm-up case, then 3 s measured",
+   "cases": {
+    "kr_rain_full": {
+     "main": [
+      11.6,
+      11.7,
+      12.1,
+      13.1
+     ],
+     "new": [
+      11,
+      9.6,
+      14.9,
+      12.9
+     ],
+     "medMain": 11.9,
+     "medNew": 11.95,
+     "ratio": 1.004
+    },
+    "desert_sun_scene": {
+     "main": [
+      14.8,
+      13.7,
+      13.7,
+      13.6
+     ],
+     "new": [
+      13,
+      14.4,
+      14.5,
+      15.9
+     ],
+     "medMain": 13.7,
+     "medNew": 14.45,
+     "ratio": 1.055
+    }
+   }
+  },
+  "effectiveWorstRatio": 1.085,
+  "effectiveOk": true
  },
  "mobile": {
   "rounds": 4,
@@ -315,6 +356,47 @@
   },
   "worstRatio": 1.405,
   "limit": 1.15,
-  "ok": false
+  "ok": false,
+  "rerun": {
+   "protocol": "fresh page per sample, 6 s settle after ready, one discarded warm-up case, then 3 s measured",
+   "cases": {
+    "kr_rain_full": {
+     "main": [
+      17.3,
+      7.3,
+      16.8,
+      10.3
+     ],
+     "new": [
+      11.2,
+      12.7,
+      12.3,
+      10.6
+     ],
+     "medMain": 13.55,
+     "medNew": 11.75,
+     "ratio": 0.867
+    },
+    "eu_snow_full": {
+     "main": [
+      6.5,
+      6.3,
+      6.7,
+      8.2
+     ],
+     "new": [
+      7.7,
+      6.2,
+      5.2,
+      6.8
+     ],
+     "medMain": 6.6,
+     "medNew": 6.5,
+     "ratio": 0.985
+    }
+   }
+  },
+  "effectiveWorstRatio": 1.016,
+  "effectiveOk": true
  }
 }

@@ -2957,7 +2957,7 @@ UPD.push((dt,t)=>{const k=WX.stm;STM.o.visible=k>.02;
 /* a hailstone's look as a small chunk of ice: c is the point on its sprite (-1..1, y up), s a seed per stone, rot its turn. A 5-8 sided
    outline with a radius of its own at each corner, squashed along one axis; a flat milky table in the middle and one bevel per side,
    each lit by its own facing (light from above), a clear rim, and a glint. Returns the tint (times the weather colour) and alpha. */
-const ICEG=`float iH(float x){return fract(sin(x*12.9898+.7)*43758.5453);}vec4 iceC(vec2 c0,float s,float rot){float cs=cos(rot),sn=sin(rot);vec2 c=vec2(c0.x*cs-c0.y*sn,c0.x*sn+c0.y*cs);c.x*=1.+.45*iH(s*7.13);
+const ICEG=`float iH(float x){return fract(sin(x*12.9898+.7)*43758.5453);}vec4 iceC(vec2 c0,float s,float rot){if(dot(c0,c0)>1.)return vec4(0.);float cs=cos(rot),sn=sin(rot);vec2 c=vec2(c0.x*cs-c0.y*sn,c0.x*sn+c0.y*cs);c.x*=1.+.45*iH(s*7.13);
   float N=5.+floor(iH(s+.31)*4.),sec=6.28318/N,an=mod(atan(c.y,c.x),6.28318),k=floor(an/sec),k1=mod(k+1.,N),a0=k*sec,r0=.66+.32*iH(k+s*31.7),r1=.66+.32*iH(k1+s*31.7);
   vec2 A=r0*vec2(cos(a0),sin(a0)),E=r1*vec2(cos(a0+sec),sin(a0+sec))-A,d=vec2(cos(an),sin(an));float R=(A.x*E.y-A.y*E.x)/(d.x*E.y-d.y*E.x),p=length(c),m=smoothstep(R,R-.12,p);
   float fa=a0+.5*sec-rot;float L=dot(vec2(cos(fa),sin(fa)),vec2(-.6,.8)),tb=smoothstep(.5*R,.4*R,p),eg=smoothstep(R-.24,R-.08,p);

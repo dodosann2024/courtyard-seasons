@@ -783,7 +783,7 @@ const NF=MOB?12:18,floes=new T.IM(floeG,M({color:"#ffffff",vertexColors:true,rou
 const FS=[];for(let i=0;i<NF;i++){const a=rnd()*TAU,r=rr(4.6,R-1.1);FS.push({x:Math.cos(a)*r,z:Math.sin(a)*r,sx:rr(.22,.5),sz:rr(.2,.45),ry:rnd()*TAU,vr:rr(-.08,.08),g:1,y:0,q:new T.Quat()})}
 
 /* ---------------- hail (sea version: splashes in the sea, bounces on the deck) ---------------- */
-const ICEG=`float iH(float x){return fract(sin(x*12.9898+.7)*43758.5453);}vec4 iceC(vec2 c0,float s,float rot){float cs=cos(rot),sn=sin(rot);vec2 c=vec2(c0.x*cs-c0.y*sn,c0.x*sn+c0.y*cs);c.x*=1.+.45*iH(s*7.13);
+const ICEG=`float iH(float x){return fract(sin(x*12.9898+.7)*43758.5453);}vec4 iceC(vec2 c0,float s,float rot){if(dot(c0,c0)>1.)return vec4(0.);float cs=cos(rot),sn=sin(rot);vec2 c=vec2(c0.x*cs-c0.y*sn,c0.x*sn+c0.y*cs);c.x*=1.+.45*iH(s*7.13);
   float N=5.+floor(iH(s+.31)*4.),sec=6.28318/N,an=mod(atan(c.y,c.x),6.28318),k=floor(an/sec),k1=mod(k+1.,N),a0=k*sec,r0=.66+.32*iH(k+s*31.7),r1=.66+.32*iH(k1+s*31.7);
   vec2 A=r0*vec2(cos(a0),sin(a0)),E=r1*vec2(cos(a0+sec),sin(a0+sec))-A,d=vec2(cos(an),sin(an));float R=(A.x*E.y-A.y*E.x)/(d.x*E.y-d.y*E.x),p=length(c),m=smoothstep(R,R-.12,p);
   float fa=a0+.5*sec-rot;float L=dot(vec2(cos(fa),sin(fa)),vec2(-.6,.8)),tb=smoothstep(.5*R,.4*R,p),eg=smoothstep(R-.24,R-.08,p);

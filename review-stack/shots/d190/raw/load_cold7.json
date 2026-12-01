@@ -1,0 +1,90 @@
+{
+ "desk_cold_main": [
+  {
+   "readyS": 7,
+   "modelsS": 28.5,
+   "stuck": false
+  },
+  {
+   "readyS": 6.8,
+   "modelsS": 24.1,
+   "stuck": false
+  },
+  {
+   "readyS": 6.9,
+   "modelsS": 27.7,
+   "stuck": false
+  },
+  {
+   "readyS": 6.9,
+   "modelsS": 37.9,
+   "stuck": false
+  }
+ ],
+ "desk_cold_branch": [
+  {
+   "readyS": 6.8,
+   "modelsS": 24.9,
+   "stuck": false
+  },
+  {
+   "readyS": 7.1,
+   "modelsS": 34,
+   "stuck": false
+  },
+  {
+   "readyS": 7,
+   "modelsS": 27.2,
+   "stuck": false
+  },
+  {
+   "readyS": 6.8,
+   "modelsS": 23.1,
+   "stuck": false
+  }
+ ],
+ "phone_cold_main": [
+  {
+   "readyS": 10.3,
+   "modelsS": 30,
+   "stuck": false
+  },
+  {
+   "readyS": 10.4,
+   "modelsS": 31.3,
+   "stuck": false
+  },
+  {
+   "readyS": 10.5,
+   "modelsS": 29.9,
+   "stuck": false
+  },
+  {
+   "readyS": 10.5,
+   "modelsS": 30.5,
+   "stuck": false
+  }
+ ],
+ "phone_cold_branch": [
+  {
+   "readyS": 10.5,
+   "modelsS": 35.9,
+   "stuck": false
+  },
+  {
+   "readyS": 10.3,
+   "modelsS": 33.5,
+   "stuck": false
+  },
+  {
+   "readyS": 10.2,
+   "modelsS": 35.3,
+   "stuck": false
+  },
+  {
+   "readyS": 10.4,
+   "modelsS": 29.4,
+   "stuck": false
+  }
+ ]
+}

@@ -15,7 +15,7 @@ import puppeteer, {KnownDevices} from "puppeteer-core";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIRS = {main: path.resolve(process.env.MAIN || "/tmp/m191"), branch: path.resolve(process.env.NEW || path.join(HERE, "../.."))};
-const FR = process.env.FR || "/tmp/d191/fr", CAP = 180000;
+const FR = process.env.FR || "/tmp/d191/fr", CAP = 180000, FR_CAP = +(process.env.FR_CAP || 180000);
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/chromium"].find(p => fs.existsSync(p));
 const ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio", "--disable-gpu-watchdog"];
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
@@ -38,8 +38,18 @@ const probe = () => { window.__st = {cv: []}; setInterval(() => { const S = wind
 async function sample(url, vn, dir, extra) {
   fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
   const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 600000, args: ARGS});
-  const F = []; let t0 = 0;
-  try { const page = await browser.newPage(), cdp = await page.target().createCDPSession();
+  const F = [], born = Date.now(); let t0 = 0, S = {}, lastF = born, why = "";
+  /* watchdog: no screencast frame for 3 min, or the whole sample over its budget (jp load + cap), and the browser is killed;
+     the sample is a failure unless every model was already in (S.d: its numbers are all taken by then) */
+  let wake; const killed = new Promise(r => { wake = r; });
+  const wd = setInterval(() => { const n = Date.now(), stall = (t0 ? n - Math.max(lastF, t0) : 0) > FR_CAP, over = n - born > 2 * CAP + 60000;
+    if (!stall && !over) return; why = stall ? "watchdog: no frame for 180 s" : "watchdog: sample over budget"; clearInterval(wd);
+    try { browser.process().kill("SIGKILL"); } catch {} wake(); }, 2000);
+  const sec = v => v ? +((v - t0) / 1000).toFixed(2) : null;
+  const result = (err) => ({t0, extraWaitS: extra, veilS: sec(S.v), desAS: sec(S.a), desFrameDoneS: sec(S.f), readyS: sec(S.r), modelsS: sec(S.d), stuck: !S.d, ...(err ? {err} : {}),
+    cover: (S.cv || []).filter(([a, b]) => !b || b > t0).map(([a, b]) => [sec(Math.max(a, t0)), b ? sec(b) : null]),
+    frames: F.map(f => ({k: f.k, t: +((f.ts - t0) / 1000).toFixed(3)}))});
+  const run = async () => { const page = await browser.newPage(), cdp = await page.target().createCDPSession();
     if (vn.startsWith("phone")) { await page.emulate(KnownDevices["iPhone 13"]); await cdp.send("Emulation.setCPUThrottlingRate", {rate: 4}); }
     /* phonewk: also navigator.vendor as Safari has it, so the page takes its WebKit path (the desert cover and its checks) */
     if (vn === "phonewk") await page.evaluateOnNewDocument(() => Object.defineProperty(Navigator.prototype, "vendor", {get: () => "Apple Computer, Inc."}));
@@ -48,24 +58,24 @@ async function sample(url, vn, dir, extra) {
     await page.goto(`${url}/jp/?nosw=1`, {waitUntil: "domcontentloaded", timeout: CAP}); await page.waitForFunction(() => window.__ready, {timeout: CAP, polling: 300}); await sleep(8000 + extra * 1000);
     let n = 0;
     cdp.on("Page.screencastFrame", f => { cdp.send("Page.screencastFrameAck", {sessionId: f.sessionId}).catch(() => {});
-      const k = String(n++).padStart(4, "0"); fs.writeFileSync(path.join(dir, k + ".jpg"), Buffer.from(f.data, "base64")); F.push({k, ts: Math.round(f.metadata.timestamp * 1000)}); });
+      const k = String(n++).padStart(4, "0"); fs.writeFileSync(path.join(dir, k + ".jpg"), Buffer.from(f.data, "base64")); F.push({k, ts: Math.round(f.metadata.timestamp * 1000)}); lastF = Date.now(); });
     await cdp.send("Page.startScreencast", {format: "jpeg", quality: 70, maxWidth: vn.startsWith("phone") ? 390 : 640, maxHeight: vn.startsWith("phone") ? 844 : 360, everyNthFrame: 1});
     await sleep(1500);
     t0 = await page.evaluate(() => { const t = Date.now(); document.querySelector('[data-y="desert"]').click(); return t; });
-    let S = {}; const end = t0 + CAP;
+    const end = t0 + CAP;
     /* a page whose main thread is blocked does not answer: the cap holds anyway */
     const st = () => Promise.race([page.evaluate(() => window.__st || {}), sleep(Math.max(1000, end - Date.now())).then(() => null)]);
     for (;;) { try { S = (await st()) || S } catch {} if (S.d || Date.now() > end) break; await sleep(250); }
     if (S.d) { await sleep(3000); try { S = (await st()) || S } catch {} }
-    await cdp.send("Page.stopScreencast").catch(() => {});
-    const sec = v => v ? +((v - t0) / 1000).toFixed(2) : null;
-    const out = {t0, extraWaitS: extra, veilS: sec(S.v), desAS: sec(S.a), desFrameDoneS: sec(S.f), readyS: S.r ? +((S.r - t0) / 1000).toFixed(2) : null, modelsS: S.d ? +((S.d - t0) / 1000).toFixed(2) : null, stuck: !S.d,
-      cover: (S.cv || []).filter(([a, b]) => !b || b > t0).map(([a, b]) => [sec(Math.max(a, t0)), b ? sec(b) : null]),
-      frames: F.map(f => ({k: f.k, t: +((f.ts - t0) / 1000).toFixed(3)}))};
-    fs.writeFileSync(path.join(dir, "frames.json"), JSON.stringify(out)); return out;
-  } catch (e) { const out = {t0, stuck: true, err: String(e).slice(0, 200), frames: F.map(f => ({k: f.k, t: +((f.ts - t0) / 1000).toFixed(3)}))};
-    fs.writeFileSync(path.join(dir, "frames.json"), JSON.stringify(out)); return out; }
-  finally { await browser.close().catch(() => {}); }
+    await Promise.race([cdp.send("Page.stopScreencast").catch(() => {}), sleep(10000)]);
+    return result(); };
+  let out;
+  const ran = run(); ran.catch(() => {});
+  try { out = await Promise.race([ran, killed.then(() => result(why))]); } catch (e) { out = result(String(e).slice(0, 200)); }
+  if (why && !out.err) out.err = why;
+  clearInterval(wd); fs.writeFileSync(path.join(dir, "frames.json"), JSON.stringify(out));
+  await Promise.race([browser.close().catch(() => {}), sleep(15000)]); try { browser.process().kill("SIGKILL"); } catch {}
+  return out;
 }
 
 const URL_ = {main: await serve(DIRS.main), branch: await serve(DIRS.branch)};

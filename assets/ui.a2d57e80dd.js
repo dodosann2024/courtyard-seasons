@@ -232,12 +232,14 @@ async function go(y,dir,push){
   /* not ready while a switch runs: true again once the new yard has drawn (__cySw holds its start and end) */
   window.__ready=false;window.__cySw={y,t0:performance.now(),t1:0};
   const toD=y==="desert";desWant=toD;if(toD)desPre(1);
-  /* on a phone the desert comes in without the page turn, and the old scene stops drawing at once: its snapshot, the turn's
-     context and the desert's canvas resize all wait behind the frames the old scene has queued on the one GPU queue, which held
-     the switch up for tens of seconds; the desert's cover shows instead */
-  const flat=toD&&/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent);if(flat)window.__cyHold=1;
+  /* the desert comes in without the page turn, and the old scene stops drawing at once: its snapshot, the turn's context and
+     the desert's canvas resize all wait behind the frame the old scene has on the GPU, and a snapshot needs a fresh frame
+     drawn, which on a slow GPU (software GL) held the switch up by a frame or two of seconds each; the desert's cover shows
+     instead. The steps wait on short timeouts, not frames, since a frame does not come until that GPU frame is done */
+  const flat=toD;if(flat)window.__cyHold=1;
+  const nx=flat?()=>sleep(40):raf;
   /* capturing the old scene can hold the main thread for a moment: let the panel finish closing first */
-  if(toD&&desBusy()){desLoad();await raf();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
+  if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   try{
     const oldS=flat?null:await snap();
@@ -245,12 +247,12 @@ async function go(y,dir,push){
     cover(toD);
     const cold=!built.has(y);
     if(cold&&!toD)pill(1,y);
-    await raf();await raf();
+    await nx();await nx();
     try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);
     {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await w}finally{swPend=false}}}
     if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
     document.title=title(y);document.documentElement.dataset.yard=y;
-    await raf();await raf();
+    await nx();await nx();
     const newS=shown?await snap():null;
     /* a click on the desert while this switch finishes has already put up its loading pill: leave it */
     if(!toD&&!desWant)pill(0);

@@ -5880,7 +5880,7 @@ function torUpdate(A,dt,cam){const P=A.P,ny=st.night>.55,hail=WX.hf>.05||WX.hcol
   const tuck=hail||fear>.4||A.mode==="sleep";
   switch(A.mode){
     case"shell":A.v*=Math.exp(-dt*8);if(tuck&&A.mode!=="sleep")A.t=Math.max(A.t,rr(6,12));if(A.t<0){A.mode=ny?"sleep":"graze";A.t=rr(5,10)}break;
-    case"sleep":case"pallet":A.v*=Math.exp(-dt*8);if(fear>.4){A.mode="shell";A.t=rr(8,14);break}
+    case"sleep":case"pallet":A.v*=Math.exp(-dt*8);if(fear>.4||hail&&A.mode==="pallet"){A.mode="shell";A.t=rr(8,14);break}
       if(A.mode==="sleep"&&!ny&&A.t<0){A.mode="graze";A.t=rr(4,8)}if(A.mode==="pallet"&&!hot&&A.t<0){A.mode="graze";A.t=rr(4,8)}break;
     case"dig":A.v*=Math.exp(-dt*8);A.sink=Math.min(1,A.sink+dt/18);A.pt=(A.pt||0)-dt;
       if(A.pt<0){A.pt=rr(.3,.6);const s=rnd()<.5?1:-1,c=Math.cos(A.yaw),sn=Math.sin(A.yaw);spPuff(A.x+(s*.12*c+.08*sn),A.gy+.01,A.z+(-s*.12*sn+.08*c),3,s*c-sn*.4,-s*sn-c*.4,.35,.4,.012)}

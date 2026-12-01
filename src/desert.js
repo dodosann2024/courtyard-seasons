@@ -2954,6 +2954,15 @@ UPD.push((dt,t)=>{const k=WX.stm;STM.o.visible=k>.02;
    reach a trough lie longer and join the drift the sand shader draws there. They glance off the tent cloth (which shivers and
    drums), crackle through the palm fronds (which twitch and shed shreds), knock the cacti and throw thin white crowns off the
    pond, where they float a moment before they melt. Every strike near the camera is heard on its own surface. */
+/* a hailstone's look as a small chunk of ice: c is the point on its sprite (-1..1, y up), s a seed per stone, rot its turn. A 5-8 sided
+   outline with a radius of its own at each corner, squashed along one axis; a flat milky table in the middle and one bevel per side,
+   each lit by its own facing (light from above), a clear rim, and a glint. Returns the tint (times the weather colour) and alpha. */
+const ICEG=`float iH(float x){return fract(sin(x*12.9898+.7)*43758.5453);}vec4 iceC(vec2 c0,float s,float rot){float cs=cos(rot),sn=sin(rot);vec2 c=vec2(c0.x*cs-c0.y*sn,c0.x*sn+c0.y*cs);c.x*=1.+.45*iH(s*7.13);
+  float N=5.+floor(iH(s+.31)*4.),sec=6.28318/N,an=mod(atan(c.y,c.x),6.28318),k=floor(an/sec),k1=mod(k+1.,N),a0=k*sec,r0=.66+.32*iH(k+s*31.7),r1=.66+.32*iH(k1+s*31.7);
+  vec2 A=r0*vec2(cos(a0),sin(a0)),E=r1*vec2(cos(a0+sec),sin(a0+sec))-A,d=vec2(cos(an),sin(an));float R=(A.x*E.y-A.y*E.x)/(d.x*E.y-d.y*E.x),p=length(c),m=smoothstep(R,R-.12,p);
+  float fa=a0+.5*sec-rot;float L=dot(vec2(cos(fa),sin(fa)),vec2(-.6,.8)),tb=smoothstep(.5*R,.4*R,p),eg=smoothstep(R-.24,R-.08,p);
+  float sh=mix(.64+.26*L+.18*(iH(k*3.7+s*11.)-.5),1.02,tb)*(1.-.28*eg*max(0.,-L)),hl=smoothstep(.24,.02,length(c0-vec2(-.26,.3)))*m;
+  vec3 col=mix(vec3(.8,.89,1.)*sh,vec3(1.14),max(hl,.55*eg*max(0.,L)));return vec4(col,m*min(1.,.52+.24*tb+.3*eg*max(0.,L)+.6*hl));}`;
 const HLU={uT:{value:0},uRain:{value:0},uWS:{value:1},uWD:rainU.uWD,uCamL:{value:new V3()},uCol:{value:new C3(1,1,1)},uHT:{value:HMAP.t},uHM:{value:HMAP.v},uRes:{value:new T.V2(1,1)},uScn:{value:1}};
 let HLF=null;
 function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new Float32Array(n*8),P=new Float32Array(n*12),I=[],cs=[-1,0,1,0,-1,1,1,1];
@@ -2977,12 +2986,12 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
           vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,3.2);
           vA*=clamp(px/wp*2.2,.8,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
           c.xy+=(nd*aC.x+normalize(sd+1e-5)*(aC.y*2.-1.))*wp/uRes*c.w;gl_Position=c;}`,
-      /* a stone, not a dash: a lumpy round body a little smeared back along its fall, lit from above; by day a cool grey rim sets it off
-         the bright sky and sand, at night (a dim moonlit colour) the rim glints brighter instead, against the dark */
-      fragmentShader:`uniform vec3 uCol;varying float vA,vL,vS;varying vec2 vC;void main(){float u=mix(-1.,vL+1.,vC.y),dx=u-clamp(u,0.,vL),an=atan(vC.x,dx);
-        float r=.86+.1*sin(3.*an+vS)+.06*sin(5.*an+2.*vS),dd=length(vec2(vC.x,dx));
-        float a=vA*smoothstep(r,r-.25,dd)*mix(.55,1.,smoothstep(-1.,vL,u));
-        if(a<.004)discard;gl_FragColor=vec4(uCol*mix(mix(vec3(1.25),vec3(.62,.68,.78),smoothstep(.3,.6,dot(uCol,vec3(.3,.59,.11)))),vec3(1.22-.45*vC.x*vC.x+.12*clamp(dx,-1.,1.)),smoothstep(r,r-.35,dd)),min(1.,a*1.35));
+      /* a stone, not a dash: a small faceted chunk of ice (its own 5-8 sided outline, squash and turn per stone, a milky table, lit
+         bevels, a clear rim and a glint) a little smeared back along its fall; by day a cool grey rim sets it off the bright sky and
+         sand, at night (a dim moonlit colour) it glints brighter instead, against the dark */
+      fragmentShader:`uniform vec3 uCol;varying float vA,vL,vS;varying vec2 vC;${ICEG}void main(){float u=mix(-1.,vL+1.,vC.y),dx=u-clamp(u,0.,vL);
+        vec4 c=iceC(vec2(vC.x,-dx)*1.08,fract(vS*.1592),vS*3.7);float a=vA*c.a*mix(.55,1.,smoothstep(-1.,vL,u));
+        if(a<.004)discard;float nt=1.-smoothstep(.3,.6,dot(uCol,vec3(.3,.59,.11)));gl_FragColor=vec4(uCol*c.rgb*mix(1.12,1.4,nt),min(1.,a*1.35));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`});
@@ -3004,11 +3013,11 @@ function roofAt(x,z,o){if(!TR.ok)return -99;const dx=x-TENT.x,dz=z-TENT.z,lx=dx*
   if(o){const hx=(TR.H[k+1]>-50?TR.H[k+1]:h)-(TR.H[k-1]>-50?TR.H[k-1]:h),hz=(TR.H[k+TR.nx]>-50?TR.H[k+TR.nx]:h)-(TR.H[k-TR.nx]>-50?TR.H[k-TR.nx]:h);
     const gx=hx/(2*TR.cs),gz=hz/(2*TR.cs);o.set(-(TR.ca*gx+TR.sa*gz),1,-(-TR.sa*gx+TR.ca*gz)).normalize()}
   return h}
-/* stones */
-const HS=(()=>{const n=MOB?180:420,{v,f}=icoSphere(1),geo=geoFrom(v,f);
-  const mat=new T.MSM({color:"#f2f6f8",roughness:.24,metalness:0});
+/* stones: lumpy, flat-shaded chunks of clear ice, each turned and squashed its own way */
+const HS=(()=>{const n=MOB?180:420,{v,f}=icoSphere(1),geo=geoFrom(v.map((p,i)=>{const k=.74+.4*((Math.sin(i*12.9898+3.1)*43758.5453)%1+1)%1;return[p[0]*k,p[1]*k,p[2]*k]}),f);
+  const mat=new T.MSM({color:"#e9f2f8",roughness:.16,metalness:0,flatShading:true,transparent:true,opacity:.84});
   const im=new T.IM(geo,mat,n);im.count=0;im.frustumCulled=false;im.visible=false;W.add(im);onDes(im);
-  const P=[];for(let i=0;i<n;i++)P.push({m:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,t:0,b:0,gy:0});
+  const P=[];for(let i=0;i<n;i++)P.push({m:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,t:0,b:0,gy:0,q:new T.Quat(rnd()-.5,rnd()-.5,rnd()-.5,rnd()-.5).normalize(),ax:rr(.75,1.2),ay:rr(.6,.95),az:rr(.8,1.15)});
   return{n,im,P,acc:0,F:new V3(),R:4,fT:0,act:0,ev:{},M:new T.M4(),pin:null,cnt:{}}})();
 /* impact marks: pits with a thrown-up rim and a faint ring of grains (0), rings on the water (1), wet spots where a stone melted (2) */
 const HD=(()=>{const n=MOB?360:900,g=new T.Plane(1,1);g.rotateX(-Math.PI/2);
@@ -3087,7 +3096,7 @@ function cactusHits(){if(CHIT.length)return CHIT;
   for(const s of SAG)if(s.g)CHIT.push({o:s,x:s.x,z:s.z,r:s.k==="s12"?.55:s.k==="s3"?.32:.42,h:s.k==="s12"?11.6:s.k==="s3"?2.9:6.8,tw:0,tv:0,k:s.k==="s3"?.02:.004});
   for(const c of CACTI)if(c.g)CHIT.push({o:c,x:c.x,z:c.z,r:.75*c.s,h:1.5*c.s,tw:0,tv:0,k:.03});
   for(const c of CHIT)c.y=hTop(c.x,c.z)+c.h;return CHIT}
-const _hq=new V3(),_hn=new V3(),_hf=new V3();
+const _hq=new V3(),_hn=new V3(),_hf=new V3(),_hp=new V3(),_hs=new V3();
 function hailFocus(){if(HS.pin){HS.F.set(HS.pin.x,0,HS.pin.z);HS.R=HS.pin.R;return}const m=De.matrixWorld.elements;_hf.set(-m[8],-m[9],-m[10]).applyAxisAngle(_yAx,-YAW).normalize();
   let d=1,x=_cl.x,z=_cl.z,hit=false;for(;d<80;d+=.8){x=_cl.x+_hf.x*d;z=_cl.z+_hf.z*d;const y=_cl.y+_hf.y*d;if(sN(x,z)<.97&&y<hTop(x,z)+.2){hit=true;break}}
   if(!hit){d=10;x=_cl.x+_hf.x*d;z=_cl.z+_hf.z*d}
@@ -3132,7 +3141,7 @@ function hailSim(dt,t){const S0=HS,P=S0.P,hf=WX.hf,wn=st.wn;
     else if(s.m===3){s.r*=Math.exp(-dt*(.01+.03*warm));if(s.t>s.life){s.m=5;s.t=0}}
     else if(s.m===4){s.x+=WIND.x*.05*dt;s.z+=WIND.z*.05*dt;s.y=POND.wy-s.r*.25+.003*Math.sin(s.t*9+s.x*7);if(s.t>s.life){s.m=5;s.t=0;s.wet=0;s.sk=0}}
     else if(s.m===5){s.sk=Math.max(0,1-s.t/1.2);if(s.sk<=0){s.m=0;if(s.wet&&pN(s.x,s.z)>1.05)hDecal(2,s.x,hTop(s.x,s.z)+.004,s.z,rr(.05,.09))}}
-    if(!s.m)continue;const r=s.r*(s.m===5?s.sk:1);M.makeScale(r,r*.92,r).setPosition(s.x,s.y,s.z);S0.im.setMatrixAt(n++,M)}
+    if(!s.m)continue;const r=s.r*(s.m===5?s.sk:1);M.compose(_hp.set(s.x,s.y,s.z),s.q,_hs.set(r*s.ax,r*s.ay,r*s.az));S0.im.setMatrixAt(n++,M)}
   S0.im.count=n;S0.im.visible=n>0;if(n)S0.im.instanceMatrix.needsUpdate=true;S0.act=n;
   /* cacti take the knocks on a stiff spring */
   for(const c of CH){c.tv+=(-70*c.tw-7*c.tv)*dt;c.tw+=c.tv*dt;if(c.o.g){c.o.g.rotation.x=c.tw;c.o.g.rotation.z=c.tw*.6}}}

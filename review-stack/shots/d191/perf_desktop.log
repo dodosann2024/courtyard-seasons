@@ -1,0 +1,36 @@
+perf2 desktop jp_sun_scene 0 main 14.60 19:40:42
+perf2 desktop jp_sun_scene 0 new 14.70 19:43:43
+perf2 desktop jp_sun_scene 1 new 13.70 19:47:09
+perf2 desktop jp_sun_scene 1 main 17.40 19:50:08
+perf2 desktop jp_sun_scene 2 main 23.70 19:53:46
+perf2 desktop jp_sun_scene 2 new 14.70 19:57:24
+perf2 desktop jp_sun_scene 3 new 15.40 20:00:41
+perf2 desktop jp_sun_scene 3 main 12.20 20:03:20
+perf2 desktop jp_sun_scene ratio 0.919
+perf2 desktop kr_hail_scene 0 main 6.40 20:04:06
+perf2 desktop kr_hail_scene 0 new 5.40 20:04:46
+perf2 desktop kr_hail_scene 1 new 7.00 20:05:24
+perf2 desktop kr_hail_scene 1 main 8.40 20:06:03
+perf2 desktop kr_hail_scene 2 main 5.70 20:06:43
+perf2 desktop kr_hail_scene 2 new 6.30 20:07:23
+perf2 desktop kr_hail_scene 3 new 22.50 20:23:05
+perf2 desktop kr_hail_scene 3 main 10.70 20:23:49
+perf2 desktop kr_hail_scene ratio 0.899
+perf2 desktop kr_hail_full 0 main 6.60 20:24:30
+perf2 desktop kr_hail_full 0 new 6.70 20:25:14
+perf2 desktop kr_hail_full 1 new 4.70 20:25:52
+perf2 desktop kr_hail_full 1 main 6.70 20:26:29
+perf2 desktop kr_hail_full 2 main 7.60 20:27:15
+perf2 desktop kr_hail_full 2 new 8.30 20:27:55
+perf2 desktop kr_hail_full 3 new 5.10 20:28:33
+perf2 desktop kr_hail_full 3 main 4.70 20:29:13
+perf2 desktop kr_hail_full ratio 0.887
+perf2 desktop desert_sun_scene 0 main 9.40 20:30:01
+perf2 desktop desert_sun_scene 0 new 12.80 20:30:42
+perf2 desktop desert_sun_scene 1 new 12.30 20:31:20
+perf2 desktop desert_sun_scene 1 main 13.70 20:32:00
+perf2 desktop desert_sun_scene 2 main 14.60 20:32:44
+perf2 desktop desert_sun_scene 2 new 13.80 20:33:26
+perf2 desktop desert_sun_scene 3 new 13.90 20:34:06
+perf2 desktop desert_sun_scene 3 main 14.40 20:34:48
+perf2 desktop desert_sun_scene ratio 0.947

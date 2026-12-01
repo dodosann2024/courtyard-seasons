@@ -49,9 +49,11 @@ async function shots(browser, url, tag, yard, vn) {
     if (yard === "desert") await page.evaluate(() => window.__desQA().step(2, 1 / 30));
     /* scene mode close-up: the desert camera 0.7 m from a stone lying on the sand (the stones keep falling round where it looks);
        a courtyard's camera two thirds of the way in toward its target */
-    if (!full) await page.evaluate(yard => { if (yard === "desert") { const q = window.__desQA(), s = q.HS.P.find(p => p.m === 3) || q.HS.P.find(p => p.m === 2);
-        if (s) { q.near(.02); q.lookAt(s.x + .45, s.y + .5, s.z + .35, s.x, s.y, s.z); q.step(20, 1 / 30); } }
-      else { const {De, Ce} = window.__C(); De.position.lerp(Ce.target, .66); Ce.update(); window.__warp(2); } }, yard);
+    if (!full) console.log(tag, vn, yard, "close-up", JSON.stringify(await page.evaluate(yard => { if (yard === "desert") { const q = window.__desQA(), pick = () => q.HS.P.find(p => p.m === 3) || q.HS.P.find(p => p.m === 2) || q.HS.P.find(p => p.m > 0);
+        let s = pick(); for (let k = 0; k < 20 && !s; k++) { q.step(15, 1 / 30); s = pick(); }
+        if (s) { q.near(.02); q.lookAt(s.x + .16, s.y + .2, s.z + .12, s.x, s.y, s.z); q.step(20, 1 / 30); }
+        return {stones: q.HS.P.filter(p => p.m > 0).length, at: s ? [s.x, s.y, s.z].map(v => +v.toFixed(2)) : null, eye: q.eye()}; }
+      else { const {De, Ce} = window.__C(); De.position.lerp(Ce.target, .66); Ce.update(); window.__warp(2); return {}; } }, yard)));
     await sleep(2500);
     const f = `${TMP}/${tag}_${vn}_${yard}_${full ? "full" : "scene"}.png`;
     await page.screenshot({path: f}); out[full] = f;

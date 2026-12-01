@@ -208,6 +208,8 @@ if (WHICH !== "grid") {
         try { const page = await browser.newPage();
           /* DRAWN=1: each frame also counts its WebGL draw calls, and frames that drew nothing (a paced frame skipped while the GPU
              is a frame behind) are left out of the median, so a build that skips frames is not credited with their near-zero cost */
+          /* NOHOLD=1: the slow-GPU frame budget (a frame over 1 s on the GPU is followed by 3x that idle) is off in both builds (main has none) */
+          if (process.env.NOHOLD) await page.evaluateOnNewDocument(() => { window.__cyNoHold = 1; });
           await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false; window.__dc = 0;
             const P = WebGL2RenderingContext.prototype; for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) { const o = P[k]; P[k] = function () { window.__dc++; return o.apply(this, arguments); }; }
             window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(), c0 = window.__dc; cb(ts); if (window.__ftOn) { const f = window.__ft, d = performance.now() - a, dc = window.__dc - c0; if (f.length && f[f.length - 1][0] === ts) { f[f.length - 1][1] += d; f[f.length - 1][2] += dc; } else f.push([ts, d, dc]); } }); });

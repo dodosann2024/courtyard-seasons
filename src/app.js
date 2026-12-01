@@ -5462,6 +5462,10 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
   return{q:()=>({tier:["high","mobile","low"][des||lost?lv:0],dpr:Cn.getPixelRatio(),shadow:pi.shadow.mapSize.x,wk,ok,heal,direct,lost,log}),
     style(i){let d=i==="desert";d!==des&&(des=d,apply()),d&&wk&&arm(15e3)},
     check(){wk&&des&&arm(15e3)},
+    /* the desert's first frame is done on the GPU while it is still hidden (CYpace): it is read twice then, with the GPU idle
+       and before any model streams in, so the cover lifts with that frame instead of after the next one (seconds on a slow
+       GPU); the reads go on as before from the next frame, and a dark one brings the cover back */
+    first(){if(!wk||!des||ok||gl.isContextLost())return;for(let i=0;i<2&&drawn();i++)good++;good>=2&&(ok=!0,ev("ok"));chk=0},
     /* on the way to the desert (its page before the switch is made, or its script still loading and building) the old yard is
        not drawn: the desert's cover or the page turn's snapshot is over it, and on a cold visit its first frames linked every
        courtyard shader (tens of seconds on a slow GPU) ahead of the desert's script, which waited behind them */
@@ -5489,7 +5493,7 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
   const skip=()=>{if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
     for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
-      s===D&&(D=null,window.__cyDF=n);!d&&T>1e3&&(hold=n+3*T);gl.deleteSync(s)}
+      s===D&&(D=null,window.__cyDF=n,CYq.first());!d&&T>1e3&&(hold=n+3*T);gl.deleteSync(s)}
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
   skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});

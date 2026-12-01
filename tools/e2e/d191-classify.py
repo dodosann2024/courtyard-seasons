@@ -5,8 +5,9 @@ The middle of every frame (where the island sits) is scaled to 32x18 RGB (ffmpeg
 of the same sample: J, the last jp frame before the click, and E, the last frame (the desert settled, every model in, 3 s
 later). A frame is the desert when it is much nearer E than J (dE < 0.6 dJ) and near E (dE < 40 of 255), or when the island
 patch alone is (iE < 40, iE < 0.65 iJ, and at least 0.8 of E's brightness there: the island drawn while the sky is still
-coming in); the loading cover
-(the desert's picture under a dark veil), the frozen jp and the empty page are not. The first frame that is the desert and
+coming in); the frozen jp and the empty page are not, and
+no frame counts while the loading cover (the desert's picture, #cydc) is up and not yet lifting (frames.json "cover", from the
+page itself), so the time is the live scene's. The first frame that is the desert and
 whose next frame is too gives the time. Each sample also gets a strip of the frames around it (desert_strip.jpg).
 Usage: python3 tools/e2e/d191-classify.py /tmp/d191/fr [out.json]
 """
@@ -53,6 +54,11 @@ def classify(d):
         dJ, dE, iJ, iE = dist(P[f["k"]], J), dist(P[f["k"]], E), dist(I[f["k"]], IJ), dist(I[f["k"]], IE)
         isd.append(dE < 0.6 * dJ and dE < 40 or iE < 40 and iE < 0.65 * iJ and lum(I[f["k"]]) > 0.8 * lum(IE))
         rows.append({"k": f["k"], "t": f["t"], "dJ": round(dJ, 1), "dE": round(dE, 1), "iJ": round(iJ, 1), "iE": round(iE, 1)})
+    cv = meta.get("cover") or []
+    under = lambda t: any(a <= t and (b is None or t < b) for a, b in cv)
+    for i, f in enumerate(post):
+        rows[i]["cover"] = under(f["t"])
+        isd[i] = isd[i] and not rows[i]["cover"]
     for i, f in enumerate(post):
         if isd[i] and (i + 1 == len(post) or isd[i + 1]):
             first = f
@@ -88,7 +94,7 @@ def main():
         v = [r["firstDesertS"] for _, r in L]
         ok = [x for x in v if x is not None]
         print(c, who, "first desert frame s:", v, "median", round(S.median(ok), 2) if ok else None, "min-max", (min(ok), max(ok)) if ok else None,
-              "| first change s:", [r.get("firstChangeS") for _, r in L])
+              "| first change s:", [r.get("firstChangeS") for _, r in L], "| cover:", [r.get("cover") for _, r in L])
 
 
 if __name__ == "__main__":

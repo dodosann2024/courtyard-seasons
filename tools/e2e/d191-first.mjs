@@ -26,10 +26,14 @@ const serve = root => new Promise(r => { const s = http.createServer((req, res) 
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "max-age=600"}); fs.createReadStream(f).pipe(res); });
   s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${s.address().port}`)); });
-const probe = () => { window.__st = {}; const iv = setInterval(() => { const S = window.__st;
+/* S.cv: [up, lifting] spans of the desert cover (#cydc in the page and not fading out); a frame under it shows the cover's
+   picture, not the scene, so d191-classify.py counts no frame before the cover starts lifting */
+const probe = () => { window.__st = {cv: []}; setInterval(() => { const S = window.__st;
   if (!S.r && window.__desReady) S.r = Date.now();
   if (!S.v && window.__cyVeil) S.v = Date.now(); if (!S.f && window.__cyDF > 0) S.f = Date.now(); if (!S.a && window.__desA) S.a = Date.now();
-  if (!S.d && window.__desProg) { try { if (window.__desProg().done) S.d = Date.now() } catch {} } if (S.d) clearInterval(iv); }, 50); };
+  const c = document.getElementById("cydc"), up = !!(c && c.isConnected && !c.classList.contains("out")), L = S.cv[S.cv.length - 1];
+  if (up && (!L || L[1])) S.cv.push([Date.now(), 0]); else if (!up && L && !L[1]) L[1] = Date.now();
+  if (!S.d && window.__desProg) { try { if (window.__desProg().done) S.d = Date.now() } catch {} } }, 30); };
 
 async function sample(url, vn, dir, extra) {
   fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
@@ -50,10 +54,11 @@ async function sample(url, vn, dir, extra) {
     t0 = await page.evaluate(() => { const t = Date.now(); document.querySelector('[data-y="desert"]').click(); return t; });
     let S = {}; const end = t0 + CAP;
     for (;;) { try { S = await page.evaluate(() => window.__st || {}) } catch {} if (S.d || Date.now() > end) break; await sleep(250); }
-    if (S.d) await sleep(3000);
+    if (S.d) { await sleep(3000); try { S = await page.evaluate(() => window.__st || {}) } catch {} }
     await cdp.send("Page.stopScreencast").catch(() => {});
     const sec = v => v ? +((v - t0) / 1000).toFixed(2) : null;
     const out = {t0, extraWaitS: extra, veilS: sec(S.v), desAS: sec(S.a), desFrameDoneS: sec(S.f), readyS: S.r ? +((S.r - t0) / 1000).toFixed(2) : null, modelsS: S.d ? +((S.d - t0) / 1000).toFixed(2) : null, stuck: !S.d,
+      cover: (S.cv || []).filter(([a, b]) => !b || b > t0).map(([a, b]) => [sec(Math.max(a, t0)), b ? sec(b) : null]),
       frames: F.map(f => ({k: f.k, t: +((f.ts - t0) / 1000).toFixed(3)}))};
     fs.writeFileSync(path.join(dir, "frames.json"), JSON.stringify(out)); return out;
   } catch (e) { const out = {t0, stuck: true, err: String(e).slice(0, 200), frames: F.map(f => ({k: f.k, t: +((f.ts - t0) / 1000).toFixed(3)}))};

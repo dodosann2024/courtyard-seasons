@@ -5455,7 +5455,10 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
   return{q:()=>({tier:["high","mobile","low"][des||lost?lv:0],dpr:Cn.getPixelRatio(),shadow:pi.shadow.mapSize.x,wk,ok,heal,direct,lost,log}),
     style(i){let d=i==="desert";d!==des&&(des=d,apply()),d&&wk&&arm(15e3)},
     check(){wk&&des&&arm(15e3)},
-    frame(){pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();
+    /* on the way to the desert (its page before the switch is made, or its script still loading and building) the old yard is
+       not drawn: the desert's cover or the page turn's snapshot is over it, and on a cold visit its first frames linked every
+       courtyard shader (tens of seconds on a slow GPU) ahead of the desert's script, which waited behind them */
+    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();
       if(!wk||!des||gl.isContextLost())return;let n=performance.now();
       if(!dd&&window.__desProg&&window.__desProg().done){dd=!0,t0=n,arm(3e4);return}
       if(n<chk)return;

@@ -39,7 +39,7 @@ async function shots(browser, url, tag, yard, vn) {
   if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard);
   await page.evaluate(() => { document.body.classList.add("col", "snc"); for (const s of [".t", "#fab", "#sbtn", "#tp", "#ld", ".p"]) { const n = document.querySelector(s); if (n) n.style.display = "none"; } });
   const out = {};
-  for (const full of [false, true]) {
+  for (const full of MODES) {
     await page.evaluate(f => window.__wxMode && window.__wxMode(f), full);
     await page.evaluate(yard => {
       if (yard === "desert") { const q = window.__desQA(); q.freeze(false); window.__set({mode: "manual", weather: "hail", ct: "overcast", wind: .35}); q.tod("day"); q.sim(40); }
@@ -47,6 +47,11 @@ async function shots(browser, url, tag, yard, vn) {
     }, yard);
     await page.evaluate(f => window.__wxMode && window.__wxMode(f), full);
     if (yard === "desert") await page.evaluate(() => window.__desQA().step(2, 1 / 30));
+    /* scene mode close-up: the desert camera 0.7 m from a stone lying on the sand (the stones keep falling round where it looks);
+       a courtyard's camera two thirds of the way in toward its target */
+    if (!full) await page.evaluate(yard => { if (yard === "desert") { const q = window.__desQA(), s = q.HS.P.find(p => p.m === 3) || q.HS.P.find(p => p.m === 2);
+        if (s) { q.near(.02); q.lookAt(s.x + .45, s.y + .5, s.z + .35, s.x, s.y, s.z); q.step(20, 1 / 30); } }
+      else { const {De, Ce} = window.__C(); De.position.lerp(Ce.target, .66); Ce.update(); window.__warp(2); } }, yard);
     await sleep(2500);
     const f = `${TMP}/${tag}_${vn}_${yard}_${full ? "full" : "scene"}.png`;
     await page.screenshot({path: f}); out[full] = f;
@@ -54,15 +59,16 @@ async function shots(browser, url, tag, yard, vn) {
   await page.close(); return out;
 }
 /* crop boxes in CSS px: scene mode round the middle (stones on the ground and in the air), 全景 the upper middle */
-const box = (vn, full) => vn === "desk" ? (full ? [480, 110, 320, 180] : [500, 300, 280, 158]) : (full ? [95, 150, 200, 200] : [95, 380, 200, 200]);
+const box = (vn, full) => vn === "desk" ? (full ? [480, 110, 320, 180] : [500, 281, 280, 158]) : (full ? [95, 150, 200, 200] : [95, 322, 200, 200]);
 const crop = async (src, dst, [x, y, w, h], label) => ffmpeg(["-i", src, "-vf",
   `crop=${w * 2}:${h * 2}:${x * 2}:${y * 2},scale=${w * 3}:${h * 3}:flags=lanczos,drawtext=fontfile=${FONT}:text='${label}':x=12:y=12:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=6`, dst]);
 
+const MODES = (process.env.MODES || "scene,full").split(",").map(m => m === "full");
 const yards = (process.env.YARDS || "desert,kr").split(","), views = (process.env.VIEWSET || "desk,phone").split(",");
 const uM = await serve(MAIN), uN = await serve(NEW), br = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 1800000, args: ARGS});
 for (const vn of views) for (const y of yards) {
   const M = await shots(br, uM, "main", y, vn), N = await shots(br, uN, "new", y, vn);
-  for (const full of [false, true]) {
+  for (const full of MODES) {
     const k = `${vn}_${y}_${full ? "full" : "scene"}`, b = box(vn, full);
     await crop(M[full], `${TMP}/c_main_${k}.png`, b, `main · ${k}`); await crop(N[full], `${TMP}/c_new_${k}.png`, b, `d189 · ${k}`);
     await ffmpeg(["-i", `${TMP}/c_main_${k}.png`, "-i", `${TMP}/c_new_${k}.png`, "-filter_complex", "[0][1]hstack=inputs=2", "-q:v", "3", `${OUT}/hail_${k}.jpg`]);

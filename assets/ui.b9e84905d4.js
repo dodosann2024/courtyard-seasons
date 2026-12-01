@@ -158,7 +158,7 @@ function fallback(t,m,retry){if($("#cyfb"))return;clearTimeout(glT);pill(0);cove
   const cv=sceneCanvas();cv?cv.after(d):document.body.prepend(d);document.body.classList.add("col","snc")}
 window.__cyStalled=()=>fallback("载入停滞","网络较慢，或页面没能运行完。",3);
 document.addEventListener("cy-gl",e=>{const k=e.detail,p=tp();
-  if(k==="ok"||k==="dark"){cover(cur==="desert"&&(k==="dark"||desBusy()));return}
+  if(k==="ok"||k==="dark"){cover(cur==="desert"&&(k==="dark"||!!window.__cyVeil));return}
   clearTimeout(glT);
   if(k==="lost"){if(p){pill(0);p.querySelector("span").textContent="场景恢复中…";p.classList.add("on")}
     glT=setTimeout(()=>fallback("场景暂时无法显示","设备图形内存不足，画面已暂停。",1),8000)}
@@ -166,24 +166,39 @@ document.addEventListener("cy-gl",e=>{const k=e.detail,p=tp();
   else if(k==="nogl")fallback(C.names[cur],"此浏览器未能启用 WebGL，暂时无法显示 3D 场景。",0)
   else if(k==="black")fallback("场景未能显示","设备未能完成绘制。",1)});
 /* ---------- desert cover (phone WebKit) ----------
-   From the moment the desert is chosen until its models are all in and app.js has drawn and checked a frame of it ("ok"),
-   and again whenever a check comes back dark, the desert's picture lies over the scene: while the models parse and upload,
-   WebKit can leave parts of the canvas unpainted, and a frame that does not reach the screen never shows as black.
+   From the moment the desert is chosen until app.js has drawn and checked a frame of it ("ok"), and again whenever a check
+   comes back dark, the desert's picture lies over the scene: while the models parse and upload, WebKit can leave parts of
+   the canvas unpainted, and a frame that does not reach the screen never shows as black. The models then stream in over
+   the island in view; a dark check while they do brings the cover back.
    Once the desert is in, the cover may come back at most 3 times and stay up 8 s in all; past that it stays away (logged
    in window.__cyCover), so a device whose checks keep coming back dark sees the scene rather than a flickering picture */
 const wkM=/^Apple/.test(navigator.vendor||"")&&/iPhone|iPad|Mobi/.test(navigator.userAgent);
 let dc=null,dcT=0,cvN=0,cvMs=0,cvI=0,cvCap=false;
 function cvLog(why){cvCap=true;const r={why,reshows:cvN,coverMs:Math.round(cvMs),t:Math.round(performance.now())};
   (window.__cyCover||(window.__cyCover=[])).push(r);console.warn("[cy] desert cover cap",r)}
-function cover(on){if(!wkM)return;
+function dcSet(on){clearTimeout(dcT);
+  if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+C.th.desert+")");
+      const cv=sceneCanvas();cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");return}
+  if(dc&&dc.isConnected&&!dc.classList.contains("out")){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
+/* all: the switch's own cover (below), on every device; elsewhere the cover is WebKit's */
+function cover(on,all){if(!wkM){all&&dcSet(on);return}
   const vis=!!dc&&dc.isConnected&&!dc.classList.contains("out");
   if(on&&!desBusy()&&(cvCap||!vis&&++cvN>3&&(cvLog("reshows"),1)))on=false;
-  clearTimeout(dcT);
-  if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+C.th.desert+")");
-      const cv=sceneCanvas();cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");
+  if(on){dcSet(1);
     if(!cvI){let l=performance.now();cvI=setInterval(()=>{const n=performance.now();if(!desBusy())cvMs+=n-l;l=n;if(cvMs>=8e3&&!cvCap){cvLog("time");cover(0)}},250)}return}
-  clearInterval(cvI);cvI=0;
-  if(vis){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
+  clearInterval(cvI);cvI=0;dcSet(0)}
+/* the switch into the desert: from the click until a frame of the desert is done on the GPU, the scene canvas is hidden and
+   the cover (with the progress pill) is over it. The old scene's last frame can still be on the GPU for seconds (software GL,
+   a weak phone), and while the canvas shows, nothing new on the page reaches the screen before that frame is done: the click
+   would leave the old scene frozen with no sign of the load. Shown again, the canvas has its desert frame ready. app.js sets
+   __cyDF (a desert frame drawn, then done on the GPU) and paces the drawing while the canvas is hidden */
+let vlI=0;
+function veil(on){clearInterval(vlI);vlI=0;const cv=sceneCanvas();if(cv)cv.style.visibility=on?"hidden":"";
+  /* shown again: the desert's next frame waits until the page with its first one has gone to the screen (two frames on) */
+  if(on){window.__cyVeil=1;window.__cyDF=0}else if(window.__cyVeil){window.__cyVeil=2;raf().then(raf).then(()=>{if(window.__cyVeil===2)window.__cyVeil=0})}}
+function unveil(){clearInterval(vlI);const t=performance.now();
+  vlI=setInterval(()=>{if(cur!=="desert"&&!desWant){veil(0);return}
+    if(window.__cyDF>0||window.__desErr||performance.now()-t>3e4){veil(0);(!wkM||window.__cyq&&window.__cyq().ok)&&cover(0,1)}},40)}
 /* the desert's models stream in after the page turn (tens of MB on a cold visit), so keep the pill up with their real download progress */
 let desT=0,desWant=false;
 const desBusy=()=>!window.__desProg||!window.__desProg().done;
@@ -236,7 +251,7 @@ async function go(y,dir,push){
      the desert's canvas resize all wait behind the frame the old scene has on the GPU, and a snapshot needs a fresh frame
      drawn, which on a slow GPU (software GL) held the switch up by a frame or two of seconds each; the desert's cover shows
      instead. The steps wait on short timeouts, not frames, since a frame does not come until that GPU frame is done */
-  const flat=toD;if(flat)window.__cyHold=1;
+  const flat=toD;if(flat){window.__cyHold=1;veil(1);cover(1,1)}else if(window.__cyVeil){veil(0);cover(0,1)}
   const nx=flat?()=>sleep(40):raf;
   /* capturing the old scene can hold the main thread for a moment: let the panel finish closing first */
   if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
@@ -248,7 +263,7 @@ async function go(y,dir,push){
     const cold=!built.has(y);
     if(cold&&!toD)pill(1,y);
     await nx();await nx();
-    try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);
+    try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);if(toD)unveil();
     {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await w}finally{swPend=false}}}
     if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
     document.title=title(y);document.documentElement.dataset.yard=y;

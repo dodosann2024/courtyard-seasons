@@ -40,15 +40,17 @@ Cold ready is unchanged. Models-loaded is noisy at ±5 s per sample. The previou
 Protocol (`d183-proof.mjs perf2`, with DRAWN=1):
 - Each sample uses a fresh page, a 10 s settle after ready, and one discarded warm-up case, then 3 s measured.
 - The median is taken only over frames that issued draw calls. With pacing, frames that only step the scene aren't counted.
-- The budget is ×1.15.
+- The budget is ×1.15, and every case is within it. No case was stuck or skipped.
+
+Raw logs: `raw/perf_desk.log`, `raw/perf_mob.log`, `raw/perf.json`.
 
 | case | desktop | phone |
 |---|---|---|
 | kr_hail_scene | 12.55 → 7.1 (×0.566) | 9.95 → 10.4 (×1.045) |
-| kr_hail_full | 12.25 → 5.9 (×0.482) | pending |
-| desert_hail_scene | n/a | pending |
-| desert_hail_full | n/a | pending |
-| desert_sun_scene | 14.5 → 13.6 (×0.938) | pending |
+| kr_hail_full | 12.25 → 5.9 (×0.482) | 10.0 → 8.75 (×0.875) |
+| desert_hail_scene | n/a | 12.1 → 10.6 (×0.876) |
+| desert_hail_full | n/a | 11.5 → 12.1 (×1.052) |
+| desert_sun_scene | 14.5 → 13.6 (×0.938) | 15.5 → 13.45 (×0.868) |
 
 The first pacing version skipped the whole loop callback while a frame was still on the GPU. Desktop `kr_hail_full` then came out at ×1.32 over 3 rounds and ×1.19 over 6 (`raw/perf_desk_kr_hail_full_before_fix.log`). The same build with pacing patched out came out ×1.20 faster (`raw/perf_desk_kr_hail_full_pacing_skip_vs_none.log`), so the skip was the cause: the next drawn frame did a skipped frame's worth of catch-up work. Pacing now skips only the draw, and the scene steps every frame. The 6-round re-run gives 11.8 → 5.8 (×0.492, `raw/perf_desk_kr_hail_full_6rounds.log`).
 

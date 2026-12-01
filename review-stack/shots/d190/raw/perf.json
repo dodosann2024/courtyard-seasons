@@ -1,0 +1,152 @@
+{
+ "desktop": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 3 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "kr_hail_scene": {
+     "main": [
+      10.3,
+      12.8,
+      12.3,
+      14.2
+     ],
+     "new": [
+      4.5,
+      6.7,
+      8.2,
+      7.5
+     ],
+     "medMain": 12.55,
+     "medNew": 7.1,
+     "ratio": 0.566
+    },
+    "kr_hail_full": {
+     "main": [
+      12.8,
+      12.3,
+      12.2,
+      11.9
+     ],
+     "new": [
+      7.6,
+      5.6,
+      5.7,
+      6.1
+     ],
+     "medMain": 12.25,
+     "medNew": 5.9,
+     "ratio": 0.482
+    },
+    "desert_sun_scene": {
+     "main": [
+      14.6,
+      14.6,
+      14.4,
+      13.6
+     ],
+     "new": [
+      13.5,
+      11.6,
+      18.1,
+      13.7
+     ],
+     "medMain": 14.5,
+     "medNew": 13.6,
+     "ratio": 0.938
+    }
+   }
+  }
+ },
+ "mobile": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 3 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "kr_hail_scene": {
+     "main": [
+      9,
+      16,
+      10.9,
+      9
+     ],
+     "new": [
+      10.5,
+      8.2,
+      10.3,
+      13.5
+     ],
+     "medMain": 9.95,
+     "medNew": 10.4,
+     "ratio": 1.045
+    },
+    "kr_hail_full": {
+     "main": [
+      8.9,
+      10.1,
+      9.9,
+      14
+     ],
+     "new": [
+      8.5,
+      10.2,
+      7,
+      9
+     ],
+     "medMain": 10,
+     "medNew": 8.75,
+     "ratio": 0.875
+    },
+    "desert_hail_scene": {
+     "main": [
+      11.2,
+      13,
+      10.4,
+      13.1
+     ],
+     "new": [
+      11.1,
+      11.2,
+      9.4,
+      10.1
+     ],
+     "medMain": 12.1,
+     "medNew": 10.6,
+     "ratio": 0.876
+    },
+    "desert_hail_full": {
+     "main": [
+      11.2,
+      11.2,
+      11.8,
+      12.1
+     ],
+     "new": [
+      12.4,
+      11.8,
+      13.7,
+      10.6
+     ],
+     "medMain": 11.5,
+     "medNew": 12.1,
+     "ratio": 1.052
+    },
+    "desert_sun_scene": {
+     "main": [
+      13.3,
+      14.8,
+      16.2,
+      17
+     ],
+     "new": [
+      14.1,
+      13.6,
+      13.3,
+      11.4
+     ],
+     "medMain": 15.5,
+     "medNew": 13.45,
+     "ratio": 0.868
+    }
+   }
+  }
+ }
+}

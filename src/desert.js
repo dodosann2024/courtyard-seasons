@@ -3017,7 +3017,9 @@ function roofAt(x,z,o){if(!TR.ok)return -99;const dx=x-TENT.x,dz=z-TENT.z,lx=dx*
 const HS=(()=>{const n=MOB?180:420,{v,f}=icoSphere(1),geo=geoFrom(v.map((p,i)=>{const k=.74+.4*((Math.sin(i*12.9898+3.1)*43758.5453)%1+1)%1;return[p[0]*k,p[1]*k,p[2]*k]}),f);
   const mat=new T.MSM({color:"#e9f2f8",roughness:.16,metalness:0,flatShading:true,transparent:true,opacity:.84});
   const im=new T.IM(geo,mat,n);im.count=0;im.frustumCulled=false;im.visible=false;W.add(im);onDes(im);
-  const P=[];for(let i=0;i<n;i++)P.push({m:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,t:0,b:0,gy:0,q:new T.Quat(rnd()-.5,rnd()-.5,rnd()-.5,rnd()-.5).normalize(),ax:rr(.75,1.2),ay:rr(.6,.95),az:rr(.8,1.15)});
+  /* each stone's turn and squash come from its index, not rnd(): the seeded sequence the animals draw from stays as it was */
+  const hr=(i,k)=>{const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};
+  const P=[];for(let i=0;i<n;i++)P.push({m:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,t:0,b:0,gy:0,q:new T.Quat(hr(i,1)-.5,hr(i,2)-.5,hr(i,3)-.5,hr(i,4)-.5).normalize(),ax:.75+.45*hr(i,5),ay:.6+.35*hr(i,6),az:.8+.35*hr(i,7)});
   return{n,im,P,acc:0,F:new V3(),R:4,fT:0,act:0,ev:{},M:new T.M4(),pin:null,cnt:{}}})();
 /* impact marks: pits with a thrown-up rim and a faint ring of grains (0), rings on the water (1), wet spots where a stone melted (2) */
 const HD=(()=>{const n=MOB?360:900,g=new T.Plane(1,1);g.rotateX(-Math.PI/2);

@@ -205,6 +205,8 @@ if (WHICH !== "grid") {
     const rerun = res.rerun ||= {protocol: `fresh page per sample, ${SETTLE} s settle after ready, one discarded warm-up case, then ${SEC} s measured${DRAWN ? "; median over frames that drew (DRAWN=1)" : ""}`, cases: {}};
     for (const key of process.env.RECASES.split(",")) { const [yard, w, md] = key.split("_"), full = md === "full", c = rerun.cases[key] = {main: [], new: []};
       for (let k = 0; k < ROUNDS; k++) for (const who of k % 2 ? ["new", "main"] : ["main", "new"]) { const browser = await launch();
+        /* WD s (default 360) for the whole sample, then the browser is killed and the sample recorded as skipped */
+        const wd = setTimeout(() => { try { browser.process().kill("SIGKILL"); } catch {} }, +(process.env.WD || 360) * 1000);
         try { const page = await browser.newPage();
           /* DRAWN=1: each frame also counts its WebGL draw calls, and frames that drew nothing (a paced frame skipped while the GPU
              is a frame behind) are left out of the median, so a build that skips frames is not credited with their near-zero cost */
@@ -220,7 +222,7 @@ if (WHICH !== "grid") {
             await setMode(page, full); await setWx(page, yard, w, false, true); await sleep(1500); return meas(page); })(), 18e4);
           c[who].push(+ms.toFixed(3)); console.log("perf2", dev, key, k, who, ms.toFixed(2), new Date().toISOString().slice(11, 19));
         } catch (e) { console.log("perf2", dev, key, k, who, "skipped:", e.message); (rerun.skipped ||= []).push(`${key} round ${k} ${who}: ${e.message}`); }
-        await lim(browser.close(), 3e4).catch(() => {}); }
+        clearTimeout(wd); await lim(browser.close(), 3e4).catch(() => {}); try { browser.process().kill("SIGKILL"); } catch {} }
       const tmed = a => { const s = [...a].sort((x, y) => x - y), t = s.length > 2 ? s.slice(1, -1) : s; return t.length % 2 ? t[t.length >> 1] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2; };
       if (c.main.length && c.new.length) { c.medMain = +tmed(c.main).toFixed(3); c.medNew = +tmed(c.new).toFixed(3); c.ratio = +(c.medNew / c.medMain).toFixed(3); }
       fs.writeFileSync(jf, JSON.stringify(all, null, 1)); console.log("perf2", dev, key, "ratio", c.ratio); }

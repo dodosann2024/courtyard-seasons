@@ -1,0 +1,121 @@
+{
+ "desktop": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 3 s measured",
+   "cases": {
+    "kr_hail_full": {
+     "main": [
+      13.9,
+      12.7,
+      11.9
+     ],
+     "new": [
+      15.6,
+      13.4,
+      11.3
+     ],
+     "medMain": 12.7,
+     "medNew": 13.4,
+     "ratio": 1.055
+    },
+    "desert_hail_full": {
+     "main": [
+      13.4,
+      15,
+      13.8
+     ],
+     "new": [
+      15.6,
+      15.4,
+      12.7
+     ],
+     "medMain": 13.8,
+     "medNew": 15.4,
+     "ratio": 1.116
+    }
+   }
+  }
+ },
+ "mobile": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 3 s measured",
+   "cases": {
+    "kr_hail_full": {
+     "main": [
+      27.2,
+      13.6,
+      24.4
+     ],
+     "new": [
+      16,
+      20.4,
+      26
+     ],
+     "medMain": 24.4,
+     "medNew": 20.4,
+     "ratio": 0.836
+    },
+    "desert_hail_full": {
+     "main": [
+      14.2,
+      17.3,
+      13.7
+     ],
+     "new": [
+      14.8,
+      24.5,
+      14.8
+     ],
+     "medMain": 14.2,
+     "medNew": 14.8,
+     "ratio": 1.042
+    },
+    "kr_hail_scene": {
+     "main": [
+      11.5,
+      8.8,
+      12.9
+     ],
+     "new": [
+      10.8,
+      16.1,
+      9.4
+     ],
+     "medMain": 11.5,
+     "medNew": 10.8,
+     "ratio": 0.939
+    },
+    "desert_hail_scene": {
+     "main": [
+      15.1,
+      13.3,
+      14
+     ],
+     "new": [
+      11.1,
+      12,
+      16.5
+     ],
+     "medMain": 14,
+     "medNew": 12,
+     "ratio": 0.857
+    },
+    "desert_sun_scene": {
+     "main": [
+      15.5,
+      12.3,
+      14.4
+     ],
+     "new": [
+      17.2,
+      15,
+      13.7
+     ],
+     "medMain": 14.4,
+     "medNew": 15,
+     "ratio": 1.042
+    }
+   }
+  }
+ }
+}

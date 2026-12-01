@@ -783,7 +783,16 @@ const NF=MOB?12:18,floes=new T.IM(floeG,M({color:"#ffffff",vertexColors:true,rou
 const FS=[];for(let i=0;i<NF;i++){const a=rnd()*TAU,r=rr(4.6,R-1.1);FS.push({x:Math.cos(a)*r,z:Math.sin(a)*r,sx:rr(.22,.5),sz:rr(.2,.45),ry:rnd()*TAU,vr:rr(-.08,.08),g:1,y:0,q:new T.Quat()})}
 
 /* ---------------- hail (sea version: splashes in the sea, bounces on the deck) ---------------- */
-const hail=ptSys(MOB?220:360,tDot);hail.m.uniforms.uC.value.set(.95,.97,1);hail.o.renderOrder=5;root.add(hail.o);
+const ICEG=`float iH(float x){return fract(sin(x*12.9898+.7)*43758.5453);}vec4 iceC(vec2 c0,float s,float rot){if(dot(c0,c0)>1.)return vec4(0.);float cs=cos(rot),sn=sin(rot);vec2 c=vec2(c0.x*cs-c0.y*sn,c0.x*sn+c0.y*cs);c.x*=1.+.45*iH(s*7.13);
+  float N=5.+floor(iH(s+.31)*4.),sec=6.28318/N,an=mod(atan(c.y,c.x),6.28318),k=floor(an/sec),k1=mod(k+1.,N),a0=k*sec,r0=.66+.32*iH(k+s*31.7),r1=.66+.32*iH(k1+s*31.7);
+  vec2 A=r0*vec2(cos(a0),sin(a0)),E=r1*vec2(cos(a0+sec),sin(a0+sec))-A,d=vec2(cos(an),sin(an));float R=(A.x*E.y-A.y*E.x)/(d.x*E.y-d.y*E.x),p=length(c),m=smoothstep(R,R-.12,p);
+  float fa=a0+.5*sec-rot;float L=dot(vec2(cos(fa),sin(fa)),vec2(-.6,.8)),tb=smoothstep(.5*R,.4*R,p),eg=smoothstep(R-.24,R-.08,p);
+  float sh=mix(.64+.26*L+.18*(iH(k*3.7+s*11.)-.5),1.02,tb)*(1.-.28*eg*max(0.,-L)),hl=smoothstep(.24,.02,length(c0-vec2(-.26,.3)))*m;
+  vec3 col=mix(vec3(.8,.89,1.)*sh,vec3(1.14),max(hl,.55*eg*max(0.,L)));return vec4(col,m*min(1.,.52+.24*tb+.3*eg*max(0.,L)+.6*hl));}`;
+const hail=ptSys(MOB?220:360,tDot);hail.m.uniforms.uC.value.set(.95,.97,1);
+/* each stone a small chunk of ice (seeded by its slot, a size of its own, turning as it falls); outline and shading as the yards' hail */
+{const m=hail.m;m.vertexShader=m.vertexShader.replace("varying float vA,vD;","varying float vA,vD,vSd,vRo;").replace("vA=aA;","vA=aA;vSd=fract(float(gl_VertexID)*.618034+.13);vRo=vSd*6.2832+position.y*1.3;gl_PointSize*=.75+.5*fract(vSd*5.31);");
+ m.fragmentShader=m.fragmentShader.replace("varying float vA,vD;","varying float vA,vD,vSd,vRo;"+ICEG).replace("float a=texture2D(tS,gl_PointCoord).a*vA;","vec2 c=(gl_PointCoord-.5)*2.;c.y=-c.y;vec4 ic=iceC(c,vSd,vRo);float a=ic.a*vA;").replace("gl_FragColor=vec4(mix(uC,uFogC,fogMix(vD)*.85),a);","gl_FragColor=vec4(mix(uC*ic.rgb,uFogC,fogMix(vD)*.85),a);")}hail.o.renderOrder=5;root.add(hail.o);
 const HS=[];for(let i=0;i<hail.n;i++)HS.push({x:0,y:-99,z:0,vx:0,vy:0,vz:0,st:0,t:0,lx:0,ly:0,lz:0,b:0});
 let ringI=0,ringLast=-99;function ring(x,z,amp){const v=U.uRing.value[ringI];ringI=(ringI+1)%16;v.set(x,z,U.uT.value,amp);ringLast=U.uT.value}
 

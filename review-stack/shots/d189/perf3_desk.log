@@ -1,0 +1,14 @@
+perf2 desktop kr_hail_full 0 main 13.90 07:41:32
+perf2 desktop kr_hail_full 0 new 15.60 07:42:20
+perf2 desktop kr_hail_full 1 new 13.40 07:43:08
+perf2 desktop kr_hail_full 1 main 12.70 07:43:54
+perf2 desktop kr_hail_full 2 main 11.90 07:44:39
+perf2 desktop kr_hail_full 2 new 11.30 07:45:25
+perf2 desktop kr_hail_full ratio 1.055
+perf2 desktop desert_hail_full 0 main 13.40 07:46:15
+perf2 desktop desert_hail_full 0 new 15.60 07:46:57
+perf2 desktop desert_hail_full 1 new 15.40 07:47:39
+perf2 desktop desert_hail_full 1 main 15.00 07:48:29
+perf2 desktop desert_hail_full 2 main 13.80 07:49:19
+perf2 desktop desert_hail_full 2 new 12.70 07:50:00
+perf2 desktop desert_hail_full ratio 1.116

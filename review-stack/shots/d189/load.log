@@ -1,0 +1,28 @@
+0 desk_cold main {"readyS":15.9,"modelsS":38.8,"stuck":false}
+0 desk_cold branch {"readyS":7.4,"modelsS":29.6,"stuck":false}
+0 desk_switch main {"readyS":44.1,"modelsS":71.1,"stuck":false}
+0 desk_switch branch {"readyS":51.7,"modelsS":74.6,"stuck":false}
+0 phone_cold main {"readyS":18.8,"modelsS":41.8,"stuck":false}
+0 phone_cold branch {"readyS":11.5,"modelsS":38.3,"stuck":false}
+0 phone_switch main {"readyS":15.6,"modelsS":41.5,"stuck":false}
+0 phone_switch branch {"readyS":14.3,"modelsS":38.9,"stuck":false}
+1 desk_cold branch {"readyS":7,"modelsS":28.4,"stuck":false}
+1 desk_cold main {"readyS":14.1,"modelsS":33.7,"stuck":false}
+1 desk_switch branch {"readyS":34.4,"modelsS":61.5,"stuck":false}
+1 desk_switch main {"readyS":59.2,"modelsS":81.3,"stuck":false}
+1 phone_cold branch {"readyS":10.3,"modelsS":35.6,"stuck":false}
+1 phone_cold main {"readyS":18.2,"modelsS":43.4,"stuck":false}
+1 phone_switch branch {"readyS":8.7,"modelsS":33.5,"stuck":false}
+1 phone_switch main {"readyS":8.7,"modelsS":27.7,"stuck":false}
+2 desk_cold main {"readyS":15,"modelsS":39.4,"stuck":false}
+2 desk_cold branch {"readyS":7,"modelsS":33.5,"stuck":false}
+2 desk_switch main {"readyS":52.5,"modelsS":79.7,"stuck":false}
+2 desk_switch branch {"readyS":42.6,"modelsS":70.3,"stuck":false}
+2 phone_cold main {"readyS":18.8,"modelsS":39.5,"stuck":false}
+2 phone_cold branch {"readyS":12.9,"modelsS":39.1,"stuck":false}
+2 phone_switch main {"readyS":8.9,"modelsS":39.1,"stuck":false}
+2 phone_switch branch {"readyS":8.5,"modelsS":33.8,"stuck":false}
+desk_cold main ready/models 15 38.8 branch 7 29.6
+desk_switch main ready/models 52.5 79.7 branch 42.6 70.3
+phone_cold main ready/models 18.8 41.8 branch 11.5 38.3
+phone_switch main ready/models 8.9 39.1 branch 8.7 33.8

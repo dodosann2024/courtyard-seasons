@@ -53,8 +53,10 @@ async function sample(url, vn, dir, extra) {
     await sleep(1500);
     t0 = await page.evaluate(() => { const t = Date.now(); document.querySelector('[data-y="desert"]').click(); return t; });
     let S = {}; const end = t0 + CAP;
-    for (;;) { try { S = await page.evaluate(() => window.__st || {}) } catch {} if (S.d || Date.now() > end) break; await sleep(250); }
-    if (S.d) { await sleep(3000); try { S = await page.evaluate(() => window.__st || {}) } catch {} }
+    /* a page whose main thread is blocked does not answer: the cap holds anyway */
+    const st = () => Promise.race([page.evaluate(() => window.__st || {}), sleep(Math.max(1000, end - Date.now())).then(() => null)]);
+    for (;;) { try { S = (await st()) || S } catch {} if (S.d || Date.now() > end) break; await sleep(250); }
+    if (S.d) { await sleep(3000); try { S = (await st()) || S } catch {} }
     await cdp.send("Page.stopScreencast").catch(() => {});
     const sec = v => v ? +((v - t0) / 1000).toFixed(2) : null;
     const out = {t0, extraWaitS: extra, veilS: sec(S.v), desAS: sec(S.a), desFrameDoneS: sec(S.f), readyS: S.r ? +((S.r - t0) / 1000).toFixed(2) : null, modelsS: S.d ? +((S.d - t0) / 1000).toFixed(2) : null, stuck: !S.d,

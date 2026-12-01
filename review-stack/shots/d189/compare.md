@@ -50,18 +50,41 @@ That stall is the next thing to fix for the desktop switch.
 
 JS ms per frame (the median over frames of each frame's summed rAF callback time). Each sample gets a fresh page and a
 10 s settle after ready, then one warm-up case that is thrown away, then 3 s measured. 3 rounds alternating main and
-branch; the stat is a trimmed median. Limit ×1.15. Raw data: `perf.json`.
+branch; the stat is a trimmed median. Limit ×1.15. No case got stuck or was skipped.
+
+The first phone run failed on hail (kr scene ×1.40, kr fullscreen ×1.29, desert scene ×1.165; see `perf_first.json`).
+Two changes fixed it: hail is back to main's sprite sizes, and the fullscreen ice chunk is now cut from six edge planes
+set once per point in the vertex shader, so it needs no per-pixel trig. Then all five phone cases and the two desktop
+fullscreen cases were re-measured on that build (`perf_final.json`). The other three desktop cases are from the first
+run (`perf_first.json`); since then their shaders have only gotten cheaper (an early discard, a smaller size spread).
 
 ### desktop (640×360)
 
+| case | main | d189 | ratio | run |
+|---|---|---|---|---|
+| desert sun, scene | 14.4 | 15.8 | 1.097 | first |
+| desert hail, scene | 14.2 | 15.0 | 1.056 | first |
+| desert hail, fullscreen | 13.8 | 15.4 | 1.116 | final |
+| kr hail, scene | 11.8 | 12.5 | 1.059 | first |
+| kr hail, fullscreen | 12.7 | 13.4 | 1.055 | final |
+
+### phone (iPhone 13 emulation, final build)
+
 | case | main | d189 | ratio |
 |---|---|---|---|
-| desert sun, scene | 14.4 | 15.8 | 1.097 |
-| desert hail, scene | 14.2 | 15.0 | 1.056 |
-| desert hail, fullscreen | 14.6 | 16.4 | 1.123 |
-| kr hail, scene | 11.8 | 12.5 | 1.059 |
-| kr hail, fullscreen | 11.7 | 11.8 | 1.009 |
+| desert sun, scene | 14.4 | 15.0 | 1.042 |
+| desert hail, scene | 14.0 | 12.0 | 0.857 |
+| desert hail, fullscreen | 14.2 | 14.8 | 1.042 |
+| kr hail, scene | 11.5 | 10.8 | 0.939 |
+| kr hail, fullscreen | 24.4 | 20.4 | 0.836 |
 
-### phone (iPhone 13 emulation)
+Worst ratio: ×1.116 (desktop desert hail fullscreen). Every case is within ×1.15.
 
-Still running; filled in below when it finishes.
+## CI fix
+
+scene-panel's desert check failed on the tortoise hail line (`ttHail: [1, 0.55]`). A tortoise bedded down in its dug-out
+shade hollow (`pallet`) reacted only to fear, not to hail, so it stayed half pulled in. That gap is on main too: whether
+a tortoise is bedded down when the check's hail starts depends on the seeded sequence, which is why the check passed on
+some commits and failed on others. A bedded-down tortoise now pulls into its shell in hail, just as a digging or walking
+one already did. The hail stones also no longer draw their turn and squash from the shared seeded `rnd()`; they hash
+their index instead, so the sequence the animals replay is the same as main's.

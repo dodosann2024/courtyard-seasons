@@ -38,7 +38,7 @@ const probe = () => { window.__st = {cv: []}; setInterval(() => { const S = wind
 async function sample(url, vn, dir, extra) {
   fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
   const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 600000, args: ARGS});
-  const F = [], born = Date.now(); let t0 = 0, S = {}, lastF = born, why = "";
+  const F = [], born = Date.now(), drift = () => Date.now() - performance.now(), d0 = drift(); let t0 = 0, S = {}, lastF = born, why = "";
   /* watchdog: no screencast frame for 3 min, or the whole sample over its budget (jp load + cap), and the browser is killed;
      the sample is a failure unless every model was already in (S.d: its numbers are all taken by then) */
   let wake; const killed = new Promise(r => { wake = r; });
@@ -73,6 +73,8 @@ async function sample(url, vn, dir, extra) {
   const ran = run(); ran.catch(() => {});
   try { out = await Promise.race([ran, killed.then(() => result(why))]); } catch (e) { out = result(String(e).slice(0, 200)); }
   if (why && !out.err) out.err = why;
+  /* the VM paused for its snapshot during the sample: the wall clock jumped past the monotonic one; the sample is a failure */
+  out.pausedS = +((drift() - d0) / 1000).toFixed(1); if (out.pausedS > 3) out.err = (out.err ? out.err + "; " : "") + `VM paused ${out.pausedS} s`;
   clearInterval(wd); fs.writeFileSync(path.join(dir, "frames.json"), JSON.stringify(out));
   await Promise.race([browser.close().catch(() => {}), sleep(15000)]); try { browser.process().kill("SIGKILL"); } catch {}
   return out;
@@ -82,7 +84,10 @@ const URL_ = {main: await serve(DIRS.main), branch: await serve(DIRS.branch)};
 const CASES = (process.env.CASES || "desk,phone").split(","), R = +(process.env.ROUNDS || 6), R0 = +(process.env.R0 || 0);
 const WHO = (process.env.WHO || "main,branch").split(",");
 for (let i = R0; i < R0 + R; i++) for (const c of CASES) for (const who of (i % 2 ? [...WHO].reverse() : WHO)) {
-  const s = await sample(URL_[who], c, path.join(FR, `${c}_${who}_${i}`), (i * 7) % 30);
+  const dir = path.join(FR, `${c}_${who}_${i}`); let s;
+  /* a sample the VM paused in is kept aside (<dir>_pausedN) and taken again, up to 3 tries */
+  for (let at = 0; at < 3; at++) { s = await sample(URL_[who], c, dir, (i * 7) % 30); if (!(s.pausedS > 3)) break;
+    console.log(i, c, who, "VM paused", s.pausedS, "s: taken again"); fs.rmSync(dir + "_paused" + at, {recursive: true, force: true}); fs.renameSync(dir, dir + "_paused" + at); }
   console.log(i, c, who, JSON.stringify({readyS: s.readyS, modelsS: s.modelsS, stuck: s.stuck, frames: s.frames.length, err: s.err}), new Date().toISOString().slice(11, 19));
 }
 process.exit(0);

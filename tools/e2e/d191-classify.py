@@ -81,7 +81,7 @@ def main():
     res = {}
     for n in sorted(os.listdir(root)):
         d = os.path.join(root, n)
-        if os.path.isfile(os.path.join(d, "frames.json")):
+        if "_paused" not in n and os.path.isfile(os.path.join(d, "frames.json")):
             res[n] = classify(d)
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(root, "first.json")
     json.dump(res, open(out, "w"), indent=1)

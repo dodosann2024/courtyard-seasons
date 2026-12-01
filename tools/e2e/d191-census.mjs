@@ -19,7 +19,7 @@ for (const who of ["main", "branch"]) {
   const p = await b.newPage(); await p.setViewport({width: 1280, height: 720});
   await p.goto(`${url}/desert/?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 300000});
   await p.waitForFunction(() => window.__desProg && window.__desProg().done, {timeout: 600000, polling: 1000});
-  res[who] = await p.evaluate(() => { const S = window.__C().Jt, c = {meshes: 0, verts: 0, visMeshes: 0, visVerts: 0}, kids = [];
+  const take = () => p.evaluate(() => { const S = window.__C().Jt, c = {meshes: 0, verts: 0, visMeshes: 0, visVerts: 0}, kids = [];
     const vis = o => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
     S.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const n = o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
       if (o.isMesh) { c.meshes++; c.verts += n; if (vis(o)) { c.visMeshes++; c.visVerts += n; } } });
@@ -27,7 +27,10 @@ for (const who of ["main", "branch"]) {
     kids.sort((a, b) => b[1] - a[1]);
     /* the falls: the mesh whose geometry carries the falls' per-vertex attribute aK (fall rate, seed, half width, depth) */
     let falls = null; S.traverse(o => { const g = o.geometry; if (o.isMesh && g && g.attributes.aK && g.attributes.aU) { const K = g.attributes.aK.array, s = new Set(); for (let i = 0; i < K.length; i += 4) s.add(K[i] + ":" + K[i + 2]); falls = (falls || 0) + s.size; } });
-    return {...c, sandfalls: falls, topChildren: kids.slice(0, 4)}; });
-  console.log(who, JSON.stringify(res[who])); await b.close();
+    return {...c, sandfalls: falls, topChildren: kids}; });
+  /* several readings 4 s apart: the scene also holds short-lived groups (they come and go with the desert's life) */
+  const reads = []; for (let k = 0; k < +(process.env.READS || 6); k++) { if (k) await new Promise(r => setTimeout(r, 4000)); reads.push(await take()); }
+  res[who] = {...reads[0], reads: reads.map(r => [r.meshes, r.verts, r.sandfalls])};
+  console.log(who, JSON.stringify(res[who].reads)); await b.close();
 }
 fs.writeFileSync(OUT, JSON.stringify(res, null, 1)); process.exit(0);

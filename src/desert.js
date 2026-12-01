@@ -2983,7 +2983,7 @@ function hailStreaks(){const mk=(n,near)=>{const R=new Float32Array(n*16),C=new 
           /* the box round the camera: in scene mode only where it is over the island */
           if(uNear>0.)vA*=smoothstep(uNear,uNear*.6,length(H-uCamL))*smoothstep(.15,.5,d)*(1.-uScn*smoothstep(1.,1.08,length(p/vec2(${AX}.,${AZ}.))));
           vec2 sd=h.xy/h.w-t.xy/t.w;sd*=uRes;vec2 nd=normalize(vec2(-sd.y,sd.x)+1e-5);
-          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${S.toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,3.2);
+          vec4 c=mix(t,h,aC.y);float px=.03*(.6+.6*aR.w)*${(S*(MOB?1.25:1)).toFixed(3)}*projectionMatrix[1][1]*uRes.y*.5/max(c.w,.01),wp=max(px,${MOB?"4.":"3.2"});
           vA*=clamp(px/wp*2.2,.8,1.);vL=length(sd)/wp;vS=fract(aR.z*7.31+aR.w*3.7)*6.2832;
           c.xy+=(nd*aC.x+normalize(sd+1e-5)*(aC.y*2.-1.))*wp/uRes*c.w;gl_Position=c;}`,
       /* a stone, not a dash: a small faceted chunk of ice (its own 5-8 sided outline, squash and turn per stone, a milky table, lit
@@ -3013,8 +3013,9 @@ function roofAt(x,z,o){if(!TR.ok)return -99;const dx=x-TENT.x,dz=z-TENT.z,lx=dx*
   if(o){const hx=(TR.H[k+1]>-50?TR.H[k+1]:h)-(TR.H[k-1]>-50?TR.H[k-1]:h),hz=(TR.H[k+TR.nx]>-50?TR.H[k+TR.nx]:h)-(TR.H[k-TR.nx]>-50?TR.H[k-TR.nx]:h);
     const gx=hx/(2*TR.cs),gz=hz/(2*TR.cs);o.set(-(TR.ca*gx+TR.sa*gz),1,-(-TR.sa*gx+TR.ca*gz)).normalize()}
   return h}
-/* stones: lumpy, flat-shaded chunks of clear ice, each turned and squashed its own way */
-const HS=(()=>{const n=MOB?180:420,{v,f}=icoSphere(1),geo=geoFrom(v.map((p,i)=>{const k=.74+.4*((Math.sin(i*12.9898+3.1)*43758.5453)%1+1)%1;return[p[0]*k,p[1]*k,p[2]*k]}),f);
+/* stones: lumpy, flat-shaded chunks of clear ice, each turned and squashed its own way. On a phone they are fewer-faced and a
+   little bigger, so the facets still read at that size */
+const HS=(()=>{const n=MOB?180:420,{v,f}=icoSphere(MOB?0:1),geo=geoFrom(v.map((p,i)=>{const k=.74+.4*((Math.sin(i*12.9898+3.1)*43758.5453)%1+1)%1;return[p[0]*k,p[1]*k,p[2]*k]}),f);
   const mat=new T.MSM({color:"#e9f2f8",roughness:.16,metalness:0,flatShading:true,transparent:true,opacity:.84});
   const im=new T.IM(geo,mat,n);im.count=0;im.frustumCulled=false;im.visible=false;W.add(im);onDes(im);
   /* each stone's turn and squash come from its index, not rnd(): the seeded sequence the animals draw from stays as it was */
@@ -3143,7 +3144,7 @@ function hailSim(dt,t){const S0=HS,P=S0.P,hf=WX.hf,wn=st.wn;
     else if(s.m===3){s.r*=Math.exp(-dt*(.01+.03*warm));if(s.t>s.life){s.m=5;s.t=0}}
     else if(s.m===4){s.x+=WIND.x*.05*dt;s.z+=WIND.z*.05*dt;s.y=POND.wy-s.r*.25+.003*Math.sin(s.t*9+s.x*7);if(s.t>s.life){s.m=5;s.t=0;s.wet=0;s.sk=0}}
     else if(s.m===5){s.sk=Math.max(0,1-s.t/1.2);if(s.sk<=0){s.m=0;if(s.wet&&pN(s.x,s.z)>1.05)hDecal(2,s.x,hTop(s.x,s.z)+.004,s.z,rr(.05,.09))}}
-    if(!s.m)continue;const r=s.r*(s.m===5?s.sk:1);M.compose(_hp.set(s.x,s.y,s.z),s.q,_hs.set(r*s.ax,r*s.ay,r*s.az));S0.im.setMatrixAt(n++,M)}
+    if(!s.m)continue;const r=s.r*(s.m===5?s.sk:1)*(MOB?1.3:1);M.compose(_hp.set(s.x,s.y,s.z),s.q,_hs.set(r*s.ax,r*s.ay,r*s.az));S0.im.setMatrixAt(n++,M)}
   S0.im.count=n;S0.im.visible=n>0;if(n)S0.im.instanceMatrix.needsUpdate=true;S0.act=n;
   /* cacti take the knocks on a stiff spring */
   for(const c of CH){c.tv+=(-70*c.tw-7*c.tv)*dt;c.tw+=c.tv*dt;if(c.o.g){c.o.g.rotation.x=c.tw;c.o.g.rotation.z=c.tw*.6}}}

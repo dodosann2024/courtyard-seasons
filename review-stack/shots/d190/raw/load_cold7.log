@@ -1,0 +1,18 @@
+0 desk_cold main {"readyS":7,"modelsS":28.5,"stuck":false}
+0 desk_cold branch {"readyS":6.8,"modelsS":24.9,"stuck":false}
+0 phone_cold main {"readyS":10.3,"modelsS":30,"stuck":false}
+0 phone_cold branch {"readyS":10.5,"modelsS":35.9,"stuck":false}
+1 desk_cold branch {"readyS":7.1,"modelsS":34,"stuck":false}
+1 desk_cold main {"readyS":6.8,"modelsS":24.1,"stuck":false}
+1 phone_cold branch {"readyS":10.3,"modelsS":33.5,"stuck":false}
+1 phone_cold main {"readyS":10.4,"modelsS":31.3,"stuck":false}
+2 desk_cold main {"readyS":6.9,"modelsS":27.7,"stuck":false}
+2 desk_cold branch {"readyS":7,"modelsS":27.2,"stuck":false}
+2 phone_cold main {"readyS":10.5,"modelsS":29.9,"stuck":false}
+2 phone_cold branch {"readyS":10.2,"modelsS":35.3,"stuck":false}
+3 desk_cold branch {"readyS":6.8,"modelsS":23.1,"stuck":false}
+3 desk_cold main {"readyS":6.9,"modelsS":37.9,"stuck":false}
+3 phone_cold branch {"readyS":10.4,"modelsS":29.4,"stuck":false}
+3 phone_cold main {"readyS":10.5,"modelsS":30.5,"stuck":false}
+desk_cold main ready/models 6.9 28.5 branch 7 27.2
+phone_cold main ready/models 10.5 30.5 branch 10.4 35.3

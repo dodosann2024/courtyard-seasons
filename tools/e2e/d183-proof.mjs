@@ -199,14 +199,18 @@ if (WHICH !== "grid") {
     const BASE = path.resolve(process.env.BASE || "/tmp/main"), ROUNDS = +(process.env.ROUNDS || 4), SEC = +(process.env.SEC || 3), MOB = !!process.env.MOBILE;
     const SETTLE = +(process.env.SETTLE || 10), dev = MOB ? "mobile" : "desktop", jf = path.join(OUT, "perf.json"), all = JSON.parse(fs.readFileSync(jf)), res = all[dev];
     const srv = {new: await serve(ROOT), main: await serve(BASE)}, lim = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error("timeout")), ms))]);
-    const meas = page => page.evaluate(sec => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now();
-      const f = () => { if (performance.now() - t0 >= sec * 1000 && window.__ft.length >= 6) { window.__ftOn = false; const q = window.__ft.map(x => x[1]).sort((a, b) => a - b); r(q[q.length >> 1]); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC);
-    const rerun = res.rerun ||= {protocol: `fresh page per sample, ${SETTLE} s settle after ready, one discarded warm-up case, then ${SEC} s measured`, cases: {}};
+    const DRAWN = !!process.env.DRAWN;
+    const meas = page => page.evaluate((sec, dr) => new Promise(r => { window.__ft = []; window.__ftOn = true; const t0 = performance.now(), L = () => window.__ft.filter(x => !dr || x[2] > 0);
+      const f = () => { if (performance.now() - t0 >= sec * 1000 && L().length >= 6) { window.__ftOn = false; const q = L().map(x => x[1]).sort((a, b) => a - b); r(q[q.length >> 1]); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC, DRAWN);
+    const rerun = res.rerun ||= {protocol: `fresh page per sample, ${SETTLE} s settle after ready, one discarded warm-up case, then ${SEC} s measured${DRAWN ? "; median over frames that drew (DRAWN=1)" : ""}`, cases: {}};
     for (const key of process.env.RECASES.split(",")) { const [yard, w, md] = key.split("_"), full = md === "full", c = rerun.cases[key] = {main: [], new: []};
       for (let k = 0; k < ROUNDS; k++) for (const who of k % 2 ? ["new", "main"] : ["main", "new"]) { const browser = await launch();
         try { const page = await browser.newPage();
-          await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false;
-            window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(); cb(ts); if (window.__ftOn) { const f = window.__ft, d = performance.now() - a; if (f.length && f[f.length - 1][0] === ts) f[f.length - 1][1] += d; else f.push([ts, d]); } }); });
+          /* DRAWN=1: each frame also counts its WebGL draw calls, and frames that drew nothing (a paced frame skipped while the GPU
+             is a frame behind) are left out of the median, so a build that skips frames is not credited with their near-zero cost */
+          await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false; window.__dc = 0;
+            const P = WebGL2RenderingContext.prototype; for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) { const o = P[k]; P[k] = function () { window.__dc++; return o.apply(this, arguments); }; }
+            window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(), c0 = window.__dc; cb(ts); if (window.__ftOn) { const f = window.__ft, d = performance.now() - a, dc = window.__dc - c0; if (f.length && f[f.length - 1][0] === ts) { f[f.length - 1][1] += d; f[f.length - 1][2] += dc; } else f.push([ts, d, dc]); } }); });
           if (MOB) await page.emulate(KnownDevices["iPhone 13"]); else await page.setViewport({width: 640, height: 360, deviceScaleFactor: 1});
           await page.goto(`${srv[who].url}/${yard}/?nosw=1&debug=1`, {waitUntil: "domcontentloaded", timeout: 120000}); await lim(ready(page, yard), 18e4);
           if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard); await sleep(SETTLE * 1000);

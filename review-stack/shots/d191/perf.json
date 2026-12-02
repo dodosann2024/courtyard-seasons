@@ -86,5 +86,31 @@
    ]
   }
  },
- "mobile": {}
+ "mobile": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "kr_hail_scene": {
+     "main": [
+      6.3,
+      11.1,
+      9.9,
+      9.2
+     ],
+     "new": [
+      7.4,
+      7.3,
+      17.8,
+      7.1
+     ],
+     "medMain": 9.55,
+     "medNew": 7.35,
+     "ratio": 0.77
+    }
+   },
+   "paused": [
+    "kr_hail_scene round 1 main: 1076 s, 9.00 dropped"
+   ]
+  }
+ }
 }

@@ -1,0 +1,46 @@
+perf2 desktop jp_sun_scene 0 main 18.50 23:43:12
+perf2 desktop jp_sun_scene 0 new 12.80 23:45:33
+perf2 desktop jp_sun_scene 1 new 14.20 23:48:04
+perf2 desktop jp_sun_scene 1 main 15.00 23:50:52
+perf2 desktop jp_sun_scene 2 main 10.20 23:53:03
+perf2 desktop jp_sun_scene 2 new 11.30 23:55:44
+perf2 desktop jp_sun_scene 3 new failed: VM paused 697 s, value 13.40 dropped
+perf2 desktop jp_sun_scene 3 new 12.50 00:12:56
+perf2 desktop jp_sun_scene 3 main 17.60 00:15:26
+perf2 desktop jp_sun_scene 4 main 16.80 00:18:06
+perf2 desktop jp_sun_scene 4 new 14.30 00:20:58
+perf2 desktop jp_sun_scene 5 new failed: VM paused 884 s, value 19.30 dropped
+perf2 desktop jp_sun_scene 5 new 16.70 00:41:08
+perf2 desktop jp_sun_scene 5 main 16.80 00:44:00
+perf2 desktop jp_sun_scene ratio 0.804
+perf2 desktop kr_hail_scene 0 main 7.10 00:44:41
+perf2 desktop kr_hail_scene 0 new 9.20 00:45:22
+perf2 desktop kr_hail_scene 1 new 6.10 00:46:06
+perf2 desktop kr_hail_scene 1 main 8.80 00:46:45
+perf2 desktop kr_hail_scene 2 main 9.70 00:47:26
+perf2 desktop kr_hail_scene 2 new 5.70 00:48:06
+perf2 desktop kr_hail_scene 3 new 7.60 00:48:46
+perf2 desktop kr_hail_scene 3 main 6.90 00:49:28
+perf2 desktop kr_hail_scene 4 main 7.90 00:50:08
+perf2 desktop kr_hail_scene 4 new 6.20 00:50:51
+perf2 desktop kr_hail_scene 5 new 5.70 00:51:36
+perf2 desktop kr_hail_scene 5 main 6.80 00:52:17
+perf2 desktop kr_hail_scene ratio 0.82
+perf2 desktop kr_hail_full 0 main 5.00 00:53:11
+perf2 desktop kr_hail_full 0 new 6.50 00:53:52
+perf2 desktop kr_hail_full 1 new 6.90 00:54:33
+perf2 desktop kr_hail_full 1 main 8.80 00:55:13
+perf2 desktop kr_hail_full 2 main 5.60 00:55:57
+perf2 desktop kr_hail_full 2 new 5.60 00:56:37
+perf2 desktop kr_hail_full 3 new 7.00 00:57:20
+perf2 desktop kr_hail_full 3 main 13.60 00:58:02
+perf2 desktop kr_hail_full ratio 0.931
+perf2 desktop desert_sun_scene 0 main 12.90 00:58:42
+perf2 desktop desert_sun_scene 0 new 11.60 00:59:28
+perf2 desktop desert_sun_scene 1 new 10.20 01:00:11
+perf2 desktop desert_sun_scene 1 main 10.80 01:00:52
+perf2 desktop desert_sun_scene 2 main 10.80 01:01:33
+perf2 desktop desert_sun_scene 2 new 11.30 01:02:16
+perf2 desktop desert_sun_scene 3 new 11.00 01:03:00
+perf2 desktop desert_sun_scene 3 main 14.20 01:03:44
+perf2 desktop desert_sun_scene ratio 0.941

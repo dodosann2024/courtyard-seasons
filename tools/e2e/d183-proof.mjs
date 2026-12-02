@@ -204,10 +204,18 @@ if (WHICH !== "grid") {
       const f = () => { if (performance.now() - t0 >= sec * 1000 && L().length >= 6) { window.__ftOn = false; const q = L().map(x => x[1]).sort((a, b) => a - b); r(q[q.length >> 1]); } else requestAnimationFrame(f); }; requestAnimationFrame(f); }), SEC, DRAWN);
     const rerun = res.rerun ||= {protocol: `fresh page per sample, ${SETTLE} s settle after ready, one discarded warm-up case, then ${SEC} s measured${DRAWN ? "; median over frames that drew (DRAWN=1)" : ""}`, cases: {}};
     for (const key of process.env.RECASES.split(",")) { const [yard, w, md] = key.split("_"), full = md === "full", c = rerun.cases[key] = {main: [], new: []};
-      for (let k = 0; k < ROUNDS; k++) for (const who of k % 2 ? ["new", "main"] : ["main", "new"]) { const browser = await launch();
+      for (let k = 0; k < ROUNDS; k++) for (const who of k % 2 ? ["new", "main"] : ["main", "new"]) for (let at = 0; at < 3; at++) {
+        /* the VM can be paused for minutes (its snapshots): the wall clock jumps past the monotonic one. A sample a pause falls in
+           is a failure and is taken again (up to 3 tries) */
+        const drift = () => Date.now() - performance.now(), d0 = drift(); let paused = 0;
+        const browser = await launch();
+        /* WD s (default 360) for the whole sample, then the browser is killed and the sample recorded as skipped */
+        const wd = setTimeout(() => { try { browser.process().kill("SIGKILL"); } catch {} }, +(process.env.WD || 360) * 1000);
         try { const page = await browser.newPage();
           /* DRAWN=1: each frame also counts its WebGL draw calls, and frames that drew nothing (a paced frame skipped while the GPU
              is a frame behind) are left out of the median, so a build that skips frames is not credited with their near-zero cost */
+          /* NOHOLD=1: the slow-GPU frame budget (a frame over 1 s on the GPU is followed by 3x that idle) is off in both builds (main has none) */
+          if (process.env.NOHOLD) await page.evaluateOnNewDocument(() => { window.__cyNoHold = 1; });
           await page.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.__ft = []; window.__ftOn = false; window.__dc = 0;
             const P = WebGL2RenderingContext.prototype; for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements"]) { const o = P[k]; P[k] = function () { window.__dc++; return o.apply(this, arguments); }; }
             window.requestAnimationFrame = cb => raf(ts => { const a = performance.now(), c0 = window.__dc; cb(ts); if (window.__ftOn) { const f = window.__ft, d = performance.now() - a, dc = window.__dc - c0; if (f.length && f[f.length - 1][0] === ts) { f[f.length - 1][1] += d; f[f.length - 1][2] += dc; } else f.push([ts, d, dc]); } }); });
@@ -216,9 +224,12 @@ if (WHICH !== "grid") {
           if (yard !== "desert") await page.evaluate(y => window.__style && window.__style(y), yard); await sleep(SETTLE * 1000);
           const ms = await lim((async () => { await setMode(page, !full); await setWx(page, yard, w === "sun" ? "rain" : "sun", false, true); await meas(page);
             await setMode(page, full); await setWx(page, yard, w, false, true); await sleep(1500); return meas(page); })(), 18e4);
-          c[who].push(+ms.toFixed(3)); console.log("perf2", dev, key, k, who, ms.toFixed(2), new Date().toISOString().slice(11, 19));
-        } catch (e) { console.log("perf2", dev, key, k, who, "skipped:", e.message); (rerun.skipped ||= []).push(`${key} round ${k} ${who}: ${e.message}`); }
-        await lim(browser.close(), 3e4).catch(() => {}); }
+          paused = drift() - d0;
+          if (paused > 3000) { console.log("perf2", dev, key, k, who, "failed: VM paused", (paused / 1000).toFixed(0), "s, value", ms.toFixed(2), "dropped"); (rerun.paused ||= []).push(`${key} round ${k} ${who}: ${(paused / 1000).toFixed(0)} s, ${ms.toFixed(2)} dropped`); }
+          else { c[who].push(+ms.toFixed(3)); console.log("perf2", dev, key, k, who, ms.toFixed(2), new Date().toISOString().slice(11, 19)); }
+        } catch (e) { paused = drift() - d0; console.log("perf2", dev, key, k, who, "skipped:", e.message, paused > 3000 ? "(VM paused)" : ""); (rerun.skipped ||= []).push(`${key} round ${k} ${who}: ${e.message}`); if (paused <= 3000) paused = 1e9; }
+        clearTimeout(wd); await lim(browser.close(), 3e4).catch(() => {}); try { browser.process().kill("SIGKILL"); } catch {}
+        if (paused <= 3000 || paused === 1e9) break; }
       const tmed = a => { const s = [...a].sort((x, y) => x - y), t = s.length > 2 ? s.slice(1, -1) : s; return t.length % 2 ? t[t.length >> 1] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2; };
       if (c.main.length && c.new.length) { c.medMain = +tmed(c.main).toFixed(3); c.medNew = +tmed(c.new).toFixed(3); c.ratio = +(c.medNew / c.medMain).toFixed(3); }
       fs.writeFileSync(jf, JSON.stringify(all, null, 1)); console.log("perf2", dev, key, "ratio", c.ratio); }

@@ -1,0 +1,151 @@
+{
+ "desktop": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "jp_sun_scene": {
+     "main": [
+      18.5,
+      15,
+      10.2,
+      17.6,
+      16.8,
+      16.8
+     ],
+     "new": [
+      12.8,
+      14.2,
+      11.3,
+      12.5,
+      14.3,
+      16.7
+     ],
+     "medMain": 16.8,
+     "medNew": 13.5,
+     "ratio": 0.804
+    },
+    "kr_hail_scene": {
+     "main": [
+      7.1,
+      8.8,
+      9.7,
+      6.9,
+      7.9,
+      6.8
+     ],
+     "new": [
+      9.2,
+      6.1,
+      5.7,
+      7.6,
+      6.2,
+      5.7
+     ],
+     "medMain": 7.5,
+     "medNew": 6.15,
+     "ratio": 0.82
+    },
+    "kr_hail_full": {
+     "main": [
+      5,
+      8.8,
+      5.6,
+      13.6
+     ],
+     "new": [
+      6.5,
+      6.9,
+      5.6,
+      7
+     ],
+     "medMain": 7.2,
+     "medNew": 6.7,
+     "ratio": 0.931
+    },
+    "desert_sun_scene": {
+     "main": [
+      12.9,
+      10.8,
+      10.8,
+      14.2
+     ],
+     "new": [
+      11.6,
+      10.2,
+      11.3,
+      11
+     ],
+     "medMain": 11.85,
+     "medNew": 11.15,
+     "ratio": 0.941
+    }
+   },
+   "paused": [
+    "jp_sun_scene round 3 new: 697 s, 13.40 dropped",
+    "jp_sun_scene round 5 new: 884 s, 19.30 dropped"
+   ]
+  }
+ },
+ "mobile": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "kr_hail_scene": {
+     "main": [
+      6.3,
+      11.1,
+      9.9,
+      9.2
+     ],
+     "new": [
+      7.4,
+      7.3,
+      17.8,
+      7.1
+     ],
+     "medMain": 9.55,
+     "medNew": 7.35,
+     "ratio": 0.77
+    },
+    "kr_hail_full": {
+     "main": [
+      14.4,
+      9.4,
+      7.7,
+      12.3
+     ],
+     "new": [
+      8.9,
+      12.5,
+      8.8,
+      12.8
+     ],
+     "medMain": 10.85,
+     "medNew": 10.7,
+     "ratio": 0.986
+    },
+    "jp_sun_scene": {
+     "main": [
+      14.1,
+      15.6,
+      18.3,
+      11.4
+     ],
+     "new": [
+      12.1,
+      12.7,
+      12.7,
+      10.2
+     ],
+     "medMain": 14.85,
+     "medNew": 12.4,
+     "ratio": 0.835
+    }
+   },
+   "paused": [
+    "kr_hail_scene round 1 main: 1076 s, 9.00 dropped",
+    "jp_sun_scene round 1 main: 602 s, 19.80 dropped"
+   ]
+  }
+ }
+}

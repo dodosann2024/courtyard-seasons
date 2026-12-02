@@ -5462,10 +5462,14 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
   return{q:()=>({tier:["high","mobile","low"][des||lost?lv:0],dpr:Cn.getPixelRatio(),shadow:pi.shadow.mapSize.x,wk,ok,heal,direct,lost,log}),
     style(i){let d=i==="desert";d!==des&&(des=d,apply()),d&&wk&&arm(15e3)},
     check(){wk&&des&&arm(15e3)},
+    /* the desert's first frame is done on the GPU while it is still hidden (CYpace): it is read twice then, with the GPU idle
+       and before any model streams in, so the cover lifts with that frame instead of after the next one (seconds on a slow
+       GPU); the reads go on as before from the next frame, and a dark one brings the cover back */
+    first(){if(!wk||!des||ok||gl.isContextLost())return;for(let i=0;i<2&&drawn();i++)good++;good>=2&&(ok=!0,ev("ok"));chk=0},
     /* on the way to the desert (its page before the switch is made, or its script still loading and building) the old yard is
        not drawn: the desert's cover or the page turn's snapshot is over it, and on a cold visit its first frames linked every
        courtyard shader (tens of seconds on a slow GPU) ahead of the desert's script, which waited behind them */
-    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();
+    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();window.__cyVeil&&window.__desA&&!window.__cyDF&&(window.__cyDF=CYpace.ok?-1:1);
       if(!wk||!des||gl.isContextLost())return;let n=performance.now();
       if(!dd&&window.__desProg&&window.__desProg().done){dd=!0,t0=n,arm(3e4);return}
       if(n<chk)return;
@@ -5476,11 +5480,25 @@ CYq.style(Qc);window.__cyq=CYq.q;window.__cyCheck=CYq.check;
 /* __cyHold: the yard switch to the desert on a phone stops the old scene drawing, so the GPU queue is empty when the desert resizes the canvas */
 /* pacing: outside the desert (and not on the desert's page or on the way to it, where the desert's own update rides this loop) a frame is not drawn while the last one is still on the GPU (a fence), so the queue stays
    one frame deep; the scene still steps every frame, so a drawn frame does no more work than before. A GPU that falls behind (software GL, a weak phone) otherwise piles up seconds of frames, and the
-   switch to the desert (its canvas resize, its shader links) waits for all of them to finish */
-const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext,F=[];
-  const skip=()=>{if(!ok)return!1;if(Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert"){for(;F.length;)gl.deleteSync(F.shift());return!1}
-    for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;)gl.deleteSync(F.shift());return F.length>0};
-  skip.f=()=>{ok&&Qc!=="desert"&&!CYdesert.on&&(window.CY||{}).cur!=="desert"&&F.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0))};return skip})();
+   switch to the desert (its canvas resize, its shader links) waits for all of them to finish.
+   While ui.js hides the canvas for the switch into the desert (__cyVeil), the desert is paced the same way on its own fences
+   (the old yard's are dropped, so its first frame and links go ahead while the GPU finishes that yard's last one), and the
+   fence of its first drawn frame sets __cyDF when it is done. No other frame is drawn until the canvas is shown with that one
+   (__cyVeil back to 0): a frame drawn meanwhile would be the one shown, and the screen would wait for it.
+   A frame that took over a second on the GPU (software GL; no GPU that can animate gets near it) is followed by three times
+   its length with the GPU left alone: while it works, nothing else on the page reaches the screen (its panels, the loading
+   cover a click on the desert puts up), so the page would be frozen most of the time. A switch under way or a press on the
+   scene lets the next frame be drawn at once. __cyNoHold (set by a test) turns this off, so a frame's cost can be measured
+   on software GL at the rate the GPU allows */
+const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext,F=[],C=new Map;let m=0,D=null,hold=0;
+  const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
+  const skip=()=>{if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
+    for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
+      s===D&&(D=null,window.__cyDF=n,CYq.first());!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
+    if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
+  skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
+  for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
+  skip.ok=ok;return skip})();
 Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpace();let i=Zy.getDelta(),t=Math.min(i,.05),e=Math.min(i,.25);s0(t),xa-=e;let n=Ia&&xa<=0&&!Sn?1:0;if(Ce.__ar=(Ce.__ar||0)+(n-(Ce.__ar||0))*Math.min(1,e*.8),Ce.__ar>.003){let s=e*6.2832/75*Ce.__ar,r=De.position.clone().sub(Ce.target).applyAxisAngle(new P(0,1,0),s);De.position.copy(Ce.target).add(r)}if(Sn){Sn.u=Math.min(1,Sn.u+t/1.2);let s=Sn.u*Sn.u*(3-2*Sn.u);De.position.lerpVectors(Sn.p0,Sn.p1,s),Ce.target.lerpVectors(Sn.t0,Sn.t1,s),Sn.u>=1&&(Sn=null)}Ce.update(),window.__seaU&&window.__seaU(t),window.__desU&&window.__desU(t),SLx(),pz||(CYq.frame(),CYpace.f())});addEventListener("resize",()=>{Dd.uniforms.scale.value=qc.material.uniforms.scale.value=Gc.material.uniforms.scale.value=Hc.material.uniforms.scale.value=innerHeight*.5,De.aspect=innerWidth/innerHeight,De.updateProjectionMatrix(),Cn.setSize(innerWidth,innerHeight),Ta.setSize(innerWidth,innerHeight)});window.__set=i=>{i.season!==void 0&&Wc(i.season),Object.assign(Ct,{...i,season:Ct.season}),Ad=i.mode?1:0,Ui()};window.__cel=()=>({...Se,N:qt.night});window.__phase=ba;window.__warp=i=>{for(let t=0;t<i;t+=1/30)s0(1/30)};window.__ready=!0;
 })();
 /*! Bundled license information:

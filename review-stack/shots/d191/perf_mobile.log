@@ -1,0 +1,29 @@
+perf2 mobile kr_hail_scene 0 main 6.30 01:04:26
+perf2 mobile kr_hail_scene 0 new 7.40 01:05:03
+perf2 mobile kr_hail_scene 1 new 7.30 01:05:43
+perf2 mobile kr_hail_scene 1 main failed: VM paused 1076 s, value 9.00 dropped
+perf2 mobile kr_hail_scene 1 main 11.10 01:25:01
+perf2 mobile kr_hail_scene 2 main 9.90 01:25:40
+perf2 mobile kr_hail_scene 2 new 17.80 01:26:20
+perf2 mobile kr_hail_scene 3 new 7.10 01:26:59
+perf2 mobile kr_hail_scene 3 main 9.20 01:27:39
+perf2 mobile kr_hail_scene ratio 0.77
+perf2 mobile kr_hail_full 0 main 14.40 01:28:20
+perf2 mobile kr_hail_full 0 new 8.90 01:29:00
+perf2 mobile kr_hail_full 1 new 12.50 01:29:40
+perf2 mobile kr_hail_full 1 main 9.40 01:30:19
+perf2 mobile kr_hail_full 2 main 7.70 01:30:57
+perf2 mobile kr_hail_full 2 new 8.80 01:31:35
+perf2 mobile kr_hail_full 3 new 12.80 01:32:14
+perf2 mobile kr_hail_full 3 main 12.30 01:32:51
+perf2 mobile kr_hail_full ratio 0.986
+perf2 mobile jp_sun_scene 0 main 14.10 01:34:32
+perf2 mobile jp_sun_scene 0 new 12.10 01:36:11
+perf2 mobile jp_sun_scene 1 new 12.70 01:37:36
+perf2 mobile jp_sun_scene 1 main failed: VM paused 602 s, value 19.80 dropped
+perf2 mobile jp_sun_scene 1 main 15.60 01:51:13
+perf2 mobile jp_sun_scene 2 main 18.30 01:53:07
+perf2 mobile jp_sun_scene 2 new 12.70 01:54:37
+perf2 mobile jp_sun_scene 3 new 10.20 01:56:13
+perf2 mobile jp_sun_scene 3 main 11.40 01:57:50
+perf2 mobile jp_sun_scene ratio 0.835

@@ -4504,7 +4504,7 @@ var XW={sky:{value:new ie(.5,.6,.7)},mats:[],t:0,ponds:[],tRef:{value:null},texM
 function XrefInit(){if(XW.rt)return;const f=()=>{XW.need=1;requestAnimationFrame(f)};requestAnimationFrame(f);const sc=kn?.35:.5;XW.rt=new Ln(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0));XW.tRef.value=XW.rt.texture;XW.cam=new xn(36,1,.1,400);XW.plane=new ci(XV(0,1,0),0);addEventListener("resize",()=>XW.rt.setSize(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0)))}
 /* the reflection is a whole scene drawn into its target: while the page turn holds the scene (__cyTurn) it is held too, or each
    of the turn's frames would wait behind one on a slow GPU */
-function XrefRender(G){const pd=XW.ponds.find(q=>q.G===G);if(!pd){XW.refOn.value=0;return}XrefInit();if(!XW.need||window.__cyTurn)return;XW.need=0;if(kn&&(XW.fr=(XW.fr||0)+1)%2)return;
+function XrefRender(G){const pd=XW.ponds.find(q=>q.G===G);if(!pd){XW.refOn.value=0;return}XrefInit();if(!XW.need||window.__cyTurn||window.__cyResting&&window.__cyResting())return;XW.need=0;if(kn&&(XW.fr=(XW.fr||0)+1)%2)return;
  const cam=De,y=pd.y,n=XV(0,1,0),cp=new P().setFromMatrixPosition(cam.matrixWorld);if(cp.y<y+.02){XW.refOn.value=0;return}const rp=XV(0,y,0);const v=rp.clone().sub(cp);v.reflect(n).negate().add(rp);v.y=2*y-cp.y;v.x=cp.x;v.z=cp.z;
  const rm=new ee().extractRotation(cam.matrixWorld),la=XV(0,0,-1).applyMatrix4(rm).add(cp);const tg=la.clone();tg.y=2*y-la.y;const up=XV(0,1,0).applyMatrix4(rm);up.y=-up.y;
  const vc=XW.cam;vc.position.copy(v);vc.up.copy(up);vc.lookAt(tg);vc.far=cam.far;vc.updateMatrixWorld();vc.projectionMatrix.copy(cam.projectionMatrix);
@@ -5497,14 +5497,25 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
   const skip=()=>{if(window.__cyTurn||window.__cyFade)return!0;if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
     for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
-      s===D&&(D=null,window.__cyDF=n,CYq.first());d||(skip.T=T);!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
+      s===D&&(D=null,window.__cyDF=n,CYq.first());d||(skip.T=T,skip.S=T>500?Math.max(T,skip.S):skip.S/2);!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
   skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
   skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
-  skip.T=0;skip.ok=ok;return skip})();
-/* the last yard frame took over half a second on the GPU (software GL, a weak phone) */
-window.__cySlow=()=>CYpace.T>500;
+  skip.age=()=>F.length?performance.now()-C.get(F[0]):0;
+  skip.sw=(()=>{try{const e=gl.getExtension("WEBGL_debug_renderer_info");return/swiftshader|llvmpipe|softpipe|software/i.test(String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))}catch{return!1}})();
+  let rt=0;skip.rest=ms=>{window.__cyNoHold||(hold=rt=performance.now()+ms)};
+  /* resting after a switch: hold not cleared since (a press on the scene, the next switch) */
+  window.__cyResting=()=>hold>0&&performance.now()<rt;
+  skip.T=skip.S=0;skip.ok=ok;return skip})();
+/* the GPU is slow (software GL, a weak phone): software GL always (from the start of a session, before any frame is measured,
+   and also when a light frame comes between heavy ones), elsewhere a yard frame over half a second on the GPU (S halves with
+   each light frame after it) or the frame on the GPU now has been there that long already */
+window.__cySlow=()=>CYpace.sw||CYpace.S>500||CYpace.age()>500;
+/* after a switch on a slow GPU the new yard stays on the frame the page turn left on the screen for a while, its pond reflection
+   too: its first frame of its own (the reflection the turn skips, programs still to link: many seconds on software GL) would
+   otherwise be on the GPU when the next click comes, and nothing, the pill included, reaches the screen until it is done */
+window.__cyRest=()=>CYpace.rest(Math.min(2e4,3*Math.max(CYpace.S,CYpace.T,1500)));
 /* resolves once everything sent to the GPU so far is done (a fence set now, polled on a timer: it never waits on the GPU), at
    most ms later */
 window.__cyFence=(ms=3e3)=>new Promise(r=>{const gl=Cn.getContext();if(!CYpace.ok||gl.isContextLost()){r();return}

@@ -1,8 +1,8 @@
 // d197: the first switches of a fresh session on software GL. main (MAIN dir) and this build (NEW) alternate, a fresh browser per
 //   sample. The page loads jp, waits for __ready plus SETTLE s (2), then switches jp->cn, cn->kr, kr->eu, each once the one before is
 //   done plus GAP s (2). Recorded (CDP screencast) and polled from inside the page. Per switch:
-//   pillDomS: when #tp got .on; pillPaintS: the first screen frame whose pill area (top centre) differs from the last frame before the
-//   click; freezeS: the longest time without a screen frame from the click to the switch's end; doneS: __cySw.t1.
+//   pillDomS: when #tp got .on; pillPaintS: the first screen frame that shows the pill (a magenta outline the test gives it, in both
+//   builds); freezeS: the longest time without a screen frame from the click to the switch's end; doneS: __cySw.t1.
 //   A sample the VM paused in (wall clock jumps past the monotonic one) is taken again; 240 s cap per switch.
 // Usage: MAIN=/tmp/m197 NEW=/tmp/b197 ROUNDS=4 FR=/tmp/d197/first node tools/e2e/d197-first.mjs
 import http from "node:http";
@@ -23,8 +23,9 @@ const serve = root => new Promise(r => { const s = http.createServer((req, res) 
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res); }); s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${s.address().port}`)); });
 /* the pill's area: top centre of the 640x360 frame */
-const pillPx = f => execFileSync("ffmpeg", ["-loglevel", "error", "-i", f, "-vf", "crop=200:44:220:0", "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
-const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 15) n++; return n; };
+/* the pill gets a magenta outline in both builds (test only), found in the top band of the 640x360 frame */
+const pillPx = f => execFileSync("ffmpeg", ["-loglevel", "error", "-i", f, "-vf", "crop=360:70:140:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+const mag = a => { let n = 0; for (let i = 0; i < a.length; i += 3) if (a[i] > 170 && a[i + 1] < 110 && a[i + 2] > 170) n++; return n; };
 
 async function sample(url, dir) {
   fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
@@ -37,6 +38,7 @@ async function sample(url, dir) {
     let n = 0;
     cdp.on("Page.screencastFrame", f => { cdp.send("Page.screencastFrameAck", {sessionId: f.sessionId}).catch(() => {});
       const k = String(n++).padStart(4, "0"); fs.writeFileSync(path.join(dir, k + ".jpg"), Buffer.from(f.data, "base64")); F.push({k, ts: Math.round(f.metadata.timestamp * 1000)}); });
+    await page.evaluateOnNewDocument(() => addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "#tp{outline:3px solid #f0f!important;outline-offset:1px}"; document.head.appendChild(s); }));
     await page.goto(`${url}/jp/?nosw=1`, {waitUntil: "domcontentloaded", timeout: CAP});
     await cdp.send("Page.startScreencast", {format: "jpeg", quality: 70, maxWidth: 640, maxHeight: 360, everyNthFrame: 1});
     await page.waitForFunction(() => window.__ready, {timeout: CAP, polling: 300}); await sleep(SETTLE);
@@ -56,9 +58,9 @@ async function sample(url, dir) {
   const pausedS = +((drift() - d0) / 1000).toFixed(1);
   const sw = S.map(({from, to, t0, P, done}) => {
     const fin = (P.find(p => p[1]) || [0])[0], pd = P.find(p => p[2]);
-    const pre = F.filter(f => f.ts < t0), base = pre.length ? pillPx(path.join(dir, pre[pre.length - 1].k + ".jpg")) : null;
+    const pre = F.filter(f => f.ts < t0), base = pre.length ? mag(pillPx(path.join(dir, pre[pre.length - 1].k + ".jpg"))) : null;
     const win = F.filter(f => f.ts >= t0 && f.ts <= (fin || t0 + CAP));
-    let paint = null; if (base) for (const f of win) if (diff(pillPx(path.join(dir, f.k + ".jpg")), base) > 150) { paint = f; break; }
+    let paint = null; if (base !== null && base < 40) for (const f of win) if (mag(pillPx(path.join(dir, f.k + ".jpg"))) > 80) { paint = f; break; }
     const pts = [t0, ...win.map(f => f.ts), ...(fin ? [fin] : [])]; let fz = 0, fzAt = 0;
     for (let i = 1; i < pts.length; i++) if (pts[i] - pts[i - 1] > fz) { fz = pts[i] - pts[i - 1]; fzAt = pts[i - 1]; }
     const s = v => +((v - t0) / 1000).toFixed(2);

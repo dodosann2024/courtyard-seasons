@@ -5505,13 +5505,13 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   skip.T=0;skip.ok=ok;return skip})();
 /* the last yard frame took over half a second on the GPU (software GL, a weak phone) */
 window.__cySlow=()=>CYpace.T>500;
-/* resolves once the frames drawn so far are done on the GPU (polled on a timer: no page frame comes while they are not), at
-   most ms later */
 /* resolves once everything sent to the GPU so far is done (a fence set now, polled on a timer: it never waits on the GPU), at
    most ms later */
 window.__cyFence=(ms=3e3)=>new Promise(r=>{const gl=Cn.getContext();if(!CYpace.ok||gl.isContextLost()){r();return}
   const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),t=performance.now();gl.flush();
   const f=()=>{if(gl.isContextLost()){r();return}if(gl.getSyncParameter(s,gl.SYNC_STATUS)===gl.SIGNALED||performance.now()-t>ms){gl.deleteSync(s);r()}else setTimeout(f,16)};setTimeout(f,16)});
+/* resolves once the frames drawn so far are done on the GPU (polled on a timer: no page frame comes while they are not), at
+   most ms later */
 window.__cyIdle=(ms=2e4)=>new Promise(r=>{const t=performance.now(),f=()=>CYpace.busy()&&performance.now()-t<ms?setTimeout(f,16):r();f()});
 /* a frame drawn now whatever the pacing, for ui.js to copy in the same task (the page turn's snapshots): a paced frame may
    have been skipped, and once a drawn frame has gone to the screen its drawing buffer is cleared */

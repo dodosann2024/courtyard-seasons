@@ -130,16 +130,20 @@
     },
     "desert_hail_scene": {
      "main": [
-      15.2,
-      9.5
+      18.6,
+      13.4,
+      15.8,
+      13.9
      ],
      "new": [
-      17.8,
-      12.5
+      12.3,
+      13.3,
+      15.3,
+      14.3
      ],
-     "medMain": 12.35,
-     "medNew": 15.15,
-     "ratio": 1.227
+     "medMain": 14.85,
+     "medNew": 13.8,
+     "ratio": 0.929
     },
     "desert_hail_full": {
      "main": [

@@ -61,7 +61,7 @@ Base fingerprint 2287 meshes / 1677540 verts / 54 sandfalls; the desert carries 
 | mobile | kr_rain_full | 2/2 | 17.8 | 19.2 | 1.079 |
 | mobile | cn_rain_full | 2/2 | 21.7 | 21.65 | 0.998 |
 | mobile | jp_rain_full | 4/4 | 14.9 | 14.2 | 0.953 |
-| mobile | desert_hail_scene | 2/2 | 12.35 | 15.15 | 1.227 |
+| mobile | desert_hail_scene | 4/4 | 14.85 | 13.8 | 0.929 |
 | mobile | desert_hail_full | 2/2 | 11.2 | 12.9 | 1.152 |
 | mobile | desert_sun_scene | 2/2 | 12.75 | 12.5 | 0.98 |
 | mobile | jp_rain_full (first run, 2 rounds; over 1.15, so taken again with 4 rounds above) | 2/2 | 10.75 | 13.25 | 1.233 |

@@ -1,0 +1,86 @@
+{
+ "desk_branch_0": {
+  "clickToCurl": 25.92,
+  "pill": 0.06,
+  "gpuWait": 0.43,
+  "shown": true,
+  "maxStillBeforeCurl": 8.52
+ },
+ "desk_branch_1": {
+  "clickToCurl": 23.93,
+  "pill": 0.06,
+  "gpuWait": 0.46,
+  "shown": true,
+  "maxStillBeforeCurl": 9.9
+ },
+ "desk_branch_2": {
+  "clickToCurl": 18.55,
+  "pill": 0.01,
+  "gpuWait": 0.34,
+  "shown": true,
+  "maxStillBeforeCurl": 2.6
+ },
+ "desk_branch_3": {
+  "clickToCurl": 23.71,
+  "pill": 0.01,
+  "gpuWait": 0.46,
+  "shown": true,
+  "maxStillBeforeCurl": 6.32
+ },
+ "desk_branch_4": {
+  "clickToCurl": 16.32,
+  "pill": 0.02,
+  "gpuWait": 0.34,
+  "shown": true,
+  "maxStillBeforeCurl": 8.77
+ },
+ "desk_branch_5": {
+  "clickToCurl": 25.25,
+  "pill": 0.02,
+  "gpuWait": 0.36,
+  "shown": true,
+  "maxStillBeforeCurl": 9.55
+ },
+ "desk_main_0": {
+  "clickToCurl": 34.48,
+  "pill": 0.14,
+  "gpuWait": null,
+  "shown": true,
+  "maxStillBeforeCurl": 17.92
+ },
+ "desk_main_1": {
+  "clickToCurl": 26.77,
+  "pill": 19.64,
+  "gpuWait": null,
+  "shown": true,
+  "maxStillBeforeCurl": 16.88
+ },
+ "desk_main_2": {
+  "clickToCurl": 19.55,
+  "pill": 4.73,
+  "gpuWait": null,
+  "shown": true,
+  "maxStillBeforeCurl": 2.98
+ },
+ "desk_main_3": {
+  "clickToCurl": 29.73,
+  "pill": 12.71,
+  "gpuWait": null,
+  "shown": true,
+  "maxStillBeforeCurl": 12.52
+ },
+ "desk_main_4": {
+  "clickToCurl": 23.95,
+  "pill": 16.68,
+  "gpuWait": null,
+  "shown": true,
+  "maxStillBeforeCurl": 16.42
+ },
+ "desk_main_5": {
+  "clickToCurl": 34.24,
+  "pill": 19.52,
+  "gpuWait": null,
+  "shown": true,
+  "maxStillBeforeCurl": 19.25
+ }
+}

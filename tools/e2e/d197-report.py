@@ -22,11 +22,11 @@ for a in args:
         continue
     if k == "perf":
         P = json.load(open(p))
-        L += ["## Perf (perf2: NOHOLD=1 DRAWN=1, 4 rounds, 4 s; median JS ms per drawn frame; ratio branch/main)", "",
-              "| device | case | main | branch | ratio |", "|---|---|---|---|---|"]
+        L += ["## Perf (perf2: NOHOLD=1 DRAWN=1, a fresh page per sample, main and branch alternating, 4 s measured; trimmed median of the per-sample median JS ms per drawn frame; ratio branch/main)", "",
+              "| device | case | samples main/branch | main | branch | ratio |", "|---|---|---|---|---|---|"]
         for dev in ("desktop", "mobile"):
             for c, r in ((P.get(dev) or {}).get("rerun") or {}).get("cases", {}).items():
-                L.append(f"| {dev} | {c} | {r.get('medMain')} | {r.get('medNew')} | {r.get('ratio')} |")
+                L.append(f"| {dev} | {c} | {len(r['main'])}/{len(r['new'])} | {r.get('medMain')} | {r.get('medNew')} | {r.get('ratio')} |")
         L.append("")
         continue
     R = json.load(open(p + "/first_switches.json"))

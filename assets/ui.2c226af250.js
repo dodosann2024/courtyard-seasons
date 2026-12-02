@@ -161,6 +161,7 @@ function fallback(t,m,retry){if($("#cyfb"))return;clearTimeout(glT);pill(0);cove
   const cv=sceneCanvas();cv?cv.after(d):document.body.prepend(d);document.body.classList.add("col","snc")}
 window.__cyStalled=()=>fallback("载入停滞","网络较慢，或页面没能运行完。",3);
 document.addEventListener("cy-gl",e=>{const k=e.detail,p=tp();
+  if(k==="ok"&&cur==="desert"&&wkM&&!window.__cyVeil&&dcUp()){fade();return}
   if(k==="ok"||k==="dark"){cover(cur==="desert"&&(k==="dark"||!!window.__cyVeil));return}
   clearTimeout(glT);
   if(k==="lost"){if(p){pill(0);p.querySelector("span").textContent="场景恢复中…";p.classList.add("on")}
@@ -183,11 +184,19 @@ function dcSet(on){clearTimeout(dcT);
   if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+C.th.desert+")");
       const cv=sceneCanvas();cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");return}
   if(dc&&dc.isConnected&&!dc.classList.contains("out")){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
+const dcUp=()=>!!dc&&dc.isConnected&&!dc.classList.contains("out");
+/* a check that comes back good while the desert draws lifts the cover in WebKit: the desert stops drawing (__cyFade), the fade
+   starts once what is on the GPU is done (a frame of seconds would hold the fade's frames off the screen, and the next check
+   reads pixels, which waits for it) and the desert draws again once it is over */
+let fdT=0,fdN=0;
+function fade(){window.__cyFade=1;clearTimeout(fdT);const n=++fdN;
+  const lift=()=>{if(n!==fdN)return;if(cur!=="desert"||!dcUp()){window.__cyFade=0;return}cover(0);fdT=setTimeout(()=>{if(n===fdN)window.__cyFade=0},700)};
+  window.__cyFence?window.__cyFence(3e3).then(lift):lift()}
 /* all: the switch's own cover (below), on every device; elsewhere the cover is WebKit's */
 function cover(on,all){if(!wkM){all&&dcSet(on);return}
   const vis=!!dc&&dc.isConnected&&!dc.classList.contains("out");
   if(on&&!desBusy()&&(cvCap||!vis&&++cvN>3&&(cvLog("reshows"),1)))on=false;
-  if(on){dcSet(1);
+  if(on){clearTimeout(fdT);fdN++;window.__cyFade=0;dcSet(1);
     if(!cvI){let l=performance.now();cvI=setInterval(()=>{const n=performance.now();if(!desBusy())cvMs+=n-l;l=n;if(cvMs>=8e3&&!cvCap){cvLog("time");cover(0)}},250)}return}
   clearInterval(cvI);cvI=0;dcSet(0)}
 /* the switch into the desert: from the click until a frame of the desert is done on the GPU, the scene canvas is hidden and
@@ -248,6 +257,7 @@ function desLoad(){const p=tp();clearTimeout(desT);cancelAnimationFrame(desRaf);
     else{if(txt!=="go"){sp.textContent="前往 · "+C.names.desert;txt="go"}p.classList.remove("pr")}
     p.classList.add("on");desRaf=requestAnimationFrame(tick)};
   tick(last)}
+let twT=0;
 async function go(y,dir,push){
   if(!Y.includes(y))return;
   if(!ready||!window.__style)return;
@@ -267,13 +277,18 @@ async function go(y,dir,push){
   if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   try{
+    /* on a slow GPU the old page's snapshot draws a frame that keeps the screen still for seconds: the scene stops drawing
+       (the snapshot draws its own frame) and the pill goes up first, while the GPU is free, so the click shows at once */
+    if(!flat&&window.__cySlow&&window.__cySlow()){window.__cyTurn=1;pill(1,y);await Promise.race([raf().then(raf),sleep(400)])}
     const oldS=flat?null:await snap();
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
        so a slow scene frame does not keep the turn off the screen */
-    const shown=oldS?showFlat(oldS):false;if(shown)window.__cyTurn=1;
+    const shown=oldS?showFlat(oldS):false;window.__cyTurn=shown?1:0;
     cover(toD);
     const cold=!built.has(y);
-    if(cold&&!toD)pill(1,y);
+    /* the old page can stay up for seconds while the new yard builds and draws (software GL): the pill shows that the switch
+       is under way, on a warm switch only once it has taken longer than a moment */
+    if(cold&&!toD)pill(1,y);else if(shown)twT=setTimeout(()=>pill(1,y),450);
     await nx();await nx();
     try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);if(toD)unveil();
     {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await w}finally{swPend=false}}}
@@ -282,14 +297,15 @@ async function go(y,dir,push){
     await nx();await nx();
     const newS=shown?await snap():null;
     /* the copies queue on the GPU behind the new scene's frame (its first: seconds on a slow GPU, shaders compiling), and so
-       would every frame of the turn: it starts once that frame is done, the old page staying up meanwhile */
-    if(newS&&window.__cyIdle)await window.__cyIdle();
+       would every frame of the turn: it starts once that frame is done, the old page staying up meanwhile, or after 2.5 s
+       whatever the GPU (software GL can take far longer, and the page would look stuck) */
+    if(newS&&window.__cyIdle){const t=performance.now();await window.__cyIdle(2500);window.__cyTW=[t,performance.now()]}
     /* a click on the desert while this switch finishes has already put up its loading pill: leave it */
-    if(!toD&&!desWant)pill(0);
+    clearTimeout(twT);if(!toD&&!desWant)pill(0);
     if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newS];
     await turn(shown?oldS:null,newS,dir,reduce);
     window.__turnP=1;
-  }catch{hideGL();if(!desWant)pill(0)}
+  }catch{clearTimeout(twT);hideGL();if(!desWant)pill(0)}
   window.__cyHold=0;window.__cyTurn=0;busy=false;window.__cySw.t1=performance.now();window.__ready=true;
   if(pending){const p=pending;pending=null;go(...p)}
 }

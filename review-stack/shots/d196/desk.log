@@ -1,0 +1,45 @@
+perf2 desktop kr_rain_full 0 main 11.70 14:10:42
+perf2 desktop kr_rain_full 0 new 16.10 14:11:28
+perf2 desktop kr_rain_full 1 new 12.10 14:12:17
+perf2 desktop kr_rain_full 1 main 14.70 14:13:05
+perf2 desktop kr_rain_full 2 main 13.80 14:13:54
+perf2 desktop kr_rain_full 2 new 10.40 14:14:43
+perf2 desktop kr_rain_full 3 new 12.00 14:15:31
+perf2 desktop kr_rain_full 3 main 13.10 14:16:20
+perf2 desktop kr_rain_full ratio 0.896
+perf2 desktop cn_rain_full 0 main 22.20 14:19:25
+perf2 desktop cn_rain_full 0 new 20.80 14:22:37
+perf2 desktop cn_rain_full 1 new 19.80 14:25:42
+perf2 desktop cn_rain_full 1 main 24.50 14:28:50
+perf2 desktop cn_rain_full 2 main 24.10 14:31:53
+perf2 desktop cn_rain_full 2 new 27.30 14:34:54
+perf2 desktop cn_rain_full 3 new 23.30 14:38:05
+perf2 desktop cn_rain_full 3 main 22.40 14:41:37
+perf2 desktop cn_rain_full ratio 0.948
+perf2 desktop jp_rain_full 0 main 9.50 14:43:43
+perf2 desktop jp_rain_full 0 new 10.50 14:45:48
+perf2 desktop jp_rain_full 1 new 11.60 14:47:52
+perf2 desktop jp_rain_full 1 main 16.50 14:49:54
+perf2 desktop jp_rain_full 2 main 15.30 14:51:59
+perf2 desktop jp_rain_full 2 new 11.40 14:53:58
+perf2 desktop jp_rain_full 3 new 8.90 14:56:04
+perf2 desktop jp_rain_full 3 main 12.60 14:58:09
+perf2 desktop jp_rain_full ratio 0.785
+perf2 desktop desert_hail_scene 0 main 10.40 14:58:59
+perf2 desktop desert_hail_scene 0 new 9.60 14:59:43
+perf2 desktop desert_hail_scene 1 new 10.80 15:00:24
+perf2 desktop desert_hail_scene 1 main 13.20 15:01:05
+perf2 desktop desert_hail_scene 2 main 14.50 15:01:47
+perf2 desktop desert_hail_scene 2 new 14.40 15:02:28
+perf2 desktop desert_hail_scene 3 new 10.20 15:03:09
+perf2 desktop desert_hail_scene 3 main 16.30 15:03:48
+perf2 desktop desert_hail_scene ratio 0.758
+perf2 desktop desert_sun_scene 0 main 14.60 15:04:27
+perf2 desktop desert_sun_scene 0 new 11.10 15:05:09
+perf2 desktop desert_sun_scene 1 new 14.30 15:05:49
+perf2 desktop desert_sun_scene 1 main 16.20 15:06:33
+perf2 desktop desert_sun_scene 2 main 15.60 15:07:14
+perf2 desktop desert_sun_scene 2 new 16.60 15:07:54
+perf2 desktop desert_sun_scene 3 new 13.80 15:08:38
+perf2 desktop desert_sun_scene 3 main 14.30 15:09:20
+perf2 desktop desert_sun_scene ratio 0.93

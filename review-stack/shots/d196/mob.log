@@ -1,0 +1,54 @@
+perf2 mobile kr_rain_full 0 main 12.30 15:10:05
+perf2 mobile kr_rain_full 0 new 17.40 15:10:51
+perf2 mobile kr_rain_full 1 new 7.70 15:11:35
+perf2 mobile kr_rain_full 1 main 13.20 15:12:19
+perf2 mobile kr_rain_full 2 main 12.50 15:13:02
+perf2 mobile kr_rain_full 2 new 18.10 15:13:47
+perf2 mobile kr_rain_full 3 new 10.00 15:14:33
+perf2 mobile kr_rain_full 3 main 16.70 15:15:16
+perf2 mobile kr_rain_full ratio 1.066
+perf2 mobile cn_rain_full 0 main 16.30 15:16:50
+perf2 mobile cn_rain_full 0 new 21.10 15:18:19
+perf2 mobile cn_rain_full 1 new 19.10 15:19:50
+perf2 mobile cn_rain_full 1 main 19.60 15:21:26
+perf2 mobile cn_rain_full 2 main 17.70 15:22:59
+perf2 mobile cn_rain_full 2 new 17.50 15:24:32
+perf2 mobile cn_rain_full 3 new 19.20 15:26:02
+perf2 mobile cn_rain_full 3 main 18.90 15:27:36
+perf2 mobile cn_rain_full ratio 1.046
+perf2 mobile jp_rain_full 0 main 9.40 15:29:02
+perf2 mobile jp_rain_full 0 new 18.00 15:30:32
+perf2 mobile jp_rain_full 1 new 12.80 15:31:59
+perf2 mobile jp_rain_full 1 main 14.70 15:33:24
+perf2 mobile jp_rain_full 2 main 12.60 15:34:54
+perf2 mobile jp_rain_full 2 new 12.80 15:36:27
+perf2 mobile jp_rain_full 3 new 10.30 15:37:56
+perf2 mobile jp_rain_full 3 main 9.60 15:39:23
+perf2 mobile jp_rain_full ratio 1.153
+perf2 mobile desert_hail_scene 0 main 10.90 15:40:08
+perf2 mobile desert_hail_scene 0 new 9.80 15:40:53
+perf2 mobile desert_hail_scene 1 new 12.30 15:41:36
+perf2 mobile desert_hail_scene 1 main 10.10 15:42:21
+perf2 mobile desert_hail_scene 2 main 12.90 15:43:06
+perf2 mobile desert_hail_scene 2 new 16.00 15:43:48
+perf2 mobile desert_hail_scene 3 new 10.80 15:44:34
+perf2 mobile desert_hail_scene 3 main 10.10 15:45:20
+perf2 mobile desert_hail_scene ratio 1.1
+perf2 mobile desert_hail_full 0 main 14.00 15:46:07
+perf2 mobile desert_hail_full 0 new 11.00 15:46:53
+perf2 mobile desert_hail_full 1 new 10.60 15:47:37
+perf2 mobile desert_hail_full 1 main 9.90 15:48:20
+perf2 mobile desert_hail_full 2 main 10.10 15:49:07
+perf2 mobile desert_hail_full 2 new 10.90 15:49:51
+perf2 mobile desert_hail_full 3 new 12.50 15:50:37
+perf2 mobile desert_hail_full 3 main 13.70 15:51:20
+perf2 mobile desert_hail_full ratio 0.92
+perf2 mobile desert_sun_scene 0 main 13.00 15:52:05
+perf2 mobile desert_sun_scene 0 new 11.70 15:52:49
+perf2 mobile desert_sun_scene 1 new 13.10 15:53:35
+perf2 mobile desert_sun_scene 1 main 12.60 15:54:15
+perf2 mobile desert_sun_scene 2 main 13.40 15:55:00
+perf2 mobile desert_sun_scene 2 new 12.60 15:55:45
+perf2 mobile desert_sun_scene 3 new 10.40 15:56:26
+perf2 mobile desert_sun_scene 3 main 10.50 15:57:05
+perf2 mobile desert_sun_scene ratio 0.949

@@ -8,7 +8,9 @@ patch alone is (iE < 40, iE < 0.65 iJ, and at least 0.8 of E's brightness there:
 coming in); the frozen jp and the empty page are not, and
 no frame counts while the loading cover (the desert's picture, #cydc) is up and not yet lifting (frames.json "cover", from the
 page itself), so the time is the live scene's. The first frame that is the desert and
-whose next frame is too gives the time; the lift gap is that time less the end of the last cover span before it. Each sample also gets a strip of the frames around it (desert_strip.jpg).
+whose next frame is too gives the time; the lift gap is that time less the end of the last cover span before it, and
+the fade gap the longest wait between screen frames from that lift through its 0.6 s ease fade (and on to the next frame
+when the last one in it came before 0.55 s, the cover still showing), and the after-fade gap the longest in the 2.5 s after. Each sample also gets a strip of the frames around it (desert_strip.jpg).
 Usage: python3 tools/e2e/d191-classify.py /tmp/d191/fr [out.json]
 """
 import json, os, subprocess, sys, statistics as S
@@ -66,8 +68,17 @@ def classify(d):
     firstVisible = next((f for f in post if dist(P[f["k"]], J) > 6), None)
     out = {k: v for k, v in meta.items() if k != "frames"}
     lift = max((b for a, b in cv if b is not None and first and b <= first["t"]), default=None)
+    fade = out_after = None
+    if lift is not None:
+        pts = [lift] + [f["t"] for f in post if lift < f["t"] <= lift + 0.6]
+        nxt = [f["t"] for f in post if f["t"] > lift + 0.6][:1]
+        if nxt and pts[-1] < lift + 0.55:
+            pts += nxt
+        fade = round(max((q - p for p, q in zip(pts, pts[1:])), default=0), 3)
+        after = [f["t"] for f in post if lift + 0.55 <= f["t"] <= lift + 3]
+        out_after = round(max((q - p for p, q in zip(after, after[1:])), default=0), 3)
     out.update({"firstDesertS": first["t"] if first else None, "firstChangeS": firstVisible["t"] if firstVisible else None,
-                "coverLiftS": lift, "liftGapS": round(first["t"] - lift, 2) if lift is not None else None, "frames": rows})
+                "coverLiftS": lift, "fadeGapS": fade, "afterFadeGapS": out_after, "liftGapS": round(first["t"] - lift, 2) if lift is not None else None, "frames": rows})
     if first:
         i = post.index(first)
         sel = post[max(0, i - 2):i + 2]
@@ -99,6 +110,10 @@ def main():
               "| first change s:", [r.get("firstChangeS") for _, r in L], "| cover:", [r.get("cover") for _, r in L])
         g = [r["liftGapS"] for _, r in L if r.get("liftGapS") is not None]
         print("   cover lift -> first desert frame s:", [r.get("liftGapS") for _, r in L], "max", max(g) if g else None)
+        fg = [r["fadeGapS"] for _, r in L if r.get("fadeGapS") is not None]
+        print("   max frame gap during the cover fade s:", [r.get("fadeGapS") for _, r in L], "max", max(fg) if fg else None)
+        ag = [r["afterFadeGapS"] for _, r in L if r.get("afterFadeGapS") is not None]
+        print("   max frame gap in the 2.5 s after the fade s:", [r.get("afterFadeGapS") for _, r in L], "max", max(ag) if ag else None)
 
 
 if __name__ == "__main__":

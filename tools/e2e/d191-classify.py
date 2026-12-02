@@ -8,7 +8,7 @@ patch alone is (iE < 40, iE < 0.65 iJ, and at least 0.8 of E's brightness there:
 coming in); the frozen jp and the empty page are not, and
 no frame counts while the loading cover (the desert's picture, #cydc) is up and not yet lifting (frames.json "cover", from the
 page itself), so the time is the live scene's. The first frame that is the desert and
-whose next frame is too gives the time. Each sample also gets a strip of the frames around it (desert_strip.jpg).
+whose next frame is too gives the time; the lift gap is that time less the end of the last cover span before it. Each sample also gets a strip of the frames around it (desert_strip.jpg).
 Usage: python3 tools/e2e/d191-classify.py /tmp/d191/fr [out.json]
 """
 import json, os, subprocess, sys, statistics as S
@@ -65,7 +65,9 @@ def classify(d):
             break
     firstVisible = next((f for f in post if dist(P[f["k"]], J) > 6), None)
     out = {k: v for k, v in meta.items() if k != "frames"}
-    out.update({"firstDesertS": first["t"] if first else None, "firstChangeS": firstVisible["t"] if firstVisible else None, "frames": rows})
+    lift = max((b for a, b in cv if b is not None and first and b <= first["t"]), default=None)
+    out.update({"firstDesertS": first["t"] if first else None, "firstChangeS": firstVisible["t"] if firstVisible else None,
+                "coverLiftS": lift, "liftGapS": round(first["t"] - lift, 2) if lift is not None else None, "frames": rows})
     if first:
         i = post.index(first)
         sel = post[max(0, i - 2):i + 2]
@@ -95,6 +97,8 @@ def main():
         ok = [x for x in v if x is not None]
         print(c, who, "first desert frame s:", v, "median", round(S.median(ok), 2) if ok else None, "min-max", (min(ok), max(ok)) if ok else None,
               "| first change s:", [r.get("firstChangeS") for _, r in L], "| cover:", [r.get("cover") for _, r in L])
+        g = [r["liftGapS"] for _, r in L if r.get("liftGapS") is not None]
+        print("   cover lift -> first desert frame s:", [r.get("liftGapS") for _, r in L], "max", max(g) if g else None)
 
 
 if __name__ == "__main__":

@@ -4502,7 +4502,9 @@ function Xrecol(im,pal,keep){const n=im.userData.n0??(im.userData.n0=im.count);f
 var XW={sky:{value:new ie(.5,.6,.7)},mats:[],t:0,ponds:[],tRef:{value:null},texM:{value:new ee},refOn:{value:0},need:1};
 /* v95b planar reflection for pond water (Reflector-style virtual camera, half-res, quarter-res on phones) */
 function XrefInit(){if(XW.rt)return;const f=()=>{XW.need=1;requestAnimationFrame(f)};requestAnimationFrame(f);const sc=kn?.35:.5;XW.rt=new Ln(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0));XW.tRef.value=XW.rt.texture;XW.cam=new xn(36,1,.1,400);XW.plane=new ci(XV(0,1,0),0);addEventListener("resize",()=>XW.rt.setSize(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0)))}
-function XrefRender(G){const pd=XW.ponds.find(q=>q.G===G);if(!pd){XW.refOn.value=0;return}XrefInit();if(!XW.need)return;XW.need=0;if(kn&&(XW.fr=(XW.fr||0)+1)%2)return;
+/* the reflection is a whole scene drawn into its target: while the page turn holds the scene (__cyTurn) it is held too, or each
+   of the turn's frames would wait behind one on a slow GPU */
+function XrefRender(G){const pd=XW.ponds.find(q=>q.G===G);if(!pd){XW.refOn.value=0;return}XrefInit();if(!XW.need||window.__cyTurn)return;XW.need=0;if(kn&&(XW.fr=(XW.fr||0)+1)%2)return;
  const cam=De,y=pd.y,n=XV(0,1,0),cp=new P().setFromMatrixPosition(cam.matrixWorld);if(cp.y<y+.02){XW.refOn.value=0;return}const rp=XV(0,y,0);const v=rp.clone().sub(cp);v.reflect(n).negate().add(rp);v.y=2*y-cp.y;v.x=cp.x;v.z=cp.z;
  const rm=new ee().extractRotation(cam.matrixWorld),la=XV(0,0,-1).applyMatrix4(rm).add(cp);const tg=la.clone();tg.y=2*y-la.y;const up=XV(0,1,0).applyMatrix4(rm);up.y=-up.y;
  const vc=XW.cam;vc.position.copy(v);vc.up.copy(up);vc.lookAt(tg);vc.far=cam.far;vc.updateMatrixWorld();vc.projectionMatrix.copy(cam.projectionMatrix);
@@ -5488,17 +5490,25 @@ CYq.style(Qc);window.__cyq=CYq.q;window.__cyCheck=CYq.check;
    A frame that took over a second on the GPU (software GL; no GPU that can animate gets near it) is followed by three times
    its length with the GPU left alone: while it works, nothing else on the page reaches the screen (its panels, the loading
    cover a click on the desert puts up), so the page would be frozen most of the time. A switch under way or a press on the
-   scene lets the next frame be drawn at once. __cyNoHold (set by a test) turns this off, so a frame's cost can be measured
+   scene lets the next frame be drawn at once. While the page turn's overlay covers the scene (__cyTurn) the scene is not
+   drawn, so its frames do not hold the turn's off the screen. __cyNoHold (set by a test) turns this off, so a frame's cost can be measured
    on software GL at the rate the GPU allows */
 const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext,F=[],C=new Map;let m=0,D=null,hold=0;
   const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
-  const skip=()=>{if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
+  const skip=()=>{if(window.__cyTurn)return!0;if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
     for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
       s===D&&(D=null,window.__cyDF=n,CYq.first());!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
   skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
+  skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
   skip.ok=ok;return skip})();
+/* resolves once the frames drawn so far are done on the GPU (polled on a timer: no page frame comes while they are not), at
+   most ms later */
+window.__cyIdle=(ms=2e4)=>new Promise(r=>{const t=performance.now(),f=()=>CYpace.busy()&&performance.now()-t<ms?setTimeout(f,16):r();f()});
+/* a frame drawn now whatever the pacing, for ui.js to copy in the same task (the page turn's snapshots): a paced frame may
+   have been skipped, and once a drawn frame has gone to the screen its drawing buffer is cleared */
+window.__cyDraw=()=>{CYq.frame();CYpace.f()};
 Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpace();let i=Zy.getDelta(),t=Math.min(i,.05),e=Math.min(i,.25);s0(t),xa-=e;let n=Ia&&xa<=0&&!Sn?1:0;if(Ce.__ar=(Ce.__ar||0)+(n-(Ce.__ar||0))*Math.min(1,e*.8),Ce.__ar>.003){let s=e*6.2832/75*Ce.__ar,r=De.position.clone().sub(Ce.target).applyAxisAngle(new P(0,1,0),s);De.position.copy(Ce.target).add(r)}if(Sn){Sn.u=Math.min(1,Sn.u+t/1.2);let s=Sn.u*Sn.u*(3-2*Sn.u);De.position.lerpVectors(Sn.p0,Sn.p1,s),Ce.target.lerpVectors(Sn.t0,Sn.t1,s),Sn.u>=1&&(Sn=null)}Ce.update(),window.__seaU&&window.__seaU(t),window.__desU&&window.__desU(t),SLx(),pz||(CYq.frame(),CYpace.f())});addEventListener("resize",()=>{Dd.uniforms.scale.value=qc.material.uniforms.scale.value=Gc.material.uniforms.scale.value=Hc.material.uniforms.scale.value=innerHeight*.5,De.aspect=innerWidth/innerHeight,De.updateProjectionMatrix(),Cn.setSize(innerWidth,innerHeight),Ta.setSize(innerWidth,innerHeight)});window.__set=i=>{i.season!==void 0&&Wc(i.season),Object.assign(Ct,{...i,season:Ct.season}),Ad=i.mode?1:0,Ui()};window.__cel=()=>({...Se,N:qt.night});window.__phase=ba;window.__warp=i=>{for(let t=0;t<i;t+=1/30)s0(1/30)};window.__ready=!0;
 })();
 /*! Bundled license information:

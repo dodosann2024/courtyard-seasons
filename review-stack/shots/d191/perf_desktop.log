@@ -35,3 +35,12 @@ perf2 desktop kr_hail_full 2 new 5.60 00:56:37
 perf2 desktop kr_hail_full 3 new 7.00 00:57:20
 perf2 desktop kr_hail_full 3 main 13.60 00:58:02
 perf2 desktop kr_hail_full ratio 0.931
+perf2 desktop desert_sun_scene 0 main 12.90 00:58:42
+perf2 desktop desert_sun_scene 0 new 11.60 00:59:28
+perf2 desktop desert_sun_scene 1 new 10.20 01:00:11
+perf2 desktop desert_sun_scene 1 main 10.80 01:00:52
+perf2 desktop desert_sun_scene 2 main 10.80 01:01:33
+perf2 desktop desert_sun_scene 2 new 11.30 01:02:16
+perf2 desktop desert_sun_scene 3 new 11.00 01:03:00
+perf2 desktop desert_sun_scene 3 main 14.20 01:03:44
+perf2 desktop desert_sun_scene ratio 0.941

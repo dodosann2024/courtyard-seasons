@@ -63,5 +63,6 @@ Base fingerprint 2287 meshes / 1677540 verts / 54 sandfalls; the desert carries 
 | mobile | jp_rain_full | 2/2 | 10.75 | 13.25 | 1.233 |
 | mobile | desert_hail_scene | 2/2 | 12.35 | 15.15 | 1.227 |
 | mobile | desert_hail_full | 2/2 | 11.2 | 12.9 | 1.152 |
+| mobile | desert_sun_scene | 2/2 | 12.75 | 12.5 | 0.98 |
 
 Filmstrips: `filmstrip_settle2/`, `filmstrip_settle12/` (round 0; main on top, branch below; tiles at -0.1, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16 s after the click; the magenta outline marks the pill and is test-only CSS).

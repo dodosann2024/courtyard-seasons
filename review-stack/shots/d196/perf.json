@@ -1,0 +1,229 @@
+{
+ "desktop": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "kr_rain_full": {
+     "main": [
+      11.7,
+      14.7,
+      13.8,
+      13.1
+     ],
+     "new": [
+      16.1,
+      12.1,
+      10.4,
+      12
+     ],
+     "medMain": 13.45,
+     "medNew": 12.05,
+     "ratio": 0.896
+    },
+    "cn_rain_full": {
+     "main": [
+      22.2,
+      24.5,
+      24.1,
+      22.4
+     ],
+     "new": [
+      20.8,
+      19.8,
+      27.3,
+      23.3
+     ],
+     "medMain": 23.25,
+     "medNew": 22.05,
+     "ratio": 0.948
+    },
+    "jp_rain_full": {
+     "main": [
+      9.5,
+      16.5,
+      15.3,
+      12.6
+     ],
+     "new": [
+      10.5,
+      11.6,
+      11.4,
+      8.9
+     ],
+     "medMain": 13.95,
+     "medNew": 10.95,
+     "ratio": 0.785
+    },
+    "desert_hail_scene": {
+     "main": [
+      10.4,
+      13.2,
+      14.5,
+      16.3
+     ],
+     "new": [
+      9.6,
+      10.8,
+      14.4,
+      10.2
+     ],
+     "medMain": 13.85,
+     "medNew": 10.5,
+     "ratio": 0.758
+    },
+    "desert_sun_scene": {
+     "main": [
+      14.6,
+      16.2,
+      15.6,
+      14.3
+     ],
+     "new": [
+      11.1,
+      14.3,
+      16.6,
+      13.8
+     ],
+     "medMain": 15.1,
+     "medNew": 14.05,
+     "ratio": 0.93
+    }
+   }
+  }
+ },
+ "mobile": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "kr_rain_full": {
+     "main": [
+      12.3,
+      13.2,
+      12.5,
+      16.7
+     ],
+     "new": [
+      17.4,
+      7.7,
+      18.1,
+      10
+     ],
+     "medMain": 12.85,
+     "medNew": 13.7,
+     "ratio": 1.066
+    },
+    "cn_rain_full": {
+     "main": [
+      16.3,
+      19.6,
+      17.7,
+      18.9
+     ],
+     "new": [
+      21.1,
+      19.1,
+      17.5,
+      19.2
+     ],
+     "medMain": 18.3,
+     "medNew": 19.15,
+     "ratio": 1.046
+    },
+    "jp_rain_full": {
+     "main": [
+      9.4,
+      14.7,
+      12.6,
+      9.6
+     ],
+     "new": [
+      18,
+      12.8,
+      12.8,
+      10.3
+     ],
+     "medMain": 11.1,
+     "medNew": 12.8,
+     "ratio": 1.153
+    },
+    "desert_hail_scene": {
+     "main": [
+      10.9,
+      10.1,
+      12.9,
+      10.1
+     ],
+     "new": [
+      9.8,
+      12.3,
+      16,
+      10.8
+     ],
+     "medMain": 10.5,
+     "medNew": 11.55,
+     "ratio": 1.1
+    },
+    "desert_hail_full": {
+     "main": [
+      14,
+      9.9,
+      10.1,
+      13.7
+     ],
+     "new": [
+      11,
+      10.6,
+      10.9,
+      12.5
+     ],
+     "medMain": 11.9,
+     "medNew": 10.95,
+     "ratio": 0.92
+    },
+    "desert_sun_scene": {
+     "main": [
+      13,
+      12.6,
+      13.4,
+      10.5
+     ],
+     "new": [
+      11.7,
+      13.1,
+      12.6,
+      10.4
+     ],
+     "medMain": 12.8,
+     "medNew": 12.15,
+     "ratio": 0.949
+    }
+   }
+  },
+  "rerun_jp_rain_full_6rounds": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "jp_rain_full": {
+     "main": [
+      9,
+      12.8,
+      9.7,
+      13.4,
+      13.2,
+      10.3
+     ],
+     "new": [
+      10.6,
+      11.1,
+      13.1,
+      12.1,
+      12.8,
+      12.9
+     ],
+     "medMain": 11.55,
+     "medNew": 12.45,
+     "ratio": 1.078
+    }
+   }
+  }
+ }
+}

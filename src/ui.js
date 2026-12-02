@@ -278,6 +278,9 @@ async function go(y,dir,push){
     document.title=title(y);document.documentElement.dataset.yard=y;
     await nx();await nx();
     const newS=shown?await snap():null;
+    /* the copies queue on the GPU behind the new scene's frame (its first: seconds on a slow GPU, shaders compiling), and so
+       would every frame of the turn: it starts once that frame is done, the old page staying up meanwhile */
+    if(newS&&window.__cyIdle)await window.__cyIdle();
     /* a click on the desert while this switch finishes has already put up its loading pill: leave it */
     if(!toD&&!desWant)pill(0);
     if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newS];

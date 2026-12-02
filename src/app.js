@@ -5499,7 +5499,11 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
   skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
+  skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
   skip.ok=ok;return skip})();
+/* resolves once the frames drawn so far are done on the GPU (polled on a timer: no page frame comes while they are not), at
+   most ms later */
+window.__cyIdle=(ms=2e4)=>new Promise(r=>{const t=performance.now(),f=()=>CYpace.busy()&&performance.now()-t<ms?setTimeout(f,16):r();f()});
 /* a frame drawn now whatever the pacing, for ui.js to copy in the same task (the page turn's snapshots): a paced frame may
    have been skipped, and once a drawn frame has gone to the screen its drawing buffer is cleared */
 window.__cyDraw=()=>{CYq.frame();CYpace.f()};

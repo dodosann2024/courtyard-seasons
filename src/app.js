@@ -5497,12 +5497,14 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
   const skip=()=>{if(window.__cyTurn||window.__cyFade)return!0;if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
     for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
-      s===D&&(D=null,window.__cyDF=n,CYq.first());!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
+      s===D&&(D=null,window.__cyDF=n,CYq.first());d||(skip.T=T);!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
   skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
   skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
-  skip.ok=ok;return skip})();
+  skip.T=0;skip.ok=ok;return skip})();
+/* the last yard frame took over half a second on the GPU (software GL, a weak phone) */
+window.__cySlow=()=>CYpace.T>500;
 /* resolves once the frames drawn so far are done on the GPU (polled on a timer: no page frame comes while they are not), at
    most ms later */
 /* resolves once everything sent to the GPU so far is done (a fence set now, polled on a timer: it never waits on the GPU), at

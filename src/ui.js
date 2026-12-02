@@ -277,10 +277,13 @@ async function go(y,dir,push){
   if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   try{
+    /* on a slow GPU the old page's snapshot draws a frame that keeps the screen still for seconds: the scene stops drawing
+       (the snapshot draws its own frame) and the pill goes up first, while the GPU is free, so the click shows at once */
+    if(!flat&&window.__cySlow&&window.__cySlow()){window.__cyTurn=1;pill(1,y);await Promise.race([raf().then(raf),sleep(400)])}
     const oldS=flat?null:await snap();
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
        so a slow scene frame does not keep the turn off the screen */
-    const shown=oldS?showFlat(oldS):false;if(shown)window.__cyTurn=1;
+    const shown=oldS?showFlat(oldS):false;window.__cyTurn=shown?1:0;
     cover(toD);
     const cold=!built.has(y);
     /* the old page can stay up for seconds while the new yard builds and draws (software GL): the pill shows that the switch

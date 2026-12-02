@@ -27,6 +27,9 @@ for a in args:
         for dev in ("desktop", "mobile"):
             for c, r in ((P.get(dev) or {}).get("rerun") or {}).get("cases", {}).items():
                 L.append(f"| {dev} | {c} | {len(r['main'])}/{len(r['new'])} | {r.get('medMain')} | {r.get('medNew')} | {r.get('ratio')} |")
+        for dev in ("desktop", "mobile"):
+            for c, r in ((P.get(dev) or {}).get("rerun") or {}).get("twoRoundRuns", {}).items():
+                L.append(f"| {dev} | {c} (first run, 2 rounds; over 1.15, so taken again with 4 rounds above) | {len(r['main'])}/{len(r['new'])} | {r.get('medMain')} | {r.get('medNew')} | {r.get('ratio')} |")
         L.append("")
         continue
     R = json.load(open(p + "/first_switches.json"))

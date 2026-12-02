@@ -8,3 +8,12 @@ perf2 mobile kr_hail_scene 2 new 17.80 01:26:20
 perf2 mobile kr_hail_scene 3 new 7.10 01:26:59
 perf2 mobile kr_hail_scene 3 main 9.20 01:27:39
 perf2 mobile kr_hail_scene ratio 0.77
+perf2 mobile kr_hail_full 0 main 14.40 01:28:20
+perf2 mobile kr_hail_full 0 new 8.90 01:29:00
+perf2 mobile kr_hail_full 1 new 12.50 01:29:40
+perf2 mobile kr_hail_full 1 main 9.40 01:30:19
+perf2 mobile kr_hail_full 2 main 7.70 01:30:57
+perf2 mobile kr_hail_full 2 new 8.80 01:31:35
+perf2 mobile kr_hail_full 3 new 12.80 01:32:14
+perf2 mobile kr_hail_full 3 main 12.30 01:32:51
+perf2 mobile kr_hail_full ratio 0.986

@@ -275,14 +275,14 @@ async function go(y,dir,push){
   const nx=flat?()=>sleep(40):raf;
   /* capturing the old scene can hold the main thread for a moment: let the panel finish closing first */
   if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;let slow=false;
   try{
     /* on a slow GPU the old page's snapshot draws a frame that keeps the screen still for seconds: the scene stops drawing
        (the snapshot draws its own frame) and the pill goes up first, so the click shows as soon as the GPU can show anything.
        The snapshot waits until the frames already on the GPU are done (a scene frame, seconds long early in a session), then
        two page frames: drawn sooner, it would go ahead of the pill on the GPU and hold it off the screen until it is done. The
        pill comes up without its fade: the next frame on the screen may be seconds away, and should show it whole */
-    if(!flat&&window.__cySlow&&window.__cySlow()){window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
+    if(!flat&&window.__cySlow&&window.__cySlow()){slow=true;window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
     const oldS=flat?null:await snap();
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
        so a slow scene frame does not keep the turn off the screen */
@@ -307,7 +307,7 @@ async function go(y,dir,push){
     clearTimeout(twT);if(!toD&&!desWant)pill(0);{const p=tp();if(p)p.style.transition=""}
     if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newS];
     await turn(shown?oldS:null,newS,dir,reduce);
-    window.__turnP=1;
+    window.__turnP=1;if(slow&&window.__cyRest)window.__cyRest();
   }catch{clearTimeout(twT);hideGL();if(!desWant)pill(0);const p=tp();if(p)p.style.transition=""}
   window.__cyHold=0;window.__cyTurn=0;busy=false;window.__cySw.t1=performance.now();window.__ready=true;
   if(pending){const p=pending;pending=null;go(...p)}

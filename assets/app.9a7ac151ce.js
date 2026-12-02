@@ -5504,11 +5504,16 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
   skip.age=()=>F.length?performance.now()-C.get(F[0]):0;
   skip.sw=(()=>{try{const e=gl.getExtension("WEBGL_debug_renderer_info");return/swiftshader|llvmpipe|softpipe|software/i.test(String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))}catch{return!1}})();
+  skip.rest=ms=>{window.__cyNoHold||(hold=performance.now()+ms)};
   skip.T=skip.S=0;skip.ok=ok;return skip})();
 /* the GPU is slow (software GL, a weak phone): software GL always (from the start of a session, before any frame is measured,
    and also when a light frame comes between heavy ones), elsewhere a yard frame over half a second on the GPU (S halves with
    each light frame after it) or the frame on the GPU now has been there that long already */
 window.__cySlow=()=>CYpace.sw||CYpace.S>500||CYpace.age()>500;
+/* after a switch on a slow GPU the new yard stays on the frame the page turn left on the screen for a while: its first frame of
+   its own (passes the turn skips, programs still to link: many seconds on software GL) would otherwise be on the GPU when the
+   next click comes, and nothing, the pill included, reaches the screen until it is done */
+window.__cyRest=()=>CYpace.rest(Math.min(2e4,3*Math.max(CYpace.S,CYpace.T,1500)));
 /* resolves once everything sent to the GPU so far is done (a fence set now, polled on a timer: it never waits on the GPU), at
    most ms later */
 window.__cyFence=(ms=3e3)=>new Promise(r=>{const gl=Cn.getContext();if(!CYpace.ok||gl.isContextLost()){r();return}

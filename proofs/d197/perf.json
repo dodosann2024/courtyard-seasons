@@ -61,6 +61,19 @@
      "medMain": 15.25,
      "medNew": 15.1,
      "ratio": 0.99
+    },
+    "desert_sun_scene": {
+     "main": [
+      15.7,
+      16.4
+     ],
+     "new": [
+      15.5,
+      14.5
+     ],
+     "medMain": 16.05,
+     "medNew": 15,
+     "ratio": 0.935
     }
    },
    "skipped": [

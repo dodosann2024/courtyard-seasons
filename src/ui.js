@@ -278,10 +278,10 @@ async function go(y,dir,push){
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   try{
     /* on a slow GPU the old page's snapshot draws a frame that keeps the screen still for seconds: the scene stops drawing
-       (the snapshot draws its own frame) and the pill goes up first, so the click shows at once. The snapshot waits real page
-       frames, not a timeout: with a frame still on the GPU no page frame comes, and a snapshot drawn in the frame that would
-       carry the pill to the screen holds it back until the snapshot is done */
-    if(!flat&&window.__cySlow&&window.__cySlow()){window.__cyTurn=1;pill(1,y);await raf().then(raf).then(raf)}
+       (the snapshot draws its own frame) and the pill goes up first, so the click shows as soon as the GPU can show anything.
+       The snapshot waits until the frames already on the GPU are done (a scene frame, seconds long early in a session), then
+       two page frames: drawn sooner, it would go ahead of the pill on the GPU and hold it off the screen until it is done */
+    if(!flat&&window.__cySlow&&window.__cySlow()){window.__cyTurn=1;pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
     const oldS=flat?null:await snap();
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
        so a slow scene frame does not keep the turn off the screen */

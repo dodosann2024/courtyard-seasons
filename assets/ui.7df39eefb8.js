@@ -134,7 +134,10 @@ async function turn(oldS,newS,dir,reduce){
     hideGL();return}
   setTex(oldS,newS,dir);const g=geom(),T=920,mode=dir>0?1:-1;
   window.__turnP=0;
-  await new Promise(res=>{const t0=performance.now();const step=now=>{let t=Math.min(1,(now-t0)/T);window.__turnP=t;frameAt(dir>0?t:1-t,g,mode);if(t<1)requestAnimationFrame(step);else res()};requestAnimationFrame(step)});
+  /* the clock starts on the frame after the first curl frame (uploading the snapshots can take most of a turn on a slow GPU),
+     and a frame advances it at most a sixth: where frames are that slow the turn takes longer rather than skipping to its end */
+  frameAt(dir>0?0:1,g,mode);
+  await new Promise(res=>{let t=0,last=0;const step=now=>{t=last?Math.min(1,t+Math.min(1/6,(now-last)/T)):0;last=now;window.__turnP=t;frameAt(dir>0?t:1-t,g,mode);if(t<1)requestAnimationFrame(step);else res()};requestAnimationFrame(step)});
   if(dir<0){draw(g.c0,g.R0,mode);await raf()}
   hideGL();window.__turnP=1;
 }

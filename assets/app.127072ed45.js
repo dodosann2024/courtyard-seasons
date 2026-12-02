@@ -5502,9 +5502,13 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   skip.f=()=>{if(!ok||des()&&!window.__cyVeil)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
   skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
+  skip.age=()=>F.length?performance.now()-C.get(F[0]):0;
+  skip.sw=(()=>{try{const e=gl.getExtension("WEBGL_debug_renderer_info");return/swiftshader|llvmpipe|softpipe|software/i.test(String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))}catch{return!1}})();
   skip.T=0;skip.ok=ok;return skip})();
-/* the last yard frame took over half a second on the GPU (software GL, a weak phone) */
-window.__cySlow=()=>CYpace.T>500;
+/* the GPU is slow (software GL, a weak phone): the last yard frame took over half a second, or the one on it has been there that
+   long already. Before a frame has been measured (the first seconds of a session, when each frame takes seconds) the renderer
+   tells: software GL is slow */
+window.__cySlow=()=>CYpace.T>500||CYpace.age()>500||!CYpace.T&&CYpace.sw;
 /* resolves once everything sent to the GPU so far is done (a fence set now, polled on a timer: it never waits on the GPU), at
    most ms later */
 window.__cyFence=(ms=3e3)=>new Promise(r=>{const gl=Cn.getContext();if(!CYpace.ok||gl.isContextLost()){r();return}

@@ -5491,11 +5491,11 @@ CYq.style(Qc);window.__cyq=CYq.q;window.__cyCheck=CYq.check;
    its length with the GPU left alone: while it works, nothing else on the page reaches the screen (its panels, the loading
    cover a click on the desert puts up), so the page would be frozen most of the time. A switch under way or a press on the
    scene lets the next frame be drawn at once. While the page turn's overlay covers the scene (__cyTurn) the scene is not
-   drawn, so its frames do not hold the turn's off the screen. __cyNoHold (set by a test) turns this off, so a frame's cost can be measured
+   drawn, so its frames do not hold the turn's off the screen; nor while ui.js fades the desert's cover (__cyFade). __cyNoHold (set by a test) turns this off, so a frame's cost can be measured
    on software GL at the rate the GPU allows */
 const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext,F=[],C=new Map;let m=0,D=null,hold=0;
   const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
-  const skip=()=>{if(window.__cyTurn)return!0;if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
+  const skip=()=>{if(window.__cyTurn||window.__cyFade)return!0;if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
     for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
       s===D&&(D=null,window.__cyDF=n,CYq.first());!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
@@ -5505,6 +5505,11 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   skip.ok=ok;return skip})();
 /* resolves once the frames drawn so far are done on the GPU (polled on a timer: no page frame comes while they are not), at
    most ms later */
+/* resolves once everything sent to the GPU so far is done (a fence set now, polled on a timer: it never waits on the GPU), at
+   most ms later */
+window.__cyFence=(ms=3e3)=>new Promise(r=>{const gl=Cn.getContext();if(!CYpace.ok||gl.isContextLost()){r();return}
+  const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),t=performance.now();gl.flush();
+  const f=()=>{if(gl.isContextLost()){r();return}if(gl.getSyncParameter(s,gl.SYNC_STATUS)===gl.SIGNALED||performance.now()-t>ms){gl.deleteSync(s);r()}else setTimeout(f,16)};setTimeout(f,16)});
 window.__cyIdle=(ms=2e4)=>new Promise(r=>{const t=performance.now(),f=()=>CYpace.busy()&&performance.now()-t<ms?setTimeout(f,16):r();f()});
 /* a frame drawn now whatever the pacing, for ui.js to copy in the same task (the page turn's snapshots): a paced frame may
    have been skipped, and once a drawn frame has gone to the screen its drawing buffer is cleared */

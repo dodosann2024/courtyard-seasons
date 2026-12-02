@@ -49,11 +49,11 @@ Base fingerprint 2287 meshes / 1677540 verts / 54 sandfalls; the desert carries 
 | main | 4/4 | 28.34, 18.81, 21.42, 27.96 |
 | branch | 4/4 | 28.44, 20.39, 19.84, 27.07 |
 
-## Perf (perf2: NOHOLD=1 DRAWN=1, 4 rounds, 4 s; median JS ms per drawn frame; ratio branch/main)
+## Perf (perf2: NOHOLD=1 DRAWN=1, a fresh page per sample, main and branch alternating, 4 s measured; trimmed median of the per-sample median JS ms per drawn frame; ratio branch/main)
 
-| device | case | main | branch | ratio |
-|---|---|---|---|---|
-| desktop | kr_rain_full | 13.45 | 13.6 | 1.011 |
-
+| device | case | samples main/branch | main | branch | ratio |
+|---|---|---|---|---|---|
+| desktop | kr_rain_full | 4/4 | 13.45 | 13.6 | 1.011 |
+| desktop | cn_rain_full | 4/3 | 27.1 | 23.2 | 0.856 |
 
 Filmstrips: `filmstrip_settle2/`, `filmstrip_settle12/` (round 0; main on top, branch below; tiles at -0.1, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16 s after the click; the magenta outline marks the pill and is test-only CSS).

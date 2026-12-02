@@ -19,8 +19,27 @@
      "medMain": 13.45,
      "medNew": 13.6,
      "ratio": 1.011
+    },
+    "cn_rain_full": {
+     "main": [
+      26.7,
+      26.4,
+      28,
+      27.5
+     ],
+     "new": [
+      21.7,
+      23.2,
+      28.5
+     ],
+     "medMain": 27.1,
+     "medNew": 23.2,
+     "ratio": 0.856
     }
-   }
+   },
+   "skipped": [
+    "cn_rain_full round 3 new: timeout"
+   ]
   }
  },
  "mobile": {}

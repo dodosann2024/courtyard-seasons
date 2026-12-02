@@ -123,6 +123,19 @@
      "medMain": 10.75,
      "medNew": 13.25,
      "ratio": 1.233
+    },
+    "desert_hail_scene": {
+     "main": [
+      15.2,
+      9.5
+     ],
+     "new": [
+      17.8,
+      12.5
+     ],
+     "medMain": 12.35,
+     "medNew": 15.15,
+     "ratio": 1.227
     }
    }
   }

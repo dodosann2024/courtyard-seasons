@@ -110,6 +110,19 @@
      "medMain": 21.7,
      "medNew": 21.65,
      "ratio": 0.998
+    },
+    "jp_rain_full": {
+     "main": [
+      11.1,
+      10.4
+     ],
+     "new": [
+      12,
+      14.5
+     ],
+     "medMain": 10.75,
+     "medNew": 13.25,
+     "ratio": 1.233
     }
    }
   }

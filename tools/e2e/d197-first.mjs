@@ -17,6 +17,8 @@ const SETTLE = +(process.env.SETTLE || 2) * 1000, GAP = +(process.env.GAP || 2) 
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => fs.existsSync(p));
 const ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"];
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".wasm": "application/wasm", ".webp": "image/webp"};
+/* CSS: extra test-only style (experiments); WHO: which builds (main,branch) */
+const CSS = process.env.CSS || "", WHO = (process.env.WHO || "main,branch").split(",");
 const SEQ = [["jp", "cn"], ["cn", "kr"], ["kr", "eu"]];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const serve = root => new Promise(r => { const s = http.createServer((req, res) => { let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p.endsWith("/")) p += "index.html";
@@ -25,7 +27,7 @@ const serve = root => new Promise(r => { const s = http.createServer((req, res) 
 /* the pill's area: top centre of the 640x360 frame */
 /* the pill gets a magenta outline in both builds (test only), found in the top band of the 640x360 frame */
 const pillPx = f => execFileSync("ffmpeg", ["-loglevel", "error", "-i", f, "-vf", "crop=360:70:140:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
-const mag = a => { let n = 0; for (let i = 0; i < a.length; i += 3) if (a[i] > 170 && a[i + 1] < 110 && a[i + 2] > 170) n++; return n; };
+const mag = a => { let n = 0; for (let i = 0; i < a.length; i += 3) if (a[i] - a[i + 1] > 40 && a[i + 2] - a[i + 1] > 40) n++; return n; };
 
 async function sample(url, dir) {
   fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
@@ -38,7 +40,7 @@ async function sample(url, dir) {
     let n = 0;
     cdp.on("Page.screencastFrame", f => { cdp.send("Page.screencastFrameAck", {sessionId: f.sessionId}).catch(() => {});
       const k = String(n++).padStart(4, "0"); fs.writeFileSync(path.join(dir, k + ".jpg"), Buffer.from(f.data, "base64")); F.push({k, ts: Math.round(f.metadata.timestamp * 1000)}); });
-    await page.evaluateOnNewDocument(() => addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "#tp{outline:3px solid #f0f!important;outline-offset:1px}"; document.head.appendChild(s); }));
+    await page.evaluateOnNewDocument(CSS => addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "#tp{outline:3px solid #f0f!important;outline-offset:1px}" + CSS; document.head.appendChild(s); }), CSS);
     await page.goto(`${url}/jp/?nosw=1`, {waitUntil: "domcontentloaded", timeout: CAP});
     await cdp.send("Page.startScreencast", {format: "jpeg", quality: 70, maxWidth: 640, maxHeight: 360, everyNthFrame: 1});
     await page.waitForFunction(() => window.__ready, {timeout: CAP, polling: 300}); await sleep(SETTLE);
@@ -74,7 +76,7 @@ async function sample(url, dir) {
 
 const URL_ = {main: await serve(DIRS.main), branch: await serve(DIRS.branch)};
 const sumF = path.join(FR, "first_switches.json"); fs.mkdirSync(FR, {recursive: true});
-for (let i = R0; i < R0 + R; i++) for (const who of i % 2 ? ["branch", "main"] : ["main", "branch"]) {
+for (let i = R0; i < R0 + R; i++) for (const who of (i % 2 ? ["branch", "main"] : ["main", "branch"]).filter(w => WHO.includes(w))) {
   const dir = path.join(FR, `${who}_${i}`); let s;
   for (let at = 0; at < 3; at++) { s = await sample(URL_[who], dir); if (!(s.pausedS > 3)) break;
     console.log(i, who, "VM paused", s.pausedS, "s: taken again"); fs.rmSync(dir + "_paused" + at, {recursive: true, force: true}); fs.renameSync(dir, dir + "_paused" + at); }

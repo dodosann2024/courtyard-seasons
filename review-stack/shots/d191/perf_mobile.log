@@ -17,3 +17,13 @@ perf2 mobile kr_hail_full 2 new 8.80 01:31:35
 perf2 mobile kr_hail_full 3 new 12.80 01:32:14
 perf2 mobile kr_hail_full 3 main 12.30 01:32:51
 perf2 mobile kr_hail_full ratio 0.986
+perf2 mobile jp_sun_scene 0 main 14.10 01:34:32
+perf2 mobile jp_sun_scene 0 new 12.10 01:36:11
+perf2 mobile jp_sun_scene 1 new 12.70 01:37:36
+perf2 mobile jp_sun_scene 1 main failed: VM paused 602 s, value 19.80 dropped
+perf2 mobile jp_sun_scene 1 main 15.60 01:51:13
+perf2 mobile jp_sun_scene 2 main 18.30 01:53:07
+perf2 mobile jp_sun_scene 2 new 12.70 01:54:37
+perf2 mobile jp_sun_scene 3 new 10.20 01:56:13
+perf2 mobile jp_sun_scene 3 main 11.40 01:57:50
+perf2 mobile jp_sun_scene ratio 0.835

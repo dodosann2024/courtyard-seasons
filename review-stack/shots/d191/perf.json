@@ -123,10 +123,28 @@
      "medMain": 10.85,
      "medNew": 10.7,
      "ratio": 0.986
+    },
+    "jp_sun_scene": {
+     "main": [
+      14.1,
+      15.6,
+      18.3,
+      11.4
+     ],
+     "new": [
+      12.1,
+      12.7,
+      12.7,
+      10.2
+     ],
+     "medMain": 14.85,
+     "medNew": 12.4,
+     "ratio": 0.835
     }
    },
    "paused": [
-    "kr_hail_scene round 1 main: 1076 s, 9.00 dropped"
+    "kr_hail_scene round 1 main: 1076 s, 9.00 dropped",
+    "jp_sun_scene round 1 main: 602 s, 19.80 dropped"
    ]
   }
  }

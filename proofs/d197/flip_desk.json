@@ -1,0 +1,162 @@
+{
+ "desk_main_0": {
+  "from": "jp",
+  "to": "cn",
+  "t0": 1796242386406,
+  "err": null,
+  "settledS": 29.4,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   28.34,
+   29.51
+  ],
+  "switchDoneS": 29.51,
+  "pillS": 0.05,
+  "gpuWaitS": 0.43,
+  "framesInTurn": 14,
+  "curlFrames": 11,
+  "maxCells": 182,
+  "shown": true
+ },
+ "desk_branch_0": {
+  "from": "jp",
+  "to": "cn",
+  "t0": 1796242476786,
+  "err": null,
+  "settledS": 29.37,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   28.44,
+   29.43
+  ],
+  "switchDoneS": 29.43,
+  "pillS": 0.05,
+  "gpuWaitS": 0.64,
+  "framesInTurn": 11,
+  "curlFrames": 9,
+  "maxCells": 172,
+  "shown": true
+ },
+ "desk_branch_1": {
+  "from": "cn",
+  "to": "kr",
+  "t0": 1796242561402,
+  "err": null,
+  "settledS": 21.36,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   20.39,
+   21.36
+  ],
+  "switchDoneS": 21.36,
+  "pillS": 0.01,
+  "gpuWaitS": 0.48,
+  "framesInTurn": 11,
+  "curlFrames": 7,
+  "maxCells": 135,
+  "shown": true
+ },
+ "desk_main_1": {
+  "from": "cn",
+  "to": "kr",
+  "t0": 1796242635326,
+  "err": null,
+  "settledS": 20.14,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   18.81,
+   20.03
+  ],
+  "switchDoneS": 20.03,
+  "pillS": 0.03,
+  "gpuWaitS": 0.45,
+  "framesInTurn": 10,
+  "curlFrames": 6,
+  "maxCells": 98,
+  "shown": true
+ },
+ "desk_main_2": {
+  "from": "kr",
+  "to": "eu",
+  "t0": 1796242703166,
+  "err": null,
+  "settledS": 22.34,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   21.42,
+   22.46
+  ],
+  "switchDoneS": 22.46,
+  "pillS": 0.01,
+  "gpuWaitS": 0.67,
+  "framesInTurn": 12,
+  "curlFrames": 8,
+  "maxCells": 125,
+  "shown": true
+ },
+ "desk_branch_2": {
+  "from": "kr",
+  "to": "eu",
+  "t0": 1796242762304,
+  "err": null,
+  "settledS": 20.99,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   19.84,
+   21.05
+  ],
+  "switchDoneS": 21.05,
+  "pillS": 0.02,
+  "gpuWaitS": 0.42,
+  "framesInTurn": 13,
+  "curlFrames": 10,
+  "maxCells": 127,
+  "shown": true
+ },
+ "desk_branch_3": {
+  "from": "eu",
+  "to": "jp",
+  "t0": 1796242822991,
+  "err": null,
+  "settledS": 28.11,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   27.07,
+   28.11
+  ],
+  "switchDoneS": 28.11,
+  "pillS": 0.01,
+  "gpuWaitS": 0.45,
+  "framesInTurn": 12,
+  "curlFrames": 7,
+  "maxCells": 152,
+  "shown": true
+ },
+ "desk_main_3": {
+  "from": "eu",
+  "to": "jp",
+  "t0": 1796242890001,
+  "err": null,
+  "settledS": 29.27,
+  "pausedS": 0,
+  "turnRan": true,
+  "turnS": [
+   27.96,
+   29.22
+  ],
+  "switchDoneS": 29.22,
+  "pillS": 0.01,
+  "gpuWaitS": 0.55,
+  "framesInTurn": 10,
+  "curlFrames": 7,
+  "maxCells": 159,
+  "shown": true
+ }
+}

@@ -1,0 +1,314 @@
+{
+ "main_0": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 16.88,
+    "pillPaintS": 17.61,
+    "pillFrame": "0108",
+    "freezeS": 14.1,
+    "freezeFromS": 2.37,
+    "doneS": 35.11
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 14.18,
+    "pillPaintS": 34.97,
+    "pillFrame": "0299",
+    "freezeS": 20.57,
+    "freezeFromS": 14.4,
+    "doneS": 42.42
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0,
+    "pillPaintS": 0.21,
+    "pillFrame": "0414",
+    "freezeS": 1.52,
+    "freezeFromS": 0.25,
+    "doneS": 18.43
+   }
+  ]
+ },
+ "branch_0": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 2.5,
+    "pillFrame": "0102",
+    "freezeS": 8.17,
+    "freezeFromS": 8.05,
+    "doneS": 34.83
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.09,
+    "pillFrame": "0327",
+    "freezeS": 4.6,
+    "freezeFromS": 3.3,
+    "doneS": 15.48
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.1,
+    "pillFrame": "0475",
+    "freezeS": 1.75,
+    "freezeFromS": 0.55,
+    "doneS": 17.71
+   }
+  ]
+ },
+ "branch_1": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 3.67,
+    "pillFrame": "0098",
+    "freezeS": 9.08,
+    "freezeFromS": 8.52,
+    "doneS": 36.41
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.07,
+    "pillFrame": "0275",
+    "freezeS": 4.77,
+    "freezeFromS": 3.35,
+    "doneS": 16.78
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.17,
+    "pillFrame": "0430",
+    "freezeS": 3.3,
+    "freezeFromS": 6.45,
+    "doneS": 19.02
+   }
+  ]
+ },
+ "main_1": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 17.09,
+    "pillPaintS": 17.33,
+    "pillFrame": "0108",
+    "freezeS": 13.45,
+    "freezeFromS": 3.05,
+    "doneS": 34.92
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 0,
+    "pillPaintS": 0.23,
+    "pillFrame": "0289",
+    "freezeS": 7.37,
+    "freezeFromS": 0.26,
+    "doneS": 15.81
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0,
+    "pillPaintS": 0.11,
+    "pillFrame": "0384",
+    "freezeS": 1.62,
+    "freezeFromS": 0.71,
+    "doneS": 19.53
+   }
+  ]
+ },
+ "main_2": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 17.2,
+    "pillPaintS": 17.92,
+    "pillFrame": "0103",
+    "freezeS": 14.4,
+    "freezeFromS": 2.15,
+    "doneS": 35.74
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.34,
+    "pillFrame": "0256",
+    "freezeS": 4.57,
+    "freezeFromS": 3.59,
+    "doneS": 16.07
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0.04,
+    "pillPaintS": 0.24,
+    "pillFrame": "0380",
+    "freezeS": 1.58,
+    "freezeFromS": 0.27,
+    "doneS": 18.46
+   }
+  ]
+ },
+ "branch_2": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 2.62,
+    "pillFrame": "0099",
+    "freezeS": 8.35,
+    "freezeFromS": 8.11,
+    "doneS": 34.65
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.07,
+    "pillFrame": "0281",
+    "freezeS": 8.53,
+    "freezeFromS": 0.22,
+    "doneS": 17.25
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0,
+    "pillPaintS": 0.24,
+    "pillFrame": "0430",
+    "freezeS": 2.08,
+    "freezeFromS": 0.7,
+    "doneS": 17.76
+   }
+  ]
+ },
+ "branch_3": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 3.39,
+    "pillFrame": "0103",
+    "freezeS": 8.82,
+    "freezeFromS": 8.92,
+    "doneS": 37.04
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.12,
+    "pillFrame": "0324",
+    "freezeS": 4.78,
+    "freezeFromS": 3.45,
+    "doneS": 16.66
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0.01,
+    "pillPaintS": 0.13,
+    "pillFrame": "0465",
+    "freezeS": 1.7,
+    "freezeFromS": 0.73,
+    "doneS": 18.99
+   }
+  ]
+ },
+ "main_3": {
+  "err": null,
+  "pausedS": 0,
+  "switches": [
+   {
+    "from": "jp",
+    "to": "cn",
+    "done": true,
+    "pillDomS": 17.74,
+    "pillPaintS": 17.95,
+    "pillFrame": "0109",
+    "freezeS": 13.93,
+    "freezeFromS": 3.08,
+    "doneS": 35.59
+   },
+   {
+    "from": "cn",
+    "to": "kr",
+    "done": true,
+    "pillDomS": 1.16,
+    "pillPaintS": 23.52,
+    "pillFrame": "0281",
+    "freezeS": 12.95,
+    "freezeFromS": 1.18,
+    "doneS": 30.99
+   },
+   {
+    "from": "kr",
+    "to": "eu",
+    "done": true,
+    "pillDomS": 0,
+    "pillPaintS": 0.25,
+    "pillFrame": "0388",
+    "freezeS": 1.6,
+    "freezeFromS": 0.28,
+    "doneS": 18.7
+   }
+  ]
+ }
+}

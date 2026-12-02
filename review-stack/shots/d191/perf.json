@@ -5,182 +5,69 @@
    "cases": {
     "jp_sun_scene": {
      "main": [
-      14.6,
-      17.4,
-      23.7,
-      12.2
-     ],
-     "new": [
-      14.7,
-      13.7,
-      14.7,
-      15.4
-     ],
-     "medMain": 16,
-     "medNew": 14.7,
-     "ratio": 0.919
-    },
-    "kr_hail_scene": {
-     "main": [
-      6.4,
-      8.4,
-      5.7,
-      10.7
-     ],
-     "new": [
-      5.4,
-      7,
-      6.3,
-      22.5
-     ],
-     "medMain": 7.4,
-     "medNew": 6.65,
-     "ratio": 0.899
-    },
-    "kr_hail_full": {
-     "main": [
-      6.6,
-      6.7,
-      7.6,
-      4.7
-     ],
-     "new": [
-      6.7,
-      4.7,
-      8.3,
-      5.1
-     ],
-     "medMain": 6.65,
-     "medNew": 5.9,
-     "ratio": 0.887
-    },
-    "desert_sun_scene": {
-     "main": [
-      9.4,
-      13.7,
-      14.6,
-      14.4
+      18.5,
+      15,
+      10.2,
+      17.6,
+      16.8,
+      16.8
      ],
      "new": [
       12.8,
-      12.3,
-      13.8,
-      13.9
+      14.2,
+      11.3,
+      12.5,
+      14.3,
+      16.7
      ],
-     "medMain": 14.05,
-     "medNew": 13.3,
-     "ratio": 0.947
-    }
-   }
-  }
- },
- "mobile": {
-  "rerun": {
-   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
-   "cases": {
-    "jp_sun_scene": {
-     "main": [
-      11.7,
-      15.2,
-      10.5,
-      9.7
-     ],
-     "new": [
-      12.3,
-      14.5,
-      17.6,
-      9.9
-     ],
-     "medMain": 11.1,
-     "medNew": 13.4,
-     "ratio": 1.207
+     "medMain": 16.8,
+     "medNew": 13.5,
+     "ratio": 0.804
     },
     "kr_hail_scene": {
      "main": [
       7.1,
-      7.7,
-      7.4,
-      10.8
+      8.8,
+      9.7,
+      6.9,
+      7.9,
+      6.8
      ],
      "new": [
-      7.1,
-      8.8,
-      10.9,
-      10.1
+      9.2,
+      6.1,
+      5.7,
+      7.6,
+      6.2,
+      5.7
      ],
-     "medMain": 7.55,
-     "medNew": 9.45,
-     "ratio": 1.252
+     "medMain": 7.5,
+     "medNew": 6.15,
+     "ratio": 0.82
     },
     "kr_hail_full": {
      "main": [
-      10.8,
-      12,
-      8.7,
-      10.4
+      5,
+      8.8,
+      5.6,
+      13.6
      ],
      "new": [
-      7.9,
-      11.2,
-      9.4,
-      10.8
+      6.5,
+      6.9,
+      5.6,
+      7
      ],
-     "medMain": 10.6,
-     "medNew": 10.1,
-     "ratio": 0.953
-    },
-    "desert_hail_scene": {
-     "main": [
-      14.1,
-      13.3,
-      12.5,
-      11.2
-     ],
-     "new": [
-      9.5,
-      13.7,
-      14.1,
-      11.7
-     ],
-     "medMain": 12.9,
-     "medNew": 12.7,
-     "ratio": 0.984
-    },
-    "desert_hail_full": {
-     "main": [
-      11,
-      11.1,
-      9.3,
-      13
-     ],
-     "new": [
-      14.6,
-      11.9,
-      11.5,
-      10.4
-     ],
-     "medMain": 11.05,
-     "medNew": 11.7,
-     "ratio": 1.059
-    },
-    "desert_sun_scene": {
-     "main": [
-      12.6,
-      11.8,
-      12,
-      13.5
-     ],
-     "new": [
-      12.3,
-      13,
-      12,
-      15.8
-     ],
-     "medMain": 12.3,
-     "medNew": 12.65,
-     "ratio": 1.028
+     "medMain": 7.2,
+     "medNew": 6.7,
+     "ratio": 0.931
     }
-   }
+   },
+   "paused": [
+    "jp_sun_scene round 3 new: 697 s, 13.40 dropped",
+    "jp_sun_scene round 5 new: 884 s, 19.30 dropped"
+   ]
   }
- }
+ },
+ "mobile": {}
 }

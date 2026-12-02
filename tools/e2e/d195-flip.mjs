@@ -2,7 +2,8 @@
 //   browser per sample. The page is recorded (CDP screencast) and polled: the turn ran when __turnP left 1 (ui.js sets it to 0 when
 //   both snapshots were taken and the curl starts, and to 1 when it ends). Shown = the turn ran and a screen frame during it shows the
 //   curl: at least 4 cells of a 32x18 thumbnail changed (some channel by > 30) from the frame at its start. A sample the VM paused in (wall clock jumps past the monotonic one) is taken again; 180 s cap.
-// Usage: MAIN=/tmp/m195 NEW=/tmp/b195 ROUNDS=6 DEV=desk|phone FR=/tmp/d195/flip node tools/e2e/d195-flip.mjs
+//   POST: seconds recorded after the switch is done (1.5); the new yard has settled on screen from the frame settledS on.
+// Usage: MAIN=/tmp/m195 NEW=/tmp/b195 ROUNDS=6 DEV=desk|phone POST=1.5 FR=/tmp/d195/flip node tools/e2e/d195-flip.mjs
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ import {execFileSync} from "node:child_process";
 import puppeteer, {KnownDevices} from "puppeteer-core";
 
 const DIRS = {main: path.resolve(process.env.MAIN || "/tmp/m195"), branch: path.resolve(process.env.NEW || ".")};
-const FR = process.env.FR || "/tmp/d195/flip", R = +(process.env.ROUNDS || 6), DEV = process.env.DEV || "desk", CAP = 180000;
+const FR = process.env.FR || "/tmp/d195/flip", R = +(process.env.ROUNDS || 6), DEV = process.env.DEV || "desk", CAP = 180000, POST = +(process.env.POST || 1.5) * 1000;
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => fs.existsSync(p));
 const ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio"];
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".wasm": "application/wasm", ".webp": "image/webp"};
@@ -20,6 +21,7 @@ const serve = root => new Promise(r => { const s = http.createServer((req, res) 
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res); }); s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${s.address().port}`)); });
 const px = f => execFileSync("ffmpeg", ["-loglevel", "error", "-i", f, "-vf", "scale=32:18:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+const mean = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 const cells = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 3) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 30) n++; return n; };
 
 async function sample(url, from, to, dir) {
@@ -42,7 +44,7 @@ async function sample(url, from, to, dir) {
       const t = Date.now(); document.querySelector(`[data-y="${to}"]`).click(); return t; }, to);
     const end = t0 + CAP; let done = false;
     for (; Date.now() < end;) { const r = await Promise.race([page.evaluate(() => { const sw = window.__cySw; return !!(sw && sw.t1); }), sleep(30000).then(() => null)]).catch(() => null); if (r) { done = true; break; } await sleep(500); }
-    await sleep(1500);
+    await sleep(POST);
     P.push(...(await Promise.race([page.evaluate(() => window.__fp), sleep(30000).then(() => [])]).catch(() => [])));
     await Promise.race([cdp.send("Page.stopScreencast").catch(() => {}), sleep(10000)]);
     if (!done) err = "switch did not finish in 180 s";
@@ -54,7 +56,10 @@ async function sample(url, from, to, dir) {
   const inTurn = tA ? F.filter(f => f.ts >= tA && f.ts <= (tB || tA + 5000)) : [];
   let curl = 0, maxCells = 0, base = null;
   for (const f of inTurn) { const a = px(path.join(dir, f.k + ".jpg")); if (!base) { base = a; continue; } const c = cells(a, base); maxCells = Math.max(maxCells, c); if (c >= 4) curl++; }
-  const out = {from, to, t0, err, pausedS, turnRan: !!tA, turnS: tA ? [+((tA - t0) / 1000).toFixed(2), tB ? +((tB - t0) / 1000).toFixed(2) : null] : null,
+  /* settled: the first frame after the click from which on every frame is within 6 (of 255, mean) of the last one */
+  const post = F.filter(f => f.ts > t0), L = post.length ? px(path.join(dir, post[post.length - 1].k + ".jpg")) : null;
+  let settled = null; for (let i = post.length - 1; i >= 0; i--) { const a = px(path.join(dir, post[i].k + ".jpg")); if (mean(a, L) > 6) break; settled = post[i]; }
+  const out = {from, to, t0, err, settledS: settled ? +((settled.ts - t0) / 1000).toFixed(2) : null, pausedS, turnRan: !!tA, turnS: tA ? [+((tA - t0) / 1000).toFixed(2), tB ? +((tB - t0) / 1000).toFixed(2) : null] : null,
     switchDoneS: sw ? +((sw[0] - t0) / 1000).toFixed(2) : null, framesInTurn: inTurn.length, curlFrames: curl, maxCells, shown: !!tA && curl >= 1,
     frames: F.map(f => ({k: f.k, t: +((f.ts - t0) / 1000).toFixed(3)}))};
   fs.writeFileSync(path.join(dir, "flip.json"), JSON.stringify(out));
@@ -67,7 +72,7 @@ for (let i = R0; i < R0 + R; i++) for (const who of i % 2 ? ["branch", "main"] :
   for (let at = 0; at < 3; at++) { s = await sample(URL_[who], from, to, dir); if (!(s.pausedS > 3)) break;
     console.log(i, who, "VM paused", s.pausedS, "s: taken again"); fs.rmSync(dir + "_paused" + at, {recursive: true, force: true}); fs.renameSync(dir, dir + "_paused" + at); }
   all[`${DEV}_${who}_${i}`] = {...s, frames: undefined};
-  console.log(i, who, `${from}->${to}`, JSON.stringify({turnRan: s.turnRan, shown: s.shown, frames: s.framesInTurn, curl: s.curlFrames, cells: s.maxCells, turnS: s.turnS, done: s.switchDoneS, err: s.err}), new Date().toISOString().slice(11, 19));
+  console.log(i, who, `${from}->${to}`, JSON.stringify({settled: s.settledS, turnRan: s.turnRan, shown: s.shown, frames: s.framesInTurn, curl: s.curlFrames, cells: s.maxCells, turnS: s.turnS, done: s.switchDoneS, err: s.err}), new Date().toISOString().slice(11, 19));
 }
 const sumF = path.join(FR, `flip_${DEV}.json`), prev = fs.existsSync(sumF) ? JSON.parse(fs.readFileSync(sumF)) : {};
 Object.assign(prev, all); fs.writeFileSync(sumF, JSON.stringify(prev, null, 1));

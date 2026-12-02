@@ -39,10 +39,10 @@ function swReg(){const sw=navigator.serviceWorker,had=!!sw.controller;let stale=
   sw.addEventListener("controllerchange",()=>{if(!had)return;stale=true;if(document.visibilityState==="hidden")location.reload()})}
 
 /* ---------- snapshots of the live WebGL canvas ----------
-   The copy is taken in a rAF callback registered after the renderer's own, so the
-   drawing buffer still holds the frame that was just rendered. Reading its pixels back to
-   tell a blank frame would make the main thread wait for the GPU to finish that frame (a
-   long task on phones), so the frame counts as drawn when the scene made draw calls for it. */
+   app.js draws a frame (__cyDraw, whatever its pacing: a paced frame can be skipped) and the copy is taken in the same
+   task, so the drawing buffer holds that frame. Reading its pixels back to tell a blank frame would make the main thread
+   wait for the GPU to finish that frame (a long task on phones), so the frame counts as drawn when the scene made draw
+   calls for it. */
 function sceneCanvas(){return document.querySelector("canvas[data-engine]")}
 function countDraws(src){
   let gl=null;try{gl=src.getContext("webgl2")||src.getContext("webgl")}catch{}
@@ -52,13 +52,13 @@ function countDraws(src){
   c.off=()=>{for(const k of ks)delete gl[k]};return c}
 function snap(){return new Promise(res=>requestAnimationFrame(()=>{
   const src=sceneCanvas();const dc=src&&src.width?countDraws(src):null;if(!dc){res(null);return}
-  requestAnimationFrame(()=>{dc.off();
+  {try{window.__cyDraw&&window.__cyDraw()}catch{}dc.off();
     if(!dc.n||!src.width){res(null);return}
     const w=src.width,h=src.height,a=document.createElement("canvas");a.width=w;a.height=h;
     a.getContext("2d").drawImage(src,0,0);
     let b=a,bw=w,bh=h;
     while(bw>96){const nw=Math.max(48,bw>>1),nh=Math.max(24,Math.round(bh*nw/bw)),c=document.createElement("canvas");c.width=nw;c.height=nh;const cx=c.getContext("2d");cx.imageSmoothingQuality="high";cx.drawImage(b,0,0,nw,nh);b=c;bw=nw;bh=nh}
-    res({sharp:a,blur:b})})
+    res({sharp:a,blur:b})}
 }))}
 
 /* ---------- page-curl renderer (raw WebGL on an overlay canvas) ---------- */
@@ -193,12 +193,19 @@ function cover(on,all){if(!wkM){all&&dcSet(on);return}
    would leave the old scene frozen with no sign of the load. Shown again, the canvas has its desert frame ready. app.js sets
    __cyDF (a desert frame drawn, then done on the GPU) and paces the drawing while the canvas is hidden */
 let vlI=0;
-function veil(on){clearInterval(vlI);vlI=0;const cv=sceneCanvas();if(cv)cv.style.visibility=on?"hidden":"";
-  /* shown again: the desert's next frame waits until the page with its first one has gone to the screen (two frames on) */
-  if(on){window.__cyVeil=1;window.__cyDF=0}else if(window.__cyVeil){window.__cyVeil=2;raf().then(raf).then(()=>{if(window.__cyVeil===2)window.__cyVeil=0})}}
+function veil(on,keep){clearInterval(vlI);vlI=0;const cv=sceneCanvas();if(cv)cv.style.visibility=on?"hidden":"";
+  /* shown again: the desert's next frame waits until the page with its first one has gone to the screen (two frames on),
+     or (keep) until the caller lets it go */
+  if(on){window.__cyVeil=1;window.__cyDF=0}else if(window.__cyVeil){const k=window.__cyVeil=keep?3:2;keep||raf().then(raf).then(()=>{if(window.__cyVeil===k)window.__cyVeil=0})}}
+/* the desert's first frame is done on the GPU: the canvas is shown with it, and only once two page frames have gone by with
+   it shown (on the screen, not behind a frame still on the GPU: nothing is drawn meanwhile) does the cover lift; the desert
+   draws again once the cover has faded, so its next frame (seconds on a slow GPU) cannot hold the fade or the first frame
+   off the screen. In WebKit the cover waits for its check ("ok"), and that needs frames drawn */
 function unveil(){clearInterval(vlI);const t=performance.now();
   vlI=setInterval(()=>{if(cur!=="desert"&&!desWant){veil(0);return}
-    if(window.__cyDF>0||window.__desErr||performance.now()-t>3e4){veil(0);(!wkM||window.__cyq&&window.__cyq().ok)&&cover(0,1)}},40)}
+    if(!(window.__cyDF>0||window.__desErr||performance.now()-t>3e4))return;
+    const ok=!wkM||!!(window.__cyq&&window.__cyq().ok),off=()=>{if(window.__cyVeil===3)window.__cyVeil=0};
+    veil(0,1);raf().then(raf).then(()=>{if(window.__cyVeil!==3)return;if(!ok){off();return}cover(0,1);setTimeout(off,700)})},40)}
 /* the desert's models stream in after the page turn (tens of MB on a cold visit), so keep the pill up with their real download progress */
 let desT=0,desWant=false;
 const desBusy=()=>!window.__desProg||!window.__desProg().done;
@@ -258,7 +265,9 @@ async function go(y,dir,push){
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   try{
     const oldS=flat?null:await snap();
-    const shown=oldS?showFlat(oldS):false;
+    /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
+       so a slow scene frame does not keep the turn off the screen */
+    const shown=oldS?showFlat(oldS):false;if(shown)window.__cyTurn=1;
     cover(toD);
     const cold=!built.has(y);
     if(cold&&!toD)pill(1,y);
@@ -275,7 +284,7 @@ async function go(y,dir,push){
     await turn(shown?oldS:null,newS,dir,reduce);
     window.__turnP=1;
   }catch{hideGL();if(!desWant)pill(0)}
-  window.__cyHold=0;busy=false;window.__cySw.t1=performance.now();window.__ready=true;
+  window.__cyHold=0;window.__cyTurn=0;busy=false;window.__cySw.t1=performance.now();window.__ready=true;
   if(pending){const p=pending;pending=null;go(...p)}
 }
 window.__go=(y,dir=1)=>go(y,dir,true);

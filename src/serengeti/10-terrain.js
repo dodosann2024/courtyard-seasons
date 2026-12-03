@@ -1,0 +1,95 @@
+/* ---------------- land: rim, pond, kopje, the ground's height field ---------------- */
+const AX=24,AZ=19;
+/* the island's edge: an ellipse broken into bays and headlands, never a regular disc */
+const RIM=new Float32Array(512);
+for(let i=0;i<512;i++){const a=i/512*TAU,c=Math.cos(a),s=Math.sin(a),re=1/Math.sqrt(c*c/(AX*AX)+s*s/(AZ*AZ));
+  const n=.075*Math.sin(3*a+1.3)+.045*Math.sin(5*a+.2)+.03*Math.sin(9*a+2.4)+.09*(fbm2(c*2.2+5,s*2.2+3,4)-.5);RIM[i]=re*(1+n)}
+const rimR=a=>{let u=(a/TAU)%1;if(u<0)u+=1;const f=u*512,i=Math.floor(f),t=f-i;return RIM[i&511]*(1-t)+RIM[(i+1)&511]*t};
+const islandF=(x,z)=>Math.hypot(x,z)/rimR(Math.atan2(z,x));
+/* the pond: centre front, a lobed outline */
+const POND={x:1.2,z:5.6,rx:6.4,rz:4.1,wWet:-.1,wDry:-.46,wy:-.1};
+const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz);
+  const rb=1+.13*Math.sin(2*a+.7)+.08*Math.sin(3*a+2.1)+.05*Math.sin(5*a+.4);return(r-rb)*Math.min(POND.rx,POND.rz)*.92};
+/* the kopje: a granite outcrop on the right whose flat slabs the lions lie on */
+const KOP={x:14.2,z:2.6};
+const kopF=(x,z)=>ss(.18,.62,G2(x,z,KOP.x,KOP.z,5.4,4.2)+.55*G2(x,z,16.8,-1.6,2.6,2.2)+.45*G2(x,z,12.4,6.4,2.4,2));
+function groundRaw(x,z){
+  let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
+  h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
+  h+=.25*G2(x,z,-13.5,-1.5,6,5);
+  const k=kopF(x,z);h+=k*(1.45+.25*(fbm2(x*.9,z*.9,2)-.5))+.6*G2(x,z,16.8,-1.6,2.,1.6);
+  const pd=pondD(x,z);
+  const bank=POND.wWet+.07;
+  if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
+  else h=mix(bank,h,ss(0,2.6+.8*fbm2(x*.4,z*.4,2),pd));
+  const f=islandF(x,z);h-=.35*ss(.9,1,f);
+  return h}
+/* the ground is sampled from a cached grid: feet, grass and trees all ask it every frame */
+const HG={x0:-27,z0:-22,dx:.2,nx:271,nz:221};HG.a=new Float32Array(HG.nx*HG.nz);
+for(let j=0;j<HG.nz;j++)for(let i=0;i<HG.nx;i++)HG.a[j*HG.nx+i]=groundRaw(HG.x0+i*HG.dx,HG.z0+j*HG.dx);
+function gH(x,z){let fx=(x-HG.x0)/HG.dx,fz=(z-HG.z0)/HG.dx;fx=cl(fx,0,HG.nx-1.001);fz=cl(fz,0,HG.nz-1.001);
+  const i=Math.floor(fx),j=Math.floor(fz),tx=fx-i,tz=fz-j,a=HG.a,k=j*HG.nx+i;
+  return(a[k]*(1-tx)+a[k+1]*tx)*(1-tz)+(a[k+HG.nx]*(1-tx)+a[k+HG.nx+1]*tx)*tz}
+function gN(x,z,o){const e=.25;return(o||new V3()).set(gH(x-e,z)-gH(x+e,z),2*e,gH(x,z-e)-gH(x,z+e)).normalize()}
+const inIsland=(x,z,m)=>islandF(x,z)<1-(m||0)/20;
+
+/* ---------------- the island mesh: top, a stratified cliff, a lobed and terraced underside ---------------- */
+const UND=[[-6,-2,7,6,5.5],[7,-5,6,5,6.5],[2,8,5,4,4.2],[-14,4,4.5,4,3.6],[13,6,4,3.5,3.2],[-3,-11,5,4,4.8],[15,-8,3.5,3,2.6]];
+function underY(x,z,rho){let y=-2.6-8.5*Math.pow(Math.max(0,1-rho*rho),.75);
+  for(const[cx,cz,rx,rz,d]of UND)y-=d*G2(x,z,cx,cz,rx,rz)*(1-.5*rho*rho);
+  y+=2.4*(fbm2(x*.16+11,z*.16+4,4)-.5)+.8*(fbm2(x*.5,z*.5,3)-.5);
+  /* weathered ledges: the depth snaps toward bands, softened so they read as strata, not stairs */
+  const b=1.6,q=Math.floor(y/b)*b,f=(y-q)/b;y=q+b*ss(.35,.65,f)*.82+b*f*.18;
+  return y}
+let TER=null;
+(function buildTerrain(){
+  const NA=MOB?200:288,NT=MOB?62:84,NS=14,NU=MOB?36:48,NJ=NT+NS+NU+1;
+  const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*2);
+  const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),rock=sC(.5,.46,.42),rockD=sC(.33,.3,.27);
+  const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
+  const c=new C3();
+  for(let ia=0;ia<NA;ia++){const a=ia/NA*TAU,ca=Math.cos(a),sa=Math.sin(a),R=rimR(a);
+    for(let j=0;j<NJ;j++){let x,y,z,k0=0,k1=0;
+      if(j<NT){const u=Math.pow(j/(NT-1),.92)*.985;x=ca*R*u;z=sa*R*u;y=gH(x,z);k0=1;
+        const pd=pondD(x,z),kp=kopF(x,z),n=fbm2(x*.5,z*.5,3);
+        c.copy(soil).lerp(soilD,n);
+        if(pd<1.6){const w=1-ss(-.2,1.6,pd);c.lerp(mud,w);k1=w}
+        if(kp>.3){c.lerp(rock,ss(.3,.75,kp));c.lerp(rockD,.5*fbm2(x*1.3,z*1.3,3)*ss(.3,.75,kp));k0=1-ss(.3,.6,kp)}
+      }else if(j<NT+NS){const t=(j-NT)/(NS-1);
+        const top=gH(ca*R*.985,sa*R*.985),bot=Math.min(top-2.4,underY(ca*R,sa*R,1)+.4);
+        /* the lip rounds over, then a near-vertical wall bulges out between the ledges */
+        const lip=ss(0,.28,t),rr2=R*(.985+.025*Math.sin(Math.min(1,t*3.2)*Math.PI*.5)-.035*ss(.5,1,t)+.02*Math.sin(t*9+a*3)*(1-lip*.3));
+        x=ca*rr2;z=sa*rr2;y=mix(top,bot,t<.28?(t/.28)*.12:.12+(t-.28)/.72*.88);
+        const n=fbm2(a*6,y*.9,3),b=st[Math.abs(Math.floor(y/1.1+n*1.2+11))%st.length];c.copy(b).multiplyScalar(.85+.3*n);
+        if(t<.12)c.lerp(soilD,.6);
+      }else{const t=(j-NT-NS)/NU,rho=1-t;x=ca*R*rho*.97;z=sa*R*rho*.97;y=underY(x,z,rho);
+        const n=fbm2(x*.3+a,y*.8,3),b=st[Math.abs(Math.floor(y/1.1+n*1.4+11))%st.length];c.copy(b).multiplyScalar(.62+.3*n);
+      }
+      if(j>=NT){/* overhangs and weathered pockets, pushed along the outward direction */
+        const n=fbm3(x*.22,y*.35,z*.22,3)-.5,rad=j<NT+NS?.9:1.6;x+=ca*n*rad;z+=sa*n*rad;y+=(j>=NT+NS?n*.8:0)}
+      const o=(ia*NJ+j)*3;P[o]=x;P[o+1]=y;P[o+2]=z;Cc[o]=c.r;Cc[o+1]=c.g;Cc[o+2]=c.b;K[(ia*NJ+j)*2]=k0;K[(ia*NJ+j)*2+1]=k1}}
+  const I=[];for(let ia=0;ia<NA;ia++){const ib=(ia+1)%NA;for(let j=0;j<NJ-1;j++){const a=ia*NJ+j,b=ib*NJ+j;I.push(a,b,a+1,b,b+1,a+1)}}
+  const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:2}});
+  /* the shared centre points (top and bottom) take one averaged normal */
+  const N=g.attributes.normal;[0,NJ-1].forEach(j=>{const s=new V3();for(let ia=0;ia<NA;ia++)s.add(_v.fromBufferAttribute(N,ia*NJ+j));s.normalize();for(let ia=0;ia<NA;ia++)N.setXYZ(ia*NJ+j,s.x,s.y,s.z)});
+  TER={g,NA,NJ}})();
+const terU={uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet}};
+const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
+terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec2 aK;varying vec2 vK;varying vec3 vWp;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;varying vec2 vK;varying vec3 vWp;"+GLSL_NOISE)
+    .replace("#include <color_fragment>",`#include <color_fragment>
+      float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
+      vec3 gr=mix(vec3(.2,.13,.045),vec3(.06,.1,.02),uGreen);
+      diffuseColor.rgb=mix(diffuseColor.rgb,gr,vK.x*(.35+.3*n)*(.4+.6*uGreen));
+      diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
+      /* the pond's margin: wet and dark just above the waterline, cracked pale mud higher up in the dry season */
+      float above=vWp.y-uWL,wetB=vK.y*(1.-smoothstep(.02,.35,above));
+      float crack=smoothstep(.42,.5,abs(fract(dn2(vWp.xz*1.6)*6.)-.5))*vK.y*smoothstep(.05,.3,above)*(1.-uWet);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55,clamp(wetB+uWet*.25*vK.x,0.,1.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.19,.11),vK.y*smoothstep(.1,.5,above)*(1.-uWet)*.6);
+      diffuseColor.rgb*=1.-.35*crack;`)
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));")};
+terM.customProgramCacheKey=()=>"serTer";
+const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.castShadow=true;terMesh.userData.refl=1;W.add(terMesh);

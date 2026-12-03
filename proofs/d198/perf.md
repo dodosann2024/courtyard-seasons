@@ -1,0 +1,5 @@
+# d198 perf (perf2: NOHOLD=1 DRAWN=1, a fresh page per sample, main 1357c9a and branch alternating, 4 rounds, 4 s measured; trimmed median of the per-sample median JS ms per drawn frame; ratio branch/main)
+
+| device | case | samples main/branch | main | branch | ratio |
+|---|---|---|---|---|---|
+| desktop | desert_hail_full | 4/4 | 10.55 | 11.1 | 1.052 |

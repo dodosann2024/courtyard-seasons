@@ -1,0 +1,27 @@
+{
+ "desktop": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "desert_hail_full": {
+     "main": [
+      10.9,
+      10.2,
+      12.5,
+      8.6
+     ],
+     "new": [
+      9.1,
+      10.7,
+      13.1,
+      11.5
+     ],
+     "medMain": 10.55,
+     "medNew": 11.1,
+     "ratio": 1.052
+    }
+   }
+  }
+ },
+ "mobile": {}
+}

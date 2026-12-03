@@ -1,0 +1,10 @@
+pr {"frames":27,"jsMean":21.8,"jsP95":79.4,"max":104,"over200":0}
+main {"frames":27,"jsMean":15.7,"jsP95":53,"max":74,"over200":0}
+main {"frames":30,"jsMean":15,"jsP95":62.4,"max":70,"over200":0}
+pr {"frames":24,"jsMean":17.5,"jsP95":53.6,"max":90,"over200":0}
+pr {"frames":21,"jsMean":20.3,"jsP95":78.6,"max":103,"over200":0}
+main {"frames":30,"jsMean":20,"jsP95":91.4,"max":92,"over200":0}
+main {"frames":24,"jsMean":22.2,"jsP95":64.7,"max":166,"over200":0}
+pr {"frames":24,"jsMean":17.4,"jsP95":65.5,"max":87,"over200":0}
+ok   clear-day JS per frame within +15% of main {"pr":19.3,"main":18.2,"limit":21}
+ok   no frame over 200 ms after load {"over200":[0,0,0,0],"max":[104,90,103,87]}

@@ -1,0 +1,6 @@
+pr {"frames":27,"jsMean":28.6,"jsP95":98.3,"max":100,"over200":0}
+main {"frames":30,"jsMean":34.5,"jsP95":122.7,"max":151,"over200":0}
+pr {"frames":27,"jsMean":28.5,"jsP95":101.6,"max":122,"over200":0}
+main {"frames":30,"jsMean":30.5,"jsP95":109.4,"max":111,"over200":0}
+ok   clear-day JS per frame within +15% of main {"pr":28.6,"main":32.5,"limit":37.4}
+ok   no frame over 200 ms after load {"over200":[0,0],"max":[100,122]}

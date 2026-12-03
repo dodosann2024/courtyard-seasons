@@ -57,5 +57,28 @@
    }
   }
  },
- "mobile": {}
+ "mobile": {
+  "rerun": {
+   "protocol": "fresh page per sample, 10 s settle after ready, one discarded warm-up case, then 4 s measured; median over frames that drew (DRAWN=1)",
+   "cases": {
+    "desert_hail_full": {
+     "main": [
+      12.3,
+      9.3,
+      10.9,
+      13.7
+     ],
+     "new": [
+      9.5,
+      10.7,
+      12.5,
+      12.3
+     ],
+     "medMain": 11.6,
+     "medNew": 11.5,
+     "ratio": 0.991
+    }
+   }
+  }
+ }
 }

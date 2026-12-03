@@ -17,11 +17,14 @@ const SPP={
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
 const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
-function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col)}
+/* each body is meshed twice: at its own cell for close views and at a coarser one (a quarter of the triangles) for an animal
+   far from the camera, which is every animal in the default view; the two share bones and skin weights */
+const GEOL={};
+function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.1,def.col)}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
   const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.customDepthMaterial=skinDepth(P.U);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.userData.refl=1;W.add(m);
   const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
-  const a={k,D,M:D.meta,P,m,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
+  const a={k,geo,D,M:D.meta,P,m,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
     hun:.2+.5*rnd(),thr:.1+.5*rnd(),fat:.1+.4*rnd(),alert:0,act:null,think:rnd()*.5,down:0,roll:0,jaw:0,earT:rnd()*9,
     legs:D.meta.legs.map(()=>({F:new V3(),sw:false,u:0,A:new V3(),B:new V3(),dur:.3,init:false})),
     nkP:[],trP:[],hT:new V3(),hQ:new Q4(),hInit:false,want:{mode:0,M:new V3(),f:new V3(0,0,1),ly:0,lp:0,tr:0,T:new V3()},
@@ -237,6 +240,8 @@ function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a o
 let _aiT=0;
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,lo=a.m.geometry===GEOL[a.geo];
+    if(lo&&d<15)a.m.geometry=GEO[a.geo];else if(!lo&&d>17.5)a.m.geometry=GEOL[a.geo]}
   for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
   grassPush()}
 UPD.push(animalsUpdate);

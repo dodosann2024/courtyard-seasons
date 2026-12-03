@@ -26,6 +26,19 @@ export const SHOTS = {
   rain: {cam: null, tod: "day", weather: "hrain", season: 1},
   dry: {cam: null, tod: "day", season: 3},
   mist: {cam: null, tod: "sunrise", weather: "fog"},
+  // an: [animal index, distance, eye height, angle from its heading, look-at height]; act: a behaviour to start first, run for sim seconds
+  ele: {an: [0, 10, 3.2, .7, 1.8], tod: "sunset"},
+  eledrink: {an: [0, 9, 2.6, 1.3, 1], act: "drink", sim: 40, tod: "sunset"},
+  gir: {an: [3, 13, 4, .8, 3], tod: "sunset"},
+  girbrowse: {an: [3, 11, 4.5, 1.5, 3.8], act: "browse", sim: 40, tod: "sunset"},
+  zeb: {an: [5, 5, 1.6, .9, .9], tod: "sunset"},
+  gnu: {an: [10, 5, 1.6, .9, .9], tod: "sunset"},
+  imp: {an: [16, 3.6, 1.2, .9, .6], tod: "sunset"},
+  lion: {an: [20, 4.5, 1.6, 1.2, .5], tod: "sunset"},
+  lioness: {an: [21, 4, 1.4, 1, .5], tod: "sunset"},
+  ost: {an: [22, 6, 2, .9, 1.3], tod: "sunset"},
+  crane: {an: [24, 2.6, 1, .9, .6], tod: "sunset"},
+  herd: {an: [5, 14, 4, .5, 1], tod: "sunset"},
 };
 
 const srv = await serve(ROOT);
@@ -52,7 +65,11 @@ for (const n of names) {
     window.__set && window.__set({weather: s.weather || "sun", ct: "scattered"});
     if (s.season != null && window.__setSeason) window.__setSeason(s.season);
     Q.tod(s.tod || null);Q.hour(s.hour == null ? null : s.hour);
+    if (s.act) Q.act(s.an[0], s.act);
+    if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     if (s.cam) Q.lookAt(...s.cam);
+    if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z), ya = a.yaw + ang;
+      Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
     if (s.season != null) Q.season && Q.season(s.season);
     Q.settle && Q.settle();
   }, s);

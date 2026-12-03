@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://dodosann2024.github.io/courtyard-seasons/"><strong>Live demo</strong></a>
   ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><strong>Desert oasis</strong></a>
+  ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/sea/"><strong>Sky Sea</strong></a>
   ·
   <a href="#gallery">Gallery</a>
@@ -33,13 +35,14 @@
 
 ---
 
-Five floating courtyards and a sky-borne sea, all rendered in the browser. Seasons cycle, weather shifts, night falls, and each yard keeps its own quiet soundtrack — no accounts, no backend, no CDN.
+Five floating courtyards, a desert oasis, and a sky-borne sea, all rendered in the browser. Seasons cycle, weather shifts, night falls, and each scene keeps its own quiet soundtrack — no accounts, no backend, no CDN.
 
 ## Highlights
 
 - **Five floating yards** — Default cabin, Japanese bamboo garden, Chinese courtyard, Korean hanok, and European cottage — each on its own cloud-island.
+- **Desert oasis · 沙漠绿洲** — Sandfalls over the cliff rim, wind-blown sand, dunes that lean with the wind, rain, irregular translucent hail as small ice chunks, and wildlife around the oasis pond.
 - **Four seasons & day / night** — Spring blossom, summer green, autumn leaves, winter snow; warm windows and lanterns after dark.
-- **Weather you can feel** — Clear skies, cloud, rain and storm, hail, snow (with wind drift), plus dust whirlwinds across the yard.
+- **Weather you can feel** — Clear skies, cloud, rain and storm, hail, snow (with wind drift), plus dust whirlwinds across the yard. Weather can stay on the island or fill the whole view.
 - **Living details** — Fireflies at night, the European fountain, seasonal birds and insects, meteors and constellation lines when you want them.
 - **Sound with care** — Per-yard ambient beds (bamboo *shishi-odoshi*, fountain, weather, wildlife). On iOS, audio starts on first tap, as Safari requires.
 - **空中海洋 · Sky Sea** — A ship on a floating disc of ocean, vertical rim waterfalls, and a coral world beneath the glass-clear water.
@@ -75,6 +78,16 @@ Five floating courtyards and a sky-borne sea, all rendered in the browser. Seaso
   <img src="docs/readme/sea-night.webp" alt="Sky Sea by night in snow" width="48%">
 </p>
 
+### Desert oasis · 沙漠绿洲
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><img src="src/thumbs/desert.webp" alt="沙漠绿洲" width="240"></a>
+</p>
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">Open the desert oasis</a>
+</p>
+
 ## Tech stack
 
 | Piece | Notes |
@@ -100,17 +113,18 @@ Edit under `src/`, then re-run the build. GitHub Pages serves the repo root as-i
 ## Project layout
 
 ```
-├── index.html / jp/ cn/ kr/ eu/ sea/   # yard entry pages
-├── sw.js                               # service worker
-├── assets/                             # hashed JS, audio, thumbs
-├── src/                                # source of truth
+├── index.html / jp/ cn/ kr/ eu/ desert/ sea/   # scene entry pages
+├── sw.js                                       # service worker
+├── assets/                                     # hashed JS, audio, thumbs
+├── src/                                        # source of truth
 │   ├── app.js          # yards, seasons, weather, audio
+│   ├── desert.js       # desert oasis (lazy-loaded)
 │   ├── sea.js          # Sky Sea scene (lazy-loaded)
 │   ├── ui.js / ui.css  # panels, PWA register
 │   ├── page.html       # HTML shell
-│   └── thumbs/         # yard thumbnails
-├── tools/build.py                      # static build
-└── docs/readme/                        # README images
+│   └── thumbs/         # scene thumbnails
+├── tools/build.py                              # static build
+└── docs/readme/                                # README images
 ```
 
 ## Controls
@@ -118,9 +132,9 @@ Edit under `src/`, then re-run the build. GitHub Pages serves the repo root as-i
 | | |
 |:---|:---|
 | **Drag / pinch** | Orbit and zoom the camera |
-| **院 / Yard** | Switch among the five yards and the Sky Sea |
+| **院 / Yard** | Switch among the five yards, the desert oasis, and the Sky Sea |
 | **季 / Season** | Spring · Summer · Autumn · Winter |
-| **天 / Weather** | Clear · Cloud · Rain · Hail · Snow (+ intensity) |
+| **天 / Weather** | Clear · Cloud · Rain · Hail · Snow (+ intensity); island-only or fullscreen |
 | **夜 / Night** | Toggle night; **四季轮转** auto-cycles the year |
 | **风 / Wind** | Slider for wind strength |
 | **♪** | Master volume, weather beds, ambient wildlife |
@@ -128,6 +142,17 @@ Edit under `src/`, then re-run the build. GitHub Pages serves the repo root as-i
 ## Browser support
 
 Modern Chromium, Firefox, and Safari (including iOS). Needs WebGL and Web Audio. Best experienced on a phone held upright — that is how the scenes are composed.
+
+## Recent updates
+
+December 2026, [#194](https://github.com/dodosann2024/courtyard-seasons/pull/194)–[#199](https://github.com/dodosann2024/courtyard-seasons/pull/199). Times below are from the pull-request measurements (median unless noted).
+
+- **Faster switch into the desert ([#194](https://github.com/dodosann2024/courtyard-seasons/pull/194)).** Time to the first on-screen desert frame: desktop 13.36 s → 6.09 s; phone 9.73 s → 5.80 s. On the phone WebKit path the cover used to stay up until every model had loaded (52.69 s in the one main sample where it lifted in time; still up past 49.8–60.4 s in the other five); it now lifts once the first frame is ready, at 5.32 s. A loading cover appears 0.07 s after the click on desktop.
+- **Cover and page flip ([#195](https://github.com/dodosann2024/courtyard-seasons/pull/195)).** The desert cover lifts only after that first frame is on screen. The page-flip animation now reaches the screen on every desktop switch (6 of 6; it was 0 of 6).
+- **Smoother WebKit fade, earlier hint on slow GPUs ([#196](https://github.com/dodosann2024/courtyard-seasons/pull/196)).** In a forced late-cover WebKit case, the longest gap during the fade went from 0.85–1.2 s to 0.10–0.16 s. On software GL, the “前往 · …” hint appears 0.01–0.06 s after the click, and the longest still screen before a page turn dropped from 3.0–19.3 s to 2.6–9.9 s.
+- **First switches of a session ([#197](https://github.com/dodosann2024/courtyard-seasons/pull/197)).** After the first scene frame has been drawn, the hint on the first software-GL switch appears in 0.07 s (was 9.54 s). A click only 2 s after ready still has to wait for that first long frame (about 3.7 s of GPU work on the test path).
+- **Steadier frames ([#198](https://github.com/dodosann2024/courtyard-seasons/pull/198)).** The oasis pond reflection no longer invalidates shader programs every frame. A 336 ms long frame in a clear-day check is gone; desktop desert hail in fullscreen measured at ×1.052 of the previous build.
+- **Loading hint clears on time ([#199](https://github.com/dodosann2024/courtyard-seasons/pull/199)).** If a long software-GL frame overlaps the 30 s fallback, the hint now clears when the fallback fires instead of lingering 5.5 s after the switch is done.
 
 ## Credits
 
@@ -137,6 +162,8 @@ Built as a personal creative-coding project around three.js, WebGL shaders, and 
 
 <p align="center">
   <a href="https://dodosann2024.github.io/courtyard-seasons/">Open the live site</a>
+  ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">Desert oasis</a>
   ·
   <a href="README.zh-CN.md">中文</a>
   ·

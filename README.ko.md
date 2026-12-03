@@ -14,6 +14,8 @@
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><strong>사막 오아시스</strong></a>
   ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><strong>세렝게티 초원</strong></a>
+  ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/sea/"><strong>공중 바다</strong></a>
   ·
   <a href="#갤러리">갤러리</a>
@@ -41,6 +43,7 @@
 
 - **다섯 개의 부유 마당** — 기본 통나무집, 일본식 대나무 정원, 중국식 중정, 한국식 한옥, 유럽식 석조 오두막. 각자 구름 섬 위에 있습니다.
 - **사막 오아시스 · 沙漠绿洲** — 절벽 가장자리의 모래 폭포, 바람에 날리는 모래, 바람에 기울어지는 사구, 비, 불규칙하고 반투명한 작은 얼음 우박. 오아시스 연못 주변에는 야생 동물도 있습니다.
+- **세렝게티 초원 · 塞伦盖蒂草原** — 구름 바다 위의 사바나 섬. 바람에 물결치는 풀은 우기에 푸르고 건기에 황금빛으로 바뀌며, 아카시아 숲과 바오밥, 화강암 코피, 하늘을 비추는 물웅덩이가 있습니다. 코끼리는 코로 물을 마시고, 기린은 아카시아 우듬지를 뜯고, 얼룩말·누·임팔라는 풀을 뜯다 사자를 경계하며, 독수리가 선회하다 가지에 내려앉습니다. 모든 동물은 코드로 만들고 움직입니다(모델 다운로드 없음).
 - **사계절과 낮·밤** — 봄꽃, 여름 초록, 가을 단풍, 겨울 눈. 밤에는 창과 등불이 켜집니다.
 - **느껴지는 날씨** — 맑음, 흐림, 비와 뇌우, 우박, 눈(바람에 흩날림), 마당을 가로지르는 회오리 먼지바람. 날씨는 섬 위에만, 또는 화면 전체에 내릴 수 있습니다.
 - **살아있는 디테일** — 밤의 반딧불이, 유럽식 분수, 계절별 새와 벌레 소리. 원할 때 유성우와 별자리 선도 켤 수 있습니다.
@@ -88,6 +91,16 @@
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">사막 오아시스 열기</a>
 </p>
 
+### 세렝게티 초원 · 塞伦盖蒂草原
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><img src="src/thumbs/serengeti.webp" alt="塞伦盖蒂草原" width="240"></a>
+</p>
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">세렝게티 초원 열기</a>
+</p>
+
 ## 기술 스택
 
 | 구성 | 설명 |
@@ -113,12 +126,13 @@ python3 -m http.server 8000     # 아무 정적 서버나 가능
 ## 프로젝트 구조
 
 ```
-├── index.html / jp/ cn/ kr/ eu/ desert/ sea/   # 장면 진입 페이지
+├── index.html / jp/ cn/ kr/ eu/ desert/ sea/ serengeti/   # 장면 진입 페이지
 ├── sw.js                                       # Service Worker
 ├── assets/                                     # 해시된 JS·오디오·썸네일
 ├── src/                                        # 소스
 │   ├── app.js          # 마당·계절·날씨·오디오
 │   ├── desert.js       # 사막 오아시스(지연 로딩)
+│   ├── serengeti/      # 세렝게티 초원(파일 이름 순으로 연결, 지연 로딩)
 │   ├── sea.js          # 공중 바다(지연 로딩)
 │   ├── ui.js / ui.css  # 패널, PWA 등록
 │   ├── page.html       # HTML 셸
@@ -164,6 +178,8 @@ three.js, WebGL 셰이더, 현장 녹음을 바탕으로 한 개인 크리에이
   <a href="https://dodosann2024.github.io/courtyard-seasons/">라이브 사이트 열기</a>
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">사막 오아시스</a>
+  ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">세렝게티 초원</a>
   ·
   <a href="README.md">English</a>
   ·

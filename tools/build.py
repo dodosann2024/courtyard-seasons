@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the static site from src/ into the repo root (served by GitHub Pages).
 
-Outputs: index.html, {jp,cn,kr,eu,sea,desert}/index.html, sw.js and content-hashed files in assets/.
+Outputs: index.html, {jp,cn,kr,eu,sea,desert,serengeti}/index.html, sw.js and content-hashed files in assets/.
 """
 import hashlib, json, os, re, shutil, sys
 

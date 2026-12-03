@@ -57,7 +57,7 @@ const err = await page.evaluate(() => window.__serErr || null);
 if (err) console.log("serErr:", err);
 clearInterval(globalThis.__errIv);
 console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`, JSON.stringify(await page.evaluate(() => window.__serQA && window.__serQA().count())));
-await page.evaluate(() => {document.body.classList.add("col", "snc");const s = document.createElement("style");s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info{display:none!important}";document.head.appendChild(s)});
+await page.evaluate(() => {document.body.classList.add("col", "snc");const s = document.createElement("style");s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info,body>.t{display:none!important}";document.head.appendChild(s)});
 // frames actually drawn to the canvas (the app skips rAFs while the GPU is behind), so a shot waits for the scene to catch up
 await page.evaluate(() => {const gl = document.querySelector("canvas").getContext("webgl2");let cur = null, drew = false;window.__fr = 0;
   const bf = gl.bindFramebuffer.bind(gl), da = gl.drawArrays.bind(gl), de = gl.drawElements.bind(gl);

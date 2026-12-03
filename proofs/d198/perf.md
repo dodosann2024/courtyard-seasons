@@ -4,3 +4,4 @@
 |---|---|---|---|---|---|
 | desktop | desert_hail_full | 4/4 | 10.55 | 11.1 | 1.052 |
 | desktop | desert_hail_scene | 4/4 | 13.1 | 12.45 | 0.95 |
+| desktop | desert_sun_scene | 4/4 | 13.1 | 13.1 | 1 |

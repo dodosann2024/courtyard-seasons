@@ -52,7 +52,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   if(k==="graze"||k==="forage"||k==="wander"||k==="home"){const[x,z]=randAround(H[0],H[1],k==="home"?H[2]*.6:H[2],a.r,a.lion);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(18,40)});goTo(a,x,z,sp.walk*(k==="graze"||k==="forage"?.75:1))}
   else if(k==="drink"){const sdk=drinkSpot(a,sp.reach*s);if(!sdk){setAct(a,"wander",{dur:5});return}reserve(a,sdk);setAct(a,"drink",{dur:rr(10,18),spot:sdk});goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
-  else if(k==="rest"){setAct(a,"rest",{dur:rr(30,80),pose:rnd()<.5?1:0});if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.8,rnd()*TAU)}}
+  else if(k==="rest"){setAct(a,"rest",{dur:rr(30,80),pose:rnd()<.5?1:0});if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.8,b[2]+rr(-.2,.2))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="patrol"){setAct(a,"patrol",{dur:rr(40,70),wp:0,pts:[[11.2,-.6],[13.2,7.6],[8.4,4.4],rnd()<.5?[7.6,1.6]:[17.6,7.2],[17.8,-1]]});}
   else if(k==="browse"){const mine=AG.filter(o=>o!==a&&o.act&&o.act.leaf).map(o=>o.act.leaf);let L=null;
@@ -258,9 +258,9 @@ BUILD.push(async()=>{
   for(let i=0;i<5;i++)mkAgent("zebra","zebra",{x:H.herd[0]-3+rr(-3,3),z:H.herd[1]+rr(-3,3),home:H.herd,s:rr(.95,1.04)});
   for(let i=0;i<6;i++)mkAgent("gnu","gnu",{x:H.herd[0]+3+rr(-3,3),z:H.herd[1]+rr(-3,3),home:H.herd,s:rr(.95,1.05)});
   for(let i=0;i<4;i++)mkAgent("impala",i<1?"impalaM":"impalaF",{x:H.impala[0]+rr(-3,3),z:H.impala[1]+rr(-3,3),home:H.impala,s:rr(.95,1.03),male:i<1});
-  mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],home:H.lion,lie:true});
+  mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});mkAgent("ostrich","ostrichF",{x:H.ost[0]+2,z:H.ost[1]+1.5,home:H.ost});
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};
+QX.AG=AG;QX.BOULD=BOULD;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};

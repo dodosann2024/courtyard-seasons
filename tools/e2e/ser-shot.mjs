@@ -86,8 +86,14 @@ for (const n of names) {
       // pond: look back at the animal from over the water, so nothing on the bank is in the way
       const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;
       // the nearest angle to the asked one whose sight line passes no other animal
-      const blocked = y => Q.AG.some(b => {if (b === a || !b.m.visible) return false;const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d, dx = a.x - ex, dz = a.z - ez, L = dx * dx + dz * dz;
-        const t = Math.max(0, Math.min(1, ((b.x - ex) * dx + (b.z - ez) * dz) / L));return Math.hypot(ex + dx * t - b.x, ez + dz * t - b.z) < (b.sp && b.sp.gr || 1) * (b.s || 1) + .5});
+      const yA = y, blocked = y => Q.AG.some(b => {if (b === a || !b.m.visible) return false;const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d, dx = a.x - ex, dz = a.z - ez, L = dx * dx + dz * dz;
+        const t = Math.max(0, Math.min(1, ((b.x - ex) * dx + (b.z - ez) * dz) / L));return Math.hypot(ex + dx * t - b.x, ez + dz * t - b.z) < (b.sp && b.sp.gr || 1) * (b.s || 1) + .5})
+        // or the eye or its sight line is under the ground or inside a boulder (the lions rest on the kopje)
+        || (() => {const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d;
+          for (let k = 0; k <= 16; k++) {const t = k / 16, px = ex + (a.x - ex) * t, pz = ez + (a.z - ez) * t, py = (yA + h) + (th - h) * t;
+            if (t < .85 && py < Q.gH(px, pz) + .25) return true;
+            if (t < .85 && (Q.BOULD || []).some(([bx, bz, rx, ry, rz]) => {const by = Q.gH(bx, bz) + ry * .42;return ((px - bx) / (rx * 1.45)) ** 2 + ((py - by) / (ry * 1.45)) ** 2 + ((pz - bz) / (rz * 1.45)) ** 2 < 1})) return true}
+          return false})();
       let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
     if (s.fb) {const b = Q.FB[s.fb[0]];

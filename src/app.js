@@ -5503,7 +5503,8 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
   skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
   skip.age=()=>F.length?performance.now()-C.get(F[0]):0;
-  skip.sw=(()=>{try{const e=gl.getExtension("WEBGL_debug_renderer_info");return/swiftshader|llvmpipe|softpipe|software/i.test(String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))}catch{return!1}})();
+  /* asked once, at the first switch: nothing of the switch's runs while no switch has been made */
+  let sw;skip.sw=()=>sw??(sw=(()=>{try{const e=gl.getExtension("WEBGL_debug_renderer_info");return/swiftshader|llvmpipe|softpipe|software/i.test(String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))}catch{return!1}})());
   let rt=0;skip.rest=ms=>{window.__cyNoHold||(hold=rt=performance.now()+ms)};
   /* resting after a switch: hold not cleared since (a press on the scene, the next switch) */
   window.__cyResting=()=>hold>0&&performance.now()<rt;
@@ -5511,7 +5512,7 @@ const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"
 /* the GPU is slow (software GL, a weak phone): software GL always (from the start of a session, before any frame is measured,
    and also when a light frame comes between heavy ones), elsewhere a yard frame over half a second on the GPU (S halves with
    each light frame after it) or the frame on the GPU now has been there that long already */
-window.__cySlow=()=>CYpace.sw||CYpace.S>500||CYpace.age()>500;
+window.__cySlow=()=>CYpace.sw()||CYpace.S>500||CYpace.age()>500;
 /* after a switch on a slow GPU the new yard stays on the frame the page turn left on the screen for a while, its pond reflection
    too: its first frame of its own (the reflection the turn skips, programs still to link: many seconds on software GL) would
    otherwise be on the GPU when the next click comes, and nothing, the pill included, reaches the screen until it is done */

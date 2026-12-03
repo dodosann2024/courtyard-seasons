@@ -910,8 +910,14 @@ function renderPondReflection(){
   c.position.set(cp.x,2*Wy-cp.y,cp.z);c.up.set(e[4],-e[5],e[6]);
   c.lookAt(cp.x-e[8]*10,2*Wy-(cp.y-e[9]*10),cp.z-e[10]*10);c.updateMatrixWorld();
   pondU.uReflM.value.copy(pondRefl.bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+  /* the lights the reflection leaves out (a lamp's point light) still join its pass, at zero intensity: a light set that differs
+     between the reflection and the scene changes three.js's lights hash twice a frame, and every lit material then looks its
+     program up again in both passes (over a hundred lookups in such a frame, the long frames on a phone) */
+  if(!pondRefl.lt||!(pondRefl.ln=(pondRefl.ln||0)+1&63)){pondRefl.lt=[];Jt.traverse(o=>{o.isLight&&!o.isAmbientLight&&pondRefl.lt.push(o)})}
+  const off=[];for(const l of pondRefl.lt)if(!l.layers.isEnabled(PALM_LAYER)){off.push(l,l.intensity);l.layers.enable(PALM_LAYER);l.intensity=0}
   const prevT=Cn.getRenderTarget(),prevA=Cn.getClearAlpha(),sAuto=Cn.shadowMap.autoUpdate,sNeed=Cn.shadowMap.needsUpdate;Cn.getClearColor(pondRefl.cc);
   Cn.shadowMap.autoUpdate=false;Cn.shadowMap.needsUpdate=false;Cn.setRenderTarget(pondRefl.rt);Cn.setClearColor(0x000000,0);Cn.clear();Cn.render(Jt,c);
+  for(let i=0;i<off.length;i+=2){off[i].layers.disable(PALM_LAYER);off[i].intensity=off[i+1]}
   Cn.setRenderTarget(prevT);Cn.setClearColor(pondRefl.cc,prevA);Cn.shadowMap.autoUpdate=sAuto;Cn.shadowMap.needsUpdate=sNeed;pondU.uReflOn.value=1}
 
 /* ---------------- vegetation: grass tufts, reeds, shrubs ---------------- */

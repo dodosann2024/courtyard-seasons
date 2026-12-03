@@ -6380,7 +6380,7 @@ window.__desProg=()=>{const ks=[...new Set(["saguaro_v3","cholla_v2","barrel_cac
     l+=.88*Math.min(sz,Math.max(P?P.l:0,E?E.l:0))+(P&&P.d?.12*sz:0);if(P)d+=P.d}
   /* parsed: every file is in; done: and every model has been placed and drawn once (or half a minute has passed since) */
   const parsed=d===ks.length;if(parsed&&!PRS)PRS=performance.now();
-  return{p:t?l/t:1,parsed,done:parsed&&(QA.ready&&DPEND<=0||performance.now()-PRS>3e4)}};
+  return{p:t?l/t:1,parsed,done:parsed&&(QA.ready&&DPEND<=0||performance.now()-PRS>3e4),fb:parsed?PRS+3e4:0}};
 let PRS=0;
 window.__desReady=true;
 }

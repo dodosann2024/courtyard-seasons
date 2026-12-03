@@ -245,12 +245,16 @@ const desPreProg=()=>{const P=window.__desPre;if(!P)return null;let l=0,t=0;for(
    arrived while the main thread was busy glides in rather than jumping */
 let desShow=0,desRaf=0,desI=0;
 function desLoad(){const p=tp();clearTimeout(desT);cancelAnimationFrame(desRaf);clearInterval(desI);if(!p)return;
-  const sp=p.querySelector("span");let last=performance.now(),txt="";
-  const end=s=>{if(!(!desWant&&cur!=="desert"||s&&s.done||window.__desErr))return false;
+  const sp=p.querySelector("span");let last=performance.now(),txt="",gap=0;
+  /* the half-minute fallback (fb) passes by the clock, also in the middle of a frame, and a frame can take seconds on a slow GPU:
+     nothing clears the pill until that frame is over. So it is cleared once the fallback is nearer than the last frame took
+     (at most 5 s ahead of it) */
+  const near=s=>s&&s.fb>0&&performance.now()+Math.min(5e3,gap)>=s.fb;
+  const end=s=>{if(!(!desWant&&cur!=="desert"||s&&(s.done||near(s))||window.__desErr))return false;
     clearInterval(desI);cancelAnimationFrame(desRaf);p.classList.remove("on");desShow=0;desT=setTimeout(()=>p.classList.remove("pr"),250);return true};
   /* a frame can take seconds while the last models are compiled and first drawn, so the end is also looked for between frames */
   desI=setInterval(()=>{const f=window.__desProg;end(f?f():desPreProg())},250);
-  const tick=now=>{const f=window.__desProg,s=f?f():desPreProg(),dt=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
+  const tick=now=>{gap=Math.max(0,now-last);const f=window.__desProg,s=f?f():desPreProg(),dt=Math.min(.25,gap/1000);last=now;
     if(end(s))return;
     if(s){desShow=Math.max(desShow,desShow+(s.p-desShow)*(1-Math.exp(-dt*7)));const n=Math.min(99,Math.floor(desShow*100)),t="载入沙漠 · "+n+"%";
       if(t!==txt){sp.textContent=txt=t;p.style.setProperty("--p",(3+97*n/100).toFixed(1)+"%")}p.classList.add("pr")}

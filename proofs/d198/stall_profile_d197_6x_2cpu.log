@@ -1,0 +1,10 @@
+== /tmp/p197 run 0: frames 27 mean 27.2 max 124 over200 0
+== /tmp/p197 run 1: frames 27 mean 33.9 max 223 over200 1
+  frame 223 ms at +7.1 s (s)
+   self: 120ms (garbage collector) :0:0 | 5ms Gy app.js:4290:1614 | 4ms applyLighting desert.js:2513:23 | 4ms fromBufferAttribute app.js:1:40145 | 4ms bend app.js:4142:3743 | 4ms (anon) app.js:4132:16654 | 4ms updateMatrixWorld app.js:1:67996 | 4ms (anon) desert.js:2608:10 | 3ms xy app.js:4142:2506 | 3ms setFromAxisAngle app.js:1:30495
+   incl: 120ms (garbage collector) :0:0 | 95ms (anon) app.js:5530:21 | 95ms Tt app.js:3682:74808 | 95ms s app.js:40:4259 | 95ms (anon) :2:48 | 44ms render app.js:3705:3598 | 44ms frame app.js:5474:10 | 41ms render app.js:3682:75135 | 39ms render app.js:3705:5309
+== /tmp/p197 run 2: frames 27 mean 27.8 max 121 over200 0
+== /tmp/p197 run 3: frames 27 mean 29.5 max 206 over200 1
+  frame 206 ms at +7.0 s (s)
+   self: 47ms m app.js:3654:2334 | 21ms seqWithValue app.js:3623:16906 | 18ms $e app.js:3682:81978 | 15ms c app.js:3623:5171 | 15ms Ye app.js:3682:79566 | 14ms multiplyMatrices app.js:1:54315 | 13ms zA app.js:3623:9894 | 13ms camelSettle desert.js:3618:21 | 7ms multiplyMatrices three.module.min.js:6:55787 | 7ms (program) :0:0
+   incl: 205ms Tt app.js:3682:74808 | 205ms s app.js:40:4259 | 205ms (anon) :2:48 | 205ms (anon) app.js:5530:21 | 165ms render app.js:3682:75135 | 138ms renderBufferDirect app.js:3682:72388 | 133ms $e app.js:3682:81978 | 132ms render app.js:3705:5309 | 132ms render app.js:3705:3598

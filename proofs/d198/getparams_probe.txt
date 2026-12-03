@@ -1,0 +1,18 @@
+tools/e2e/d198-getparams.mjs, clear-day desert, iPhone 13, CPU 6x, 2 CPUs, 20 s window.
+Per drawn frame: getParameters calls; for frames with more than 6: [JS ms, calls, lights state version(s) seen, top materials].
+
+main 1357c9a (d197):
+run 0: frames 13, getParameters per drawn frame: 0,58,0,144,0,58,0,144,0,58,144,58,144
+   [113.6,144,"51/52","MeshStandardMaterialx40 MeshDepthMaterialx18 MeshPhysicalMaterial:black_veil_ag_matx4 ..."]
+run 1: frames 12, getParameters per drawn frame: 58,0,144,58,145,0,58,144,58,144,0,58
+   [353.3,144,"47/48","MeshStandardMaterialx40 MeshDepthMaterialx18 MeshPhysicalMaterial:black_veil_ag_matx4 ..."]   <- the long frame
+   (every 144-call frame moves the lights state version twice: 47/48, 49/50, 51/52, ...)
+
+branch 6ea0011:
+run 0: frames 15, getParameters per drawn frame: 0,58,0,82,0,0,58,82,58,0,82,0,58,0,82
+run 1: frames 13, getParameters per drawn frame: 0,64,0,76,0,64,0,76,0,64,76,64,77
+   lights state version constant (26) over the whole window
+
+Lights in the desert scene (layers mask; PALM_LAYER = 6 = bit 64, the reflection camera's only layer):
+[["DirectionalLight",73,visible,castShadow,3.05],["HemisphereLight",73,visible,0.5],["PointLight",1,hidden,0],["PointLight",1,hidden,0],["PointLight",9,visible,0.663]]
+The visible PointLight is not on layer 6: the reflection pass has one point light fewer than the scene pass.

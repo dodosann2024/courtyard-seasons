@@ -7,3 +7,4 @@
 | desktop | desert_sun_scene | 4/4 | 13.1 | 13.1 | 1 |
 | mobile | desert_hail_full | 4/4 | 11.6 | 11.5 | 0.991 |
 | mobile | desert_hail_scene | 4/4 | 11.6 | 10.55 | 0.909 |
+| mobile | desert_sun_scene | 4/4 | 11.4 | 12.7 | 1.114 |

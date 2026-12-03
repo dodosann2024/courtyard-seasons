@@ -1603,6 +1603,121 @@ BUILD.push(async()=>{
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};
 
+/* ---------------- birds in the air and butterflies over the flowers ----------------
+   Vultures ride thermals in wide circles above the island and now and then glide down to a baobab or acacia branch, sit,
+   and beat back up; lilac-breasted rollers sit on the acacia crowns and hop from tree to tree in short flapping arcs.
+   Each bird is one skinned mesh (body, head, two-part wings, tail) posed here: wing beat, glide, bank into turns, fold
+   when perched. All of them roost at night and through heavy rain. */
+const FB=[],_fq3=new Q4(),_fq=new Q4(),_fq2=new Q4(),_fv=new V3(),_fv2=new V3(),_fe=new Q4();
+const ZX=new V3(1,0,0),ZY=new V3(0,1,0),ZZ=new V3(0,0,1);
+const VUL_C=[[-2,-1],[4,2],[-8,3]];
+function perchFree(b,pool){const used=FB.filter(o=>o!==b&&o.perch).map(o=>o.perch);
+  for(let i=0;i<20;i++){const p=pool[(rnd()*pool.length)|0];if(p&&!used.some(u=>Math.hypot(u.x-p.x,u.z-p.z)<1.2))return p}return null}
+function mkBird(k,geo,o){const D=SPD[geo],s=o.s||1,P=new Pose(D.R,s);
+  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,null));m.customDepthMaterial=skinDepth(P.U);m.castShadow=true;m.frustumCulled=false;m.userData.refl=1;W.add(m);
+  const b={k,m,P,s,pos:new V3(o.x,o.y,o.z),vel:new V3(),yaw:rnd()*TAU,pitch:0,bank:0,flap:rnd(),fA:0,fold:0,mode:o.mode,t:rr(4,20),
+    c:o.c,cr:o.cr||12,ca:rnd()*TAU,ch:o.ch||14,dir:rnd()<.5?1:-1,perch:null,from:new V3(),to:new V3(),u:0,dur:1,hop:0};
+  FB.push(b);return b}
+/* a flight from where the bird is to a perch: a curve that drops in from above and flares at the end */
+function flyTo(b,p,dur,hop){b.mode="flyto";b.from.copy(b.pos);b.to.set(p.x,p.y,p.z);b.u=0;b.dur=dur;b.hop=hop;b.perch=p}
+function birdsUpdate(dt,t){if(!FB.length)return;const roost=(LK.night||0)>.55||WX.rain>.6;
+  for(const b of FB){b.t-=dt;const vul=b.k==="vulture";let fl=0,gl=0;const p0=_fv2.copy(b.pos);
+    if(b.mode==="soar"){const sp=vul?2.4:3.2;b.ca+=b.dir*sp/b.cr*dt;
+      /* the thermal drifts downwind and the circle breathes */
+      const cr=b.cr*(1+.15*Math.sin(t*.07+b.ch)),cx=b.c[0]+WIND.x*3*Math.sin(t*.01),cz=b.c[1]+WIND.z*3*Math.sin(t*.01);
+      const ty=b.ch+2*Math.sin(t*.05+b.cr);_fv.set(cx+Math.cos(b.ca)*cr,ty,cz+Math.sin(b.ca)*cr);
+      b.pos.lerp(_fv,Math.min(1,dt*1.5));gl=1;fl=Math.max(0,Math.sin(t*.4+b.cr*3)-.85)*6;
+      if(b.t<0||roost){const p=perchFree(b,vul?PERCH:PERCH.filter(q=>q.y>3));if(p&&(roost||rnd()<.5))flyTo(b,p,Math.hypot(p.x-b.pos.x,p.z-b.pos.z)/(vul?3.2:4)+2,vul?0:1);else b.t=rr(20,50)}}
+    else if(b.mode==="flyto"){b.u=Math.min(1,b.u+dt/b.dur);const u=b.u,e=u*u*(3-2*u);
+      b.pos.lerpVectors(b.from,b.to,e);b.pos.y+=Math.sin(Math.PI*u)*(b.hop?1.6:-Math.max(0,b.from.y-b.to.y)*.25)+(b.hop?0:(1-e)*0);
+      fl=b.hop?1:u>.75?1.2:.25;gl=b.hop?0:u<.75?1:0;
+      if(u>=1){b.mode="perch";b.pos.copy(b.to);b.t=vul?rr(25,60):rr(6,18);b.vel.set(0,0,0)}}
+    else if(b.mode==="perch"){b.fold=Math.min(1,b.fold+dt*1.6);
+      if(b.t<0&&!roost){if(vul){b.mode="climb";b.u=0;b.perch=null}
+        else{const p=perchFree(b,PERCH.filter(q=>q.y>3));if(p&&p!==b.perch)flyTo(b,p,Math.max(1.2,Math.hypot(p.x-b.pos.x,p.z-b.pos.z)/4.5),1);else b.t=rr(4,10)}}}
+    else if(b.mode==="climb"){b.u+=dt;fl=1.4;b.pos.y+=dt*(1.2+b.u*.2);b.pos.x+=Math.sin(b.yaw)*dt*2.4;b.pos.z+=Math.cos(b.yaw)*dt*2.4;
+      if(b.pos.y>b.ch-1){b.mode="soar";b.t=rr(25,70);b.ca=Math.atan2(b.pos.z-b.c[1],b.pos.x-b.c[0])}}
+    if(b.mode!=="perch")b.fold=Math.max(0,b.fold-dt*3);
+    /* heading from the path flown, bank into the turn, pitch with the climb */
+    if(b.mode!=="perch"){b.vel.subVectors(b.pos,p0).divideScalar(Math.max(dt,1e-4));const vh=Math.hypot(b.vel.x,b.vel.z);
+      if(vh>.05){const ny=Math.atan2(b.vel.x,b.vel.z),dy=wrapA(ny-b.yaw);b.yaw=wrapA(b.yaw+dy*Math.min(1,dt*6));b.bank+=(cl(-dy/Math.max(dt,1e-3)*.35,-.7,.7)-b.bank)*Math.min(1,dt*3)}
+      b.pitch+=(cl(-Math.atan2(b.vel.y,Math.max(vh,.3)),-.6,.6)-b.pitch)*Math.min(1,dt*3)}
+    else{b.bank*=.9;b.pitch*=.9;if(b.perch&&b.perch.t){const tr=b.perch.t;b.yaw+=wrapA(Math.atan2(b.pos.x-tr.x,b.pos.z-tr.z)-b.yaw)*Math.min(1,dt)}}
+    b.fA+=((fl>0?Math.min(1,fl):0)-b.fA)*Math.min(1,dt*4);b.flap+=dt*(vul?1.6:6.5)*(.4+b.fA);
+    posBird(b,t,gl)}}
+function posBird(b,t,gl){const P=b.P,s=b.s,L=b.k==="vulture"?.95:.3;
+  _fq.setFromAxisAngle(ZY,b.yaw).multiply(_fe.setFromAxisAngle(ZX,b.pitch)).multiply(_fe.setFromAxisAngle(ZZ,b.bank));
+  const bobY=b.mode==="perch"?0:-Math.sin(b.flap*TAU)*.03*L*b.fA;
+  P.root(0,_fv.set(0,0,-.1*L*s).applyQuaternion(_fq).add(b.pos).add(_fv2.set(0,bobY,0)),_fq);
+  /* perched, the bird sits with the body tipped up and looks about */
+  const look=b.mode==="perch"?Math.sin(t*.7+b.cr)*.6:0;_fq2.setFromAxisAngle(ZY,look);P.loc(1,_fq2);
+  const beat=Math.sin(b.flap*TAU),glide=.12*gl;
+  for(let sd=0;sd<2;sd++){const sg=sd?-1:1,i1=2+sd*2,i2=3+sd*2;
+    const up=(beat*.85*b.fA+glide)*(1-b.fold),fold=b.fold;
+    _fq2.setFromAxisAngle(ZZ,sg*up);const qf=_fq3.setFromAxisAngle(ZY,sg*1.35*fold);_fq2.multiply(qf);
+    P.loc(i1,_fq2);const lag=Math.sin(b.flap*TAU-.9)*.5*b.fA*(1-fold);
+    _fq2.setFromAxisAngle(ZZ,sg*lag);_fq2.multiply(qf.setFromAxisAngle(ZY,sg*1.6*fold));P.loc(i2,_fq2)}
+  _fq2.setFromAxisAngle(ZX,-.1*(1-b.fold)+.25*b.fold);P.loc(6,_fq2);P.upload()}
+UPD.push(birdsUpdate);
+
+/* ----- butterflies: a pair of painted wings each, flapping in the vertex shader, wandering over the flower patches ----- */
+const BF={im:null,n:0,a:[],U:{uT:{value:0}}};
+function buildButterflies(){const n=MOB?10:22,pos=[],ix=[],bb=[];
+  for(const sg of[1,-1]){const o=pos.length/3;pos.push(0,0,.012,0,0,-.012,sg*.05,0,.03,sg*.045,0,-.035);bb.push(0,0,sg,sg);ix.push(o,o+2,o+1,o+1,o+2,o+3)}
+  const g=geoFrom(pos,null,null,ix,{aW:{a:bb,n:1}});
+  const m=new T.LAM({color:0xffffff,side:2});
+  m.onBeforeCompile=sh=>{sh.uniforms.uT=BF.U.uT;
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aW;uniform float uT;")
+      .replace("#include <begin_vertex>","vec3 transformed=position;{float ph=uT*17.+float(gl_InstanceID)*2.1;float a=(sin(ph)*.5+.5)*1.25;transformed.y+=abs(position.x)*sin(a);transformed.x*=cos(a);}");};
+  const im=new T.IM(g,m,n);im.frustumCulled=false;const cols=[sC(.98,.75,.15),sC(.95,.95,.92),sC(.95,.45,.12),sC(.55,.75,.95),sC(.9,.85,.3)];
+  for(let i=0;i<n;i++){let x=0,z=0;for(let k=0;k<40;k++){x=rr(-20,20);z=rr(-15,15);if(inIsland(x,z,2)&&pondD(x,z)>1&&kopF(x,z)<.3&&fbm2(x*.25+2,z*.25+7,2)>.48)break}
+    BF.a.push({x,z,hx:x,hz:z,y:.5,ph:rnd()*TAU,sp:rr(.5,.9)});im.setColorAt(i,cols[i%cols.length])}
+  BF.im=im;BF.n=n;W.add(im)}
+const _bM=new T.M4(),_bQ=new Q4(),_bS=new V3(1,1,1),_bP=new V3();
+UPD.push((dt,t)=>{if(!BF.im)return;BF.U.uT.value=t;
+  const on=(1-(LK.night||0))*(1-cl(WX.rain*2,0,1))*cl(.3+SEA.fl,0,1)>.25;BF.im.visible=on;if(!on)return;
+  for(let i=0;i<BF.n;i++){const b=BF.a[i];b.ph+=dt*b.sp;
+    /* a fluttering wander tethered to its patch, blown a little downwind */
+    const tx=b.hx+Math.sin(b.ph*.7+i)*2.2+Math.sin(b.ph*2.3)*.4+WIND.x*.6,tz=b.hz+Math.cos(b.ph*.53+i*.7)*2.2+Math.cos(b.ph*2.9)*.4+WIND.z*.6;
+    const ox=b.x,oz=b.z;b.x+=(tx-b.x)*Math.min(1,dt*1.2);b.z+=(tz-b.z)*Math.min(1,dt*1.2);
+    const gy=gH(b.x,b.z);b.y=Math.max(gy+.28,gy+.45+Math.sin(b.ph*3.1+i)*.2+Math.max(0,Math.sin(b.ph*.4))*.4);
+    const yaw=Math.atan2(b.x-ox,b.z-oz);_bQ.setFromAxisAngle(ZY,yaw);_bM.compose(_bP.set(b.x,b.y,b.z),_bQ,_bS);BF.im.setMatrixAt(i,_bM)}
+  BF.im.instanceMatrix.needsUpdate=true});
+
+BUILD.push(async()=>{mkGeo("vulture",SPECIES.vulture());await yieldT();mkGeo("roller",SPECIES.roller());await yieldT();
+  const g=new T.Group();
+  for(let i=0;i<3;i++){const c=VUL_C[i];mkBird("vulture","vulture",{x:c[0]+12,y:15+i*2,z:c[1],c,cr:9+i*3,ch:13+i*2.5,mode:"soar",s:rr(.95,1.05)})}
+  const tops=PERCH.filter(q=>q.y>3);
+  for(let i=0;i<5;i++){const p=tops[(i*7)%Math.max(1,tops.length)]||PERCH[i%PERCH.length];const b=mkBird("roller","roller",{x:p.x,y:p.y,z:p.z,mode:"perch",c:[0,0]});b.perch=p;b.fold=1}
+  buildButterflies();BF.im.userData.L5=1;
+  for(let i=0;i<30;i++)birdsUpdate(1/30,i/30);
+  for(const b of FB)onSer(b.m);onSer(BF.im)});
+QX.FB=FB;
+
+/* ---------------- rain over the island ----------------
+   Streaks that fall entirely in the vertex shader: each drop has a fixed spot in a box that wraps round a centre, and falls
+   through the box's height on its own phase, slanted by the wind. From afar the box covers the whole island; as the camera
+   comes in it shrinks round the camera so a close view is still in the rain. The ground hides what falls below it. */
+const RAIN={U:{uT:{value:0},uC:{value:new V3()},uR:{value:52},uH:{value:16},uV:{value:11},uWd:{value:new V3()},uA:{value:0},uLen:{value:.5},uCol:{value:new C3(.78,.82,.88)}},m:null};
+(function buildRain(){const n=MOB?1400:3200,P=new Float32Array(n*6),S=new Float32Array(n*6),r=slcg0(5);
+  for(let i=0;i<n;i++){const x=r(),z=r(),ph=r();for(let e=0;e<2;e++){const o=(i*2+e)*3;P[o]=0;P[o+1]=e;P[o+2]=0;S[o]=x;S[o+1]=z;S[o+2]=ph}}
+  const g=new T.BG();g.setAttribute("position",new T.BA(P,3));g.setAttribute("aS",new T.BA(S,3));
+  const m=new T.SM({uniforms:RAIN.U,transparent:true,depthWrite:false,
+    vertexShader:`uniform float uT,uR,uH,uV,uLen;uniform vec3 uC,uWd;attribute vec3 aS;varying float vA;
+      void main(){float f=fract(aS.z-uT*uV/uH);vec3 p=vec3((aS.x-.5)*uR,uC.y-uH*.35+f*uH,(aS.y-.5)*uR);
+        p.xz+=uC.xz;p.xz=uC.xz+mod(p.xz-uC.xz+uWd.xz*(1.-f)*uH*.4+uR*.5,uR)-uR*.5;
+        vec3 v=normalize(vec3(uWd.x*.4,-1.,uWd.z*.4));p-=v*position.y*uLen;
+        vA=smoothstep(0.,.08,f)*smoothstep(1.,.9,f)*(.4+.6*position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader:`uniform float uA;uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol,uA*vA);}`});
+  const ls=new T.LS(g,m);ls.frustumCulled=false;ls.visible=false;ls.renderOrder=5;RAIN.m=ls;W.add(ls)})();
+function slcg0(s){return()=>(s=Math.imul(s,1664525)+1013904223>>>0)/4294967296}
+UPD.push((dt,t)=>{const r=WX.rain,m=RAIN.m;m.visible=r>.03;if(!m.visible)return;const U=RAIN.U;U.uT.value=t;
+  /* the camera's distance from the island's middle picks the box: the whole island from afar, a room round the camera close in */
+  const d=Math.hypot(_cl.x,_cl.z),near=ss(30,14,d)*ss(40,8,_cl.y);U.uR.value=mix(54,16,near);U.uH.value=mix(18,9,near);
+  U.uC.value.set(mix(0,_cl.x,near),mix(6,_cl.y,near),mix(0,_cl.z,near));
+  U.uV.value=10+4*r;U.uLen.value=.35+.4*r;U.uWd.value.set(WIND.x*(.3+st.wn),0,WIND.z*(.3+st.wn));
+  const nk=LK.night||0;U.uA.value=(.18+.32*r)*(1-.6*nk);U.uCol.value.setRGB(mix(.8,.3,nk),mix(.84,.34,nk),mix(.9,.42,nk))});
+
 /* ---------------- per-frame driver, show/hide ---------------- */
 const _cl=new V3();
 function step(dt){
@@ -1639,6 +1754,95 @@ function show(on){
   HIDE.forEach(f=>f(on))}
 onSer(root);
 window.__serShow=show;window.__serU=update;
+
+/* ---------------- sound ----------------
+   The savanna reuses the desert's CC0 field recordings (docs/desert-audio.md) for what the two places share: the open-plain
+   air and the gusting wind, the rain beds and thunder, crickets in the grass and frogs at the water. The animals' voices are
+   made here: an elephant's rumble (a low harmonic stack round 20 Hz), a lion's roar and the grunts after it, a zebra's
+   barking "kwa-ha", wildebeest grunts, a crane's two-note honk and a roller's harsh "chak". Every placed sound pans from the
+   camera's right axis and dulls with distance; all of it plays through the site's master (volume, tap to start). */
+const SQ={dWnd:"audio/dWnd.ff02237487.mp3",dCalm:"audio/dCalm.89da1bd867.mp3",dRn:"audio/dRn.962d3a4b8e.mp3",dRn2:"audio/dRn2.c4bd152bef.mp3",dTh1:"audio/dTh1.b13785294f.mp3",dTh2:"audio/dTh2.2231810e14.mp3",dTh3:"audio/dTh3.7d73564cb4.mp3",dTh4:"audio/dTh4.ddd885035b.mp3",dTh5:"audio/dTh5.b55b99d3da.mp3",
+  dOk1:"audio/dOk1.e1cd0b8449.mp3",dOk2:"audio/dOk2.187122caa9.mp3",dOk3:"audio/dOk3.12a14d4f0e.mp3",dOk4:"audio/dOk4.2e238f8827.mp3",dOc1:"audio/dOc1.31d35bc855.mp3",dOc2:"audio/dOc2.ba99be553d.mp3",dOc3:"audio/dOc3.f21d195427.mp3",
+  dFr1:"audio/dFr1.71022fc177.mp3",dFr2:"audio/dFr2.2933177163.mp3",dFr3:"audio/dFr3.ef371c70a6.mp3",dFr4:"audio/dFr4.3b0eb8afa7.mp3",dFr5:"audio/dFr5.f59005cbba.mp3",dFr6:"audio/dFr6.34303a83b9.mp3"};
+/* loop lengths of the recorded beds (each file has 0.5 s of padding either side of its loop) */
+const SL={dWnd:22,dCalm:36,dRn:22,dRn2:17};
+const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),gnu:rr(3,8),crane:rr(15,35),crk:1,frog:2}};
+const SXs=()=>window.__sndX||null;
+const sOK=()=>{const x=SXs();return!!(x&&x.on&&x.s&&x.s.state==="running"&&root.visible)};
+const sAmb=()=>{const x=SXs();return!!(x&&x.amb)};
+function sBus(){if(SA.bus)return true;const x=SXs();try{const b=x.s.createGain();b.gain.value=0;b.connect(x.r);SA.bus=b;return true}catch(e){return false}}
+function sDec(k){if(SA.b[k]||SA.pd[k])return;const x=SXs();if(!x||!x.s)return;SA.pd[k]=1;
+  if(SYS[k]){try{const d=SYS[k](x.s.sampleRate),b=x.s.createBuffer(1,d.length,x.s.sampleRate);b.getChannelData(0).set(d);SA.b[k]=b}catch(e){}return}
+  if(!SQ[k]||!x.ld)return;x.ld(SQ[k]).then(B=>{const P=x.s.decodeAudioData(B,b=>{SA.b[k]=b},()=>{});P&&P.catch&&P.catch(()=>{})}).catch(()=>{setTimeout(()=>{SA.pd[k]=0},8e3)})}
+const _sr=new V3(),_sP=new V3();
+function sSpat(p,ref){const dx=p.x-_cl.x,dy=p.y-_cl.y,dz=p.z-_cl.z,d=Math.hypot(dx,dy,dz)||1;
+  const m=De.matrixWorld.elements;_sr.set(m[0],m[1],m[2]).applyAxisAngle(ZY,-YAW);
+  return[cl((dx*_sr.x+dy*_sr.y+dz*_sr.z)/d,-1,1)*.8,cl(Math.pow(ref/Math.max(d,ref*.4),.9),.04,1.5),cl(19000*Math.exp(-d/45),900,19000)]}
+function sVoice(c,pan,lpf){const g=c.createGain(),f=c.createBiquadFilter(),pn=c.createStereoPanner?c.createStereoPanner():null;f.type="lowpass";f.Q.value=.5;f.frequency.value=lpf;
+  g.connect(f);if(pn){pn.pan.value=pan;f.connect(pn);pn.connect(SA.bus)}else f.connect(SA.bus);return{g,f,pn}}
+function sLoop(k,v){if(!sOK()||!sBus())return;const c=SXs().s;let L=SA.lp[k];
+  if(!L){if(v<=.001)return;sDec(k);const b=SA.b[k];if(!b)return;try{const s=c.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.5;s.loopEnd=.5+SL[k];
+    L=sVoice(c,0,19000);L.g.gain.value=0;L.s=s;L.v=0;L.w=-1;s.connect(L.g);s.start(0,.5+rnd()*SL[k]);SA.lp[k]=L}catch(e){return}}
+  const now=c.currentTime;if(now-L.w<.05)return;if(Math.abs(v-L.v)>Math.max(.002,.015*L.v)||(v===0&&L.v!==0)){L.g.gain.setTargetAtTime(v,now,.5);L.v=v;L.w=now}}
+function sShot(k,g,p,ref,rate){if(!sOK()||!sBus())return;sDec(k);const b=SA.b[k];if(!b)return;const q=p?sSpat(p,ref):[0,1,19000];
+  try{const c=SXs().s,s=c.createBufferSource(),v=sVoice(c,q[0],q[2]);s.buffer=b;s.playbackRate.value=rate||1;v.g.gain.value=g*q[1];s.connect(v.g);s.start()}catch(e){}}
+const sLater=(sec,fn)=>SA.q.push({t:st.t+sec,fn});
+
+/* ----- the made voices ----- */
+const slcg=s=>()=>(s=Math.imul(s,1664525)+1013904223>>>0)/4294967296;
+/* a voiced call: harmonics of f0(u) weighted by formant bumps, under an envelope, with breath noise; u runs 0→1 */
+function voiced(R,dur,f0,env,F,noise,seed){const n=Math.round(dur*R),o=new Float32Array(n),rn=slcg(seed||7);let ph=0,lp=0,pk=1e-6;
+  for(let i=0;i<n;i++){const u=i/n,f=f0(u),e=env(u);ph+=f/R;const H=Math.min(40,Math.floor(5200/f));let v=0;
+    for(let h=1;h<=H;h++){const fh=h*f;let w=0;for(const[fc,bw,g]of F){const x=(fh-fc)/bw;w+=g*Math.exp(-x*x)}v+=w*Math.sin(TAU*h*ph)/Math.sqrt(h)}
+    const wn=rn()*2-1;lp+=(wn-lp)*.25;o[i]=e*(v+noise*lp*4);pk=Math.max(pk,Math.abs(o[i]))}
+  for(let i=0;i<n;i++)o[i]*=.5/pk;return o}
+const envAD=(a,d)=>u=>Math.min(1,u/a)*Math.pow(1-u,d);
+const SYS={
+  /* elephant: a long low rumble, rising a little and settling, felt as much as heard */
+  sEle:R=>voiced(R,2.6,u=>19+5*Math.sin(Math.PI*u)+2*u,u=>Math.sin(Math.PI*Math.min(1,u*1.15))**.7,[[40,30,1],[95,50,.7],[180,70,.35]],.08,11),
+  /* lion: the full roar, f0 falling from a strained 190 Hz to 110 with a broad open-mouthed formant */
+  sRoar:R=>voiced(R,1.7,u=>190-80*u,envAD(.12,.9),[[420,180,1],[800,260,.6],[1400,400,.25]],.45,13),
+  /* and the grunts that end it, shorter, lower, each a little weaker */
+  sGrunt:R=>voiced(R,.42,u=>130-40*u,envAD(.15,1.4),[[350,160,1],[700,240,.4]],.5,17),
+  /* zebra: the barking "kwa-ha": a squealing in-breath, then nasal barks */
+  sZeb:R=>{const a=voiced(R,.26,u=>780+380*u,envAD(.3,.6),[[1500,500,1],[2600,600,.5]],.35,19),b=voiced(R,.17,u=>520-170*u,envAD(.12,1.1),[[900,300,1],[1700,500,.5]],.2,23),
+    n=a.length+4*(b.length+Math.round(.07*R)),o=new Float32Array(n);o.set(a);let at=a.length;for(let k=0;k<4;k++){const g=1-k*.18;for(let i=0;i<b.length;i++)o[at+i]=b[i]*g;at+=b.length+Math.round(.07*R)}return o},
+  /* wildebeest: a short nasal grunt, the "gnu" */
+  sGnu:R=>voiced(R,.38,u=>95-25*u,envAD(.18,1.2),[[260,110,1],[520,180,.5]],.35,29),
+  /* grey crowned crane: a two-note honk, "o-wahng" */
+  sCrane:R=>{const a=voiced(R,.22,u=>420+60*u,envAD(.2,.6),[[900,300,1],[1800,500,.5]],.15,31),b=voiced(R,.42,u=>560-90*u,envAD(.1,.9),[[1100,350,1],[2200,600,.5]],.15,37),
+    o=new Float32Array(a.length+b.length+Math.round(.05*R));o.set(a);o.set(b,a.length+Math.round(.05*R));return o},
+  /* lilac-breasted roller: a harsh "chak" */
+  sChak:R=>{const n=Math.round(.11*R),o=new Float32Array(n),rn=slcg(41);let b1=0,b2=0;
+    for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o}};
+
+/* thunder from the weather's lightning: the crack first when the strike is near, the roll later and duller when it is far */
+function thunder(far){const near=far<.45,k=near?pick(["dTh1","dTh2","dTh3"]):pick(["dTh4","dTh5"]);sLater(.4+far*5,()=>sShot(k,near?.9:.6,null,1,1-.06*far))}
+window.__serThn=()=>thunder(rnd());
+
+function audioUpdate(dt,t){
+  for(let i=SA.q.length-1;i>=0;i--)if(SA.q[i].t<=st.t){const e=SA.q[i];SA.q.splice(i,1);e.fn()}
+  if(!sOK())return;if(sBus())SA.bus.gain.setTargetAtTime(1,SXs().s.currentTime,.6);
+  const w=cl(st.wn,0,1.2),r=WX.rain,nt=LK.night||0;
+  sLoop("dCalm",.32*(1-.6*r));sLoop("dWnd",cl(.08+.55*w*w,0,.7)*(1-.3*r));sLoop("dRn",.75*ss(.02,.5,r));sLoop("dRn2",.6*ss(.55,1,r));
+  if(!sAmb()||!AG.length)return;
+  const T=SA.t;for(const k in T)T[k]-=dt;const near=a=>_sP.set(a.x,gH(a.x,a.z)+1,a.z);
+  if(T.ele<0){T.ele=rr(18,40);const a=pick(AG.filter(o=>o.k==="elephant"));if(a)sShot("sEle",.9*(a.mother?.6:1),near(a),10,a.mother?1.6:rr(.9,1.1))}
+  if(T.lion<0){T.lion=rr(40,90)*(1.6-nt);const L=AG.filter(o=>o.lion),a=L.length&&pick(L);
+    if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25)){const p=near(a).clone();sShot("sRoar",.9,p,12,a.male?.92:1.05);
+      for(let i=0;i<5+(rnd()*5|0);i++)sLater(1.9+i*rr(.7,1),()=>sShot("sGrunt",.75-i*.06,p,12,a.male?.92:1.05))}}
+  if(T.zeb<0){T.zeb=rr(10,30);const Z=AG.filter(o=>o.k==="zebra"),a=Z.length&&(Z.find(o=>o.act&&/alert|flee/.test(o.act.k))||pick(Z));if(a&&nt<.7)sShot("sZeb",.7,near(a),9,rr(.95,1.08))}
+  if(T.gnu<0){T.gnu=rr(3,9);const G=AG.filter(o=>o.k==="gnu"),a=G.length&&pick(G);if(a)sShot("sGnu",.55,near(a),7,rr(.9,1.12))}
+  if(T.crane<0){T.crane=rr(25,60);const C=AG.filter(o=>o.k==="crane");if(C.length&&nt<.6){sShot("sCrane",.6,near(C[0]),9,1);if(C[1])sLater(.7,()=>sShot("sCrane",.5,near(C[1]),9,1.06))}}
+  /* rollers call as they fly from tree to tree */
+  for(const b of FB)if(b.k==="roller"&&b.mode==="flyto"&&b.u<.1&&!b.called){b.called=1;sShot("sChak",.5,b.pos,6,rr(.95,1.1))}else if(b.mode!=="flyto")b.called=0;
+  /* crickets in the grass at dusk and through the night; frogs at the water in the rains and after a shower */
+  if(T.crk<0){const on=Math.max(nt,(LK.sunset||0)*.7)*(1-r);T.crk=on>.2?rr(.4,1.6)/on:3;
+    if(on>.2){const a=rnd()*TAU,d=rr(3,16);sShot(pick(["dOk1","dOk2","dOk3","dOk4","dOc1","dOc2","dOc3"]),.35*on,_sP.set(_cl.x+Math.cos(a)*d,gH(_cl.x,_cl.z),_cl.z+Math.sin(a)*d),5,rr(.95,1.05))}}
+  if(T.frog<0){const on=cl(Math.max(nt*.8,WX.wet*.7)*(.4+.6*SEA.wl),0,1);T.frog=on>.15?rr(.8,3)/on:4;
+    if(on>.15){const a=rnd()*TAU,s=shoreAt(a);sShot(pick(["dFr1","dFr2","dFr3","dFr4","dFr5","dFr6"]),.45*on,_sP.set(s[0],POND.wy,s[1]),6,rr(.95,1.05))}}}
+UPD.push(audioUpdate);
+HIDE.push(on=>{const x=SXs();if(!on&&SA.bus&&x&&x.s){SA.bus.gain.setTargetAtTime(0,x.s.currentTime,.25);const L=SA.lp;SA.lp={};setTimeout(()=>{for(const k in L)try{L[k].s.stop()}catch(e){}},1500)}});
 
 /* the heavy builds (animal bodies, trees) run one after another, handing the main thread back between them */
 const READY=(async()=>{window.__serBusy=1;

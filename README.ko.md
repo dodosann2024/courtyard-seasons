@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://dodosann2024.github.io/courtyard-seasons/"><strong>라이브 데모</strong></a>
   ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><strong>사막 오아시스</strong></a>
+  ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/sea/"><strong>공중 바다</strong></a>
   ·
   <a href="#갤러리">갤러리</a>
@@ -33,13 +35,14 @@
 
 ---
 
-구름 위에 떠 있는 다섯 개의 마당, 그리고 공중의 바다. 모두 브라우저만으로 그려집니다. 계절이 돌고, 날씨가 바뀌고, 밤이 내리며, 마당마다 고요한 환경음이 흐릅니다——계정, 백엔드, CDN 없이.
+구름 위에 떠 있는 다섯 개의 마당, 사막 오아시스, 그리고 공중의 바다. 모두 브라우저만으로 그려집니다. 계절이 돌고, 날씨가 바뀌고, 밤이 내리며, 장면마다 고요한 환경음이 흐릅니다——계정, 백엔드, CDN 없이.
 
 ## 하이라이트
 
 - **다섯 개의 부유 마당** — 기본 통나무집, 일본식 대나무 정원, 중국식 중정, 한국식 한옥, 유럽식 석조 오두막. 각자 구름 섬 위에 있습니다.
+- **사막 오아시스 · 沙漠绿洲** — 절벽 가장자리의 모래 폭포, 바람에 날리는 모래, 바람에 기울어지는 사구, 비, 불규칙하고 반투명한 작은 얼음 우박. 오아시스 연못 주변에는 야생 동물도 있습니다.
 - **사계절과 낮·밤** — 봄꽃, 여름 초록, 가을 단풍, 겨울 눈. 밤에는 창과 등불이 켜집니다.
-- **느껴지는 날씨** — 맑음, 흐림, 비와 뇌우, 우박, 눈(바람에 흩날림), 마당을 가로지르는 회오리 먼지바람.
+- **느껴지는 날씨** — 맑음, 흐림, 비와 뇌우, 우박, 눈(바람에 흩날림), 마당을 가로지르는 회오리 먼지바람. 날씨는 섬 위에만, 또는 화면 전체에 내릴 수 있습니다.
 - **살아있는 디테일** — 밤의 반딧불이, 유럽식 분수, 계절별 새와 벌레 소리. 원할 때 유성우와 별자리 선도 켤 수 있습니다.
 - **세심한 사운드** — 마당별 앰비언트(일본식 대나무 사시오도시, 분수, 날씨, 야생 소리). iOS에서는 Safari 정책에 따라 첫 탭 이후 오디오가 시작됩니다.
 - **공중 바다** — 원반 위의 범선, 가장자리에서 수직으로 떨어지는 폭포, 맑은 물 아래 산호 세계.
@@ -75,6 +78,16 @@
   <img src="docs/readme/sea-night.webp" alt="밤눈 속의 공중 바다" width="48%">
 </p>
 
+### 사막 오아시스 · 沙漠绿洲
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><img src="src/thumbs/desert.webp" alt="沙漠绿洲" width="240"></a>
+</p>
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">사막 오아시스 열기</a>
+</p>
+
 ## 기술 스택
 
 | 구성 | 설명 |
@@ -100,17 +113,18 @@ python3 -m http.server 8000     # 아무 정적 서버나 가능
 ## 프로젝트 구조
 
 ```
-├── index.html / jp/ cn/ kr/ eu/ sea/   # 마당 진입 페이지
-├── sw.js                               # Service Worker
-├── assets/                             # 해시된 JS·오디오·썸네일
-├── src/                                # 소스
+├── index.html / jp/ cn/ kr/ eu/ desert/ sea/   # 장면 진입 페이지
+├── sw.js                                       # Service Worker
+├── assets/                                     # 해시된 JS·오디오·썸네일
+├── src/                                        # 소스
 │   ├── app.js          # 마당·계절·날씨·오디오
+│   ├── desert.js       # 사막 오아시스(지연 로딩)
 │   ├── sea.js          # 공중 바다(지연 로딩)
 │   ├── ui.js / ui.css  # 패널, PWA 등록
 │   ├── page.html       # HTML 셸
 │   └── thumbs/         # 썸네일
-├── tools/build.py                      # 정적 빌드
-└── docs/readme/                        # README 이미지
+├── tools/build.py                              # 정적 빌드
+└── docs/readme/                                # README 이미지
 ```
 
 ## 조작
@@ -118,9 +132,9 @@ python3 -m http.server 8000     # 아무 정적 서버나 가능
 | | |
 |:---|:---|
 | **드래그 / 핀치** | 카메라 궤도·줌 |
-| **院 / 마당** | 다섯 마당과 공중 바다 전환 |
+| **院 / 마당** | 다섯 마당, 사막 오아시스, 공중 바다 전환 |
 | **季 / 계절** | 봄 · 여름 · 가을 · 겨울 |
-| **天 / 날씨** | 맑음 · 흐림 · 비 · 우박 · 눈(강도 포함) |
+| **天 / 날씨** | 맑음 · 흐림 · 비 · 우박 · 눈(강도 포함); 섬 위에만 또는 전체 화면 |
 | **夜 / 밤** | 밤 전환; **四季轮转**으로 한 해 자동 순환 |
 | **风 / 바람** | 바람 세기 슬라이더 |
 | **♪** | 마스터 볼륨, 날씨음, 환경음 |
@@ -128,6 +142,17 @@ python3 -m http.server 8000     # 아무 정적 서버나 가능
 ## 브라우저 지원
 
 최신 Chromium, Firefox, Safari(iOS 포함). WebGL과 Web Audio가 필요합니다. 세로 모드 휴대폰에서 가장 잘 보이도록 장면이 구성되어 있습니다.
+
+## 최근 업데이트
+
+2026년 12월, [#194](https://github.com/dodosann2024/courtyard-seasons/pull/194)–[#199](https://github.com/dodosann2024/courtyard-seasons/pull/199). 아래 수치는 각 PR 본문의 실측입니다(따로 밝히지 않으면 중앙값).
+
+- **사막으로 더 빠르게 전환([#194](https://github.com/dodosann2024/courtyard-seasons/pull/194)).** 사막의 첫 화면 프레임까지: 데스크톱 13.36초 → 6.09초, 휴대폰 9.73초 → 5.80초. 휴대폰 WebKit 경로에서는 커버가 모든 모델이 로드될 때까지 남아 있었습니다(제때 걷힌 1개 샘플은 52.69초, 나머지 5개는 49.8–60.4초에도 그대로). 이제는 첫 프레임이 준비되면 걷히며, 5.32초입니다. 데스크톱에서는 클릭 후 0.07초에 로딩 커버가 나타납니다.
+- **커버와 페이지 넘김([#195](https://github.com/dodosann2024/courtyard-seasons/pull/195)).** 사막 커버는 그 첫 프레임이 화면에 나타난 뒤에만 올라갑니다. 데스크톱 페이지 넘김 애니메이션이 매번 화면에 도달합니다(6/6, 이전에는 0/6).
+- **더 부드러운 WebKit 페이드, 느린 GPU에서 더 빠른 힌트([#196](https://github.com/dodosann2024/courtyard-seasons/pull/196)).** 커버를 늦게 걷도록 강제하는 WebKit 재현에서, 페이드 중 가장 긴 프레임 간격이 0.85–1.2초에서 0.10–0.16초로 줄었습니다. 소프트웨어 GL에서는 「前往 · …」 힌트가 클릭 후 0.01–0.06초에 나타나고, 페이지 넘김 전 가장 긴 정지 화면은 3.0–19.3초에서 2.6–9.9초로 줄었습니다.
+- **세션의 처음 몇 번 전환([#197](https://github.com/dodosann2024/courtyard-seasons/pull/197)).** 첫 장면 프레임을 그린 뒤 클릭하면, 소프트웨어 GL에서 첫 전환의 힌트가 0.07초에 나옵니다(이전 9.54초). 준비 완료 2초 만에 클릭하면 그 첫 긴 프레임(테스트 경로에서 약 3.7초의 GPU 작업)을 기다려야 합니다.
+- **더 안정적인 프레임 시간([#198](https://github.com/dodosann2024/courtyard-seasons/pull/198)).** 오아시스 연못 반사가 매 프레임 셰이더를 무효화하지 않습니다. 맑은 날 검사에서 나오던 336ms 긴 프레임은 사라졌고, 데스크톱 사막 우박 전체 화면은 이전 빌드 대비 ×1.052였습니다.
+- **로딩 힌트가 제때 사라짐([#199](https://github.com/dodosann2024/courtyard-seasons/pull/199)).** 소프트웨어 GL의 긴 프레임이 30초 폴백과 겹쳐도, 힌트는 폴백이 발동할 때 사라지고 전환이 끝난 뒤 5.5초 더 남지 않습니다.
 
 ## 크레딧
 
@@ -137,6 +162,8 @@ three.js, WebGL 셰이더, 현장 녹음을 바탕으로 한 개인 크리에이
 
 <p align="center">
   <a href="https://dodosann2024.github.io/courtyard-seasons/">라이브 사이트 열기</a>
+  ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">사막 오아시스</a>
   ·
   <a href="README.md">English</a>
   ·

@@ -26,18 +26,21 @@ export const SHOTS = {
   rain: {cam: null, tod: "day", weather: "hrain", season: 1},
   dry: {cam: null, tod: "day", season: 3},
   mist: {cam: null, tod: "sunrise", weather: "fog"},
+  // solo: only these animals drawn (portraits; the herds crowd the pond)
   // an: [animal index, distance, eye height, angle from its heading, look-at height]; act: a behaviour to start first, run for sim seconds
-  ele: {an: [0, 10, 3.2, .7, 1.8], tod: "sunset"},
-  eledrink: {an: [0, 9, 2.6, 1.3, 1], act: "drink", sim: 40, tod: "sunset"},
-  gir: {an: [3, 13, 4, .8, 3], tod: "sunset"},
-  girbrowse: {an: [3, 11, 4.5, 1.5, 3.8], act: "browse", sim: 40, tod: "sunset"},
-  zeb: {an: [5, 5, 1.6, .9, .9], tod: "sunset"},
-  gnu: {an: [10, 5, 1.6, .9, .9], tod: "sunset"},
-  imp: {an: [16, 3.6, 1.2, .9, .6], tod: "sunset"},
-  lion: {an: [20, 4.5, 1.6, 1.2, .5], tod: "sunset"},
-  lioness: {an: [21, 4, 1.4, 1, .5], tod: "sunset"},
-  ost: {an: [22, 6, 2, .9, 1.3], tod: "sunset"},
-  crane: {an: [24, 2.6, 1, .9, .6], tod: "sunset"},
+  eletop: {cam: [-6, 12, 1.8, -6, 0, 1.72], an0: 0, solo: [0, 2], act: "drink", sim: 4, tod: "day"},
+  ele: {an: [0, 10, 3.2, .7, 1.8], solo: [0, 1, 2], tod: "sunset"},
+  eledrink: {an: [0, 7, 2.2, 1.35, 1.1], solo: [0, 2], act: "drink", sim: 4, tod: "sunset"},
+  zebside: {an: [5, 4.5, 1.5, 1.57, .8], solo: [5], tod: "sunset"},
+  gir: {an: [3, 13, 4, .8, 3], solo: [3, 4], tod: "sunset"},
+  girbrowse: {an: [3, 11, 4.5, 1.5, 3.8], solo: [3], act: "browse", sim: 3, tod: "sunset"},
+  zeb: {an: [5, 5, 1.6, .9, .9], solo: [5, 6, 7], tod: "sunset"},
+  gnu: {an: [10, 5, 1.6, .9, .9], solo: [10, 11, 12], tod: "sunset"},
+  imp: {an: [16, 3.6, 1.2, .9, .6], solo: [16, 17], tod: "sunset"},
+  lion: {an: [20, 4.5, 1.6, 1.2, .5], solo: [20, 21], tod: "sunset"},
+  lioness: {an: [21, 4, 1.4, 1, .5], solo: [21], tod: "sunset"},
+  ost: {an: [22, 6, 2, .9, 1.3], solo: [22, 23], tod: "sunset"},
+  crane: {an: [24, 2.6, 1, .9, .6], solo: [24, 25], tod: "sunset"},
   herd: {an: [5, 14, 4, .5, 1], tod: "sunset"},
 };
 
@@ -47,7 +50,7 @@ const t0 = Date.now();
 await page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 1200000, polling: 500});
 const err = await page.evaluate(() => window.__serErr || null);
 if (err) console.log("serErr:", err);
-console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`, JSON.stringify(await page.evaluate(() => window.__serQA && window.__serQA().count())));
 await page.evaluate(() => {document.body.classList.add("col", "snc");const s = document.createElement("style");s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info{display:none!important}";document.head.appendChild(s)});
 // frames actually drawn to the canvas (the app skips rAFs while the GPU is behind), so a shot waits for the scene to catch up
 await page.evaluate(() => {const gl = document.querySelector("canvas").getContext("webgl2");let cur = null, drew = false;window.__fr = 0;
@@ -65,16 +68,24 @@ for (const n of names) {
     window.__set && window.__set({weather: s.weather || "sun", ct: "scattered"});
     if (s.season != null && window.__setSeason) window.__setSeason(s.season);
     Q.tod(s.tod || null);Q.hour(s.hour == null ? null : s.hour);
-    if (s.act) Q.act(s.an[0], s.act);
+    if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
+    Q.solo(s.solo || null);
+    if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     if (s.cam) Q.lookAt(...s.cam);
-    if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z), ya = a.yaw + ang;
+    if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
+      // pond: look back at the animal from over the water, so nothing on the bank is in the way
+      const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;
+      // the nearest angle to the asked one whose sight line passes no other animal
+      const blocked = y => Q.AG.some(b => {if (b === a || !b.m.visible) return false;const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d, dx = a.x - ex, dz = a.z - ez, L = dx * dx + dz * dz;
+        const t = Math.max(0, Math.min(1, ((b.x - ex) * dx + (b.z - ez) * dz) / L));return Math.hypot(ex + dx * t - b.x, ez + dz * t - b.z) < (b.sp && b.sp.gr || 1) * (b.s || 1) + .5});
+      let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
     if (s.season != null) Q.season && Q.season(s.season);
     Q.settle && Q.settle();
   }, s);
   await frames(s.frames || 3);
-  console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())));
+  console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));
   const f = path.join(OUT, `${n}${mobile ? "_m" : ""}.png`);
   await page.screenshot({path: f});
   console.log("shot", f);

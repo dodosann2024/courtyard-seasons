@@ -15,6 +15,9 @@ fs.mkdirSync(OUT, {recursive: true});
 // cam: [eye x,y,z, target x,y,z] in island metres, or null for the default orbit view
 export const SHOTS = {
   front: {cam: null, tod: "sunset"},
+  // the ocean reference shots' rule (sea-shot.mjs): a fraction k of the default orbit distance, az/el offsets, aimed at the island centre
+  mid: {rel: [.45, .5, .28], tod: "sunset"},
+  near: {rel: [.2, .8, .18], tod: "sunset"},
   side: {cam: [-46, 9, 4, 0, -1, 0], tod: "sunset"},
   back: {cam: [8, 10, -50, 0, -1, 0], tod: "sunset"},
   top: {cam: [0.5, 66, 6, 0, 0, 0], tod: "day"},
@@ -89,8 +92,11 @@ for (const n of names) {
     Q.solo(s.solo || null);
     if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
+    if (s.rel) {const c = window.__cam0, [k, az, el] = s.rel, t = c.t.clone(), d = c.p.distanceTo(c.t) * k, a0 = Math.atan2(c.p.x - t.x, c.p.z - t.z) + az;
+      Q.De.position.set(t.x + Math.sin(a0) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(a0) * Math.cos(el) * d);
+      if (Q.Ce) {Q.Ce.minDistance = .02;Q.Ce.target.copy(t);Q.Ce.update()}Q.De.lookAt(t)}
     if (s.cam) Q.lookAt(...s.cam);
-    else if (!s.an && !s.fb && !s.hd) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
+    else if (!s.an && !s.fb && !s.hd && !s.rel) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
     if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
       // pond: look back at the animal from over the water, so nothing on the bank is in the way
       const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;

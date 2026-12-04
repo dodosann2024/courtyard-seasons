@@ -53,13 +53,21 @@ export const SHOTS = {
   herd: {an: [3, 14, 4, .5, 1], tod: "sunset"},
   // head portraits: ear set, eyes, brow and the joins between head and neck
   // hd: [animal index, distance, height above the head, angle from its heading], aimed at the head bone itself
-  elehead: {hd: [0, 4.6, .5, 1.25], solo: [0], tod: "sunset"},
+  elehead: {hq: [0, 4.6, -.62, .5], an0: 0, act: "stand", solo: [0], tod: "sunset"},
   lionhead: {hd: [11, 1.2, .1, .7], solo: [11], tod: "sunset"},
   lionesshead: {hd: [12, 1.1, .1, .7], solo: [12], tod: "sunset"},
-  // grazers keep their heads in the grass: a short wander first, so the shot finds the head up
-  zebhead: {hd: [3, 1.5, .2, .55], an0: 3, act: "wander", solo: [3], tod: "sunset"},
-  gnuhead: {hd: [6, 1.4, .15, .55], an0: 6, act: "wander", solo: [6], tod: "sunset"},
+  // the grazers and the elephant: made to stand with the head up, framed from the front three-quarters of where it points
+  zebhead: {hq: [3, 1.5, .62, .18], an0: 3, act: "stand", solo: [3], tod: "sunset"},
+  gnuhead: {hq: [6, 1.5, .62, .18], an0: 6, act: "stand", solo: [6], tod: "sunset"},
 };
+// front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
+// from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
+const POR = {ele: [0, 9.5, 2.3, 1.7, 4.2, -.75], gir: [2, 11, 3.4, 2.9, -1.8], zeb: [3, 4.4, 1.35, .95, 1.4], gnu: [6, 4.4, 1.35, .95, 1.4],
+  imp: [9, 3.4, 1.05, .7, 1], lion: [11, 4, 1.05, .7, 1.1], lioness: [12, 3.6, 1, .65, 1], ost: [13, 5.4, 1.9, 1.3, .7], crane: [14, 2.6, .95, .65, .45]};
+for (const [k, [i, d, h, th, hd, ang = .75]] of Object.entries(POR)) {
+  SHOTS["q_" + k] = {an: [i, d, h * 1.15, ang, th], hy: 1, act: "stand", solo: [i], tod: "day"};
+  SHOTS["h_" + k] = {hq: [i, Math.abs(hd), Math.sign(hd) * .62, Math.abs(hd) * .12], an0: i, act: "stand", solo: [i], tod: "day"};
+}
 
 const srv = await serve(ROOT);
 const {browser, page, msgs} = await open(`${srv.url}/serengeti/?debug=1`, {mobile});
@@ -102,7 +110,9 @@ for (const n of names) {
     else if (!s.an && !s.fb && !s.hd && !s.rel) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
     if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
       // pond: look back at the animal from over the water, so nothing on the bank is in the way
-      const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;
+      // portraits: framed off the way the body actually faces once the pose has settled (root to head), not the walk heading
+      const hY = () => {const H = a.P.H[a.M.head], r = a.P.H[0];return Math.atan2(H.x - r.x, H.z - r.z)};
+      const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : (s.hy ? hY() : a.yaw) + ang;
       // the nearest angle to the asked one whose sight line passes no other animal
       const yA = y, blocked = y => Q.AG.some(b => {if (b === a || !b.m.visible) return false;const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d, dx = a.x - ex, dz = a.z - ez, L = dx * dx + dz * dz;
         const t = Math.max(0, Math.min(1, ((b.x - ex) * dx + (b.z - ez) * dz) / L));return Math.hypot(ex + dx * t - b.x, ez + dz * t - b.z) < (b.sp && b.sp.gr || 1) * (b.s || 1) + .5})
@@ -120,13 +130,16 @@ for (const n of names) {
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
     if (s.hd) {const a = Q.AG[s.hd[0]], [, d, h, ang] = s.hd, hp = a.P.tip(a.M.head), ya = a.yaw + ang;
       Q.lookAt(hp.x + Math.sin(ya) * d, hp.y + h, hp.z + Math.cos(ya) * d, hp.x, hp.y - .05 * d, hp.z)}
+    if (s.hq) {const a = Q.AG[s.hq[0]], [, d, ang, h] = s.hq, H = a.P.H[a.M.head], tp = a.P.tip(a.M.head), c = H.clone().lerp(tp, .55),
+        ya = Math.atan2(tp.x - H.x, tp.z - H.z) + ang;
+      Q.lookAt(c.x + Math.sin(ya) * d, c.y + h, c.z + Math.cos(ya) * d, c.x, c.y, c.z)}
     if (s.fb) {const b = Q.FB[s.fb[0]];
       if (s.perch && b.mode !== "perch") {for (let i = 0; i < 400 && b.mode !== "perch"; i++) {if (b.mode === "soar") b.t = -1;Q.step(15, 1 / 30)}}
       const [, d, h, ang] = s.fb, ya = b.yaw + ang;Q.lookAt(b.pos.x + Math.sin(ya) * d, b.pos.y + h, b.pos.z + Math.cos(ya) * d, b.pos.x, b.pos.y, b.pos.z)}
     if (s.season != null) Q.season && Q.season(s.season);
-    Q.settle && Q.settle();
+    Q.settle && Q.settle();Q.lod && Q.lod();
     // a bird in flight moves on between the slow software frames: hold the scene still for it
-    if (s.fb || s.hd) Q.freeze(true);
+    if (s.fb || s.hd || s.hq) Q.freeze(true);
   }, s);
   await frames(s.frames || 3);
   console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));

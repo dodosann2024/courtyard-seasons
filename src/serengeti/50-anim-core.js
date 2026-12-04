@@ -66,7 +66,7 @@ function buildBody(R,cell,colF){
   {let agree=0;const a=new V3(),b=new V3(),c=new V3();for(let t=0;t<I.length;t+=3*Math.max(1,(I.length/300|0))){a.fromArray(Pp,I[t]*3);b.fromArray(Pp,I[t+1]*3).sub(a);c.fromArray(Pp,I[t+2]*3).sub(a);b.cross(c);
     agree+=Math.sign(b.x*N[I[t]*3]+b.y*N[I[t]*3+1]+b.z*N[I[t]*3+2])}
     if(agree<0)for(let t=0;t<I.length;t+=3){const s0=I[t+1];I[t+1]=I[t+2];I[t+2]=s0}}
-  const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],I};
+  const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],TG:[],I};
   const nb=R.B.length,wb=new Float32Array(nb),dd=new Float32Array(P.length);
   for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2];let dmin=1e9,pm=0;
     for(let q=0;q<P.length;q++){const p=P[q];if(p.sub){dd[q]=9;continue}
@@ -77,9 +77,9 @@ function buildBody(R,cell,colF){
     /* ambient occlusion from the field: how far the surface is free along its normal */
     const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2],h1=cell*2.5,ao=cl(.35+.65*(cl(sF(x+nx2*h1,y+ny2*h1,z+nz2*h1)/h1,0,1)*.6+cl(sF(x+nx2*h1*3,y+ny2*h1*3,z+nz2*h1*3)/(h1*3),0,1)*.4),0,1);
     const pr=P[pm],c=colF(_v.set(x,y,z),_v2.set(nx2,ny2,nz2),pr.tag,pr.rg,R.B[pr.b].n);
-    out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg)}
+    out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg);out.TG.push(pr.tag)}
   for(const tb of R.tubes)tubeInto(R,tb,out,colF);
-  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1}});
+  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
   return g}
 function skin4(wb,out){const idx=[0,0,0,0],w=[0,0,0,0];
   for(let b=0;b<wb.length;b++){const x=wb[b];if(x<=w[3])continue;let k=3;while(k>0&&x>w[k-1]){w[k]=w[k-1];idx[k]=idx[k-1];k--}w[k]=x;idx[k]=b}
@@ -90,11 +90,11 @@ function tubeInto(R,tb,out,colF){const m=tb.o.m||9,n=tb.o.n||5,o=out.P.length/3,
     for(let k=0;k<m;k++){const a=k/m*TAU,nx=bx.x*Math.cos(a)+by.x*Math.sin(a),ny=bx.y*Math.cos(a)+by.y*Math.sin(a),nz=bx.z*Math.cos(a)+by.z*Math.sin(a);
       const px=c.x+nx*r,py=c.y+ny*r,pz=c.z+nz*r;out.P.push(px,py,pz);out.N.push(nx,ny,nz);
       const col=colF(_v.set(px,py,pz),new V3(nx,ny,nz),tb.o.tag||0,tb.o.rg==null?1:tb.o.rg,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);
-      out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(tb.o.rg==null?1:tb.o.rg)}}
+      out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(tb.o.rg==null?1:tb.o.rg);out.TG.push(tb.o.tag||0)}}
   for(let i=0;i<n;i++)for(let k=0;k<m;k++){const a=o+i*m+k,b=o+i*m+(k+1)%m;out.I.push(a,a+m,b,b,a+m,b+m)}
   /* a closed bottom (hoof / foot) */
   const ci=out.P.length/3;out.P.push(tb.bb.x,tb.bb.y-tb.rb*.4,tb.bb.z);out.N.push(ax.x,ax.y,ax.z);
-  const col=colF(_v.copy(tb.bb),ax,tb.o.tag||0,1,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(1);
+  const col=colF(_v.copy(tb.bb),ax,tb.o.tag||0,1,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(1);out.TG.push(tb.o.tag||0);
   for(let k=0;k<m;k++)out.I.push(o+n*m+k,o+n*m+(k+1)%m,ci)}
 
 /* the skinned material: a standard (or, on phones, Lambert) surface whose vertices are moved by up to four bones;
@@ -108,7 +108,7 @@ const PAT_GLSL={
   else if(rg<2.5)ph=p.y*16.+p.z*5.+w*.6;
   else if(rg<3.5)ph=(p.z*.6+p.y*.8)*9.5+w;
   else ph=p.z*11.+w;
-  float s=smoothstep(-.18,.18,sin(ph*6.2832));
+  float sv=sin(ph*6.2832)+(dn3(p*38.)-.5)*.22,aa=max(fwidth(sv)*.75,.015);float s=smoothstep(-aa,aa,sv);
   float bel=smoothstep(uZ.z+.08,uZ.z-.06,p.y)*step(rg,.5);s*=1.-bel*.85;
   if(rg>4.5&&rg<5.5)s=.15;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.016),s*step(rg,4.5));}`,
@@ -121,14 +121,32 @@ const PAT_GLSL={
 3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.35*s;}}`,
 4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
+/* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
+   short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
+const BUMP_GLSL={
+0:`float h=0.;if(vTG>4.5&&vTG<5.5){h=(dn3(p*vec3(26.,5.,26.))-.5)*.016*fd(px,.05)+(dn3(p*vec3(70.,12.,70.))-.5)*.006*fd(px,.016);}
+  else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0016*fd(px,.01)+(dn3(p*9.)-.5)*.004*fd(px,.1);`,
+1:`float h=(dn3(p*vec3(110.,110.,20.))-.5)*.0012*fd(px,.01);`,
+2:`float h=(dn3(p*vec3(100.,100.,20.))-.5)*.0012*fd(px,.01);`,
+3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,
+4:`float fq=vRG>.5&&vRG<1.5?24.:vRG>5.5?34.:11.,ph=p.y*fq+dn3(p*4.)*3.;
+  float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
+  float ck=-(abs(dn3(p*9.)-.5)*.0026+abs(dn3(p*23.)-.5)*.0012)*fd(px,.04)-abs(dn3(p*60.)-.5)*.0005*fd(px,.012);
+  float h=cr*(vTG>6.5&&vTG<7.5?.4:1.)+ck;`,
+5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
 function skinMat(pat,U,zP){
   const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
   m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG;varying vec3 vRP;varying float vRG;")
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP;varying float vRG,vTG;")
       .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP;varying float vRG;uniform vec3 uZ;"+GLSL_NOISE)
-      .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));")};
+      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;vTG=aTG;");
+    sh.fragmentShader=softShadow(sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP;varying float vRG,vTG;uniform vec3 uZ;"+GLSL_NOISE+
+        "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}")
+      .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
+        (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
+      .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
+        "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
+        "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
 function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
   vertexShader:`uniform mat4 uB[${NB}];attribute vec4 aSI,aSW;void main(){mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;

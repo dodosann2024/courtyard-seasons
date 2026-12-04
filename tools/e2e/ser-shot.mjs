@@ -21,6 +21,8 @@ export const SHOTS = {
   under: {cam: [-30, -16, 30, 0, -4, 0], tod: "sunset"},
   pond: {cam: [-4, 3.2, 15, 2, 0, 4], tod: "sunset"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
+  // the blue hour: the sun gone, the sunset blend half way to night
+  blue: {cam: null, tod: "sunset", hour: 19.55},
   day: {cam: null, tod: "day"},
   night: {cam: null, tod: "night"},
   rain: {cam: null, tod: "day", weather: "hrain", season: 1},
@@ -28,24 +30,24 @@ export const SHOTS = {
   mist: {cam: null, tod: "sunrise", weather: "fog"},
   // solo: only these animals drawn (portraits; the herds crowd the pond)
   // an: [animal index, distance, eye height, angle from its heading, look-at height]; act: a behaviour to start first, run for sim seconds
-  eletop: {cam: [-6, 12, 1.8, -6, 0, 1.72], an0: 0, solo: [0, 2], act: "drink", sim: 4, tod: "day"},
-  ele: {an: [0, 10, 3.2, .7, 1.8], solo: [0, 1, 2], tod: "sunset"},
-  eledrink: {an: [0, 7, 2.2, 1.35, 1.1], solo: [0, 2], act: "drink", sim: 4, tod: "sunset"},
-  zebside: {an: [5, 4.5, 1.5, 1.57, .8], solo: [5], tod: "sunset"},
-  gir: {an: [3, 13, 4, .8, 3], solo: [3, 4], tod: "sunset"},
-  girbrowse: {an: [3, 11, 4.5, 1.5, 3.8], solo: [3], act: "browse", sim: 3, tod: "sunset"},
-  zeb: {an: [5, 5, 1.6, .9, .9], solo: [5, 6, 7], tod: "sunset"},
-  gnu: {an: [10, 5, 1.6, .9, .9], solo: [10, 11, 12], tod: "sunset"},
-  imp: {an: [16, 3.6, 1.2, .9, .6], solo: [16, 17], tod: "sunset"},
-  lion: {an: [20, 4.5, 1.6, 1.2, .5], solo: [20, 21], tod: "sunset"},
-  lioness: {an: [21, 4, 1.4, 1, .5], solo: [21], tod: "sunset"},
-  ost: {an: [22, 6, 2, .9, 1.3], solo: [22, 23], tod: "sunset"},
-  crane: {an: [24, 2.6, 1, .9, .6], solo: [24, 25], tod: "sunset"},
+  eletop: {cam: [-6, 12, 1.8, -6, 0, 1.72], an0: 0, solo: [0, 1], act: "drink", sim: 4, tod: "day"},
+  ele: {an: [0, 10, 3.2, -.8, 1.8], solo: [0, 1], tod: "sunset"},
+  eledrink: {an: [0, 7, 2.2, 1.35, 1.1], solo: [0, 1], act: "drink", sim: 4, tod: "sunset"},
+  zebside: {an: [3, 4.5, 1.5, 1.57, .8], solo: [3], tod: "sunset"},
+  gir: {an: [2, 13, 4, .8, 3], solo: [2], tod: "sunset"},
+  girbrowse: {an: [2, 11, 4.5, 1.5, 3.8], solo: [2], act: "browse", sim: 3, tod: "sunset"},
+  zeb: {an: [3, 5, 1.6, .9, .9], solo: [3, 4, 5], tod: "sunset"},
+  gnu: {an: [6, 5, 1.6, .9, .9], solo: [6, 7, 8], tod: "sunset"},
+  imp: {an: [9, 3.6, 1.2, .9, .6], solo: [9, 10], tod: "sunset"},
+  lion: {an: [11, 4.5, 1.6, 1.2, .5], solo: [11, 12], tod: "sunset"},
+  lioness: {an: [12, 4, 1.4, 1, .5], solo: [12], tod: "sunset"},
+  ost: {an: [13, 6, 2, .9, 1.3], solo: [13], tod: "sunset"},
+  crane: {an: [14, 2.6, 1, .9, .6], solo: [14, 15], tod: "sunset"},
   // fb: [flying-bird index, distance, height above it, angle]
-  roller: {fb: [3, 1.3, -.2, 1.2], tod: "day"},
+  roller: {fb: [2, 1.3, -.2, 1.2], tod: "day"},
   vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
   vulperch: {fb: [0, 5, .8, 1.4], perch: 1, tod: "sunset"},
-  herd: {an: [5, 14, 4, .5, 1], tod: "sunset"},
+  herd: {an: [3, 14, 4, .5, 1], tod: "sunset"},
 };
 
 const srv = await serve(ROOT);
@@ -92,6 +94,10 @@ for (const n of names) {
         || (() => {const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d;
           for (let k = 0; k <= 16; k++) {const t = k / 16, px = ex + (a.x - ex) * t, pz = ez + (a.z - ez) * t, py = (yA + h) + (th - h) * t;
             if (t < .85 && py < Q.gH(px, pz) + .25) return true;
+            const gp = Q.gH(px, pz);
+            if (t < .85 && (Q.TREES || []).some(tr => Math.hypot(px - tr.x, pz - tr.z) < (tr.k === "baobab" ? 2.7 : .8) && py < gp + tr.h * .8 || Math.hypot(px - tr.x, pz - tr.z) < tr.r * .95 && py > gp + tr.h * .4 && py < gp + tr.h * 1.15)) return true;
+            if (t < .85 && (Q.SHRUBS || []).some(([sx, sz, sr]) => Math.hypot(px - sx, pz - sz) < sr + .4 && py < gp + 1.7)) return true;
+            if (t < .85 && (Q.TERMITE || []).some(([mx, mz, mr]) => Math.hypot(px - mx, pz - mz) < mr * .8 && py < gp + mr * 1.9)) return true;
             if (t < .85 && (Q.BOULD || []).some(([bx, bz, rx, ry, rz]) => {const by = Q.gH(bx, bz) + ry * .42;return ((px - bx) / (rx * 1.45)) ** 2 + ((py - by) / (ry * 1.45)) ** 2 + ((pz - bz) / (rz * 1.45)) ** 2 < 1})) return true}
           return false})();
       let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}

@@ -42,10 +42,10 @@ grM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
        totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);}`)};
-grM.customProgramCacheKey=()=>"serGrass";
+withSoft(grM,"serGrassS");
 /* one tuft: n curved, tapering blades round a small base */
 function tuftGeo(n,seg,seed){const r=lcg(seed),P=[],B=[],I=[];
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=.03+.09*r(),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=.04+.14*Math.sqrt(r()),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}

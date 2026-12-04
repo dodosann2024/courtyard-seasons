@@ -85,8 +85,13 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;varying vec2 vK;varying vec3 vWp;"+GLSL_NOISE)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
-      vec3 gr=mix(vec3(.2,.13,.045),vec3(.06,.1,.02),uGreen);
-      diffuseColor.rgb=mix(diffuseColor.rgb,gr,vK.x*(.35+.3*n)*(.4+.6*uGreen));
+      /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
+         lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
+      float gS=clamp(uGreen*.75+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
+      vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
+      float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
+      float bare=smoothstep(.6,.76,dfbm(vWp.xz*.23+5.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(thB,thT,.3+.5*th)*vec3(1.1,.97,.82),vK.x*(1.-bare)*(1.-vK.y)*(.55+.2*n));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the pond's margin: wet and dark just above the waterline, cracked pale mud higher up in the dry season */
       float above=vWp.y-uWL,wetB=vK.y*(1.-smoothstep(.02,.35,above));
@@ -95,5 +100,5 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.19,.11),vK.y*smoothstep(.1,.5,above)*(1.-uWet)*.6);
       diffuseColor.rgb*=1.-.35*crack;`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));")};
-terM.customProgramCacheKey=()=>"serTer";
+withSoft(terM,"serTerS");
 const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.castShadow=true;terMesh.userData.refl=1;W.add(terMesh);

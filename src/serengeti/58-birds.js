@@ -57,7 +57,7 @@ UPD.push(birdsUpdate);
 
 /* ----- butterflies: a pair of painted wings each, flapping in the vertex shader, wandering over the flower patches ----- */
 const BF={im:null,n:0,a:[],U:{uT:{value:0}}};
-function buildButterflies(){const n=MOB?10:22,pos=[],ix=[],bb=[];
+function buildButterflies(){const n=MOB?8:14,pos=[],ix=[],bb=[];
   for(const sg of[1,-1]){const o=pos.length/3;pos.push(0,0,.012,0,0,-.012,sg*.05,0,.03,sg*.045,0,-.035);bb.push(0,0,sg,sg);ix.push(o,o+2,o+1,o+1,o+2,o+3)}
   const g=geoFrom(pos,null,null,ix,{aW:{a:bb,n:1}});
   const m=new T.LAM({color:0xffffff,side:2});
@@ -81,9 +81,9 @@ UPD.push((dt,t)=>{if(!BF.im)return;BF.U.uT.value=t;
 
 BUILD.push(async()=>{mkGeo("vulture",SPECIES.vulture());await yieldT();mkGeo("roller",SPECIES.roller());await yieldT();
   const g=new T.Group();
-  for(let i=0;i<3;i++){const c=VUL_C[i];mkBird("vulture","vulture",{x:c[0]+12,y:15+i*2,z:c[1],c,cr:9+i*3,ch:13+i*2.5,mode:"soar",s:rr(.95,1.05)})}
+  for(let i=0;i<2;i++){const c=VUL_C[i];mkBird("vulture","vulture",{x:c[0]+12,y:15+i*2,z:c[1],c,cr:9+i*3,ch:13+i*2.5,mode:"soar",s:rr(.95,1.05)})}
   const tops=PERCH.filter(q=>q.y>3);
-  for(let i=0;i<5;i++){const p=tops[(i*7)%Math.max(1,tops.length)]||PERCH[i%PERCH.length];const b=mkBird("roller","roller",{x:p.x,y:p.y,z:p.z,mode:"perch",c:[0,0]});b.perch=p;b.fold=1}
+  for(let i=0;i<3;i++){const p=tops[(i*7)%Math.max(1,tops.length)]||PERCH[i%PERCH.length];const b=mkBird("roller","roller",{x:p.x,y:p.y,z:p.z,mode:"perch",c:[0,0]});b.perch=p;b.fold=1}
   buildButterflies();BF.im.userData.L5=1;
   for(let i=0;i<30;i++)birdsUpdate(1/30,i/30);
   for(const b of FB)onSer(b.m);onSer(BF.im)});

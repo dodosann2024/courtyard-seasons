@@ -44,7 +44,7 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
    .e("head",[0,2.26,1.9],[.5,.56,.48],{k:.14,rg:2}).e("head",[0,2.52,1.92],[.4,.26,.36],{k:.12,rg:2})
    .e("head",[0,1.92,2.1],[.36,.32,.32],{k:.12,rg:2}).e("head",[0,1.62,2.06],[.24,.16,.22],{k:.06,rg:2,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.33*s,2.12,2.08],[.035,.035,.035],{k:.006,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.64*s,1.98,1.58],[.07,.72,.6],{k:.06,rg:2,f:[.25*s,0,1],tag:TG.ear,n:.02,nf:3});
+    R.e("e"+(s>0?"L":"R"),[.74*s,1.86,1.62],[.09,.8,.7],{k:.05,rg:2,f:[-.12*s,0,1],tag:TG.ear,n:.012,nf:3});
     R.tube("head",[.2*s,1.66,2.24],[.24*s,1.32,2.55],.07,.06,{tag:TG.horn,rg:5,m:8,n:3});R.tube("head",[.24*s,1.32,2.55],[.26*s,1.12,2.86],.06,.03,{tag:TG.horn,rg:5,m:8,n:3})}
   for(let i=0;i<tr.length;i++){const b=R.B[tr[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.27,.085,i/tr.length),mix(.27,.085,(i+1)/tr.length),{k:.05,rg:6})}
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
@@ -154,8 +154,8 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
    .e("jaw",[0,y(.85),1.04],[.085,.05,.1],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.07*s,y(1.04),1.08],[.018,.016,.016],{k:.003,tag:TG.eye,rg:5});
     R.e("e"+(s>0?"L":"R"),[.115*s,y(1.17),.85],[.045,.05,.02],{k:.015,rg:2,tag:TG.ear})}
-  if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.05,nf:7}).e("nk0",[0,y(.82),.55],[.22,.3,.22],{k:.08,tag:TG.mane,rg:4,n:.04,nf:7})
-    .e("head",[0,y(1.08),.86],[.26,.28,.2],{k:.08,tag:TG.mane,rg:4,n:.05,nf:7})}
+  if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.065,nf:9}).e("nk0",[0,y(.8),.55],[.23,.32,.23],{k:.08,tag:TG.mane,rg:4,n:.055,nf:9})
+    .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.05,.025,i/4),mix(.05,.025,(i+1)/4),{k:.02})}
   R.e("tl3",[0,.24,-1.56],[.04,.04,.07],{k:.02,tag:TG.tuft,n:.012,nf:22});
   legPrims(R,meta,{fr:[.13,.095,.075,.07,.06],hr:[.15,.085,.06,.06,.07],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z],[.065,.045,.08],{k:.03,rg:1})});

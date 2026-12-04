@@ -17,12 +17,12 @@ const SPP={
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
 const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
-/* each body is meshed four times, all sharing bones and skin weights: at its own cell for close views, at 2.1x (a quarter of
-   the triangles) further out, at 3x for the default overview; and at 3x fattened by a quarter cell, with coarser leg tubes, as
-   the stand-in the shadow map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every
-   one of them, so no level loses a leg. */
+/* each body is meshed four times, all sharing bones and skin weights: at its own cell for close views, at 2.3x (a fifth of
+   the triangles) further out, at 3x for the default overview; and at 3.8x, with coarser leg tubes, as the stand-in the shadow
+   map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
+   loses a leg. */
 const GEOL={},GEOF={},GEOP={};
-function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.1,def.col);
+function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.3,def.col);
   GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1})}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
   const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
@@ -174,7 +174,7 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   if(M.jaw>=0){_qi.setFromAxisAngle(_xAx,a.jaw);P.loc(M.jaw,_qi)}
   M.ears.forEach((e,i)=>{const sd=i?-1:1;let ang=0;
-    if(a.k==="elephant"){const fl=Math.max(0,Math.sin(t*1.7+a.tw))**3;ang=-sd*(.12+.75*fl*(.4+.6*(a.act&&a.act.k==="alert"?1:.5)))}
+    if(a.k==="elephant"){const fl=Math.max(0,Math.sin(t*1.7+a.tw))**3;ang=-sd*(.03+.55*fl*(.4+.6*(a.act&&a.act.k==="alert"?1:.5)))}
     else{a.earT-=dt*.5;const tw=Math.max(0,Math.sin(t*9+a.tw+i))*ss(.3,0,Math.abs(((t*.13+a.tw+i*.37)%1)-.5));ang=sd*.35*tw*(a.alert>.5?0:1)-sd*.15*a.alert}
     _qi.setFromAxisAngle(_yAx,ang);P.loc(e,_qi)})}
 /* the trunk: a six-bone chain to where its tip should be, shaped by a prior curve so it hangs and curls like one */

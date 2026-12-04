@@ -51,6 +51,8 @@ let POND_MESH=null,POND_RT=null;
         fres=mix(.26,1.,fres);
         vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
+        /* the phone's small mirror carries the sun disc over many pixels: cap it so the glint does not flood the pond */
+        rc=min(rc,vec3(${MOB?"1.35":"4."}))*${MOB?".86":"1."};
         outgoingLight=mix(outgoingLight,rc,fres*.92);
         diffuseColor.a=max(diffuseColor.a,smoothstep(0.,.07,dp)*fres*.9);
         #include <opaque_fragment>`)};

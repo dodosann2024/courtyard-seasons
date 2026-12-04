@@ -10,12 +10,15 @@ function perchFree(b,pool){const used=FB.filter(o=>o!==b&&o.perch).map(o=>o.perc
   for(let i=0;i<20;i++){const p=pool[(rnd()*pool.length)|0];if(p&&!used.some(u=>Math.hypot(u.x-p.x,u.z-p.z)<1.2))return p}return null}
 function mkBird(k,geo,o){const D=SPD[geo],s=o.s||1,P=new Pose(D.R,s);
   const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,null));m.customDepthMaterial=skinDepth(P.U);m.castShadow=true;m.frustumCulled=false;m.userData.refl=1;W.add(m);
-  const b={k,m,P,s,pos:new V3(o.x,o.y,o.z),vel:new V3(),yaw:rnd()*TAU,pitch:0,bank:0,flap:rnd(),fA:0,fold:0,mode:o.mode,t:rr(4,20),
+  const b={k,g:geo,m,P,s,pos:new V3(o.x,o.y,o.z),vel:new V3(),yaw:rnd()*TAU,pitch:0,bank:0,flap:rnd(),fA:0,fold:0,mode:o.mode,t:rr(4,20),
     c:o.c,cr:o.cr||12,ca:rnd()*TAU,ch:o.ch||14,dir:rnd()<.5?1:-1,perch:null,from:new V3(),to:new V3(),u:0,dur:1,hop:0};
   FB.push(b);return b}
 /* a flight from where the bird is to a perch: a curve that drops in from above and flares at the end */
 function flyTo(b,p,dur,hop){b.mode="flyto";b.from.copy(b.pos);b.to.set(p.x,p.y,p.z);b.u=0;b.dur=dur;b.hop=hop;b.perch=p}
-function birdsUpdate(dt,t){if(!FB.length)return;const roost=(LK.night||0)>.55||WX.rain>.6;
+/* a bird a long way off draws its coarse body, as the animals on the ground do */
+function birdLod(){for(const b of FB){const d=b.pos.distanceTo(_cl)/b.s,far=b.g==="roller"?5:16,lo=b.m.geometry===GEOL[b.g];
+  if(lo&&d<far*.85)b.m.geometry=GEO[b.g];else if(!lo&&d>far)b.m.geometry=GEOL[b.g]}}
+function birdsUpdate(dt,t){if(!FB.length)return;birdLod();const roost=(LK.night||0)>.55||WX.rain>.6;
   for(const b of FB){b.t-=dt;const vul=b.k==="vulture";let fl=0,gl=0;const p0=_fv2.copy(b.pos);
     if(b.mode==="soar"){const sp=vul?2.4:3.2;b.ca+=b.dir*sp/b.cr*dt;
       /* the thermal drifts downwind and the circle breathes */

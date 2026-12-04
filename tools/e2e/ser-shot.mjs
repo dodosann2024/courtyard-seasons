@@ -15,6 +15,9 @@ fs.mkdirSync(OUT, {recursive: true});
 // cam: [eye x,y,z, target x,y,z] in island metres, or null for the default orbit view
 export const SHOTS = {
   front: {cam: null, tod: "sunset"},
+  // the ocean reference shots' rule (sea-shot.mjs): a fraction k of the default orbit distance, az/el offsets, aimed at the island centre
+  mid: {rel: [.45, .5, .28], tod: "sunset"},
+  near: {rel: [.2, .8, .18], tod: "sunset"},
   side: {cam: [-46, 9, 4, 0, -1, 0], tod: "sunset"},
   back: {cam: [8, 10, -50, 0, -1, 0], tod: "sunset"},
   top: {cam: [0.5, 66, 6, 0, 0, 0], tod: "day"},
@@ -48,6 +51,14 @@ export const SHOTS = {
   vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
   vulperch: {fb: [0, 5, .8, 1.4], perch: 1, tod: "sunset"},
   herd: {an: [3, 14, 4, .5, 1], tod: "sunset"},
+  // head portraits: ear set, eyes, brow and the joins between head and neck
+  // hd: [animal index, distance, height above the head, angle from its heading], aimed at the head bone itself
+  elehead: {hd: [0, 4.6, .5, 1.25], solo: [0], tod: "sunset"},
+  lionhead: {hd: [11, 1.2, .1, .7], solo: [11], tod: "sunset"},
+  lionesshead: {hd: [12, 1.1, .1, .7], solo: [12], tod: "sunset"},
+  // grazers keep their heads in the grass: a short wander first, so the shot finds the head up
+  zebhead: {hd: [3, 1.5, .2, .55], an0: 3, act: "wander", solo: [3], tod: "sunset"},
+  gnuhead: {hd: [6, 1.4, .15, .55], an0: 6, act: "wander", solo: [6], tod: "sunset"},
 };
 
 const srv = await serve(ROOT);
@@ -82,8 +93,13 @@ for (const n of names) {
     Q.solo(s.solo || null);
     if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
+    // the orbit target sits inside the island: close views aim at the ground between the pond and the herd instead, as the
+    // ocean's aim at its galleon, from the same fraction of the orbit distance
+    if (s.rel) {const c = window.__cam0, [k, az, el] = s.rel, t = Q.toW(0, Q.gH(0, 1) + 1.2, 1), d = c.p.distanceTo(c.t) * k, a0 = Math.atan2(c.p.x - t.x, c.p.z - t.z) + az;
+      Q.De.position.set(t.x + Math.sin(a0) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(a0) * Math.cos(el) * d);
+      if (Q.Ce) {Q.Ce.minDistance = .02;Q.Ce.target.copy(t);Q.Ce.update()}Q.De.lookAt(t)}
     if (s.cam) Q.lookAt(...s.cam);
-    else if (!s.an && !s.fb) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
+    else if (!s.an && !s.fb && !s.hd && !s.rel) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
     if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
       // pond: look back at the animal from over the water, so nothing on the bank is in the way
       const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;
@@ -102,13 +118,15 @@ for (const n of names) {
           return false})();
       let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
+    if (s.hd) {const a = Q.AG[s.hd[0]], [, d, h, ang] = s.hd, hp = a.P.tip(a.M.head), ya = a.yaw + ang;
+      Q.lookAt(hp.x + Math.sin(ya) * d, hp.y + h, hp.z + Math.cos(ya) * d, hp.x, hp.y - .05 * d, hp.z)}
     if (s.fb) {const b = Q.FB[s.fb[0]];
       if (s.perch && b.mode !== "perch") {for (let i = 0; i < 400 && b.mode !== "perch"; i++) {if (b.mode === "soar") b.t = -1;Q.step(15, 1 / 30)}}
       const [, d, h, ang] = s.fb, ya = b.yaw + ang;Q.lookAt(b.pos.x + Math.sin(ya) * d, b.pos.y + h, b.pos.z + Math.cos(ya) * d, b.pos.x, b.pos.y, b.pos.z)}
     if (s.season != null) Q.season && Q.season(s.season);
     Q.settle && Q.settle();
     // a bird in flight moves on between the slow software frames: hold the scene still for it
-    if (s.fb) Q.freeze(true);
+    if (s.fb || s.hd) Q.freeze(true);
   }, s);
   await frames(s.frames || 3);
   console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));

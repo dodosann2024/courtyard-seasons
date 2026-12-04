@@ -51,6 +51,8 @@ let POND_MESH=null,POND_RT=null;
         fres=mix(.26,1.,fres);
         vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
+        /* the phone's small mirror carries the sun disc over many pixels: cap it so the glint does not flood the pond */
+        rc=min(rc,vec3(${MOB?"1.35":"4."}))*${MOB?".86":"1."};
         outgoingLight=mix(outgoingLight,rc,fres*.92);
         diffuseColor.a=max(diffuseColor.a,smoothstep(0.,.07,dp)*fres*.9);
         #include <opaque_fragment>`)};
@@ -64,7 +66,14 @@ let POND_MESH=null,POND_RT=null;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();
   const TM=poU.uTM.value,TB=new T.M4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-  let busy=false,_rf=0;
+  let busy=false,_rf=0;const MIRS=QX.mir={rect:null,hid:0};
+  /* the pond's footprint in the mirror's clip space, widened for the ripples' displacement: only what lands inside it
+     is ever sampled, so the mirror is scissored to it and animals outside it are left out. null when it reaches behind the camera. */
+  g.computeBoundingBox();const pbb=g.boundingBox,pPV=new T.M4(),pc=new T.V4(),PRM=.1;
+  const pondRect=()=>{pPV.multiplyMatrices(rc.projectionMatrix,rc.matrixWorldInverse).multiply(mesh.matrixWorld);let x0=9,x1=-9,y0=9,y1=-9;
+    for(let k=0;k<8;k++){pc.set(k&1?pbb.max.x:pbb.min.x,k&2?pbb.max.y+.3:pbb.min.y-.3,k&4?pbb.max.z:pbb.min.z,1).applyMatrix4(pPV);if(pc.w<=1e-3)return null;
+      const x=pc.x/pc.w,y=pc.y/pc.w;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    x0=Math.max(-1,x0-PRM);x1=Math.min(1,x1+PRM);y0=Math.max(-1,y0-PRM);y1=Math.min(1,y1+PRM);return x1>x0&&y1>y0?[x0,x1,y0,y1]:[-1,-.99,-1,-.99]};
   mesh.onBeforeRender=(ren,scn,cam)=>{
     if(busy||cam!==De)return;
     if(MOB&&(_rf++&1)&&poU.uHasR.value)return;
@@ -81,10 +90,12 @@ let POND_MESH=null,POND_RT=null;
     q.x=(Math.sign(cpl.x)+pm[8])/pm[0];q.y=(Math.sign(cpl.y)+pm[9])/pm[5];q.z=-1;q.w=(1+pm[10])/pm[14];
     cpl.multiplyScalar(2/cpl.dot(q));pm[2]=cpl.x;pm[6]=cpl.y;pm[10]=cpl.z+1-.003;pm[14]=cpl.w;
     rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
-    busy=true;const prt=ren.getRenderTarget(),au=ren.shadowMap.autoUpdate,ac=ren.autoClear;
-    ren.shadowMap.autoUpdate=false;ren.autoClear=true;mesh.visible=false;
-    try{ren.setRenderTarget(rt);ren.state.buffers.depth.setMask(true);ren.clear();ren.render(scn,rc)}catch(_){}
-    mesh.visible=true;ren.shadowMap.autoUpdate=au;ren.autoClear=ac;ren.setRenderTarget(prt);
+    busy=true;const prt=ren.getRenderTarget(),au=ren.shadowMap.autoUpdate,nu=ren.shadowMap.needsUpdate,ac=ren.autoClear;
+    ren.shadowMap.autoUpdate=ren.shadowMap.needsUpdate=false;ren.autoClear=true;mesh.visible=false;
+    const pr=pondRect();if(pr){rt.scissor.set((pr[0]+1)*.5*w|0,(pr[2]+1)*.5*h|0,Math.ceil((pr[1]-pr[0])*.5*w)+1,Math.ceil((pr[3]-pr[2])*.5*h)+1);rt.scissorTest=true}else rt.scissorTest=false;
+    MIRS.rect=pr;try{mirCull(rc,pr);MIRS.hid=_mrH.length;ren.setRenderTarget(rt);ren.state.buffers.depth.setMask(true);ren.clear();ren.render(scn,rc)}catch(_){}
+    mirCull(null);
+    mesh.visible=true;ren.shadowMap.autoUpdate=au;ren.shadowMap.needsUpdate=nu;ren.autoClear=ac;ren.setRenderTarget(prt);
     const vp=cam.viewport;if(vp!==undefined)ren.state.viewport(vp);
     busy=false;poU.uHasR.value=1}})();
 /* lily pads and their flowers: a notched disc, floating on whatever the level is */

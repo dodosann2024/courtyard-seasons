@@ -11,8 +11,8 @@ function init(getX){
 const X=getX(),T=X.T,{Jt,De,Ce,Cn,Ta,Ue,Ct,qt,jt,pi,dc}=X,MOB=!!X.kn;
 const V3=T.V3,C3=T.Color,Q4=T.Quat,TAU=Math.PI*2,D2R=Math.PI/180;
 /* layer 4: the savanna's own objects; 5: drawn by the main camera only (grass, particles), never in the pond's reflection;
-   7: what the pond reflects */
-const L4=4,L5=5,LR=7;
+   6: coarse stand-ins drawn only into the shadow map and the pond's mirror; 7: what the pond reflects */
+const L4=4,L5=5,L6=6,LR=7;
 const S=.3,YAW=-.21;
 let sd=20261203;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const rr=(a,b)=>a+(b-a)*rnd(),cl=(x,a,b)=>x<a?a:x>b?b:x;
@@ -28,7 +28,7 @@ const lcg=s=>{let a=s>>>0||1;return()=>{a^=a<<13;a>>>=0;a^=a>>17;a^=a<<5;a>>>=0;
 const root=new T.Group();root.visible=false;root.name="serengeti";Jt.add(root);
 const W=new T.Group();W.scale.setScalar(S);W.rotation.y=YAW;W.position.y=1.7;root.add(W);
 let PAR=false;try{PAR=Cn.extensions.has("KHR_parallel_shader_compile")}catch(_){}
-const onSer=o=>o.traverse(c=>{if(c.userData.L5){c.layers.mask=1<<L5;return}c.layers.mask=(1<<L4)|(c.userData.refl?1<<LR:0)});
+const onSer=o=>o.traverse(c=>{if(c.userData.L5){c.layers.mask=1<<L5;return}if(c.userData.L6){c.layers.mask=(1<<L6)|(1<<LR);return}c.layers.mask=(1<<L4)|(c.userData.refl?1<<LR:0)});
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
 const yieldT=()=>new Promise(r=>setTimeout(r,0));
 /* long builds hand the main thread back now and then, so the loading pill keeps moving */
@@ -61,6 +61,11 @@ float dn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
    17-tap PCF path instead, which spreads by the radius the scene sets on its sun, so a body's shadow has a penumbra */
 const softShadow=fs=>"#ifdef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF_SOFT\n#define SHADOWMAP_TYPE_PCF\n#endif\n"+fs;
 const SH_RADIUS=MOB?2:3.2;
+/* a height h (metres) applied to the shading normal by its screen derivatives; FD fades a detail out once a pixel spans
+   most of its wavelength, so it never shimmers */
+const FD_GLSL="\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}\n";
+const DBUMP="{vec3 sx_=dFdx(-vViewPosition),sy_=dFdy(-vViewPosition),r1_=cross(sy_,normal),r2_=cross(normal,sx_);float det_=dot(sx_,r1_)*faceDirection;"+
+  "vec3 gB_=sign(det_)*(dFdx(h)*r1_+dFdy(h)*r2_);if(abs(det_)>1e-12)normal=normalize(abs(det_)*normal-gB_);}";
 const withSoft=(m,key)=>{const ob=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);sh.fragmentShader=softShadow(sh.fragmentShader)};m.customProgramCacheKey=()=>key;return m};
 const _v=new V3(),_v2=new V3(),_q=new Q4(),_yAx=new V3(0,1,0),_xAx=new V3(1,0,0),_zAx=new V3(0,0,1);
 const toW=(x,y,z)=>W.localToWorld(_v.set(x,y,z)).clone();

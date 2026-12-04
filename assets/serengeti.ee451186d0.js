@@ -11,8 +11,8 @@ function init(getX){
 const X=getX(),T=X.T,{Jt,De,Ce,Cn,Ta,Ue,Ct,qt,jt,pi,dc}=X,MOB=!!X.kn;
 const V3=T.V3,C3=T.Color,Q4=T.Quat,TAU=Math.PI*2,D2R=Math.PI/180;
 /* layer 4: the savanna's own objects; 5: drawn by the main camera only (grass, particles), never in the pond's reflection;
-   7: what the pond reflects */
-const L4=4,L5=5,LR=7;
+   6: coarse stand-ins drawn only into the shadow map and the pond's mirror; 7: what the pond reflects */
+const L4=4,L5=5,L6=6,LR=7;
 const S=.3,YAW=-.21;
 let sd=20261203;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const rr=(a,b)=>a+(b-a)*rnd(),cl=(x,a,b)=>x<a?a:x>b?b:x;
@@ -28,7 +28,7 @@ const lcg=s=>{let a=s>>>0||1;return()=>{a^=a<<13;a>>>=0;a^=a>>17;a^=a<<5;a>>>=0;
 const root=new T.Group();root.visible=false;root.name="serengeti";Jt.add(root);
 const W=new T.Group();W.scale.setScalar(S);W.rotation.y=YAW;W.position.y=1.7;root.add(W);
 let PAR=false;try{PAR=Cn.extensions.has("KHR_parallel_shader_compile")}catch(_){}
-const onSer=o=>o.traverse(c=>{if(c.userData.L5){c.layers.mask=1<<L5;return}c.layers.mask=(1<<L4)|(c.userData.refl?1<<LR:0)});
+const onSer=o=>o.traverse(c=>{if(c.userData.L5){c.layers.mask=1<<L5;return}if(c.userData.L6){c.layers.mask=(1<<L6)|(1<<LR);return}c.layers.mask=(1<<L4)|(c.userData.refl?1<<LR:0)});
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
 const yieldT=()=>new Promise(r=>setTimeout(r,0));
 /* long builds hand the main thread back now and then, so the loading pill keeps moving */
@@ -61,6 +61,11 @@ float dn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
    17-tap PCF path instead, which spreads by the radius the scene sets on its sun, so a body's shadow has a penumbra */
 const softShadow=fs=>"#ifdef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF_SOFT\n#define SHADOWMAP_TYPE_PCF\n#endif\n"+fs;
 const SH_RADIUS=MOB?2:3.2;
+/* a height h (metres) applied to the shading normal by its screen derivatives; FD fades a detail out once a pixel spans
+   most of its wavelength, so it never shimmers */
+const FD_GLSL="\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}\n";
+const DBUMP="{vec3 sx_=dFdx(-vViewPosition),sy_=dFdy(-vViewPosition),r1_=cross(sy_,normal),r2_=cross(normal,sx_);float det_=dot(sx_,r1_)*faceDirection;"+
+  "vec3 gB_=sign(det_)*(dFdx(h)*r1_+dFdy(h)*r2_);if(abs(det_)>1e-12)normal=normalize(abs(det_)*normal-gB_);}";
 const withSoft=(m,key)=>{const ob=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);sh.fragmentShader=softShadow(sh.fragmentShader)};m.customProgramCacheKey=()=>key;return m};
 const _v=new V3(),_v2=new V3(),_q=new Q4(),_yAx=new V3(0,1,0),_xAx=new V3(1,0,0),_zAx=new V3(0,0,1);
 const toW=(x,y,z)=>W.localToWorld(_v.set(x,y,z)).clone();
@@ -149,8 +154,8 @@ function underY(x,z,rho){let y=-2.6-8.5*Math.pow(Math.max(0,1-rho*rho),.75);
   return y}
 let TER=null;
 (function buildTerrain(){
-  const NA=MOB?200:288,NT=MOB?62:84,NS=14,NU=MOB?36:48,NJ=NT+NS+NU+1;
-  const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*2);
+  const NA=MOB?200:264,NT=MOB?62:84,NS=14,NU=MOB?24:30,NJ=NT+NS+NU+1;
+  const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*3);
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),rock=sC(.5,.46,.42),rockD=sC(.33,.3,.27);
   const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
   const c=new C3();
@@ -173,18 +178,23 @@ let TER=null;
       }
       if(j>=NT){/* overhangs and weathered pockets, pushed along the outward direction */
         const n=fbm3(x*.22,y*.35,z*.22,3)-.5,rad=j<NT+NS?.9:1.6;x+=ca*n*rad;z+=sa*n*rad;y+=(j>=NT+NS?n*.8:0)}
-      const o=(ia*NJ+j)*3;P[o]=x;P[o+1]=y;P[o+2]=z;Cc[o]=c.r;Cc[o+1]=c.g;Cc[o+2]=c.b;K[(ia*NJ+j)*2]=k0;K[(ia*NJ+j)*2+1]=k1}}
+      const o=(ia*NJ+j)*3;P[o]=x;P[o+1]=y;P[o+2]=z;Cc[o]=c.r;Cc[o+1]=c.g;Cc[o+2]=c.b;K[(ia*NJ+j)*3]=k0;K[(ia*NJ+j)*3+1]=k1;K[(ia*NJ+j)*3+2]=j<NT?0:j<NT+NS?1:2}}
   const I=[];for(let ia=0;ia<NA;ia++){const ib=(ia+1)%NA;for(let j=0;j<NJ-1;j++){const a=ia*NJ+j,b=ib*NJ+j;I.push(a,b,a+1,b,b+1,a+1)}}
-  const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:2}});
+  const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}});
   /* the shared centre points (top and bottom) take one averaged normal */
   const N=g.attributes.normal;[0,NJ-1].forEach(j=>{const s=new V3();for(let ia=0;ia<NA;ia++)s.add(_v.fromBufferAttribute(N,ia*NJ+j));s.normalize();for(let ia=0;ia<NA;ia++)N.setXYZ(ia*NJ+j,s.x,s.y,s.z)});
-  TER={g,NA,NJ}})();
+  /* the shadow map and the mirror get the top alone at half the rings and spokes: the cliff and underside never reach
+     either, and at their resolution the finer mesh draws the same */
+  const J=[];for(let j=0;j<NT-1;j+=2)J.push(j);J.push(NT-1,NT);
+  const Ic=[];for(let ia=0;ia<NA;ia+=2){const ib=(ia+2)%NA;for(let k=0;k<J.length-1;k++){const a=ia*NJ+J[k],b=ib*NJ+J[k],a1=ia*NJ+J[k+1],b1=ib*NJ+J[k+1];Ic.push(a,b,a1,b,b1,a1)}}
+  const gc=new T.BG();for(const k in g.attributes)gc.setAttribute(k,g.attributes[k]);gc.setIndex(Ic);gc.computeBoundingSphere();
+  TER={g,gc,NA,NJ}})();
 const terU={uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
-  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec2 aK;varying vec2 vK;varying vec3 vWp;")
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;varying vec2 vK;varying vec3 vWp;"+GLSL_NOISE)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
@@ -195,15 +205,35 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float bare=smoothstep(.6,.76,dfbm(vWp.xz*.23+5.));
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(thB,thT,.3+.5*th)*vec3(1.1,.97,.82),vK.x*(1.-bare)*(1.-vK.y)*(.55+.2*n));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
+      /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
+      float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
+      float pb=smoothstep(.7,.8,dn2(vWp.xz*13.))*fd(fw,.08);
+      diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.16,.88,.72),vec3(.72,.7,.66),hum*(1.-lat)),tp*.55*max(lat,hum));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.5,.42),tp*pb*.4*(1.-vK.y)*(.3+.6*bare)*vK.x);
+      /* the cliff and underside: thin beds of sandstone and ash, joints running down them, darker seeps under the ledges */
+      float cf=step(.5,vK.z),sy=vWp.y*4.2+dn2(vWp.xz*.35)*2.2,bd=dn2(vec2(sy,.37)),bd2=dn2(vec2(sy*3.1,5.1));
+      float ang=atan(vWp.z,vWp.x),jc=ang*38.+dn2(vec2(ang*9.,vWp.y*.3))*1.2,jt=smoothstep(.45,.5,abs(fract(jc)-.5))*step(.8,dn2(vec2(floor(jc),floor(sy*.5))))*fd(length(fwidth(vWp)),.9);
+      float seep=smoothstep(.55,.85,dn2(vec2(ang*9.,vWp.y*.12+3.)))*(1.-smoothstep(-1.,1.,fract(sy*.25)*2.-1.));
+      diffuseColor.rgb*=mix(1.,(.66+.6*bd)*(.88+.24*bd2)*(1.-.3*jt)*(1.-.35*seep),cf);
       /* the pond's margin: wet and dark just above the waterline, cracked pale mud higher up in the dry season */
       float above=vWp.y-uWL,wetB=vK.y*(1.-smoothstep(.02,.35,above));
       float crack=smoothstep(.42,.5,abs(fract(dn2(vWp.xz*1.6)*6.)-.5))*vK.y*smoothstep(.05,.3,above)*(1.-uWet);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55,clamp(wetB+uWet*.25*vK.x,0.,1.));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.19,.11),vK.y*smoothstep(.1,.5,above)*(1.-uWet)*.6);
       diffuseColor.rgb*=1.-.35*crack;`)
+    .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      {vec3 p=vWp;float px=length(fwidth(vWp)),h;
+       if(vK.z<.5){float pb=smoothstep(.66,.8,dn2(p.xz*13.));h=(dn2(p.xz*6.)-.5)*.012*fd(px,.16)+pb*.007*fd(px,.08)+(dn2(p.xz*41.)-.5)*.0035*fd(px,.025);h*=(1.-.8*vK.y*(1.-smoothstep(.0,.3,p.y-uWL)))*(.25+.75*vK.x);}
+       else{float ang=atan(p.z,p.x),sy=p.y*4.2+dn2(p.xz*.35)*2.2;
+         h=(dn2(vec2(sy,.37))-.5)*.07*fd(px,.24)+(dn2(vec2(sy*3.1,5.1))-.5)*.025*fd(px,.08)
+          +(dn2(vec2(ang*160.,p.y*2.))-.5)*.012*fd(px,.06);
+}
+       vec3 sx=dFdx(-vViewPosition),sy2=dFdy(-vViewPosition),r1=cross(sy2,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;
+       vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));")};
 withSoft(terM,"serTerS");
-const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.castShadow=true;terMesh.userData.refl=1;W.add(terMesh);
+const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.userData.L5=1;W.add(terMesh);
+const terProxy=new T.Mesh(TER.gc,terM);terProxy.receiveShadow=terProxy.castShadow=true;terProxy.userData.L6=1;W.add(terProxy);
 
 /* ---------------- where things stand (island metres; +x right, +z toward the default view) ----------------
    ~65% open grass, ~15% open woodland on the left, ~10% water, ~10% the rocky kopje on the right. */
@@ -438,7 +468,7 @@ function wxUpdate(dt){
 function strike(far){WX.bAge=0;WX.boltA=wrapA(Math.atan2(-De.matrixWorld.elements[8],-De.matrixWorld.elements[10])+(rnd()<.5?-1:1)*rr(.3,.7));
   WX.boltS=rr(0,100);WX.boltE=SKY_HOR-mix(.12,.02,far);if(typeof thunder==="function")thunder(far)}
 
-const LMASK=(1<<L4)|(1<<L5);
+const LMASK=(1<<L4)|(1<<L5),SHMASK=(1<<L4)|(1<<L6);
 function applyLighting(dt){
   const ph=phaseNow();st.phase=ph;
   const fol=Ct.mode==="follow"&&!st.tod&&nightRaw()<=.5;
@@ -456,11 +486,11 @@ function applyLighting(dt){
     pi.intensity=blendL("I")*WX.sunK*(1-.4*gl*(1-.5*nk))+WX.flash*2.4;pi.castShadow=true;
     const sc=pi.shadow.camera;if(sc.right!==12.5){Object.assign(sc,{left:-12.5,right:12.5,top:12.5,bottom:-12.5,near:1,far:90});sc.updateProjectionMatrix()}
     if(_shR==null)_shR=pi.shadow.radius;pi.shadow.radius=SH_RADIUS;pi.shadow.bias=-.0004;pi.shadow.normalBias=.025;pi.layers.enable(L4);pi.layers.enable(LR);
-    if(pi.shadow.camera.layers.mask!==(1<<L4)){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=1<<L4}}
+    if(pi.shadow.camera.layers.mask!==SHMASK){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=SHMASK}}
   if(dc){blendC("sky",dc.color);dc.color.lerp(_c1.set("#a4acb8").multiplyScalar(1-.9*nk),.6*WX.ovc).lerp(_c1.set("#d6dade").multiplyScalar(1-.85*nk),.6*WX.fa);
     if(dc.groundColor)blendC("gnd",dc.groundColor);
     gd(dc.color,.4*gl,0);dc.intensity=blendL("hI")*(1+.2*WX.ovc+.55*WX.fa)*(1-.35*WX.dark)*(1-.36*gl*(1+.5*nk))+WX.flash*1.6;dc.layers.enable(L4);dc.layers.enable(LR)}
-  if(Cn){Cn.toneMappingExposure=blendL("exp")*(1+.1*WX.ovc)*(1-.22*gl*(1+.5*nk));Cn.shadowMap.enabled=true}
+  if(Cn){Cn.toneMappingExposure=blendL("exp")*(1+.1*WX.ovc)*(1-.22*gl*(1+.5*nk));Cn.shadowMap.enabled=true;if(!(dt>0))Cn.shadowMap.needsUpdate=true}
   const as=appSkyMesh();
   if(as){as.layers.enable(L4);as.layers.enable(LR);as.visible=true;as.position.set(De.position.x,De.position.y-VD_DROP,De.position.z)}
   const sunVis=(1-nk)*(1-ss(.45,.85,WX.ovc));
@@ -545,38 +575,57 @@ const GR_BEND=`
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
   transformed+=transpose(IR)*off/s2;`;
-const grM=new T.LAM({color:0xffffff,side:2});
-grM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,grU);
+/* far tufts are three crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
+   camera the field reads denser than the blades it stands in for */
+const bladeTex=(()=>{const W=256,H=256,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),r=lcg(31);x.clearRect(0,0,W,H);
+  for(let b=0;b<34;b++){const bx=W*(.06+.88*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
+    const g=x.createLinearGradient(0,H,0,H-h);g.addColorStop(0,`rgba(${v*.78|0},${v*.78|0},${v*.78|0},1)`);g.addColorStop(.5,`rgba(${v*.88|0},${v*.88|0},${v*.88|0},1)`);g.addColorStop(1,`rgba(${v},${v},${v},1)`);
+    x.fillStyle=g;x.beginPath();x.moveTo(bx-w,H);x.quadraticCurveTo(bx-w*.6+ln*.35,H-h*.55,bx+ln,H-h);x.quadraticCurveTo(bx+w*.6+ln*.35,H-h*.55,bx+w,H);x.fill()}
+  const t=new T.CTex(c);t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
+const grM=new T.LAM({color:0xffffff,side:2}),grCM=new T.LAM({color:0xffffff,map:bladeTex,alphaTest:.42,side:2});
+const grShader=sh=>{Object.assign(sh.uniforms,grU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GR_VS)
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
-    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.8));");
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.8));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
-    .replace("#include <color_fragment>",`#include <color_fragment>
+    .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       float g=clamp(uG+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
       vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
+      #ifdef USE_MAP
+      c*=tK*2.1;
+      #endif
       c*=1.-.3*uWet;
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
-       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);}`)};
-withSoft(grM,"serGrassS");
+       #ifdef USE_MAP
+       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22)*(1.-uNt);
+       #else
+       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
+       #endif
+       }`)};
+grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");
 /* one tuft: n curved, tapering blades round a small base */
-function tuftGeo(n,seg,seed){const r=lcg(seed),P=[],B=[],I=[];
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=.04+.14*Math.sqrt(r()),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
     for(let i=0;i<seg-1;i++){const a0=o+i*2;I.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}
     const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
+/* three crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
+function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.3,dz=Math.sin(a)*.3,o=P.length/3;
+    P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.33,0,q*.33,1,q*.33,1,q*.33);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
+  const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
 const GRASS={chunks:[],n:0};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11),CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
   for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp){
     const x=gx+(rnd()-.5)*sp*.95,z=gz+(rnd()-.5)*sp*.95;
     if(!inIsland(x,z,.25))continue;
@@ -591,6 +640,7 @@ let IBA=null;
     L.push([x,gH(x,z)-.02,z,rnd()*TAU,h,rnd(),patch>.55?rnd():rnd()*.3,rnd()])}
   for(const L of buckets.values()){const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
     L.forEach((t,i)=>{p.set(t[0],t[1],t[2]);q.setFromAxisAngle(_yAx,t[3]);s.setScalar(t[4]);M.compose(p,q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(t[5],t[6],t[7]));cx+=t[0];cz+=t[2]});
+    im.userData.c=[cx/L.length,cz/L.length];im.userData.lv=1;
     if(!IBA)IBA=im.instanceMatrix.constructor;
     im.computeBoundingSphere&&im.computeBoundingSphere();
     if(!im.boundingSphere){}
@@ -620,7 +670,12 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
   const im=new T.IM(fg,m,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.7,1.5));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
-UPD.push((dt,t)=>{grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+/* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
+   cards beyond (with a metre of slack so a chunk does not flicker between two) */
+function grassLod(){const g=GRASS.geo;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
+    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?16.5:17.5)?1:2;
+    if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
+UPD.push((dt,t)=>{grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});
 
@@ -658,7 +713,19 @@ const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),sid
   vertexShader:`${LEAF_VS}varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${LEAF_BV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
   fragmentShader:`#include <packing>
     uniform sampler2D map;varying vec2 vUv;varying float vKeep;void main(){if(vKeep<0.||texture2D(map,vUv).a<.45)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`});
-const barkM=withSoft(new T.MSM({vertexColors:true,roughness:.93,metalness:0}),"serBarkS");
+const barkM=new T.MSM({vertexColors:true,roughness:.93,metalness:0});
+/* bark split into long fissures and plates; the termite clay (told apart by its redder colour) is lumpy and runnelled */
+barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
+    .replace("#include <color_fragment>",`#include <color_fragment>
+      vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(.1,.18,vColor.r-vColor.g);
+      float fi=dn3(vec3(p.x*13.,p.y*1.4,p.z*13.)),pl=dn3(p*vec3(5.,1.,5.));
+      float tr=dn3(p*4.5),ru=dn3(vec3(p.x*16.,p.y*2.5,p.z*16.));
+      diffuseColor.rgb*=mix((.78+.4*pl)*(1.-.55*smoothstep(.36,.22,fi)*fd(px,.06)),(.82+.32*tr)*(.9+.2*ru),tm);`)
+    .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      {float h=mix(-smoothstep(.4,.2,fi)*.014*fd(px,.06)+(pl-.5)*.01*fd(px,.15)+(dn3(p*40.)-.5)*.002*fd(px,.02),
+        (tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03),tm);${DBUMP}}`)};
+withSoft(barkM,"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[];
 function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st2=Math.sin(tilt);
   const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct;
@@ -727,12 +794,36 @@ function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r(
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
 for(const[x,z,h]of TERMITE)termite(x,z,h);
+/* fine roots spilling over the lip and down the cliff face, laid on the wall itself (its vertices, pushed out a little) */
+(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=MOB?62:84,n=MOB?70:170;
+  for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*4),pts=[],rad=[];
+    for(let k=0;k<=L;k++){const v=ia*TER.NJ+NT-1+k;_v.fromBufferAttribute(P,v);_v2.fromBufferAttribute(Nn,v);
+      _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.25+.4*r();pts.push(_v.clone());rad.push(mix(.035,.008,k/L))}
+    tubeAcc(WOOD,pts,rad,3,()=>barkC(.19,.14,.1),true)}})();
 const woodMesh=new T.Mesh(geoFrom(WOOD.P,null,WOOD.C,WOOD.I),barkM);woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
 const leafG=geoFrom(LEAF.P,null,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:4}});
 {const N=leafG.attributes.normal;for(let i=0;i<N.count;i++)N.setXYZ(i,N.getX(i)*.3,Math.abs(N.getY(i))*.7+.3,N.getZ(i)*.3);}
 const leafMesh=new T.Mesh(leafG,leafM);leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.customDepthMaterial=leafDepthM;leafMesh.userData.refl=1;W.add(leafMesh);
 /* granite: boulders worn round, split and lichened; a few more stick out of the underside */
-const rockM=withSoft(new T.MSM({vertexColors:true,roughness:.88,metalness:0}),"serRockS");
+const rockM=new T.MSM({vertexColors:true,roughness:.86,metalness:0});
+/* granite at hand distance: pale feldspar and dark mica grains, crusts of orange and grey-green lichen on the faces that
+   look at the sky, rain stains running down the sides, and the odd crack */
+rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;varying float vUp;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vUp=normal.y;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet;varying vec3 vRk;varying float vUp;"+GLSL_NOISE+FD_GLSL)
+    .replace("#include <color_fragment>",`#include <color_fragment>
+      vec3 p=vRk;float px=length(fwidth(p)),gr=dn3(p*38.),fe=smoothstep(.62,.8,gr)*fd(px,.03),mi=smoothstep(.34,.18,dn3(p*31.+7.))*fd(px,.03);
+      diffuseColor.rgb*=1.+.22*fe-.25*mi;
+      float lc=smoothstep(.56,.64,dn3(p*1.6+3.)+.18*(dn3(p*11.)-.5))*smoothstep(.15,.7,vUp);
+      vec3 lcC=mix(vec3(.42,.25,.06),vec3(.27,.29,.2),step(.5,dn3(p*.5+1.)))*(.75+.5*dn3(p*24.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,lcC,lc*.8);
+      float stn=smoothstep(.55,.72,dn3(vec3(p.x*3.,p.y*.35,p.z*3.)))*(1.-vUp*vUp);diffuseColor.rgb*=1.-.3*stn;
+      float ck=smoothstep(.012,.0,abs(dn3(p*.8+11.)-.5))*smoothstep(.5,.62,dn3(p*.35+4.))*fd(px,.06);diffuseColor.rgb*=1.-.45*ck;
+      diffuseColor.rgb*=1.-.35*uWet;`)
+    .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      {float h=(gr-.5)*.0035*fd(px,.03)+(dn3(p*6.)-.5)*.022*fd(px,.15)+(dn3(p*1.8)-.5)*.05*fd(px,.5)-ck*.012+lc*.003;${DBUMP}}`)
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
+withSoft(rockM,"serRockS");
 (function rocks(){const A=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
   const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position;
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
@@ -753,6 +844,47 @@ const rockM=withSoft(new T.MSM({vertexColors:true,roughness:.88,metalness:0}),"s
   const im=new T.IM(geo,grM,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.9,1.7));M.compose(_v.set(x,gH(x,z)-.05,z),q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(.95,.2,rnd()))});
   im.receiveShadow=true;im.userData.L5=1;W.add(im)})();
+/* stones and pebbles: on the kopje's skirts, round the water and wherever the ground lies bare */
+(function pebbles(){const g=new T.Sphere(1,MOB?5:6,MOB?3:4),P=g.attributes.position,r=lcg(919);
+  for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.7,_v.y*1.7,_v.z*1.7,2)-.5;_v.multiplyScalar(1+.45*n);if(_v.y<-.2)_v.y=-.2+(_v.y+.2)*.3;P.setXYZ(i,_v.x,_v.y*.62,_v.z)}
+  g.deleteAttribute("uv");const gg=g;gg.computeVertexNormals();gg.setAttribute("color",new T.BA(new Float32Array(P.count*3).fill(.2),3));
+  const pts=[];for(let i=0;i<6000&&pts.length<(MOB?260:720);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8))continue;
+    const kp=kopF(x,z),pd=pondD(x,z),bare=ss(.58,.74,fbm2(x*.23+5,z*.23+5,4));const w=Math.max(.45*ss(.08,.4,kp)*(1-ss(.6,.9,kp)),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,.06);
+    if(r()>w)continue;pts.push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
+  const im=new T.IM(gg,rockM,pts.length),M=new T.M4(),q=new Q4(),sc=new V3();
+  pts.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.5));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));M.compose(_v.set(x,gH(x,z)+s0*.05,z),q,sc);im.setMatrixAt(i,M);
+    const v=rr(.75,1.25);im.setColorAt(i,_c1.setRGB(v*rr(.95,1.08),v,v*rr(.9,1)))});
+  im.receiveShadow=true;W.add(im)})();
+/* bulrushes standing in the shallows: a stiff stem, a brown cigar of a seed head, a few flag leaves */
+(function bulrushes(){const P=[],C=[],B=[],I=[],st=sC(.3,.36,.16),hd=sC(.2,.12,.07),lf=sC(.36,.42,.2);
+  const quad=(x0,y0,x1,y1,w,c,b0,b1,dz)=>{const o=P.length/3;P.push(x0-w,y0,0,x0+w,y0,0,x1-w*.3,y1,dz||0,x1+w*.3,y1,dz||0);for(let k=0;k<4;k++)C.push(c.r,c.g,c.b);B.push(b0,b0,b1,b1);I.push(o,o+1,o+3,o,o+3,o+2)};
+  quad(0,0,0,1.15,.007,st,0,.95);
+  {const M=7,R=[.009,.016,.017,.016,.01],o=P.length/3;for(let j=0;j<R.length;j++)for(let k=0;k<M;k++){const a=k/M*TAU;P.push(Math.cos(a)*R[j],.88+j*.04,Math.sin(a)*R[j]);C.push(hd.r,hd.g,hd.b);B.push(.9,.9)}
+    for(let j=0;j<R.length-1;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;I.push(a,a+M,b,b,a+M,b+M)}}
+  for(let l=0;l<3;l++){const a=l*2.1+.4,o=P.length/3,dx=Math.cos(a),dz=Math.sin(a);
+    const w=.011,tx=-dz*w,tz=dx*w;
+    P.push(-tx,0,-tz,tx,0,tz,dx*.1-tx*.8,.55,dz*.1-tz*.8,dx*.1+tx*.8,.55,dz*.1+tz*.8,dx*.26,.92,dz*.26);for(let k=0;k<5;k++)C.push(lf.r,lf.g,lf.b);B.push(0,0,.6,.6,1);
+    I.push(o,o+1,o+3,o,o+3,o+2,o+2,o+3,o+4)}
+  const g=geoFrom(P,null,C,I,{aB:{a:B,n:2}});
+  const m=new T.LAM({vertexColors:true,side:2});
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS});
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uT,uWS;uniform vec2 uWD;attribute vec2 aB;")
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        vec3 ip=instanceMatrix[3].xyz;float b=aB.x*aB.x*(.04+.12*uWS)*(1.2+sin(uT*1.7+ip.x*1.3+ip.z));transformed.x+=uWD.x*b;transformed.z+=uWD.y*b;`)
+      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.6));")};
+  withSoft(m,"serBulrushS");
+  const pts=[];for(let i=0;i<4000&&pts.length<(MOB?60:150);i++){const a=rnd()*TAU,k=rr(.8,1.08),x=POND.x+Math.cos(a)*POND.rx*k,z=POND.z+Math.sin(a)*POND.rz*k,pd=pondD(x,z);
+    if(pd<-1.1||pd>.25||fbm2(x*.5+3,z*.5,2)<.5)continue;pts.push([x,z])}
+  const im=new T.IM(g,m,pts.length),M=new T.M4(),q=new Q4(),sc=new V3();
+  pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);sc.setScalar(rr(.75,1.25));M.compose(_v.set(x,gH(x,z)-.03,z),q,sc);im.setMatrixAt(i,M)});
+  im.receiveShadow=true;im.userData.refl=1;W.add(im)})();
+/* the sward does not stop at the lip: tufts lean out over the edge and droop, so the rim is ragged, not cut */
+(function fringe(){const n=MOB?220:520,im=new T.IM(GRASS.geo[2],grCM,n),M=new T.M4(),q=new Q4(),qt=new Q4(),sc=new V3(),ax=new V3();let k=0;
+  for(let i=0;i<n;i++){const a=i/n*TAU+(rnd()-.5)*.012,R=rimR(a)*rr(.975,.99),x=Math.cos(a)*R,z=Math.sin(a)*R;
+    if(pondD(x,z)<1||kopF(x,z)>.35)continue;
+    ax.set(-Math.sin(a),0,Math.cos(a));qt.setFromAxisAngle(ax,-rr(.5,1.1));q.setFromAxisAngle(_yAx,rnd()*TAU).premultiply(qt);
+    sc.setScalar(rr(.55,1.05));M.compose(_v.set(x,gH(x,z)-.03,z),q,sc);im.setMatrixAt(k,M);im.setColorAt(k,_c1.setRGB(rnd(),rnd()*.4,rnd()));k++}
+  im.count=k;im.receiveShadow=true;im.userData.L5=1;W.add(im)})();
 UPD.push((dt,t)=>{trU.uT.value=t;trU.uWD.value.set(WIND.x,WIND.z);trU.uWS.value=cl(WIND.d,0,1.2);
   trU.uLf.value=.55+.45*SEA.lf;trU.uLfB.value=ss(.45,.9,SEA.lf)*1.05;trU.uLfS.value=.5+.5*SEA.lf;trU.uG.value=.4+.6*SEA.gE});
 
@@ -809,6 +941,8 @@ let POND_MESH=null,POND_RT=null;
         fres=mix(.26,1.,fres);
         vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
+        /* the phone's small mirror carries the sun disc over many pixels: cap it so the glint does not flood the pond */
+        rc=min(rc,vec3(${MOB?"1.35":"4."}))*${MOB?".86":"1."};
         outgoingLight=mix(outgoingLight,rc,fres*.92);
         diffuseColor.a=max(diffuseColor.a,smoothstep(0.,.07,dp)*fres*.9);
         #include <opaque_fragment>`)};
@@ -822,7 +956,14 @@ let POND_MESH=null,POND_RT=null;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();
   const TM=poU.uTM.value,TB=new T.M4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-  let busy=false,_rf=0;
+  let busy=false,_rf=0;const MIRS=QX.mir={rect:null,hid:0};
+  /* the pond's footprint in the mirror's clip space, widened for the ripples' displacement: only what lands inside it
+     is ever sampled, so the mirror is scissored to it and animals outside it are left out. null when it reaches behind the camera. */
+  g.computeBoundingBox();const pbb=g.boundingBox,pPV=new T.M4(),pc=new T.V4(),PRM=.1;
+  const pondRect=()=>{pPV.multiplyMatrices(rc.projectionMatrix,rc.matrixWorldInverse).multiply(mesh.matrixWorld);let x0=9,x1=-9,y0=9,y1=-9;
+    for(let k=0;k<8;k++){pc.set(k&1?pbb.max.x:pbb.min.x,k&2?pbb.max.y+.3:pbb.min.y-.3,k&4?pbb.max.z:pbb.min.z,1).applyMatrix4(pPV);if(pc.w<=1e-3)return null;
+      const x=pc.x/pc.w,y=pc.y/pc.w;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    x0=Math.max(-1,x0-PRM);x1=Math.min(1,x1+PRM);y0=Math.max(-1,y0-PRM);y1=Math.min(1,y1+PRM);return x1>x0&&y1>y0?[x0,x1,y0,y1]:[-1,-.99,-1,-.99]};
   mesh.onBeforeRender=(ren,scn,cam)=>{
     if(busy||cam!==De)return;
     if(MOB&&(_rf++&1)&&poU.uHasR.value)return;
@@ -839,10 +980,12 @@ let POND_MESH=null,POND_RT=null;
     q.x=(Math.sign(cpl.x)+pm[8])/pm[0];q.y=(Math.sign(cpl.y)+pm[9])/pm[5];q.z=-1;q.w=(1+pm[10])/pm[14];
     cpl.multiplyScalar(2/cpl.dot(q));pm[2]=cpl.x;pm[6]=cpl.y;pm[10]=cpl.z+1-.003;pm[14]=cpl.w;
     rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
-    busy=true;const prt=ren.getRenderTarget(),au=ren.shadowMap.autoUpdate,ac=ren.autoClear;
-    ren.shadowMap.autoUpdate=false;ren.autoClear=true;mesh.visible=false;
-    try{ren.setRenderTarget(rt);ren.state.buffers.depth.setMask(true);ren.clear();ren.render(scn,rc)}catch(_){}
-    mesh.visible=true;ren.shadowMap.autoUpdate=au;ren.autoClear=ac;ren.setRenderTarget(prt);
+    busy=true;const prt=ren.getRenderTarget(),au=ren.shadowMap.autoUpdate,nu=ren.shadowMap.needsUpdate,ac=ren.autoClear;
+    ren.shadowMap.autoUpdate=ren.shadowMap.needsUpdate=false;ren.autoClear=true;mesh.visible=false;
+    const pr=pondRect();if(pr){rt.scissor.set((pr[0]+1)*.5*w|0,(pr[2]+1)*.5*h|0,Math.ceil((pr[1]-pr[0])*.5*w)+1,Math.ceil((pr[3]-pr[2])*.5*h)+1);rt.scissorTest=true}else rt.scissorTest=false;
+    MIRS.rect=pr;try{mirCull(rc,pr);MIRS.hid=_mrH.length;ren.setRenderTarget(rt);ren.state.buffers.depth.setMask(true);ren.clear();ren.render(scn,rc)}catch(_){}
+    mirCull(null);
+    mesh.visible=true;ren.shadowMap.autoUpdate=au;ren.shadowMap.needsUpdate=nu;ren.autoClear=ac;ren.setRenderTarget(prt);
     const vp=cam.viewport;if(vp!==undefined)ren.state.viewport(vp);
     busy=false;poU.uHasR.value=1}})();
 /* lily pads and their flowers: a notched disc, floating on whatever the level is */
@@ -1003,7 +1146,7 @@ const PAT_GLSL={
    short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
 const BUMP_GLSL={
 0:`float h=0.;if(vTG>4.5&&vTG<5.5){h=(dn3(p*vec3(26.,5.,26.))-.5)*.016*fd(px,.05)+(dn3(p*vec3(70.,12.,70.))-.5)*.006*fd(px,.016);}
-  else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0016*fd(px,.01)+(dn3(p*9.)-.5)*.004*fd(px,.1);`,
+  else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0011*fd(px,.01)+(dn3(p*9.)-.5)*.0012*fd(px,.1);`,
 1:`float h=(dn3(p*vec3(110.,110.,20.))-.5)*.0012*fd(px,.01);`,
 2:`float h=(dn3(p*vec3(100.,100.,20.))-.5)*.0012*fd(px,.01);`,
 3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,
@@ -1014,6 +1157,8 @@ const BUMP_GLSL={
 5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
 function skinMat(pat,U,zP){
   const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
+  /* fur takes a soft sheen at the silhouette; eyes, noses, horns and hooves are glossier than the coat */
+  const RIM=pat===4?.05:pat===5?.1:.16;
   m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP;varying float vRG,vTG;")
       .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
@@ -1024,7 +1169,12 @@ function skinMat(pat,U,zP){
         (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
         "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
-        "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}"))};
+        "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}")
+      .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
+        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.42:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;")
+      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
+        "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
+        "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
 function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
   vertexShader:`uniform mat4 uB[${NB}];attribute vec4 aSI,aSW;void main(){mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;
@@ -1120,7 +1270,10 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
    .e("head",[0,2.26,1.9],[.5,.56,.48],{k:.14,rg:2}).e("head",[0,2.52,1.92],[.4,.26,.36],{k:.12,rg:2})
    .e("head",[0,1.92,2.1],[.36,.32,.32],{k:.12,rg:2}).e("head",[0,1.62,2.06],[.24,.16,.22],{k:.06,rg:2,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.33*s,2.12,2.08],[.035,.035,.035],{k:.006,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.74*s,1.86,1.62],[.09,.8,.7],{k:.05,rg:2,f:[-.12*s,0,1],tag:TG.ear,n:.012,nf:3});
+    /* the ear stands clear of the neck as a broad flap on a short root, with the African ear's pointed lower lobe */
+    R.e("e"+(s>0?"L":"R"),[.52*s,2.06,1.74],[.17,.28,.2],{k:.08,rg:2,tag:TG.ear})
+     .e("e"+(s>0?"L":"R"),[.9*s,1.92,1.55],[.075,.68,.62],{k:.035,rg:2,f:[-.2*s,0,1],tag:TG.ear,n:.008,nf:3})
+     .e("e"+(s>0?"L":"R"),[.92*s,1.32,1.62],[.065,.32,.24],{k:.06,rg:2,f:[-.18*s,-.25,1],tag:TG.ear,n:.006,nf:3});
     R.tube("head",[.2*s,1.66,2.24],[.24*s,1.32,2.55],.07,.06,{tag:TG.horn,rg:5,m:8,n:3});R.tube("head",[.24*s,1.32,2.55],[.26*s,1.12,2.86],.06,.03,{tag:TG.horn,rg:5,m:8,n:3})}
   for(let i=0;i<tr.length;i++){const b=R.B[tr[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.27,.085,i/tr.length),mix(.27,.085,(i+1)/tr.length),{k:.05,rg:6})}
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
@@ -1131,7 +1284,7 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
     if(tag===TG.eye)c=sC(.04,.03,.03);else if(tag===TG.horn)c=sC(.82,.76,.62).lerp(sC(.55,.45,.32),ss(2.4,2.9,p.z));
     else if(tag===TG.hoof)c=sC(.6,.56,.5);else if(tag===TG.tuft)c=sC(.08,.07,.06);
     else{c=sC(.33,.31,.3);c.lerp(sC(.38,.31,.25),ss(.9,.3,p.y)*.8);c.multiplyScalar(.8+.2*ss(.6,2.6,p.y));
-      if(tag===TG.ear)c.lerp(sC(.48,.38,.36),.35*ss(-.3,.3,n.x*Math.sign(p.x)));
+      if(tag===TG.ear)c.lerp(sC(.44,.37,.35),.4*ss(.1,.6,-n.x*Math.sign(p.x)));
       if(tag===TG.nose)c.multiplyScalar(.85)}
     return cA(c)};
   return{R,meta,col,pat:4,cell:MOB?.075:.05,zP:new V3()}};
@@ -1226,10 +1379,13 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
   const y=v=>v*sY;
   R.e("pel",[0,y(.82),-.5],[.2,.24,.24],{k:.08}).e("pel",[0,y(.79),-.1],[.2,.25,.45],{k:.09}).e("sp",[0,y(.83),.3],[.22,.3,.3],{k:.09});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.17,.14,{k:.06,rg:3})}
-  R.e("head",[0,y(1.02),.95],[.15,.15,.16],{k:.06,rg:2}).e("head",[0,y(.93),1.09],[.1,.085,.11],{k:.05,rg:2}).e("head",[0,y(.97),1.17],[.05,.035,.03],{k:.02,rg:5,tag:TG.nose})
+  R.e("head",[0,y(1.02),.95],[.15,.15,.16],{k:.09,rg:2}).e("head",[0,y(1.09),.99],[.12,.07,.11],{k:.06,rg:2}).e("head",[0,y(1.04),.83],[.13,.12,.1],{k:.08,rg:2}).e("head",[0,y(.93),1.09],[.1,.085,.11],{k:.05,rg:2}).e("head",[0,y(.97),1.17],[.05,.035,.03],{k:.02,rg:5,tag:TG.nose})
    .e("jaw",[0,y(.85),1.04],[.085,.05,.1],{k:.03,rg:2});
-  for(const s of SIDES){R.e("head",[.07*s,y(1.04),1.08],[.018,.016,.016],{k:.003,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.115*s,y(1.17),.85],[.045,.05,.02],{k:.015,rg:2,tag:TG.ear})}
+  /* the face: a straight bridge to the nose, whisker pads either side of it, cheekbones, and a chin under the jaw */
+  R.e("head",[0,y(1.03),1.1],[.05,.045,.09],{k:.04,rg:2,f:[0,-.35,1]}).e("jaw",[0,y(.865),1.09],[.045,.026,.04],{k:.03,rg:2});
+  for(const s of SIDES){R.e("head",[.072*s,y(1.045),1.075],[.022,.019,.016],{k:.003,tag:TG.eye,rg:5});
+    R.e("head",[.036*s,y(.93),1.15],[.042,.038,.04],{k:.03,rg:2}).e("head",[.1*s,y(1.0),1.0],[.06,.06,.07],{k:.05,rg:2});
+    R.e("e"+(s>0?"L":"R"),[.128*s,y(1.17),.8],[.044,.05,.022],{k:.012,rg:2,f:[.5*s,0,1],tag:TG.ear})}
   if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.065,nf:9}).e("nk0",[0,y(.8),.55],[.23,.32,.23],{k:.08,tag:TG.mane,rg:4,n:.055,nf:9})
     .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.05,.025,i/4),mix(.05,.025,(i+1)/4),{k:.02})}
@@ -1237,7 +1393,12 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
   legPrims(R,meta,{fr:[.13,.095,.075,.07,.06],hr:[.15,.085,.06,.06,.07],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z],[.065,.045,.08],{k:.03,rg:1})});
   const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.25,.18,.05);else if(tag===TG.nose)c=sC(.35,.22,.18);else if(tag===TG.tuft)c=sC(.07,.05,.04);
     else if(tag===TG.mane){c=sC(.42,.27,.13).lerp(sC(.12,.07,.04),ss(.3,-.2,n.y)*.6+ss(.7,.4,p.y)*.4)}
-    else{c=sC(.7,.54,.33);c.lerp(sC(.86,.76,.6),ss(.1,-.6,n.y));if(rg===2&&p.z>1.05)c.lerp(sC(.9,.86,.8),ss(.95,.85,p.y)*.7);
+    else{c=sC(.7,.54,.33);c.lerp(sC(.86,.76,.6),ss(.1,-.6,n.y));
+      if(rg===2){const yy=p.y/sY,ex=Math.abs(p.x)-.072,ey=yy-1.045,ez=p.z-1.075,de=Math.hypot(ex,ey*1.3,ez);
+        if(p.z>1.05)c.lerp(sC(.9,.86,.8),ss(.95,.88,yy)*.75);
+        c.lerp(sC(.92,.88,.8),ss(.05,.03,de)*ss(1.04,1.02,yy)*.6);c.lerp(sC(.12,.08,.05),ss(.032,.024,de)*.85);
+        if(p.z>1.1&&Math.abs(p.x)<.02&&yy>.95)c.lerp(sC(.55,.4,.25),.5);
+        if(Math.abs(yy-.885)<.008&&p.z>1.06)c.lerp(sC(.1,.06,.05),.8)}
       if(tag===TG.ear&&n.z<0)c.lerp(sC(.1,.07,.05),.7)}
     return cA(c)};
   return{R,meta,col,pat:0,cell:MOB?.032:.02,zP:new V3()}};
@@ -1485,13 +1646,16 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   a.pitch=(a.pitch==null?pitch:a.pitch+(pitch-a.pitch)*Math.min(1,dt*6));
   const gait=a.v>sp.walk*1.35?"trot":"walk",per=(gait==="trot"?sp.stT:sp.stW)*s/Math.max(a.v,.05);
   const bob=a.v>.05?-sp.bob*s*(1-Math.cos(a.ph*TAU*2))*.5*cl(a.v/sp.walk,0,1.5):0;
+  /* the hips roll toward the leg in stance and the body sways a little over it, once per stride */
+  const gk=a.v>.05?cl(a.v/sp.walk,0,1.2):0,sway=Math.sin(a.ph*TAU)*gk,swR=sway*(sp.biped?.05:.028);
   /* lying: the hips sink to sp.lie·s, the body may roll onto its side (lions) */
   const hipH=M.hipP.y*s,lieDrop=sp.lie?(hipH-sp.lie*s)*ss(0,1,a.down):0;
   const breath=Math.sin(t*(a.down>.5?1.1:1.6)+a.tw)*.004*s;
-  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll);
+  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll+swR);
   _qt.copy(_qy).multiply(_qp).multiply(_qr);
   const root=_b1.set(a.x,gy+bob-lieDrop+breath,a.z).add(_b2.copy(M.hipP).multiplyScalar(s).applyQuaternion(_qt));
   if(a.roll>.02)root.y+=Math.sin(a.roll)*.08*s;
+  root.addScaledVector(_b2.set(f.z,0,-f.x),sway*(sp.biped?.025:.012)*s);
   P.root(0,root,_qt);
   const bend=cl(a.w*.18,-.2,.2);_qi.setFromAxisAngle(_yAx,bend);P.loc(1,_qi);
   return{gait,per,gy}}
@@ -1504,7 +1668,7 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.b
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
     if(!L.init){L.F.set(nx,gH(nx,nz),nz);L.init=true}
     if(moving){const lp=(a.ph+offs[i])%1;if(lp>=duty&&!L.sw&&L.lp!=null&&L.lp<duty){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=Math.max(.12,(1-duty)*per)}L.lp=lp}
-    else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.16*s+.05){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
+    else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.11*s+.035){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
     if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
       L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
       const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gH(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
@@ -1540,6 +1704,8 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   const k1=1-Math.exp(-dt*(W2.fast?6:3)),k2=1-Math.exp(-dt*(W2.fast?7:3.5));a.hT.lerp(_hL,k1);_qt.copy(_qyi).multiply(_hQ);a.hQ.slerp(_qt,k2);
   const T0=_b4.copy(a.hT).applyQuaternion(_qy).add(base);
   let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
+  /* the head nods with the stride: down as each forefoot takes the weight */
+  if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   if(M.jaw>=0){_qi.setFromAxisAngle(_xAx,a.jaw);P.loc(M.jaw,_qi)}
@@ -1624,6 +1790,19 @@ function animalsUpdate(dt,t){if(!AG.length)return;
   for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
   grassPush()}
 UPD.push(animalsUpdate);
+/* the pond's mirror shows only what lands inside the water's outline: animals outside that rectangle (rc = [x0,x1,y0,y1]
+   in the mirror's clip space) are left out of its pass, since their meshes skip three's culling, which cannot follow a
+   body posed in the shader. on(cam,rc) hides, on(null) restores. */
+const _mrC=new V3(),_mrV=new T.V4(),_mrPV=new T.M4(),_mrH=[];
+function mirCull(cam,rc){
+  if(!cam){for(const a of _mrH)a.m.visible=true;_mrH.length=0;return}
+  if(!rc)return;
+  _mrPV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const pm=cam.projectionMatrix.elements;
+  for(const a of AG){if(!a.m.visible)continue;const g=a.m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;
+    _mrC.set(a.x,gH(a.x,a.z)+bs.center.y*a.s,a.z);W.localToWorld(_mrC);const r=(bs.radius+Math.hypot(bs.center.x,bs.center.z))*a.s*1.2*S;
+    _mrV.set(_mrC.x,_mrC.y,_mrC.z,1).applyMatrix4(_mrPV);if(_mrV.w<=r)continue;
+    const x=_mrV.x/_mrV.w,y=_mrV.y/_mrV.w,rx=r*Math.abs(pm[0])/_mrV.w,ry=r*Math.abs(pm[5])/_mrV.w;
+    if(x+rx<rc[0]||x-rx>rc[1]||y+ry<rc[2]||y-ry>rc[3]){a.m.visible=false;_mrH.push(a)}}}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
   const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],
@@ -1659,12 +1838,15 @@ function perchFree(b,pool){const used=FB.filter(o=>o!==b&&o.perch).map(o=>o.perc
   for(let i=0;i<20;i++){const p=pool[(rnd()*pool.length)|0];if(p&&!used.some(u=>Math.hypot(u.x-p.x,u.z-p.z)<1.2))return p}return null}
 function mkBird(k,geo,o){const D=SPD[geo],s=o.s||1,P=new Pose(D.R,s);
   const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,null));m.customDepthMaterial=skinDepth(P.U);m.castShadow=true;m.frustumCulled=false;m.userData.refl=1;W.add(m);
-  const b={k,m,P,s,pos:new V3(o.x,o.y,o.z),vel:new V3(),yaw:rnd()*TAU,pitch:0,bank:0,flap:rnd(),fA:0,fold:0,mode:o.mode,t:rr(4,20),
+  const b={k,g:geo,m,P,s,pos:new V3(o.x,o.y,o.z),vel:new V3(),yaw:rnd()*TAU,pitch:0,bank:0,flap:rnd(),fA:0,fold:0,mode:o.mode,t:rr(4,20),
     c:o.c,cr:o.cr||12,ca:rnd()*TAU,ch:o.ch||14,dir:rnd()<.5?1:-1,perch:null,from:new V3(),to:new V3(),u:0,dur:1,hop:0};
   FB.push(b);return b}
 /* a flight from where the bird is to a perch: a curve that drops in from above and flares at the end */
 function flyTo(b,p,dur,hop){b.mode="flyto";b.from.copy(b.pos);b.to.set(p.x,p.y,p.z);b.u=0;b.dur=dur;b.hop=hop;b.perch=p}
-function birdsUpdate(dt,t){if(!FB.length)return;const roost=(LK.night||0)>.55||WX.rain>.6;
+/* a bird a long way off draws its coarse body, as the animals on the ground do */
+function birdLod(){for(const b of FB){const d=b.pos.distanceTo(_cl)/b.s,far=b.g==="roller"?5:16,lo=b.m.geometry===GEOL[b.g];
+  if(lo&&d<far*.85)b.m.geometry=GEO[b.g];else if(!lo&&d>far)b.m.geometry=GEOL[b.g]}}
+function birdsUpdate(dt,t){if(!FB.length)return;birdLod();const roost=(LK.night||0)>.55||WX.rain>.6;
   for(const b of FB){b.t-=dt;const vul=b.k==="vulture";let fl=0,gl=0;const p0=_fv2.copy(b.pos);
     if(b.mode==="soar"){const sp=vul?2.4:3.2;b.ca+=b.dir*sp/b.cr*dt;
       /* the thermal drifts downwind and the circle breathes */
@@ -1772,12 +1954,15 @@ function step(dt){
   sunScreen();
   _cl.copy(De.position);W.worldToLocal(_cl);
   for(const f of UPD)f(dt,st.t)}
+/* the sun's shadows are redrawn every other drawn frame (the app's pacer skips some): what casts them moves slowly, and
+   the shadow pass is a third of the frame. The dome is never culled, so this runs once per frame. */
 let _shF=0;
+skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.needsUpdate=true};
 function update(dt){
   if(!root.visible)return;
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
-  if(MOB&&Cn){Cn.shadowMap.autoUpdate=false;if(!(_shF++&1))Cn.shadowMap.needsUpdate=true}
+  if(Cn)Cn.shadowMap.autoUpdate=false;
   if(st.lock){applyLighting(0);sunScreen();return}
   step(Math.min(dt,.05))}
 let _bloomSave=null,_wxSave=null;
@@ -1795,9 +1980,9 @@ function show(on){
     /* the savanna has no snow, hail or sand storms: they come back as a shower or cloud */
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
     applyLighting(0)}
-  else{if(MOB&&Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
+  else{if(Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
     if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
-    if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===1<<L4)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
+    if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===SHMASK)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
     if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
     if(window.__serReady)release()}
@@ -1900,7 +2085,7 @@ const READY=(async()=>{window.__serBusy=1;
   for(const f of BUILD){try{await f()}catch(e){window.__serErr=String(e&&e.stack||e)}_yt=0;await breathe()}
   onSer(root);
   window.__serBusy=0;window.__serReady=true})();
-const QA={Ta,Cn,De,Ce,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,
+const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},
   eye(){const p=W.worldToLocal(De.position.clone());return{x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2)}},
   tod(p){st.tod=p||null;const ph=phaseNow();for(const k in LK)LK[k]=k===ph?1:0;applyLighting(0)},

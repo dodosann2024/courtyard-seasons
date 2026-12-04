@@ -8,12 +8,15 @@ function step(dt){
   sunScreen();
   _cl.copy(De.position);W.worldToLocal(_cl);
   for(const f of UPD)f(dt,st.t)}
+/* the sun's shadows are redrawn every other drawn frame (the app's pacer skips some): what casts them moves slowly, and
+   the shadow pass is a third of the frame. The dome is never culled, so this runs once per frame. */
 let _shF=0;
+skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.needsUpdate=true};
 function update(dt){
   if(!root.visible)return;
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
-  if(MOB&&Cn){Cn.shadowMap.autoUpdate=false;if(!(_shF++&1))Cn.shadowMap.needsUpdate=true}
+  if(Cn)Cn.shadowMap.autoUpdate=false;
   if(st.lock){applyLighting(0);sunScreen();return}
   step(Math.min(dt,.05))}
 let _bloomSave=null,_wxSave=null;
@@ -31,9 +34,9 @@ function show(on){
     /* the savanna has no snow, hail or sand storms: they come back as a shower or cloud */
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
     applyLighting(0)}
-  else{if(MOB&&Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
+  else{if(Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
     if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
-    if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===1<<L4)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
+    if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===SHMASK)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
     if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
     if(window.__serReady)release()}

@@ -24,38 +24,57 @@ const GR_BEND=`
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
   transformed+=transpose(IR)*off/s2;`;
-const grM=new T.LAM({color:0xffffff,side:2});
-grM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,grU);
+/* far tufts are three crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
+   camera the field reads denser than the blades it stands in for */
+const bladeTex=(()=>{const W=256,H=256,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),r=lcg(31);x.clearRect(0,0,W,H);
+  for(let b=0;b<34;b++){const bx=W*(.06+.88*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
+    const g=x.createLinearGradient(0,H,0,H-h);g.addColorStop(0,`rgba(${v*.78|0},${v*.78|0},${v*.78|0},1)`);g.addColorStop(.5,`rgba(${v*.88|0},${v*.88|0},${v*.88|0},1)`);g.addColorStop(1,`rgba(${v},${v},${v},1)`);
+    x.fillStyle=g;x.beginPath();x.moveTo(bx-w,H);x.quadraticCurveTo(bx-w*.6+ln*.35,H-h*.55,bx+ln,H-h);x.quadraticCurveTo(bx+w*.6+ln*.35,H-h*.55,bx+w,H);x.fill()}
+  const t=new T.CTex(c);t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
+const grM=new T.LAM({color:0xffffff,side:2}),grCM=new T.LAM({color:0xffffff,map:bladeTex,alphaTest:.42,side:2});
+const grShader=sh=>{Object.assign(sh.uniforms,grU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GR_VS)
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
-    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.8));");
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.8));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
-    .replace("#include <color_fragment>",`#include <color_fragment>
+    .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       float g=clamp(uG+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
       vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
+      #ifdef USE_MAP
+      c*=tK*2.1;
+      #endif
       c*=1.-.3*uWet;
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
-       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);}`)};
-withSoft(grM,"serGrassS");
+       #ifdef USE_MAP
+       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22)*(1.-uNt);
+       #else
+       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
+       #endif
+       }`)};
+grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");
 /* one tuft: n curved, tapering blades round a small base */
-function tuftGeo(n,seg,seed){const r=lcg(seed),P=[],B=[],I=[];
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=.04+.14*Math.sqrt(r()),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
     for(let i=0;i<seg-1;i++){const a0=o+i*2;I.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}
     const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
+/* three crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
+function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.3,dz=Math.sin(a)*.3,o=P.length/3;
+    P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.33,0,q*.33,1,q*.33,1,q*.33);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
+  const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
 const GRASS={chunks:[],n:0};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11),CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
   for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp){
     const x=gx+(rnd()-.5)*sp*.95,z=gz+(rnd()-.5)*sp*.95;
     if(!inIsland(x,z,.25))continue;
@@ -70,6 +89,7 @@ let IBA=null;
     L.push([x,gH(x,z)-.02,z,rnd()*TAU,h,rnd(),patch>.55?rnd():rnd()*.3,rnd()])}
   for(const L of buckets.values()){const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
     L.forEach((t,i)=>{p.set(t[0],t[1],t[2]);q.setFromAxisAngle(_yAx,t[3]);s.setScalar(t[4]);M.compose(p,q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(t[5],t[6],t[7]));cx+=t[0];cz+=t[2]});
+    im.userData.c=[cx/L.length,cz/L.length];im.userData.lv=1;
     if(!IBA)IBA=im.instanceMatrix.constructor;
     im.computeBoundingSphere&&im.computeBoundingSphere();
     if(!im.boundingSphere){}
@@ -99,6 +119,11 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
   const im=new T.IM(fg,m,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.7,1.5));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
-UPD.push((dt,t)=>{grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+/* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
+   cards beyond (with a metre of slack so a chunk does not flicker between two) */
+function grassLod(){const g=GRASS.geo;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
+    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?16.5:17.5)?1:2;
+    if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
+UPD.push((dt,t)=>{grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});

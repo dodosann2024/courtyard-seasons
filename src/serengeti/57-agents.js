@@ -106,13 +106,16 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   a.pitch=(a.pitch==null?pitch:a.pitch+(pitch-a.pitch)*Math.min(1,dt*6));
   const gait=a.v>sp.walk*1.35?"trot":"walk",per=(gait==="trot"?sp.stT:sp.stW)*s/Math.max(a.v,.05);
   const bob=a.v>.05?-sp.bob*s*(1-Math.cos(a.ph*TAU*2))*.5*cl(a.v/sp.walk,0,1.5):0;
+  /* the hips roll toward the leg in stance and the body sways a little over it, once per stride */
+  const gk=a.v>.05?cl(a.v/sp.walk,0,1.2):0,sway=Math.sin(a.ph*TAU)*gk,swR=sway*(sp.biped?.05:.028);
   /* lying: the hips sink to sp.lie·s, the body may roll onto its side (lions) */
   const hipH=M.hipP.y*s,lieDrop=sp.lie?(hipH-sp.lie*s)*ss(0,1,a.down):0;
   const breath=Math.sin(t*(a.down>.5?1.1:1.6)+a.tw)*.004*s;
-  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll);
+  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll+swR);
   _qt.copy(_qy).multiply(_qp).multiply(_qr);
   const root=_b1.set(a.x,gy+bob-lieDrop+breath,a.z).add(_b2.copy(M.hipP).multiplyScalar(s).applyQuaternion(_qt));
   if(a.roll>.02)root.y+=Math.sin(a.roll)*.08*s;
+  root.addScaledVector(_b2.set(f.z,0,-f.x),sway*(sp.biped?.025:.012)*s);
   P.root(0,root,_qt);
   const bend=cl(a.w*.18,-.2,.2);_qi.setFromAxisAngle(_yAx,bend);P.loc(1,_qi);
   return{gait,per,gy}}
@@ -125,7 +128,7 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.b
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
     if(!L.init){L.F.set(nx,gH(nx,nz),nz);L.init=true}
     if(moving){const lp=(a.ph+offs[i])%1;if(lp>=duty&&!L.sw&&L.lp!=null&&L.lp<duty){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=Math.max(.12,(1-duty)*per)}L.lp=lp}
-    else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.16*s+.05){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
+    else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.11*s+.035){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
     if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
       L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
       const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gH(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
@@ -161,6 +164,8 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   const k1=1-Math.exp(-dt*(W2.fast?6:3)),k2=1-Math.exp(-dt*(W2.fast?7:3.5));a.hT.lerp(_hL,k1);_qt.copy(_qyi).multiply(_hQ);a.hQ.slerp(_qt,k2);
   const T0=_b4.copy(a.hT).applyQuaternion(_qy).add(base);
   let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
+  /* the head nods with the stride: down as each forefoot takes the weight */
+  if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   if(M.jaw>=0){_qi.setFromAxisAngle(_xAx,a.jaw);P.loc(M.jaw,_qi)}
@@ -245,6 +250,19 @@ function animalsUpdate(dt,t){if(!AG.length)return;
   for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
   grassPush()}
 UPD.push(animalsUpdate);
+/* the pond's mirror shows only what lands inside the water's outline: animals outside that rectangle (rc = [x0,x1,y0,y1]
+   in the mirror's clip space) are left out of its pass, since their meshes skip three's culling, which cannot follow a
+   body posed in the shader. on(cam,rc) hides, on(null) restores. */
+const _mrC=new V3(),_mrV=new T.V4(),_mrPV=new T.M4(),_mrH=[];
+function mirCull(cam,rc){
+  if(!cam){for(const a of _mrH)a.m.visible=true;_mrH.length=0;return}
+  if(!rc)return;
+  _mrPV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const pm=cam.projectionMatrix.elements;
+  for(const a of AG){if(!a.m.visible)continue;const g=a.m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;
+    _mrC.set(a.x,gH(a.x,a.z)+bs.center.y*a.s,a.z);W.localToWorld(_mrC);const r=(bs.radius+Math.hypot(bs.center.x,bs.center.z))*a.s*1.2*S;
+    _mrV.set(_mrC.x,_mrC.y,_mrC.z,1).applyMatrix4(_mrPV);if(_mrV.w<=r)continue;
+    const x=_mrV.x/_mrV.w,y=_mrV.y/_mrV.w,rx=r*Math.abs(pm[0])/_mrV.w,ry=r*Math.abs(pm[5])/_mrV.w;
+    if(x+rx<rc[0]||x-rx>rc[1]||y+ry<rc[2]||y-ry>rc[3]){a.m.visible=false;_mrH.push(a)}}}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
   const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],

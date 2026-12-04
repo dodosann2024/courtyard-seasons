@@ -56,8 +56,9 @@ export const SHOTS = {
   elehead: {hd: [0, 4.6, .5, 1.25], solo: [0], tod: "sunset"},
   lionhead: {hd: [11, 1.2, .1, .7], solo: [11], tod: "sunset"},
   lionesshead: {hd: [12, 1.1, .1, .7], solo: [12], tod: "sunset"},
-  zebhead: {hd: [3, 1.5, .25, 1.1], solo: [3], tod: "sunset"},
-  gnuhead: {hd: [6, 1.3, .05, .8], solo: [6], tod: "sunset"},
+  // grazers keep their heads in the grass: a short wander first, so the shot finds the head up
+  zebhead: {hd: [3, 1.5, .2, .55], an0: 3, act: "wander", solo: [3], tod: "sunset"},
+  gnuhead: {hd: [6, 1.4, .15, .55], an0: 6, act: "wander", solo: [6], tod: "sunset"},
 };
 
 const srv = await serve(ROOT);
@@ -92,7 +93,9 @@ for (const n of names) {
     Q.solo(s.solo || null);
     if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
-    if (s.rel) {const c = window.__cam0, [k, az, el] = s.rel, t = c.t.clone(), d = c.p.distanceTo(c.t) * k, a0 = Math.atan2(c.p.x - t.x, c.p.z - t.z) + az;
+    // the orbit target sits inside the island: close views aim at the ground between the pond and the herd instead, as the
+    // ocean's aim at its galleon, from the same fraction of the orbit distance
+    if (s.rel) {const c = window.__cam0, [k, az, el] = s.rel, t = Q.toW(0, Q.gH(0, 1) + 1.2, 1), d = c.p.distanceTo(c.t) * k, a0 = Math.atan2(c.p.x - t.x, c.p.z - t.z) + az;
       Q.De.position.set(t.x + Math.sin(a0) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(a0) * Math.cos(el) * d);
       if (Q.Ce) {Q.Ce.minDistance = .02;Q.Ce.target.copy(t);Q.Ce.update()}Q.De.lookAt(t)}
     if (s.cam) Q.lookAt(...s.cam);

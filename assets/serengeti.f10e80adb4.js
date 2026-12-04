@@ -1053,6 +1053,10 @@ Rig.prototype.e=function(bn,c,r,o){o=o||{};const C=new V3(...c),R=new V3(...r),f
 Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.length*7.3;
   const d=n?(x,y,z)=>d0(x,y,z)+n*(fbm3(x*nf+sd,y*nf,z*nf,3)-.5)*2:d0;
   this.prims.push({b:this.by[bn],d,bb,k:o.k==null?.06:o.k,tag:o.tag||0,rg:o.rg||0,w:o.w||1,sub:!!o.sub})};
+/* hair: n strands rooted on the meshed surface near the points at(r) gives (rest metres), leaving along dir(p,n,r), each a
+   tapered ribbon that droops under its own weight. Only the near body carries them. o: {n, at, dir, len:[a,b], w, seg,
+   droop, lift (how far the root direction leans to the skin normal), tag, rg, root, tip (colour factors), cv} */
+Rig.prototype.hair=function(bn,o){(this.hairs||(this.hairs=[])).push(Object.assign({b:this.by[bn],seg:4,w:.006,droop:.4,lift:.3,root:.65,tip:1.12,cv:.18,tag:0,rg:4},o));return this};
 /* a rigid tube (lower legs, bird legs): rings along a→b */
 Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new V3(...a),bb:new V3(...b),ra,rb,o:o||{}});return this};
 
@@ -1099,22 +1103,47 @@ function buildBody(R,cell,colF,opt){opt=opt||{};
     if(agree<0)for(let t=0;t<I.length;t+=3){const s0=I[t+1];I[t+1]=I[t+2];I[t+2]=s0}}
   const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],TG:[],I};
   const nb=R.B.length,wb=new Float32Array(nb),dd=new Float32Array(P.length);
-  for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2];let dmin=1e9,pm=0;
+  const wAt=(x,y,z,o)=>{let dmin=1e9,pm=0;
     for(let q=0;q<P.length;q++){const p=P[q];if(p.sub){dd[q]=9;continue}
       if(x<p.bb[0]-.3||x>p.bb[3]+.3||y<p.bb[1]-.3||y>p.bb[4]+.3||z<p.bb[2]-.3||z>p.bb[5]+.3){dd[q]=9;continue}
       const d=p.d(x,y,z);dd[q]=d;if(d<dmin){dmin=d;pm=q}}
     wb.fill(0);for(let q=0;q<P.length;q++){if(dd[q]>8)continue;const p=P[q],sg=Math.max(.012,p.k*.6);wb[p.b]+=p.w*Math.exp(-Math.max(0,dd[q]-dmin)/sg)}
-    skin4(wb,out);
+    skin4(wb,o);return pm};
+  for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2],pm=wAt(x,y,z,out);
     /* ambient occlusion from the field: how far the surface is free along its normal */
     const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2],h1=cell*2.5,ao=cl(.35+.65*(cl(sF(x+nx2*h1,y+ny2*h1,z+nz2*h1)/h1,0,1)*.6+cl(sF(x+nx2*h1*3,y+ny2*h1*3,z+nz2*h1*3)/(h1*3),0,1)*.4),0,1);
     const pr=P[pm],c=colF(_v.set(x,y,z),_v2.set(nx2,ny2,nz2),pr.tag,pr.rg,R.B[pr.b].n);
     out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg);out.TG.push(pr.tag)}
+  out.RP=out.P.slice();
+  if(opt.hair&&R.hairs)R.hairs.forEach((H,hi)=>hairInto(R,H,out,colF,sF,wAt,cell,lcg(hi*7919+R.prims.length*131+17)));
   for(const tb of R.tubes)tubeInto(R,tb,out,colF,opt.lo);
-  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
+  for(let i=out.RP.length;i<out.P.length;i++)out.RP.push(out.P[i]);
+  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.RP,n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
   return g}
 function skin4(wb,out){const idx=[0,0,0,0],w=[0,0,0,0];
   for(let b=0;b<wb.length;b++){const x=wb[b];if(x<=w[3])continue;let k=3;while(k>0&&x>w[k-1]){w[k]=w[k-1];idx[k]=idx[k-1];k--}w[k]=x;idx[k]=b}
   const s=w[0]+w[1]+w[2]+w[3]||1;out.SI.push(idx[0],idx[1],idx[2],idx[3]);out.SW.push(w[0]/s,w[1]/s,w[2]/s,w[3]/s)}
+/* one hair group: each strand is found a root on the surface (a few Newton steps down the field), takes that spot's skin
+   weights and coat colour, and is laid as a ribbon of seg quads that narrows to a point, both faces emitted so it shows from
+   either side. Its rest position is its root's, so a striped coat stays striped up the hair. */
+const _hP=new V3(),_hn=new V3(),_hd=new V3(),_hs=new V3(),_hc=new V3(),_hr=new V3();
+function hairInto(R,H,out,colF,sF,wAt,cell,rn){const e=cell*.5,tw={SI:[],SW:[]},S=H.seg;
+  const grad=(p,o)=>o.set(sF(p.x+e,p.y,p.z)-sF(p.x-e,p.y,p.z),sF(p.x,p.y+e,p.z)-sF(p.x,p.y-e,p.z),sF(p.x,p.y,p.z+e)-sF(p.x,p.y,p.z-e)).normalize();
+  for(let s=0;s<H.n;s++){_hP.set(...H.at(rn));let d=9;
+    for(let it=0;it<8;it++){d=sF(_hP.x,_hP.y,_hP.z);if(Math.abs(d)<cell*.04)break;grad(_hP,_hn);_hP.addScaledVector(_hn,-d)}
+    if(Math.abs(d)>cell*.6)continue;grad(_hP,_hn);
+    _hd.set(...H.dir(_hP,_hn,rn)).normalize().multiplyScalar(1-H.lift).addScaledVector(_hn,H.lift).normalize();
+    const L=H.len[0]+(H.len[1]-H.len[0])*rn(),w=H.w*(.7+.6*rn());
+    _hr.set(rn()-.5,rn()-.5,rn()-.5);_hs.crossVectors(_hd,_hr).normalize();
+    tw.SI.length=tw.SW.length=0;const pm=wAt(_hP.x,_hP.y,_hP.z,tw);
+    const c=colF(_hP,_hn,H.tag,H.rg,R.B[R.prims[pm].b].n),f=1+H.cv*(rn()*2-1),o=out.P.length/3,rx=_hP.x,ry=_hP.y,rz=_hP.z;
+    _hc.copy(_hP).addScaledVector(_hn,-w*.4);
+    for(let k=0;k<=S;k++){const t=k/S,wk=w*(1-t*.88)*.5,cf=f*(H.root+(H.tip-H.root)*Math.sqrt(t));
+      const nx=_hn.x+_hd.x*.35,ny=_hn.y+_hd.y*.35,nz=_hn.z+_hd.z*.35,nl=Math.hypot(nx,ny,nz)||1;
+      for(const sg of[-1,1]){out.P.push(_hc.x+_hs.x*wk*sg,_hc.y+_hs.y*wk*sg,_hc.z+_hs.z*wk*sg);out.N.push(nx/nl,ny/nl,nz/nl);
+        out.C.push(c[0]*cf,c[1]*cf,c[2]*cf);out.SI.push(...tw.SI);out.SW.push(...tw.SW);out.RG.push(H.rg);out.TG.push(H.tag);out.RP.push(rx,ry,rz)}
+      _hc.addScaledVector(_hd,L/S);_hd.y-=H.droop/S;_hd.x+=(rn()-.5)*.25/S;_hd.z+=(rn()-.5)*.25/S;_hd.normalize()}
+    for(let k=0;k<S;k++){const a=o+k*2,b=a+1,c2=a+2,d2=a+3;out.I.push(a,b,d2,a,d2,c2,a,d2,b,a,c2,d2)}}}
 function tubeInto(R,tb,out,colF,lo){const m=lo?Math.max(5,Math.ceil((tb.o.m||9)/2)):tb.o.m||9,n=lo?Math.max(2,Math.ceil((tb.o.n||5)/2)):tb.o.n||5,o=out.P.length/3,ax=new V3().subVectors(tb.bb,tb.a),L=ax.length();ax.normalize();
   const u=Math.abs(ax.y)>.9?new V3(1,0,0):new V3(0,1,0),bx=new V3().crossVectors(ax,u).normalize(),by=new V3().crossVectors(bx,ax);
   for(let i=0;i<=n;i++){const t=i/n,r=mix(tb.ra,tb.rb,t)*(tb.o.bulge?1+tb.o.bulge*Math.sin(t*Math.PI):1),c=_v2.copy(tb.a).addScaledVector(ax,L*t);
@@ -1149,10 +1178,14 @@ const PAT_GLSL={
   if(rg<3.5&&!(rg>.5&&rg<1.5&&p.y<uZ.y)){vec3 q=p*sc+vec3(dn3(p*6.)*.35);vec3 i=floor(q),f=fract(q);float d1=9.,d2=9.;vec3 cid;
     for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),o=vec3(dh3(i+g),dh3(i+g+17.1),dh3(i+g+31.7));
       float d=length(g+o-f);if(d<d1){d2=d1;d1=d;cid=i+g;}else if(d<d2)d2=d;}
-    float b=smoothstep(.06,.14,d2-d1);vec3 pc=mix(vec3(.25,.1,.028),vec3(.42,.2,.06),dh3(cid))*(1.-.25*dh3(cid+5.));
+    /* Masai patches: ragged, lobed edges (the cell border pushed about by fine noise), darkest at the heart */
+    float jg=(dn3(p*sc*5.3)-.5)*.11+(dn3(p*sc*13.)-.5)*.05,b=smoothstep(.07+jg,.13+jg,d2-d1);
+    vec3 pc=mix(vec3(.16,.065,.022),vec3(.33,.15,.05),dh3(cid))*(1.-.25*dh3(cid+5.))*mix(.8,1.12,smoothstep(.12,.4,d2-d1));
     diffuseColor.rgb=mix(diffuseColor.rgb,pc*(diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*1.4,b);}}`,
-3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.3*s;}}`,
-4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
+3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.42*s;}}`,
+4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);
+  float rc=min(abs(dn3(p*26.+3.)-.5),abs(dn3(p*55.)-.5)*1.3);diffuseColor.rgb*=.88+.12*smoothstep(.0,.07,rc);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.86),smoothstep(.45,.7,dn3(p*1.7))*.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
 /* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
    short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
@@ -1164,7 +1197,7 @@ const BUMP_GLSL={
 3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,
 4:`float fq=vRG>.5&&vRG<1.5?24.:vRG>5.5?34.:11.,ph=p.y*fq+dn3(p*4.)*3.;
   float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
-  float ck=-(abs(dn3(p*9.)-.5)*.0026+abs(dn3(p*23.)-.5)*.0012)*fd(px,.04)-abs(dn3(p*60.)-.5)*.0005*fd(px,.012);
+  float ck=-smoothstep(.06,0.,abs(dn3(p*26.+3.)-.5))*.0016*fd(px,.035)-smoothstep(.06,0.,abs(dn3(p*55.)-.5))*.0007*fd(px,.016);
   float h=cr*(vTG>6.5&&vTG<7.5?.4:1.)+ck;`,
 5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
 function skinMat(pat,U,zP){
@@ -1189,6 +1222,10 @@ function skinMat(pat,U,zP){
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
         "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+
+        /* skin is not a hard surface: a warm band where the light turns away, and thin ears glow red with the sun behind them */
+        "\n#if NUM_DIR_LIGHTS>0\n{vec3 Ld=directionalLights[0].direction,Lc=directionalLights[0].color;float nl=dot(normal,Ld);"+
+        "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.07*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl)*fur;"+
+        "if(vTG>6.5&&vTG<7.5)totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(1.,.55,.4)*pow(max(dot(-normalize(vViewPosition),Ld),0.),3.)*.2;}\n#endif\n"+
         "if(vTG>.5&&vTG<1.5){float li=.3;\n#if NUM_DIR_LIGHTS>0\nli=min(dot(directionalLights[0].color,vec3(.3,.59,.11)),2.)*.3+.04;\n#endif\n"+
         "totalEmissiveRadiance+=vec3(.92,.95,1.)*li*(pow(max(dot(normal,normalize(vec3(.35,.55,.76))),0.),60.)*1.6+pow(max(dot(normal,normalize(vec3(-.4,.3,.86))),0.),90.)*.5);}}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
@@ -1275,6 +1312,10 @@ const cA=c=>[c.r,c.g,c.b];
 function bulk(R,meta,L,k){for(const g of meta.legs)for(const[bn,fr,c,r]of L){if(fr!==g.front)continue;
   const b=bn==="u"?R.B[g.u].n:bn==="l"?R.B[g.l].n:bn;R.e(b,[c[0]*g.side,c[1],c[2]],r,{k:k||.06,rg:bn==="u"||bn==="l"?1:0})}}
 
+/* hair roots: a point along a polyline (rest metres) with jitter, or on an ellipsoid shell, skipping where keep() says no */
+const polyAt=(L,r,j)=>{const t=r()*(L.length-1),i=Math.min(L.length-2,t|0),u=t-i,a=L[i],b=L[i+1];return[mix(a[0],b[0],u)+(r()-.5)*2*j[0],mix(a[1],b[1],u)+(r()-.5)*2*j[1],mix(a[2],b[2],u)+(r()-.5)*2*j[2]]};
+const ellAt=(c,R,r,keep)=>{let p=c;for(let i=0;i<24;i++){let x=r()*2-1,y=r()*2-1,z=r()*2-1;const l=Math.hypot(x,y,z);if(l>1||l<.05)continue;x/=l;y/=l;z/=l;
+  p=[c[0]+x*R[0],c[1]+y*R[1],c[2]+z*R[2]];if(!keep||keep(p,[x,y,z]))return p}return p};
 const SPECIES={};
 /* ----- African bush elephant ----- */
 SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.47,hw:.44,
@@ -1290,15 +1331,19 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
    .e("head",[0,2.26,1.9],[.5,.56,.48],{k:.14,rg:2}).e("head",[0,2.52,1.92],[.4,.26,.36],{k:.12,rg:2})
    .e("head",[0,1.92,2.1],[.36,.32,.32],{k:.12,rg:2}).e("head",[0,1.62,2.06],[.24,.16,.22],{k:.06,rg:2,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.33*s,2.12,2.08],[.035,.035,.035],{k:.006,tag:TG.eye,rg:5});
-    /* the ear stands clear of the neck as a broad flap on a short root, with the African ear's pointed lower lobe */
+    /* the ear on a short root: a shell that flares outward toward its back edge, the top edge rolled over, and the
+       African ear's pointed lower lobe */
     R.e("e"+(s>0?"L":"R"),[.52*s,2.06,1.74],[.17,.28,.2],{k:.08,rg:2,tag:TG.ear})
-     .e("e"+(s>0?"L":"R"),[.9*s,1.92,1.55],[.075,.68,.62],{k:.035,rg:2,f:[-.2*s,0,1],tag:TG.ear,n:.008,nf:3})
-     .e("e"+(s>0?"L":"R"),[.92*s,1.32,1.62],[.065,.32,.24],{k:.06,rg:2,f:[-.18*s,-.25,1],tag:TG.ear,n:.006,nf:3});
+     .e("e"+(s>0?"L":"R"),[.66*s,1.96,1.6],[.05,.66,.32],{k:.04,rg:2,f:[-.3*s,0,1],tag:TG.ear,n:.006,nf:3})
+     .e("e"+(s>0?"L":"R"),[.86*s,1.9,1.3],[.045,.62,.3],{k:.05,rg:2,f:[-.75*s,0,1],tag:TG.ear,n:.006,nf:3})
+     .e("e"+(s>0?"L":"R"),[.82*s,1.28,1.5],[.045,.34,.22],{k:.06,rg:2,f:[-.4*s,-.25,1],tag:TG.ear,n:.006,nf:3})
+     .c("e"+(s>0?"L":"R"),[.56*s,2.5,1.66],[.95*s,2.42,1.12],.06,.045,{k:.05,rg:2,tag:TG.ear});
     R.tube("head",[.2*s,1.66,2.24],[.24*s,1.32,2.55],.07,.06,{tag:TG.horn,rg:5,m:8,n:3});R.tube("head",[.24*s,1.32,2.55],[.26*s,1.12,2.86],.06,.03,{tag:TG.horn,rg:5,m:8,n:3})}
   for(let i=0;i<tr.length;i++){const b=R.B[tr[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.27,.085,i/tr.length),mix(.27,.085,(i+1)/tr.length),{k:.05,rg:6})}
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.1,.035,i/3),mix(.1,.035,(i+1)/3),{k:.04})}
   R.e("tl2",[0,.9,-1.72],[.05,.12,.05],{k:.02,tag:TG.tuft,n:.02,nf:9});
+  R.hair("tl2",{n:60,at:r=>polyAt([[0,1.0,-1.72],[0,.86,-1.72]],r,[.03,.01,.03]),dir:()=>[0,-1,-.1],len:[.1,.2],w:.009,droop:.2,lift:.1,tag:TG.tuft,root:.9,tip:1,cv:.15});
   bulk(R,meta,[["pel",false,[.72,1.62,-.98],[.2,.44,.36]]],.2);
   for(const s of SIDES)R.e("head",[.3*s,2.2,2.02],[.08,.06,.1],{k:.06,rg:2});
   legPrims(R,meta,{fr:[.4,.32,.27,.3,.2],hr:[.46,.31,.25,.28,.2],hoof:(R,c,g)=>{for(let k=-1;k<=1;k++)R.e(c.n,[c.t.x+k*.12,.06,c.t.z+(g.front?.24:.2)],[.06,.05,.04],{k:.01,tag:TG.hoof,rg:5})}});
@@ -1328,6 +1373,9 @@ SPECIES.giraffe=()=>{const NK=[[2.72,.82],[3.13,.98],[3.54,1.13],[3.95,1.26],[4.
     R.e("e"+(s>0?"L":"R"),[.22*s,4.83,1.43],[.09,.03,.045],{k:.02,rg:5,f:[s,0,-.4],tag:TG.ear})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.06,.025,i/3),mix(.06,.025,(i+1)/3),{k:.03})}
   R.e("tl2",[0,1.08,-1.16],[.06,.18,.06],{k:.02,tag:TG.tuft,n:.025,nf:10});
+  const GM=NK.map(([yy,zz],i)=>[0,yy+.05,zz-mix(.2,.09,i/(NK.length-1))]);
+  R.hair("nk2",{n:520,at:r=>polyAt(GM,r,[.012,.01,.01]),dir:(p,n)=>[n.x,n.y,n.z],len:[.035,.065],w:.01,droop:.08,lift:.6,tag:TG.mane,rg:4,root:.75,tip:1.1,cv:.12})
+   .hair("tl2",{n:160,at:r=>polyAt([[0,1.26,-1.16],[0,1.04,-1.16]],r,[.02,.01,.02]),dir:()=>[0,-1,-.1],len:[.18,.34],w:.008,droop:.3,lift:.1,tag:TG.tuft,root:.9,tip:1.05,cv:.15});
   bulk(R,meta,[["sp",true,[.33,2.5,.62],[.08,.3,.16]],["pel",false,[.3,2.3,-.62],[.08,.28,.2]]],.08);
   legPrims(R,meta,{fr:[.17,.11,.07,.06,.06],hr:[.2,.11,.07,.06,.07],tube:[0,1],hoof:(R,c,g)=>R.e(c.n,[c.t.x,.06,c.t.z+.03],[.07,.07,.09],{k:.01,tag:TG.hoof,rg:5})});
   const col=(p,n,tag,rg)=>{let c;
@@ -1350,6 +1398,9 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
     R.e("e"+(s>0?"L":"R"),[.075*s,1.81,.95],[.035,.09,.03],{k:.015,rg:2,f:[0,0,1],u:[.2*s,1,0],tag:TG.ear})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.045,.02,i/3),mix(.045,.02,(i+1)/3),{k:.02,rg:5})}
   R.e("tl2",[0,.52,-.95],[.035,.12,.035],{k:.015,tag:TG.tuft,rg:5,n:.01,nf:20});
+  /* the upright brush mane, banded like the neck under it, with a forelock between the ears; the tail ends in a black switch */
+  R.hair("nk1",{n:1150,at:r=>polyAt([[0,1.37,.5],[0,1.58,.735],[0,1.72,.9],[0,1.79,.98]],r,[.016,.008,.01]),dir:()=>[0,1,.3],len:[.05,.095],w:.008,droop:.05,lift:.35,tag:TG.mane,rg:4,root:.8,tip:1.05,cv:.12})
+   .hair("tl2",{n:170,at:r=>polyAt([[0,.78,-.94],[0,.5,-.95]],r,[.02,.01,.02]),dir:()=>[0,-1,-.12],len:[.14,.27],w:.007,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1,cv:.15});
   legPrims(R,meta,{fr:[.1,.07,.042,.035,.05],hr:[.14,.075,.042,.035,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
   bulk(R,meta,[["sp",true,[.2,1.02,.4],[.07,.2,.12]],["u",true,[.17,.86,.4],[.055,.1,.08]],["pel",false,[.19,1.0,-.5],[.075,.2,.18]],["l",false,[.14,.66,-.46],[.045,.08,.06]]]);
   for(const s of SIDES){R.e("head",[.07*s,1.625,1.04],[.032,.018,.04],{k:.02,rg:2});R.e("head",[.075*s,1.48,1.06],[.035,.07,.075],{k:.03,rg:2})}
@@ -1358,30 +1409,42 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
 /* ----- blue wildebeest ----- */
 SPECIES.gnu=()=>{const{R,meta}=quadRig({hip:[.98,-.5],sh:[1.18,.5],fw:.16,hw:.14,
   fl:[[1.1,.52],[.75,.42],[.4,.5],[0,.53]],hl:[[.96,-.5],[.68,-.35],[.42,-.6],[0,-.53]],
-  neck:[[1.25,.6],[1.4,.82],[1.48,.96]],snout:[1.04,1.3],mouth:[1.02,1.28],ear:[[.1,1.54,.97],[.2,1.52,.92]],
+  neck:[[1.25,.6],[1.4,.82],[1.48,.96]],snout:[1.07,1.33],mouth:[1.05,1.31],ear:[[.1,1.54,.97],[.2,1.52,.92]],
   tail:[[1.0,-.78],[.8,-.86],[.58,-.88],[.42,-.88]]});
   R.e("pel",[0,.98,-.44],[.23,.26,.28],{k:.08}).e("pel",[0,1.0,-.04],[.25,.31,.52],{k:.1}).e("sp",[0,1.12,.38],[.27,.4,.36],{k:.1})
    .e("sp",[0,1.4,.42],[.15,.12,.3],{k:.1});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.22,.14,u0),mix(.22,.14,u1),{k:.07,rg:3});
     R.c(b.n,[0,b.h.y+mix(.2,.12,u0),b.h.z-.05],[0,b.t.y+mix(.2,.12,u1),b.t.z-.04],.04,.03,{k:.03,rg:4,tag:TG.mane,n:.015,nf:22});
     R.c(b.n,[0,b.h.y-mix(.18,.11,u0),b.h.z+.02],[0,b.t.y-mix(.2,.14,u1),b.t.z+.04],.04,.05,{k:.04,rg:4,tag:TG.mane,n:.03,nf:18})}
-  R.c("head",[0,1.46,1.0],[0,1.1,1.27],.13,.1,{k:.06,rg:2}).e("head",[0,1.08,1.27],[.1,.08,.08],{k:.04,rg:2,tag:TG.nose}).e("head",[0,1.44,.99],[.12,.1,.1],{k:.05,rg:2});
-  for(const s of SIDES){R.e("head",[.1*s,1.4,1.05],[.02,.02,.022],{k:.004,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.16*s,1.53,.95],[.07,.025,.04],{k:.015,rg:2,f:[s,0,-.3],tag:TG.ear});
-    R.tube("head",[.06*s,1.54,1.0],[.2*s,1.52,.98],.035,.03,{tag:TG.horn,rg:5,m:7,n:3});R.tube("head",[.2*s,1.52,.98],[.25*s,1.68,1.03],.03,.012,{tag:TG.horn,rg:5,m:7,n:3})}
+  /* the skull: a broad brow under the horn boss, a long face that is flat in front and straight-sided (two cones side by
+     side, not one tube), narrowing a little at the cheeks before the wide square muzzle */
+  R.e("head",[0,1.47,1.0],[.115,.09,.095],{k:.05,rg:2}).e("head",[0,1.535,.975],[.13,.045,.06],{k:.03,rg:2,tag:TG.horn});
+  for(const s of SIDES)R.c("head",[.036*s,1.44,1.03],[.03*s,1.18,1.28],.06,.046,{k:.05,rg:2});
+  R.c("head",[0,1.45,1.06],[0,1.18,1.32],.04,.045,{k:.04,rg:2,f:[0,0,1]}).e("head",[0,1.14,1.31],[.078,.06,.066],{k:.04,rg:2,tag:TG.nose});
+  for(const s of SIDES){R.e("head",[.095*s,1.415,1.045],[.019,.019,.021],{k:.004,tag:TG.eye,rg:5});
+    R.e("e"+(s>0?"L":"R"),[.16*s,1.5,.95],[.075,.026,.038],{k:.015,rg:2,f:[s,-.35,-.3],tag:TG.ear});
+    /* the horns leave the boss sideways, dip a little, then sweep up and hook back in, like a cow's */
+    const H=[[.06,1.54,.985],[.15,1.53,.98],[.22,1.53,.985],[.26,1.6,.99],[.25,1.69,.97],[.21,1.74,.94]];
+    for(let k=0;k<H.length-1;k++)R.tube("head",[H[k][0]*s,H[k][1],H[k][2]],[H[k+1][0]*s,H[k+1][1],H[k+1][2]],mix(.036,.008,k/5),mix(.036,.008,(k+1)/5),{tag:TG.horn,rg:5,m:8,n:2})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.025,{k:.02,rg:5,tag:TG.tuft})}
   R.e("tl1",[0,.6,-.88],[.06,.24,.06],{k:.02,tag:TG.tuft,rg:5,n:.02,nf:18});
+  /* a black mane that falls to either side, the long throat beard, and the horse-like tail */
+  R.hair("nk1",{n:560,at:r=>polyAt([[0,1.44,.53],[0,1.56,.78],[0,1.61,.93]],r,[.018,.01,.01]),dir:(p,n,r)=>[(r()<.5?-1:1)*.6,.55,-.35],len:[.07,.13],w:.012,droop:.5,lift:.25,tag:TG.mane,rg:4,root:.8,tip:1.1,cv:.15})
+   .hair("nk1",{n:520,at:r=>polyAt([[0,1.08,.6],[0,1.24,.84],[0,1.33,.99]],r,[.03,.012,.012]),dir:()=>[0,-1,.12],len:[.1,.22],w:.012,droop:.6,lift:.15,tag:TG.mane,rg:4,root:.8,tip:1.15,cv:.15})
+   .hair("tl1",{n:220,at:r=>polyAt([[0,.96,-.81],[0,.62,-.88]],r,[.02,.01,.02]),dir:()=>[0,-1,-.15],len:[.2,.36],w:.008,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1.05,cv:.15});
   legPrims(R,meta,{fr:[.11,.07,.04,.034,.05],hr:[.13,.07,.04,.033,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
   bulk(R,meta,[["sp",true,[.21,1.1,.42],[.08,.22,.14]],["u",true,[.16,.86,.42],[.055,.09,.08]],["pel",false,[.17,.92,-.46],[.07,.17,.16]],["l",false,[.14,.6,-.42],[.04,.07,.055]]]);
   /* the long Roman-nosed face: a broad square muzzle, flared nostrils, brows over the eyes and heavy cheeks */
-  R.e("head",[0,1.12,1.29],[.115,.07,.085],{k:.04,rg:2,f:[0,-.8,.6]});
-  for(const s of SIDES){R.e("head",[.095*s,1.435,1.04],[.035,.02,.045],{k:.02,rg:2});R.e("head",[.085*s,1.3,1.1],[.04,.07,.07],{k:.03,rg:2})}
+  R.e("head",[0,1.15,1.32],[.088,.058,.07],{k:.04,rg:2,f:[0,-.8,.6]});
+  for(const s of SIDES){R.e("head",[.092*s,1.437,1.04],[.033,.018,.042],{k:.02,rg:2});R.e("head",[.062*s,1.29,1.11],[.03,.055,.06],{k:.03,rg:2});
+    R.e("head",[.056*s,1.135,1.34],[.018,.014,.018],{k:.012,rg:2,sub:true})}
   const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.2,.18,.16).lerp(sC(.38,.35,.31),ss(.12,.24,Math.abs(p.x)));
     else if(tag===TG.mane||tag===TG.tuft)c=sC(.1,.095,.09);
     /* slate with a blue cast, a dark face and dark socks: the herd has to read as grey, not black, once the sun is low */
-    else{c=sC(.4,.41,.44);c.lerp(sC(.47,.46,.44),ss(.85,.7,p.y)*ss(.2,-.4,n.y)*.5);if(rg===2)c=sC(.19,.18,.18).lerp(sC(.28,.27,.26),ss(1.3,1.45,p.y)*.6);
+    /* a cool blue-grey, so the warm low sun turns it slate rather than tan */
+    else{c=sC(.29,.315,.37);c.lerp(sC(.36,.37,.4),ss(.85,.7,p.y)*ss(.2,-.4,n.y)*.5);if(rg===2)c=sC(.12,.115,.12).lerp(sC(.24,.23,.24),Math.max(ss(1.3,1.45,p.y)*.5,Math.abs(n.x)*ss(1.2,1.35,p.y)*.45));
       if(rg===1)c.lerp(sC(.2,.19,.17),ss(.55,.2,p.y));
-      if(rg===2&&p.y<1.15&&p.z>1.25){c.multiplyScalar(.7);if(Math.abs(Math.abs(p.x)-.045)<.02&&p.y<1.09)c=sC(.03,.028,.026)}}return cA(c)};
+      if(rg===2&&p.y<1.18&&p.z>1.28){c.multiplyScalar(.7);if(Math.abs(Math.abs(p.x)-.056)<.018&&p.y<1.12)c=sC(.03,.028,.026)}}return cA(c)};
   return{R,meta,col,pat:3,cell:MOB?.04:.026,zP:new V3(.05,0,0)}};
 /* ----- impala ----- */
 SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.105,hw:.095,
@@ -1390,9 +1453,10 @@ SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.1
   tail:[[.8,-.56],[.68,-.62],[.58,-.63]]});
   R.e("pel",[0,.78,-.32],[.15,.18,.2],{k:.06}).e("pel",[0,.75,0],[.16,.19,.38],{k:.07}).e("sp",[0,.77,.25],[.15,.2,.19],{k:.07});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.11,.065,u0),mix(.11,.065,u1),{k:.05,rg:3})}
-  R.c("head",[0,1.11,.68],[0,.98,.9],.07,.04,{k:.03,rg:2}).e("head",[0,1.08,.7],[.06,.06,.07],{k:.03,rg:2}).e("head",[0,.97,.91],[.035,.03,.04],{k:.015,rg:5,tag:TG.nose});
+  R.c("head",[0,1.11,.68],[0,.985,.89],.068,.046,{k:.03,rg:2}).e("head",[0,1.08,.7],[.06,.062,.07],{k:.03,rg:2}).e("head",[0,.97,.905],[.04,.036,.042],{k:.015,rg:5,tag:TG.nose})
+   .e("head",[0,1.06,.77],[.045,.05,.06],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.05*s,1.1,.74],[.014,.014,.015],{k:.003,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.1*s,1.23,.645],[.055,.03,.016],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
+    R.e("e"+(s>0?"L":"R"),[.105*s,1.235,.645],[.07,.036,.017],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
     if(male){const pts=[[.035,1.17,.69],[.08,1.32,.63],[.12,1.45,.6],[.1,1.56,.64],[.07,1.62,.68]];for(let k=0;k<4;k++)R.tube("head",[pts[k][0]*s,pts[k][1],pts[k][2]],[pts[k+1][0]*s,pts[k+1][1],pts[k+1][2]],mix(.022,.006,k/4),mix(.022,.006,(k+1)/4),{tag:TG.horn,rg:5,m:6,n:2})}}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.03,{k:.015,rg:5,tag:TG.tuft})}
   bulk(R,meta,[["sp",true,[.12,.76,.28],[.045,.13,.08]],["pel",false,[.115,.74,-.34],[.05,.13,.12]],["l",false,[.095,.44,-.33],[.03,.05,.04]]],.04);
@@ -1418,21 +1482,29 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
   R.e("head",[0,y(1.03),1.1],[.05,.045,.09],{k:.04,rg:2,f:[0,-.35,1]}).e("jaw",[0,y(.865),1.09],[.045,.026,.04],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.072*s,y(1.045),1.075],[.022,.019,.016],{k:.003,tag:TG.eye,rg:5});
     R.e("head",[.036*s,y(.93),1.15],[.042,.038,.04],{k:.03,rg:2}).e("head",[.1*s,y(1.0),1.0],[.06,.06,.07],{k:.05,rg:2});
+    R.e("head",[.064*s,y(1.078),1.055],[.036,.014,.03],{k:.015,rg:2,f:[.3*s,0,1]});
     R.e("e"+(s>0?"L":"R"),[.128*s,y(1.17),.8],[.044,.05,.022],{k:.012,rg:2,f:[.5*s,0,1],tag:TG.ear})}
   if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.065,nf:9}).e("nk0",[0,y(.8),.55],[.23,.32,.23],{k:.08,tag:TG.mane,rg:4,n:.055,nf:9})
-    .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11})}
+    .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11});
+    /* the mane itself: locks that frame the face, fall back over the neck and hang down the chest, longest at the throat */
+    const fc=[0,y(1.0),1.02],face=p=>Math.hypot(p[0]-fc[0],(p[1]-fc[1])*1.1,p[2]-fc[2])>.165;
+    const mdir=c=>p=>[(p.x-c[0])*1.2,(p.y-c[1])*.5-.25,(p.z-c[2])*.35-.55];
+    R.hair("head",{n:1500,at:r=>ellAt([0,y(1.06),.84],[.3,.32,.22],r,face),dir:mdir([0,y(1.0),.84]),len:[.09,.17],w:.013,droop:.5,lift:.25,tag:TG.mane,rg:4,root:.55,tip:1.2,cv:.22})
+     .hair("nk1",{n:1400,at:r=>ellAt([0,y(.98),.66],[.32,.38,.3],r,(p,d)=>d[2]<.7),dir:mdir([0,y(.95),.7]),len:[.11,.2],w:.014,droop:.6,lift:.2,tag:TG.mane,rg:4,root:.55,tip:1.15,cv:.22})
+     .hair("nk0",{n:620,at:r=>ellAt([0,y(.7),.66],[.15,.18,.15],r,(p,d)=>d[1]<.2),dir:()=>[0,-1,-.2],len:[.12,.22],w:.013,droop:.8,lift:.1,tag:TG.mane,rg:4,root:.5,tip:1.1,cv:.2})}
+  R.hair("tl3",{n:140,at:r=>ellAt([0,.24,-1.56],[.035,.035,.06],r),dir:(p,n)=>[n.x*.4,-.3,-1],len:[.05,.1],w:.008,droop:.4,lift:.4,tag:TG.tuft,rg:0,root:.8,tip:1,cv:.15});
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.05,.025,i/4),mix(.05,.025,(i+1)/4),{k:.02})}
   R.e("tl3",[0,.24,-1.56],[.04,.04,.07],{k:.02,tag:TG.tuft,n:.012,nf:22});
   bulk(R,meta,[["sp",true,[.17,y(.8),.36],[.07,.16,.12]],["u",true,[.15,y(.64),.42],[.06,.1,.08]],["pel",false,[.15,y(.76),-.52],[.07,.15,.15]]]);
   legPrims(R,meta,{fr:[.13,.095,.075,.07,.06],hr:[.15,.085,.06,.06,.07],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z],[.065,.045,.08],{k:.03,rg:1})});
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.25,.18,.05);else if(tag===TG.nose){c=sC(.35,.22,.18);if(p.y/sY<.968&&Math.abs(Math.abs(p.x)-.02)<.01)c=sC(.06,.04,.035)}else if(tag===TG.tuft)c=sC(.07,.05,.04);
+  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.5,.32,.08);else if(tag===TG.nose){c=sC(.36,.19,.14);if(p.y/sY<.968&&Math.abs(Math.abs(p.x)-.02)<.01)c=sC(.06,.04,.035)}else if(tag===TG.tuft)c=sC(.07,.05,.04);
     else if(tag===TG.mane){c=sC(.42,.27,.13).lerp(sC(.12,.07,.04),ss(.3,-.2,n.y)*.6+ss(.7,.4,p.y)*.4)}
     else{c=sC(.7,.54,.33);c.lerp(sC(.86,.76,.6),ss(.1,-.6,n.y));
       if(rg===2){const yy=p.y/sY,ex=Math.abs(p.x)-.072,ey=yy-1.045,ez=p.z-1.075,de=Math.hypot(ex,ey*1.3,ez);
         if(p.z>1.05)c.lerp(sC(.9,.86,.8),ss(.95,.88,yy)*.75);
-        c.lerp(sC(.92,.88,.8),ss(.05,.03,de)*ss(1.04,1.02,yy)*.6);c.lerp(sC(.12,.08,.05),ss(.032,.024,de)*.85);
+        c.lerp(sC(.92,.88,.8),ss(.05,.03,de)*ss(1.04,1.02,yy)*.6);c.lerp(sC(.1,.07,.045),ss(.029,.023,de)*.8);
         if(p.z>1.1&&Math.abs(p.x)<.02&&yy>.95)c.lerp(sC(.55,.4,.25),.5);
-        if(Math.abs(yy-.885)<.008&&p.z>1.06)c.lerp(sC(.1,.06,.05),.8)}
+        if(Math.abs(yy-.885)<.005&&p.z>1.06)c.lerp(sC(.12,.07,.05),.6)}
       if(tag===TG.ear&&n.z<0)c.lerp(sC(.1,.07,.05),.7)}
     return cA(c)};
   return{R,meta,col,pat:0,cell:MOB?.032:.02,zP:new V3()}};
@@ -1591,12 +1663,12 @@ const SPP={
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
 const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
-/* each body is meshed four times, all sharing bones and skin weights: at its own cell for close views, at 2.3x (a fifth of
+/* each body is meshed four times, all sharing bones and skin weights: at its own cell, with its hair, for close views, at 2.3x (a fifth of
    the triangles) further out, at 3x for the default overview; and at 3.8x, with coarser leg tubes, as the stand-in the shadow
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
    loses a leg. */
 const GEOL={},GEOF={},GEOP={};
-function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.3,def.col);
+function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col);
   GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1})}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
   const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
@@ -1689,13 +1761,19 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   /* lying: the hips sink to sp.lie·s, the body may roll onto its side (lions) */
   const hipH=M.hipP.y*s,lieDrop=sp.lie?(hipH-sp.lie*s)*ss(0,1,a.down):0;
   const breath=Math.sin(t*(a.down>.5?1.1:1.6)+a.tw)*.004*s;
-  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll+swR);
+  /* standing, the weight drifts slowly from one side to the other, the way a resting animal eases each leg in turn */
+  const still=sp.biped?0:ss(.15,.02,a.v)*(1-ss(.1,.6,a.down)),wsh=Math.sin(t*.31+a.tw*2)*.6+Math.sin(t*.13+a.tw)*.4;
+  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll+swR+wsh*still*.018);
   _qt.copy(_qy).multiply(_qp).multiply(_qr);
   const root=_b1.set(a.x,gy+bob-lieDrop+breath,a.z).add(_b2.copy(M.hipP).multiplyScalar(s).applyQuaternion(_qt));
   if(a.roll>.02)root.y+=Math.sin(a.roll)*.08*s;
-  root.addScaledVector(_b2.set(f.z,0,-f.x),sway*(sp.biped?.025:.012)*s);
+  root.addScaledVector(_b2.set(f.z,0,-f.x),(sway*(sp.biped?.025:.012)+wsh*still*.012)*s);
   P.root(0,root,_qt);
-  const bend=cl(a.w*.18,-.2,.2);_qi.setFromAxisAngle(_yAx,bend);P.loc(1,_qi);
+  /* the spine: it bends into a turn, flexes and extends with each stride at the trot, and arches as the head goes down */
+  const bend=cl(a.w*.18,-.2,.2),gk2=a.v>sp.walk*1.35?cl((a.v-sp.walk)/sp.walk,0,1):0,
+    flex=Math.sin(a.ph*TAU*2)*.045*gk2+(a.want.mode===1&&a.want.M.y<gy+.5*s?.05:0)*(sp.biped?0:1);
+  a.flex=(a.flex==null?flex:a.flex+(flex-a.flex)*Math.min(1,dt*5));
+  _qi.setFromAxisAngle(_yAx,bend);_qp.setFromAxisAngle(_xAx,a.flex);_qi.multiply(_qp);P.loc(1,_qi);
   return{gait,per,gy}}
 const _lieF=new V3(),_cdF=new V3(),_lC=new V3(),_lF=new V3(),_rF=new V3(),_pl=new V3();
 function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.biped?OFF.bi:a.v>sp.walk*1.35?OFF.trot:sp.pace?OFF.pace:OFF.walk;
@@ -1746,11 +1824,18 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
+  /* now and then a fly: a quick shake of the head about its own length (grazers and browsers, not while running) */
+  if(!a.lion&&a.k!=="elephant"&&!a.sp.biped){if((a.hsT=(a.hsT==null?rr(3,14):a.hsT)-dt)<0){a.hsT=rr(8,22);a.hsU=a.v<.5?0:1}
+    if(a.hsU<1){a.hsU=Math.min(1,a.hsU+dt/.75);_qi.setFromAxisAngle(_zAx,Math.sin(a.hsU*TAU*3)*.28*Math.sin(a.hsU*Math.PI));P.Q[M.head].multiply(_qi)}}
   if(M.jaw>=0){_qi.setFromAxisAngle(_xAx,a.jaw);P.loc(M.jaw,_qi)}
   M.ears.forEach((e,i)=>{const sd=i?-1:1;let ang=0;
     if(a.k==="elephant"){const fl=Math.max(0,Math.sin(t*1.7+a.tw))**3;ang=-sd*(.03+.55*fl*(.4+.6*(a.act&&a.act.k==="alert"?1:.5)))}
     else{a.earT-=dt*.5;const tw=Math.max(0,Math.sin(t*9+a.tw+i))*ss(.3,0,Math.abs(((t*.13+a.tw+i*.37)%1)-.5));ang=sd*.35*tw*(a.alert>.5?0:1)-sd*.15*a.alert}
-    _qi.setFromAxisAngle(_yAx,ang);P.loc(e,_qi)})}
+    /* each ear on its own: a sharp flick back and return, and a slow swivel toward a sound */
+    const E=a.eF||(a.eF=[{t:rr(1,6),u:1},{t:rr(1,6),u:1}]),q=E[i];if((q.t-=dt)<0){q.t=rr(2,9);q.u=0}
+    let pt=0;if(q.u<1&&a.k!=="elephant"){q.u=Math.min(1,q.u+dt/.28);pt=-.75*Math.sin(q.u*Math.PI)}
+    if(a.k!=="elephant")ang+=sd*.25*Math.sin(t*.4+a.tw*3+i*2.1)*(a.alert>.5?0:1);
+    _qi.setFromAxisAngle(_yAx,ang);_qp.setFromAxisAngle(_xAx,pt);_qi.multiply(_qp);P.loc(e,_qi)})}
 /* the trunk: a six-bone chain to where its tip should be, shaped by a prior curve so it hangs and curls like one */
 const _pr=[];for(let i=0;i<8;i++)_pr.push(new V3());
 function trunkPose(a,dt,t){const P=a.P,M=a.M,s=a.s;if(!M.tr)return;const W2=a.want,f=fwd(a,_b0),n=M.tr.length;
@@ -1771,8 +1856,11 @@ function trunkPose(a,dt,t){const P=a.P,M=a.M,s=a.s;if(!M.tr)return;const W2=a.wa
   a.trD=W2.tr===1;P.chain(M.tr,a.trT,a.trP,_pr,5);
   if(W2.tr===1&&a.trP.length){const tip=a.trP[n];if(Math.abs(tip.y-POND.wy)<.12&&pondD(tip.x,tip.z)<0&&(a.rpT=(a.rpT||0)-dt)<0){a.rpT=rr(.25,.6);ripple(tip.x,tip.z,.8)}}}
 function tailPose(a,dt,t){const P=a.P,M=a.M,n=M.tl.length;const k=a.k,sw=k==="lion"?.25:k==="elephant"?.18:.35;
+  /* a swat at a fly: the whole tail thrown hard to one flank and back, every few seconds */
+  if(!a.sp.biped&&(a.swT=(a.swT==null?rr(1,6):a.swT)-dt)<0){a.swT=rr(3.5,11)*(k==="lion"?2:1);a.swU=0;a.swS=rnd()<.5?1:-1}
+  let swat=0;if(a.swU!=null&&a.swU<1){a.swU=Math.min(1,a.swU+dt/(k==="elephant"?1.3:.85));swat=Math.sin(a.swU*Math.PI)*a.swS}
   for(let i=0;i<n;i++){const ph=t*(k==="lion"?1.1:2.2)+a.tw-i*.7,flick=Math.max(0,Math.sin(t*.5+a.tw*3))**4;
-    _qi.setFromAxisAngle(_yAx,Math.sin(ph)*sw*(.4+.6*flick)*(i+1)/n);
+    _qi.setFromAxisAngle(_yAx,(Math.sin(ph)*sw*(.4+.6*flick)+swat*(k==="lion"?.45:.7)*Math.sin(Math.min(1,a.swU*1.6+i*.15)*Math.PI*.5+.2))*(i+1)/n);
     if(k==="lion"&&i===n-1)_qp.setFromAxisAngle(_xAx,-.6-.3*Math.sin(ph));else _qp.setFromAxisAngle(_xAx,(a.down>.5?-.2:0)+(a.act&&a.act.k==="flee"?-.35/n:0));
     _qi.multiply(_qp);P.loc(M.tl[i],_qi)}
   if(M.wings)M.wings.forEach((w,i)=>{const sd=i?-1:1,disp=a.act&&a.act.k==="display"?ss(0,.6,a.act.t)*ss(a.act.dur,a.act.dur-.6,a.act.t):0;
@@ -1821,10 +1909,13 @@ const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
   for(let i=0;i<16;i++){const e=_anS[i];if(!e){arr[i].set(0,0,0,0);continue}const a=e[1];arr[i].set(a.x,a.z,(a.r*1.25+.25)*(1+.5*a.down),.7+.5*a.down)}}
 let _aiT=0;
+/* the body level by distance (in body lengths of its own scale), with some hysteresis; snap skips it, for a still camera */
+function animalLod(snap){_cl.copy(De.position);W.worldToLocal(_cl);
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
+    const want=snap?(d<16?0:d<38?1:2):lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
-  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
-    const want=lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}
+  animalLod(false);
   for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
   grassPush()}
 UPD.push(animalsUpdate);
@@ -1865,7 +1956,7 @@ BUILD.push(async()=>{
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
+QX.AG=AG;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
 
 /* ---------------- birds in the air and butterflies over the flowers ----------------
    Vultures ride thermals in wide circles above the island and now and then glide down to a baobab or acacia branch, sit,

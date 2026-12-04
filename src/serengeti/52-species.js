@@ -44,7 +44,8 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
    .e("head",[0,2.26,1.9],[.5,.56,.48],{k:.14,rg:2}).e("head",[0,2.52,1.92],[.4,.26,.36],{k:.12,rg:2})
    .e("head",[0,1.92,2.1],[.36,.32,.32],{k:.12,rg:2}).e("head",[0,1.62,2.06],[.24,.16,.22],{k:.06,rg:2,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.33*s,2.12,2.08],[.035,.035,.035],{k:.006,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.74*s,1.86,1.62],[.09,.8,.7],{k:.05,rg:2,f:[-.12*s,0,1],tag:TG.ear,n:.012,nf:3});
+    R.e("e"+(s>0?"L":"R"),[.74*s,1.92,1.6],[.085,.7,.66],{k:.05,rg:2,f:[-.12*s,0,1],tag:TG.ear,n:.01,nf:3})
+     .e("e"+(s>0?"L":"R"),[.76*s,1.3,1.66],[.075,.34,.26],{k:.08,rg:2,f:[-.1*s,-.25,1],tag:TG.ear,n:.008,nf:3});
     R.tube("head",[.2*s,1.66,2.24],[.24*s,1.32,2.55],.07,.06,{tag:TG.horn,rg:5,m:8,n:3});R.tube("head",[.24*s,1.32,2.55],[.26*s,1.12,2.86],.06,.03,{tag:TG.horn,rg:5,m:8,n:3})}
   for(let i=0;i<tr.length;i++){const b=R.B[tr[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.27,.085,i/tr.length),mix(.27,.085,(i+1)/tr.length),{k:.05,rg:6})}
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
@@ -55,7 +56,7 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
     if(tag===TG.eye)c=sC(.04,.03,.03);else if(tag===TG.horn)c=sC(.82,.76,.62).lerp(sC(.55,.45,.32),ss(2.4,2.9,p.z));
     else if(tag===TG.hoof)c=sC(.6,.56,.5);else if(tag===TG.tuft)c=sC(.08,.07,.06);
     else{c=sC(.33,.31,.3);c.lerp(sC(.38,.31,.25),ss(.9,.3,p.y)*.8);c.multiplyScalar(.8+.2*ss(.6,2.6,p.y));
-      if(tag===TG.ear)c.lerp(sC(.48,.38,.36),.35*ss(-.3,.3,n.x*Math.sign(p.x)));
+      if(tag===TG.ear)c.lerp(sC(.44,.37,.35),.4*ss(.1,.6,-n.x*Math.sign(p.x)));
       if(tag===TG.nose)c.multiplyScalar(.85)}
     return cA(c)};
   return{R,meta,col,pat:4,cell:MOB?.075:.05,zP:new V3()}};
@@ -150,7 +151,7 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
   const y=v=>v*sY;
   R.e("pel",[0,y(.82),-.5],[.2,.24,.24],{k:.08}).e("pel",[0,y(.79),-.1],[.2,.25,.45],{k:.09}).e("sp",[0,y(.83),.3],[.22,.3,.3],{k:.09});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.17,.14,{k:.06,rg:3})}
-  R.e("head",[0,y(1.02),.95],[.15,.15,.16],{k:.06,rg:2}).e("head",[0,y(.93),1.09],[.1,.085,.11],{k:.05,rg:2}).e("head",[0,y(.97),1.17],[.05,.035,.03],{k:.02,rg:5,tag:TG.nose})
+  R.e("head",[0,y(1.02),.95],[.15,.15,.16],{k:.09,rg:2}).e("head",[0,y(1.09),.99],[.12,.07,.11],{k:.06,rg:2}).e("head",[0,y(1.04),.83],[.13,.12,.1],{k:.08,rg:2}).e("head",[0,y(.93),1.09],[.1,.085,.11],{k:.05,rg:2}).e("head",[0,y(.97),1.17],[.05,.035,.03],{k:.02,rg:5,tag:TG.nose})
    .e("jaw",[0,y(.85),1.04],[.085,.05,.1],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.07*s,y(1.04),1.08],[.018,.016,.016],{k:.003,tag:TG.eye,rg:5});
     R.e("e"+(s>0?"L":"R"),[.115*s,y(1.17),.85],[.045,.05,.02],{k:.015,rg:2,tag:TG.ear})}

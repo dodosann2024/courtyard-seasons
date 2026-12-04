@@ -31,7 +31,8 @@ const r = await page.evaluate(secs => new Promise(res => {
   requestAnimationFrame(tick)}), SECS);
 await sleep(60000);
 const mem1 = await page.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : 0);
-const held = () => page.evaluate(() => {const m = window.__serQA().Cn.info.memory;return {geometries: m.geometries, textures: m.textures, programs: window.__serQA().Cn.info.programs.length}});
+const held = () => page.evaluate(() => {const Q = window.__serQA(), m = Q.Cn.info.memory, own = new Set();Q.root.traverse(o => o.geometry && own.add(o.geometry));
+  return {geometries: m.geometries, textures: m.textures, programs: Q.Cn.info.programs.length, serengetiGeometries: own.size}});
 const before = await held();
 await page.evaluate(() => window.__style && window.__style("def"));
 await sleep(15000);

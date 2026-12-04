@@ -17,14 +17,18 @@ const SPP={
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
 const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
-/* each body is meshed twice: at its own cell for close views and at a coarser one (a quarter of the triangles) for an animal
-   far from the camera, which is every animal in the default view; the two share bones and skin weights */
-const GEOL={};
-function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.1,def.col)}
+/* each body is meshed four times, all sharing bones and skin weights: at its own cell for close views, at 2.1x (a quarter of
+   the triangles) further out, at 3x for the default overview; and at 3x fattened by a quarter cell, with coarser leg tubes, as
+   the stand-in the shadow map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every
+   one of them, so no level loses a leg. */
+const GEOL={},GEOF={},GEOP={};
+function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.1,def.col);
+  GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*4,def.col,{dil:def.cell*.8,lo:1})}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
-  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.customDepthMaterial=skinDepth(P.U);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.userData.refl=1;W.add(m);
+  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
+  const mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp);
   const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
-  const a={k,geo,D,M:D.meta,P,m,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
+  const a={k,geo,D,M:D.meta,P,m,mp,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
     hun:.2+.5*rnd(),thr:.1+.5*rnd(),fat:.1+.4*rnd(),alert:0,act:null,think:rnd()*.5,down:0,roll:0,jaw:0,earT:rnd()*9,
     legs:D.meta.legs.map(()=>({F:new V3(),sw:false,u:0,A:new V3(),B:new V3(),dur:.3,init:false})),
     nkP:[],trP:[],hT:new V3(),hQ:new Q4(),hInit:false,want:{mode:0,M:new V3(),f:new V3(0,0,1),ly:0,lp:0,tr:0,T:new V3()},
@@ -245,24 +249,27 @@ function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a o
 let _aiT=0;
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
-  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,lo=a.m.geometry===GEOL[a.geo];
-    if(lo&&d<15)a.m.geometry=GEO[a.geo];else if(!lo&&d>17.5)a.m.geometry=GEOL[a.geo]}
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
+    const want=lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}
   for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
   grassPush()}
 UPD.push(animalsUpdate);
-/* the pond's mirror shows only what lands inside the water's outline: animals outside that rectangle (rc = [x0,x1,y0,y1]
-   in the mirror's clip space) are left out of its pass, since their meshes skip three's culling, which cannot follow a
-   body posed in the shader. on(cam,rc) hides, on(null) restores. */
-const _mrC=new V3(),_mrV=new T.V4(),_mrPV=new T.M4(),_mrH=[];
-function mirCull(cam,rc){
-  if(!cam){for(const a of _mrH)a.m.visible=true;_mrH.length=0;return}
-  if(!rc)return;
-  _mrPV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const pm=cam.projectionMatrix.elements;
-  for(const a of AG){if(!a.m.visible)continue;const g=a.m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;
-    _mrC.set(a.x,gH(a.x,a.z)+bs.center.y*a.s,a.z);W.localToWorld(_mrC);const r=(bs.radius+Math.hypot(bs.center.x,bs.center.z))*a.s*1.2*S;
-    _mrV.set(_mrC.x,_mrC.y,_mrC.z,1).applyMatrix4(_mrPV);if(_mrV.w<=r)continue;
-    const x=_mrV.x/_mrV.w,y=_mrV.y/_mrV.w,rx=r*Math.abs(pm[0])/_mrV.w,ry=r*Math.abs(pm[5])/_mrV.w;
-    if(x+rx<rc[0]||x-rx>rc[1]||y+ry<rc[2]||y-ry>rc[3]){a.m.visible=false;_mrH.push(a)}}}
+/* the pond's mirror: an animal is drawn into it only if some point of it, seen in the water from the eye E (island metres),
+   lands inside the pond and the bank between that spot and the animal does not hide it. From the default view most of the
+   island lies behind the near bank, so this keeps only the few at the far shore. on(E) hides, on(null) restores. */
+const _mrH=[],_mrP=new V3(),_mrS=[[0,1,0],[0,.55,0],[1,.75,0],[-1,.75,0],[0,.9,1]];
+function mirSees(E,px,py,pz){const wy=POND.wy;if(py<=wy+.02||E.y<=wy)return false;
+  /* the reflected point lies as far under the water as the real one stands above it */
+  const ry=2*wy-py,t=(E.y-wy)/(E.y-ry),wx=E.x+(px-E.x)*t,wz=E.z+(pz-E.z)*t;if(pondD(wx,wz)>.25)return false;
+  for(let k=1;k<12;k++){const u=k/12,x=wx+(px-wx)*u,z=wz+(pz-wz)*u,y=wy+(py-wy)*u;if(gH(x,z)>y+.05)return false}
+  return true}
+function mirCull(E){
+  if(!E){for(const a of _mrH)a.mp.visible=true;_mrH.length=0;return}
+  for(const a of AG){if(!a.mp.visible)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
+    const g=gH(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
+    let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
+      if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
+    if(!vis){a.mp.visible=false;_mrH.push(a)}}}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
   const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],
@@ -284,4 +291,4 @@ BUILD.push(async()=>{
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};
+QX.AG=AG;QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

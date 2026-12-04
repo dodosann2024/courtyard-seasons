@@ -12,6 +12,10 @@ function step(dt){
    the shadow pass is a third of the frame. The dome is never culled, so this runs once per frame. */
 let _shF=0;
 skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.needsUpdate=true};
+/* three keeps to the view camera's layers, not the light's, when it fills the shadow map. The view's draw list is already
+   made by then, so the shadow-only stand-ins on L6 are let in for that pass alone. */
+if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
+  if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
 function update(dt){
   if(!root.visible)return;
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
@@ -24,7 +28,7 @@ const HIDE=[];
 /* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
    from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
 function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
-  root.traverse(o=>drop(o.geometry));for(const k in GEO)drop(GEO[k]);for(const k in GEOL)drop(GEOL[k]);
+  root.traverse(o=>drop(o.geometry));for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
   if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
   root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;

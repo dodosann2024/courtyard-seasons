@@ -66,7 +66,7 @@ let POND_MESH=null,POND_RT=null;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();
   const TM=poU.uTM.value,TB=new T.M4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-  let busy=false,_rf=0;const MIRS=QX.mir={rect:null,hid:0};
+  let busy=false;const MIRS=QX.mir={rect:null,hid:0},eyeL=new V3();
   /* the pond's footprint in the mirror's clip space, widened for the ripples' displacement: only what lands inside it
      is ever sampled, so the mirror is scissored to it and animals outside it are left out. null when it reaches behind the camera. */
   g.computeBoundingBox();const pbb=g.boundingBox,pPV=new T.M4(),pc=new T.V4(),PRM=.1;
@@ -76,7 +76,8 @@ let POND_MESH=null,POND_RT=null;
     x0=Math.max(-1,x0-PRM);x1=Math.min(1,x1+PRM);y0=Math.max(-1,y0-PRM);y1=Math.min(1,y1+PRM);return x1>x0&&y1>y0?[x0,x1,y0,y1]:[-1,-.99,-1,-.99]};
   mesh.onBeforeRender=(ren,scn,cam)=>{
     if(busy||cam!==De)return;
-    if(MOB&&(_rf++&1)&&poU.uHasR.value)return;
+    /* the mirror is redrawn on the frames the shadow map is not (the sky dome counts them), so no frame pays for both */
+    if(((_shF-1)&1)&&poU.uHasR.value)return;
     const w=Math.max(64,innerWidth*sc|0),h=Math.max(64,innerHeight*sc|0);if(rt.width!==w||rt.height!==h)rt.setSize(w,h);
     wp.setFromMatrixPosition(mesh.matrixWorld);rot.extractRotation(mesh.matrixWorld);nrm.set(0,1,0).applyMatrix4(rot);
     cp.setFromMatrixPosition(cam.matrixWorld);view.subVectors(wp,cp);if(view.dot(nrm)>0)return;
@@ -93,7 +94,7 @@ let POND_MESH=null,POND_RT=null;
     busy=true;const prt=ren.getRenderTarget(),au=ren.shadowMap.autoUpdate,nu=ren.shadowMap.needsUpdate,ac=ren.autoClear;
     ren.shadowMap.autoUpdate=ren.shadowMap.needsUpdate=false;ren.autoClear=true;mesh.visible=false;
     const pr=pondRect();if(pr){rt.scissor.set((pr[0]+1)*.5*w|0,(pr[2]+1)*.5*h|0,Math.ceil((pr[1]-pr[0])*.5*w)+1,Math.ceil((pr[3]-pr[2])*.5*h)+1);rt.scissorTest=true}else rt.scissorTest=false;
-    MIRS.rect=pr;try{mirCull(rc,pr);MIRS.hid=_mrH.length;ren.setRenderTarget(rt);ren.state.buffers.depth.setMask(true);ren.clear();ren.render(scn,rc)}catch(_){}
+    MIRS.rect=pr;try{mirCull(W.worldToLocal(eyeL.copy(cp)));MIRS.hid=_mrH.length;ren.setRenderTarget(rt);ren.state.buffers.depth.setMask(true);ren.clear();ren.render(scn,rc)}catch(_){}
     mirCull(null);
     mesh.visible=true;ren.shadowMap.autoUpdate=au;ren.shadowMap.needsUpdate=nu;ren.autoClear=ac;ren.setRenderTarget(prt);
     const vp=cam.viewport;if(vp!==undefined)ren.state.viewport(vp);

@@ -143,19 +143,21 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
       {float h=(gr-.5)*.0035*fd(px,.03)+(dn3(p*6.)-.5)*.022*fd(px,.15)+(dn3(p*1.8)-.5)*.05*fd(px,.5)-ck*.012+lc*.003;${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
 withSoft(rockM,"serRockS");
-(function rocks(){const A=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
+(function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
   const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position;
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
       _v.multiplyScalar(1+.42*n+.1*n2);if(!under&&_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(under&&_v.y>.4)_v.y=.4+(_v.y-.4)*.3;
       /* a split: one plane cut through some boulders */
       P.setXYZ(i,_v.x,_v.y,_v.z)}
     g.computeVertexNormals();q.setFromAxisAngle(_yAx,yaw);sc.set(rx,ry,rz);M.compose(p.set(x,y,z),q,sc);
-    accAdd(A,g,M,(i,X,Y,Z)=>{const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),up=g.attributes.normal.getY(i),lich=ss(.55,.75,fbm3(X*2.2,Y*2.2,Z*2.2,3))*ss(.2,.8,up);
+    accAdd(under?AU:A,g,M,(i,X,Y,Z)=>{const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),up=g.attributes.normal.getY(i),lich=ss(.55,.75,fbm3(X*2.2,Y*2.2,Z*2.2,3))*ss(.2,.8,up);
       const c=sC(.5+.08*n,.46+.06*n,.42+.05*n);c.multiplyScalar(.72+.4*n);if(under)c.multiplyScalar(.75);
       c.lerp(sC(.6,.55,.4),lich*.3);c.lerp(sC(.2,.19,.18),ss(.3,.1,n)*.5);return[c.r,c.g,c.b]})};
   BOULD.forEach(([x,z,rx,ry,rz,yaw],i)=>add(x,gH(x,z)+ry*.42,z,rx,ry,rz,yaw,i+3,false));
   [[-6,-2],[7,-5],[-14,4],[3,9],[-3,-11],[13,6],[-17,-8],[17,-4]].forEach(([x,z],i)=>{const rho=islandF(x,z),y=underY(x,z,rho);add(x,y+.5,z,rr(1.6,2.8),rr(1.4,2.4),rr(1.6,2.6),rnd()*TAU,i+30,true)});
-  const m=new T.Mesh(accGeo(A),rockM);m.castShadow=m.receiveShadow=true;m.userData.refl=1;W.add(m)})();
+  const m=new T.Mesh(accGeo(A),rockM);m.castShadow=m.receiveShadow=true;m.userData.refl=1;W.add(m);
+  /* the boulders under the island: nothing below them takes a shadow and the pond never sees them */
+  const mu=new T.Mesh(accGeo(AU),rockM);mu.receiveShadow=true;mu.userData.L5=1;W.add(mu)})();
 /* reeds and sedges along the water's edge */
 (function reeds(){const geo=tuftGeo(MOB?6:9,4,23),pts=[];
   for(let i=0;i<(MOB?260:520);i++){const a=rnd()*TAU,k=rr(.86,1.12),x=POND.x+Math.cos(a)*POND.rx*k,z=POND.z+Math.sin(a)*POND.rz*k;const pd=pondD(x,z);
@@ -164,7 +166,7 @@ withSoft(rockM,"serRockS");
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.9,1.7));M.compose(_v.set(x,gH(x,z)-.05,z),q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(.95,.2,rnd()))});
   im.receiveShadow=true;im.userData.L5=1;W.add(im)})();
 /* stones and pebbles: on the kopje's skirts, round the water and wherever the ground lies bare */
-(function pebbles(){const g=new T.Sphere(1,MOB?5:6,MOB?3:4),P=g.attributes.position,r=lcg(919);
+(function pebbles(){const g=new T.Sphere(1,5,3),P=g.attributes.position,r=lcg(919);
   for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.7,_v.y*1.7,_v.z*1.7,2)-.5;_v.multiplyScalar(1+.45*n);if(_v.y<-.2)_v.y=-.2+(_v.y+.2)*.3;P.setXYZ(i,_v.x,_v.y*.62,_v.z)}
   g.deleteAttribute("uv");const gg=g;gg.computeVertexNormals();gg.setAttribute("color",new T.BA(new Float32Array(P.count*3).fill(.2),3));
   const pts=[];for(let i=0;i<6000&&pts.length<(MOB?260:720);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8))continue;

@@ -29,7 +29,9 @@ Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.le
 Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new V3(...a),bb:new V3(...b),ra,rb,o:o||{}});return this};
 
 /* sample, mesh and skin. cell: grid spacing; colF(p,n,tag,rg,bone) → [r,g,b] (linear) */
-function buildBody(R,cell,colF){
+/* opt.dil fattens the whole body by that much (a stand-in for the shadow map and the mirror, where a thin flap must not
+   break up at a coarse cell); opt.lo halves the rings of the rigid tubes */
+function buildBody(R,cell,colF,opt){opt=opt||{};
   const P=R.prims;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
   for(const p of P){x0=Math.min(x0,p.bb[0]);y0=Math.min(y0,p.bb[1]);z0=Math.min(z0,p.bb[2]);x1=Math.max(x1,p.bb[3]);y1=Math.max(y1,p.bb[4]);z1=Math.max(z1,p.bb[5])}
   const pad=cell*2+.08;x0-=pad;y0-=pad;z0-=pad;x1+=pad;y1+=pad;z1+=pad;
@@ -41,6 +43,7 @@ function buildBody(R,cell,colF){
       const v=p.d(x0+i*cell,y,z),f=F[o];
       if(p.sub){const h=k>0?Math.max(k-Math.abs(-v-f),0)/k:0;F[o]=Math.max(f,-v)+h*h*k*.25}
       else if(k>0){const h=Math.max(k-Math.abs(f-v),0)/k;F[o]=Math.min(f,v)-h*h*k*.25}else F[o]=Math.min(f,v)}}}}
+  if(opt.dil)for(let i=0;i<F.length;i++)F[i]-=opt.dil;
   const sF=(x,y,z)=>{let fx=(x-x0)/cell,fy=(y-y0)/cell,fz=(z-z0)/cell;fx=cl(fx,0,nx-1.001);fy=cl(fy,0,ny-1.001);fz=cl(fz,0,nz-1.001);
     const i=fx|0,j=fy|0,k=fz|0,tx=fx-i,ty=fy-j,tz=fz-k,o=k*sxy+j*nx+i;
     const a=F[o]+(F[o+1]-F[o])*tx,b=F[o+nx]+(F[o+nx+1]-F[o+nx])*tx,c=F[o+sxy]+(F[o+sxy+1]-F[o+sxy])*tx,d=F[o+sxy+nx]+(F[o+sxy+nx+1]-F[o+sxy+nx])*tx;
@@ -78,13 +81,13 @@ function buildBody(R,cell,colF){
     const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2],h1=cell*2.5,ao=cl(.35+.65*(cl(sF(x+nx2*h1,y+ny2*h1,z+nz2*h1)/h1,0,1)*.6+cl(sF(x+nx2*h1*3,y+ny2*h1*3,z+nz2*h1*3)/(h1*3),0,1)*.4),0,1);
     const pr=P[pm],c=colF(_v.set(x,y,z),_v2.set(nx2,ny2,nz2),pr.tag,pr.rg,R.B[pr.b].n);
     out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg);out.TG.push(pr.tag)}
-  for(const tb of R.tubes)tubeInto(R,tb,out,colF);
+  for(const tb of R.tubes)tubeInto(R,tb,out,colF,opt.lo);
   const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
   return g}
 function skin4(wb,out){const idx=[0,0,0,0],w=[0,0,0,0];
   for(let b=0;b<wb.length;b++){const x=wb[b];if(x<=w[3])continue;let k=3;while(k>0&&x>w[k-1]){w[k]=w[k-1];idx[k]=idx[k-1];k--}w[k]=x;idx[k]=b}
   const s=w[0]+w[1]+w[2]+w[3]||1;out.SI.push(idx[0],idx[1],idx[2],idx[3]);out.SW.push(w[0]/s,w[1]/s,w[2]/s,w[3]/s)}
-function tubeInto(R,tb,out,colF){const m=tb.o.m||9,n=tb.o.n||5,o=out.P.length/3,ax=new V3().subVectors(tb.bb,tb.a),L=ax.length();ax.normalize();
+function tubeInto(R,tb,out,colF,lo){const m=lo?Math.max(5,Math.ceil((tb.o.m||9)/2)):tb.o.m||9,n=lo?Math.max(2,Math.ceil((tb.o.n||5)/2)):tb.o.n||5,o=out.P.length/3,ax=new V3().subVectors(tb.bb,tb.a),L=ax.length();ax.normalize();
   const u=Math.abs(ax.y)>.9?new V3(1,0,0):new V3(0,1,0),bx=new V3().crossVectors(ax,u).normalize(),by=new V3().crossVectors(bx,ax);
   for(let i=0;i<=n;i++){const t=i/n,r=mix(tb.ra,tb.rb,t)*(tb.o.bulge?1+tb.o.bulge*Math.sin(t*Math.PI):1),c=_v2.copy(tb.a).addScaledVector(ax,L*t);
     for(let k=0;k<m;k++){const a=k/m*TAU,nx=bx.x*Math.cos(a)+by.x*Math.sin(a),ny=bx.y*Math.cos(a)+by.y*Math.sin(a),nz=bx.z*Math.cos(a)+by.z*Math.sin(a);

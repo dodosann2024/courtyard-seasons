@@ -29,8 +29,8 @@ Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.le
 Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new V3(...a),bb:new V3(...b),ra,rb,o:o||{}});return this};
 
 /* sample, mesh and skin. cell: grid spacing; colF(p,n,tag,rg,bone) → [r,g,b] (linear) */
-/* opt.dil fattens the whole body by that much (a stand-in for the shadow map and the mirror, where a thin flap must not
-   break up at a coarse cell); opt.lo halves the rings of the rigid tubes */
+/* opt.dil fattens the whole body by that much; opt.lo halves the rings of the rigid tubes (the coarse stand-in that draws
+   the shadow and the reflection: it is left unfattened, since the full body takes its shadow and must not sit inside it) */
 function buildBody(R,cell,colF,opt){opt=opt||{};
   const P=R.prims;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
   for(const p of P){x0=Math.min(x0,p.bb[0]);y0=Math.min(y0,p.bb[1]);z0=Math.min(z0,p.bb[2]);x1=Math.max(x1,p.bb[3]);y1=Math.max(y1,p.bb[4]);z1=Math.max(z1,p.bb[5])}
@@ -107,7 +107,9 @@ const PAT_GLSL={
 1:`{float rg=vRG,ph;vec3 p=vRP;float w=dn3(p*3.1)*.5;
   if(rg<.5){ph=p.z*7.2+sin(p.y*5.+p.z*2.)*.35+w;
     if(p.z<uZ.x){float r=length(vec2(p.z-uZ.x,(p.y-uZ.y)*1.25));ph=mix(ph,r*8.8+w,smoothstep(0.,.25,uZ.x-p.z));}}
-  else if(rg<1.5)ph=p.y*13.+w*.6;
+  else if(rg<1.5){float pb=p.z*7.2+sin(p.y*5.+p.z*2.)*.35+w;
+    if(p.z<uZ.x){float r=length(vec2(p.z-uZ.x,(p.y-uZ.y)*1.25));pb=mix(pb,r*8.8+w,smoothstep(0.,.25,uZ.x-p.z));}
+    ph=mix(p.y*13.+w*.6,pb,smoothstep(uZ.z-.2,uZ.z+.02,p.y));}
   else if(rg<2.5)ph=p.y*16.+p.z*5.+w*.6;
   else if(rg<3.5)ph=(p.z*.6+p.y*.8)*9.5+w;
   else ph=p.z*11.+w;
@@ -121,7 +123,7 @@ const PAT_GLSL={
       float d=length(g+o-f);if(d<d1){d2=d1;d1=d;cid=i+g;}else if(d<d2)d2=d;}
     float b=smoothstep(.06,.14,d2-d1);vec3 pc=mix(vec3(.25,.1,.028),vec3(.42,.2,.06),dh3(cid))*(1.-.25*dh3(cid+5.));
     diffuseColor.rgb=mix(diffuseColor.rgb,pc*(diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*1.4,b);}}`,
-3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.35*s;}}`,
+3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.3*s;}}`,
 4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
 /* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
@@ -150,13 +152,17 @@ function skinMat(pat,U,zP){
       .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
         (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
+        "\nif(vTG>1.5&&vTG<2.5)h+=(dn3(p*vec3(300.,12.,300.))-.5)*.0012*fd(px,.006);"+
+        (pat===0||pat===3?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*"+(pat===3?".9":".25")+"+p.y)*"+(pat===3?"95.":"120.")+";h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/"+(pat===3?"95.":"120.")+");}":"")+
         "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
         "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
-        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.42:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;")
+        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
-        "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");}"))};
+        "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+
+        "if(vTG>.5&&vTG<1.5){float li=.3;\n#if NUM_DIR_LIGHTS>0\nli=min(dot(directionalLights[0].color,vec3(.3,.59,.11)),2.)*.3+.04;\n#endif\n"+
+        "totalEmissiveRadiance+=vec3(.92,.95,1.)*li*(pow(max(dot(normal,normalize(vec3(.35,.55,.76))),0.),60.)*1.6+pow(max(dot(normal,normalize(vec3(-.4,.3,.86))),0.),90.)*.5);}}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
 function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
   vertexShader:`uniform mat4 uB[${NB}];attribute vec4 aSI,aSW;void main(){mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;

@@ -780,12 +780,13 @@ function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),col=barkC(.2
     const g=.6+.3*r(),c=sC(.55*g,.68*g,.38*g);card(x+Math.cos(a)*rad,yy,z+Math.sin(a)*rad,.55+.4*r()*s,(r()-.5)*1.2,r()*TAU,[c.r,c.g,c.b],[.5,r()*.95,x+z,2])}}
 function termite(x,z,h){const r=lcg(Math.round(x*13+z*7)),y0=gH(x,z),pts=[],rad=[];
   for(let i=0;i<=10;i++){const u=i/10;pts.push(new V3(x+Math.sin(u*2.1)*.08*h,y0-.2+u*h,z+Math.cos(u*1.7)*.06*h));rad.push(mix(h*.48,h*.07,Math.pow(u,.8))*(1+.12*Math.sin(u*9)))}
-  const o=WOOD.P.length/3;tubeAcc(WOOD,pts,rad,14,(i,u)=>{const c=sC(.6,.35,.2);c.multiplyScalar(.8+.3*(1-u));return[c.r,c.g,c.b]},true);
-  for(let i=o;i<WOOD.P.length/3;i++){const X=WOOD.P[i*3],Y=WOOD.P[i*3+1],Z=WOOD.P[i*3+2],n=fbm3(X*1.4,Y*1.4,Z*1.4,3)-.5,dx=X-x,dz=Z-z,l=Math.hypot(dx,dz)||1;
+  const o=WOOD.P.length/3;tubeAcc(WOOD,pts,rad,22,(i,u)=>{const c=sC(.6,.39,.26);c.multiplyScalar(.78+.3*(1-u));return[c.r,c.g,c.b]},true);
+  for(let i=o;i<WOOD.P.length/3;i++){const X=WOOD.P[i*3],Y=WOOD.P[i*3+1],Z=WOOD.P[i*3+2],dx=X-x,dz=Z-z,l=Math.hypot(dx,dz)||1,
+      n=fbm3(X*1.4,Y*1.4,Z*1.4,3)-.5+.16*Math.pow(Math.abs(Math.sin(Math.atan2(dz,dx)*3.5+Y*.35)),3)*ss(y0+h*.9,y0,Y);
     WOOD.P[i*3]+=dx/l*n*.35;WOOD.P[i*3+2]+=dz/l*n*.35;WOOD.P[i*3+1]+=n*.1}
   /* a second chimney leaning off the first */
   const p2=[],r2=[];for(let i=0;i<=6;i++){const u=i/6;p2.push(new V3(x+.35*h*.4+u*.1,y0+h*.25+u*h*.5,z+.2*h*.4));r2.push(mix(h*.17,h*.04,u))}
-  tubeAcc(WOOD,p2,r2,9,()=>{const c=sC(.58,.34,.2);return[c.r,c.g,c.b]},true)}
+  tubeAcc(WOOD,p2,r2,10,()=>{const c=sC(.58,.38,.25);return[c.r,c.g,c.b]},true)}
 /* hanging roots under the trees: they come out of the island's underside and dangle in the air */
 function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r()-.5)*4,pz=z+(r()-.5)*4;if(!inIsland(px,pz,2))continue;
   const rho=islandF(px,pz),uy=underY(px,pz,rho)+.6,L=len*(.5+.7*r()),pts=[];let cx=px,cz=pz;
@@ -825,10 +826,12 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
 withSoft(rockM,"serRockS");
 (function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
-  const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position;
+  const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
       _v.multiplyScalar(1+.42*n+.1*n2);if(!under&&_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(under&&_v.y>.4)_v.y=.4+(_v.y-.4)*.3;
-      /* a split: one plane cut through some boulders */
+      /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off in sheets */
+      if(!under){const d=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z;if(d>jd)_v.addScaledVector(jn,(jd-d)*.9);
+        if(_v.y>.25){const t=(_v.y-.25)/.17,f=t-Math.floor(t);_v.y-=ss(.55,1,f)*.05}}
       P.setXYZ(i,_v.x,_v.y,_v.z)}
     g.computeVertexNormals();q.setFromAxisAngle(_yAx,yaw);sc.set(rx,ry,rz);M.compose(p.set(x,y,z),q,sc);
     accAdd(under?AU:A,g,M,(i,X,Y,Z)=>{const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),up=g.attributes.normal.getY(i),lich=ss(.55,.75,fbm3(X*2.2,Y*2.2,Z*2.2,3))*ss(.2,.8,up);
@@ -1053,8 +1056,8 @@ Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.le
 Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new V3(...a),bb:new V3(...b),ra,rb,o:o||{}});return this};
 
 /* sample, mesh and skin. cell: grid spacing; colF(p,n,tag,rg,bone) → [r,g,b] (linear) */
-/* opt.dil fattens the whole body by that much (a stand-in for the shadow map and the mirror, where a thin flap must not
-   break up at a coarse cell); opt.lo halves the rings of the rigid tubes */
+/* opt.dil fattens the whole body by that much; opt.lo halves the rings of the rigid tubes (the coarse stand-in that draws
+   the shadow and the reflection: it is left unfattened, since the full body takes its shadow and must not sit inside it) */
 function buildBody(R,cell,colF,opt){opt=opt||{};
   const P=R.prims;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
   for(const p of P){x0=Math.min(x0,p.bb[0]);y0=Math.min(y0,p.bb[1]);z0=Math.min(z0,p.bb[2]);x1=Math.max(x1,p.bb[3]);y1=Math.max(y1,p.bb[4]);z1=Math.max(z1,p.bb[5])}
@@ -1131,7 +1134,9 @@ const PAT_GLSL={
 1:`{float rg=vRG,ph;vec3 p=vRP;float w=dn3(p*3.1)*.5;
   if(rg<.5){ph=p.z*7.2+sin(p.y*5.+p.z*2.)*.35+w;
     if(p.z<uZ.x){float r=length(vec2(p.z-uZ.x,(p.y-uZ.y)*1.25));ph=mix(ph,r*8.8+w,smoothstep(0.,.25,uZ.x-p.z));}}
-  else if(rg<1.5)ph=p.y*13.+w*.6;
+  else if(rg<1.5){float pb=p.z*7.2+sin(p.y*5.+p.z*2.)*.35+w;
+    if(p.z<uZ.x){float r=length(vec2(p.z-uZ.x,(p.y-uZ.y)*1.25));pb=mix(pb,r*8.8+w,smoothstep(0.,.25,uZ.x-p.z));}
+    ph=mix(p.y*13.+w*.6,pb,smoothstep(uZ.z-.2,uZ.z+.02,p.y));}
   else if(rg<2.5)ph=p.y*16.+p.z*5.+w*.6;
   else if(rg<3.5)ph=(p.z*.6+p.y*.8)*9.5+w;
   else ph=p.z*11.+w;
@@ -1145,7 +1150,7 @@ const PAT_GLSL={
       float d=length(g+o-f);if(d<d1){d2=d1;d1=d;cid=i+g;}else if(d<d2)d2=d;}
     float b=smoothstep(.06,.14,d2-d1);vec3 pc=mix(vec3(.25,.1,.028),vec3(.42,.2,.06),dh3(cid))*(1.-.25*dh3(cid+5.));
     diffuseColor.rgb=mix(diffuseColor.rgb,pc*(diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*1.4,b);}}`,
-3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.35*s;}}`,
+3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.3*s;}}`,
 4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
 /* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
@@ -1174,13 +1179,17 @@ function skinMat(pat,U,zP){
       .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
         (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
+        "\nif(vTG>1.5&&vTG<2.5)h+=(dn3(p*vec3(300.,12.,300.))-.5)*.0012*fd(px,.006);"+
+        (pat===0||pat===3?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*"+(pat===3?".9":".25")+"+p.y)*"+(pat===3?"95.":"120.")+";h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/"+(pat===3?"95.":"120.")+");}":"")+
         "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
         "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
-        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.42:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;")
+        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
-        "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");}"))};
+        "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+
+        "if(vTG>.5&&vTG<1.5){float li=.3;\n#if NUM_DIR_LIGHTS>0\nli=min(dot(directionalLights[0].color,vec3(.3,.59,.11)),2.)*.3+.04;\n#endif\n"+
+        "totalEmissiveRadiance+=vec3(.92,.95,1.)*li*(pow(max(dot(normal,normalize(vec3(.35,.55,.76))),0.),60.)*1.6+pow(max(dot(normal,normalize(vec3(-.4,.3,.86))),0.),90.)*.5);}}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
 function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
   vertexShader:`uniform mat4 uB[${NB}];attribute vec4 aSI,aSW;void main(){mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;
@@ -1260,6 +1269,10 @@ function legPrims(R,meta,o){for(const g of meta.legs){const B=R.B,u=B[g.u],l=B[g
   if(o.hoof)o.hoof(R,c,g)}}
 const lum=c=>c.r*.2126+c.g*.7152+c.b*.0722;
 const cA=c=>[c.r,c.g,c.b];
+/* muscle masses that the skin shows: [bone or "u"/"l" for each leg's upper/lower bone, front?, centre (x for the left
+   side), radii]. They stand a couple of centimetres proud of the trunk and blend in softly, so they read in the light. */
+function bulk(R,meta,L,k){for(const g of meta.legs)for(const[bn,fr,c,r]of L){if(fr!==g.front)continue;
+  const b=bn==="u"?R.B[g.u].n:bn==="l"?R.B[g.l].n:bn;R.e(b,[c[0]*g.side,c[1],c[2]],r,{k:k||.06,rg:bn==="u"||bn==="l"?1:0})}}
 
 const SPECIES={};
 /* ----- African bush elephant ----- */
@@ -1285,6 +1298,8 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.1,.035,i/3),mix(.1,.035,(i+1)/3),{k:.04})}
   R.e("tl2",[0,.9,-1.72],[.05,.12,.05],{k:.02,tag:TG.tuft,n:.02,nf:9});
+  bulk(R,meta,[["pel",false,[.72,1.62,-.98],[.2,.44,.36]]],.2);
+  for(const s of SIDES)R.e("head",[.3*s,2.2,2.02],[.08,.06,.1],{k:.06,rg:2});
   legPrims(R,meta,{fr:[.4,.32,.27,.3,.2],hr:[.46,.31,.25,.28,.2],hoof:(R,c,g)=>{for(let k=-1;k<=1;k++)R.e(c.n,[c.t.x+k*.12,.06,c.t.z+(g.front?.24:.2)],[.06,.05,.04],{k:.01,tag:TG.hoof,rg:5})}});
   const col=(p,n,tag)=>{let c;
     if(tag===TG.eye)c=sC(.04,.03,.03);else if(tag===TG.horn)c=sC(.82,.76,.62).lerp(sC(.55,.45,.32),ss(2.4,2.9,p.z));
@@ -1312,6 +1327,7 @@ SPECIES.giraffe=()=>{const NK=[[2.72,.82],[3.13,.98],[3.54,1.13],[3.95,1.26],[4.
     R.e("e"+(s>0?"L":"R"),[.22*s,4.83,1.43],[.09,.03,.045],{k:.02,rg:5,f:[s,0,-.4],tag:TG.ear})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.06,.025,i/3),mix(.06,.025,(i+1)/3),{k:.03})}
   R.e("tl2",[0,1.08,-1.16],[.06,.18,.06],{k:.02,tag:TG.tuft,n:.025,nf:10});
+  bulk(R,meta,[["sp",true,[.33,2.5,.62],[.08,.3,.16]],["pel",false,[.3,2.3,-.62],[.08,.28,.2]]],.08);
   legPrims(R,meta,{fr:[.17,.11,.07,.06,.06],hr:[.2,.11,.07,.06,.07],tube:[0,1],hoof:(R,c,g)=>R.e(c.n,[c.t.x,.06,c.t.z+.03],[.07,.07,.09],{k:.01,tag:TG.hoof,rg:5})});
   const col=(p,n,tag,rg)=>{let c;
     if(tag===TG.eye)c=sC(.03,.02,.02);else if(tag===TG.hoof)c=sC(.12,.1,.08);else if(tag===TG.tuft)c=sC(.08,.06,.05);
@@ -1328,13 +1344,15 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
    .e("sp",[0,1.28,.42],[.12,.12,.25],{k:.08});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.21,.12,u0),mix(.21,.12,u1),{k:.07,rg:3});
     R.c(b.n,[0,b.h.y+mix(.18,.1,u0),b.h.z-mix(.08,.05,u0)],[0,b.t.y+mix(.18,.1,u1),b.t.z-mix(.08,.05,u1)],.03,.025,{k:.03,rg:4,tag:TG.mane,n:.008,nf:30})}
-  R.c("head",[0,1.6,.99],[0,1.33,1.28],.115,.075,{k:.05,rg:2}).e("head",[0,1.52,1.04],[.1,.1,.12],{k:.05,rg:2}).e("head",[0,1.26,1.32],[.07,.06,.075],{k:.03,rg:5,tag:TG.nose});
+  R.c("head",[0,1.6,.99],[0,1.33,1.28],.115,.075,{k:.05,rg:2}).e("head",[0,1.52,1.04],[.1,.1,.12],{k:.05,rg:2}).e("head",[0,1.265,1.31],[.068,.056,.07],{k:.05,rg:5,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.085*s,1.58,1.06],[.02,.02,.022],{k:.004,tag:TG.eye,rg:5});
     R.e("e"+(s>0?"L":"R"),[.075*s,1.81,.95],[.035,.09,.03],{k:.015,rg:2,f:[0,0,1],u:[.2*s,1,0],tag:TG.ear})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.045,.02,i/3),mix(.045,.02,(i+1)/3),{k:.02,rg:5})}
   R.e("tl2",[0,.52,-.95],[.035,.12,.035],{k:.015,tag:TG.tuft,rg:5,n:.01,nf:20});
   legPrims(R,meta,{fr:[.1,.07,.042,.035,.05],hr:[.14,.075,.042,.035,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
-  const col=(p,n,tag)=>{let c;if(tag===TG.eye||tag===TG.hoof||tag===TG.nose||tag===TG.tuft)c=sC(.03,.028,.026);else c=sC(.9,.88,.82);return cA(c)};
+  bulk(R,meta,[["sp",true,[.2,1.02,.4],[.07,.2,.12]],["u",true,[.17,.86,.4],[.055,.1,.08]],["pel",false,[.19,1.0,-.5],[.075,.2,.18]],["l",false,[.14,.66,-.46],[.045,.08,.06]]]);
+  for(const s of SIDES){R.e("head",[.07*s,1.625,1.04],[.032,.018,.04],{k:.02,rg:2});R.e("head",[.075*s,1.48,1.06],[.035,.07,.075],{k:.03,rg:2})}
+  const col=(p,n,tag)=>{let c;if(tag===TG.eye||tag===TG.hoof||tag===TG.tuft)c=sC(.03,.028,.026);else if(tag===TG.nose){c=sC(.08,.07,.065);if(p.z>1.34&&Math.abs(Math.abs(p.x)-.03)<.014)c=sC(.02,.018,.016)}else c=sC(.9,.88,.82);return cA(c)};
   return{R,meta,col,pat:1,cell:MOB?.04:.026,zP:new V3(-.32,1.12,.84)}};
 /* ----- blue wildebeest ----- */
 SPECIES.gnu=()=>{const{R,meta}=quadRig({hip:[.98,-.5],sh:[1.18,.5],fw:.16,hw:.14,
@@ -1353,9 +1371,16 @@ SPECIES.gnu=()=>{const{R,meta}=quadRig({hip:[.98,-.5],sh:[1.18,.5],fw:.16,hw:.14
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.025,{k:.02,rg:5,tag:TG.tuft})}
   R.e("tl1",[0,.6,-.88],[.06,.24,.06],{k:.02,tag:TG.tuft,rg:5,n:.02,nf:18});
   legPrims(R,meta,{fr:[.11,.07,.04,.034,.05],hr:[.13,.07,.04,.033,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.15,.13,.11);
-    else if(tag===TG.mane||tag===TG.tuft)c=sC(.06,.055,.05);
-    else{c=sC(.36,.34,.33);if(rg===2)c=sC(.14,.13,.12);if(rg===1)c.lerp(sC(.18,.16,.14),ss(.6,.2,p.y));if(tag===TG.nose)c=sC(.06,.055,.05)}return cA(c)};
+  bulk(R,meta,[["sp",true,[.21,1.1,.42],[.08,.22,.14]],["u",true,[.16,.86,.42],[.055,.09,.08]],["pel",false,[.17,.92,-.46],[.07,.17,.16]],["l",false,[.14,.6,-.42],[.04,.07,.055]]]);
+  /* the long Roman-nosed face: a broad square muzzle, flared nostrils, brows over the eyes and heavy cheeks */
+  R.e("head",[0,1.12,1.29],[.115,.07,.085],{k:.04,rg:2,f:[0,-.8,.6]});
+  for(const s of SIDES){R.e("head",[.095*s,1.435,1.04],[.035,.02,.045],{k:.02,rg:2});R.e("head",[.085*s,1.3,1.1],[.04,.07,.07],{k:.03,rg:2})}
+  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.2,.18,.16).lerp(sC(.38,.35,.31),ss(.12,.24,Math.abs(p.x)));
+    else if(tag===TG.mane||tag===TG.tuft)c=sC(.1,.095,.09);
+    /* slate with a blue cast, a dark face and dark socks: the herd has to read as grey, not black, once the sun is low */
+    else{c=sC(.4,.41,.44);c.lerp(sC(.47,.46,.44),ss(.85,.7,p.y)*ss(.2,-.4,n.y)*.5);if(rg===2)c=sC(.19,.18,.18).lerp(sC(.28,.27,.26),ss(1.3,1.45,p.y)*.6);
+      if(rg===1)c.lerp(sC(.2,.19,.17),ss(.55,.2,p.y));
+      if(rg===2&&p.y<1.15&&p.z>1.25){c.multiplyScalar(.7);if(Math.abs(Math.abs(p.x)-.045)<.02&&p.y<1.09)c=sC(.03,.028,.026)}}return cA(c)};
   return{R,meta,col,pat:3,cell:MOB?.04:.026,zP:new V3(.05,0,0)}};
 /* ----- impala ----- */
 SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.105,hw:.095,
@@ -1369,9 +1394,10 @@ SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.1
     R.e("e"+(s>0?"L":"R"),[.1*s,1.23,.645],[.055,.03,.016],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
     if(male){const pts=[[.035,1.17,.69],[.08,1.32,.63],[.12,1.45,.6],[.1,1.56,.64],[.07,1.62,.68]];for(let k=0;k<4;k++)R.tube("head",[pts[k][0]*s,pts[k][1],pts[k][2]],[pts[k+1][0]*s,pts[k+1][1],pts[k+1][2]],mix(.022,.006,k/4),mix(.022,.006,(k+1)/4),{tag:TG.horn,rg:5,m:6,n:2})}}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.03,{k:.015,rg:5,tag:TG.tuft})}
+  bulk(R,meta,[["sp",true,[.12,.76,.28],[.045,.13,.08]],["pel",false,[.115,.74,-.34],[.05,.13,.12]],["l",false,[.095,.44,-.33],[.03,.05,.04]]],.04);
   legPrims(R,meta,{fr:[.07,.045,.022,.018,.035],hr:[.095,.045,.022,.018,.045],tube:[0,1],hoof:(R,c,g)=>{R.e(c.n,[c.t.x,.02,c.t.z+.01],[.022,.022,.03],{k:.005,tag:TG.hoof,rg:5});if(!g.front)R.e(c.n,[c.h.x,c.h.y-.05,c.h.z-.015],[.022,.035,.022],{k:.01,tag:TG.tuft,rg:5,n:.006,nf:40})}});
   const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.14,.12,.1);else if(tag===TG.tuft)c=sC(.05,.04,.035);
-    else if(tag===TG.nose)c=sC(.1,.08,.07);
+    else if(tag===TG.nose){c=sC(.1,.08,.07);if(p.z>.925&&Math.abs(Math.abs(p.x)-.017)<.008)c=sC(.02,.018,.016)}
     else{const yy=p.y-(rg===1?0:.0);c=sC(.5,.32,.2);c.lerp(sC(.66,.5,.36),ss(.82,.66,yy)*(rg===0?1:.6));c.lerp(sC(.92,.9,.86),ss(.62,.55,yy)*(rg===0||rg===3?1:0));
       if(rg===0&&p.z<-.42&&Math.abs(Math.abs(p.x)-.06)<.02&&p.y>.6)c.lerp(sC(.05,.04,.04),.8);
       if(rg===2&&p.y<1.02&&n.y<-.2)c.lerp(sC(.9,.88,.84),.7);if(tag===TG.ear)c.lerp(sC(.85,.8,.75),ss(0,.5,-n.y))}
@@ -1396,8 +1422,9 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
     .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.05,.025,i/4),mix(.05,.025,(i+1)/4),{k:.02})}
   R.e("tl3",[0,.24,-1.56],[.04,.04,.07],{k:.02,tag:TG.tuft,n:.012,nf:22});
+  bulk(R,meta,[["sp",true,[.17,y(.8),.36],[.07,.16,.12]],["u",true,[.15,y(.64),.42],[.06,.1,.08]],["pel",false,[.15,y(.76),-.52],[.07,.15,.15]]]);
   legPrims(R,meta,{fr:[.13,.095,.075,.07,.06],hr:[.15,.085,.06,.06,.07],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z],[.065,.045,.08],{k:.03,rg:1})});
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.25,.18,.05);else if(tag===TG.nose)c=sC(.35,.22,.18);else if(tag===TG.tuft)c=sC(.07,.05,.04);
+  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.25,.18,.05);else if(tag===TG.nose){c=sC(.35,.22,.18);if(p.y/sY<.968&&Math.abs(Math.abs(p.x)-.02)<.01)c=sC(.06,.04,.035)}else if(tag===TG.tuft)c=sC(.07,.05,.04);
     else if(tag===TG.mane){c=sC(.42,.27,.13).lerp(sC(.12,.07,.04),ss(.3,-.2,n.y)*.6+ss(.7,.4,p.y)*.4)}
     else{c=sC(.7,.54,.33);c.lerp(sC(.86,.76,.6),ss(.1,-.6,n.y));
       if(rg===2){const yy=p.y/sY,ex=Math.abs(p.x)-.072,ey=yy-1.045,ez=p.z-1.075,de=Math.hypot(ex,ey*1.3,ez);
@@ -1569,7 +1596,7 @@ const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9
    one of them, so no level loses a leg. */
 const GEOL={},GEOF={},GEOP={};
 function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.1,def.col);
-  GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*4,def.col,{dil:def.cell*.8,lo:1})}
+  GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1})}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
   const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
   const mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp);

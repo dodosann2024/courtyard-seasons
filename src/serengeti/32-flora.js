@@ -99,12 +99,13 @@ function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),col=barkC(.2
     const g=.6+.3*r(),c=sC(.55*g,.68*g,.38*g);card(x+Math.cos(a)*rad,yy,z+Math.sin(a)*rad,.55+.4*r()*s,(r()-.5)*1.2,r()*TAU,[c.r,c.g,c.b],[.5,r()*.95,x+z,2])}}
 function termite(x,z,h){const r=lcg(Math.round(x*13+z*7)),y0=gH(x,z),pts=[],rad=[];
   for(let i=0;i<=10;i++){const u=i/10;pts.push(new V3(x+Math.sin(u*2.1)*.08*h,y0-.2+u*h,z+Math.cos(u*1.7)*.06*h));rad.push(mix(h*.48,h*.07,Math.pow(u,.8))*(1+.12*Math.sin(u*9)))}
-  const o=WOOD.P.length/3;tubeAcc(WOOD,pts,rad,14,(i,u)=>{const c=sC(.6,.35,.2);c.multiplyScalar(.8+.3*(1-u));return[c.r,c.g,c.b]},true);
-  for(let i=o;i<WOOD.P.length/3;i++){const X=WOOD.P[i*3],Y=WOOD.P[i*3+1],Z=WOOD.P[i*3+2],n=fbm3(X*1.4,Y*1.4,Z*1.4,3)-.5,dx=X-x,dz=Z-z,l=Math.hypot(dx,dz)||1;
+  const o=WOOD.P.length/3;tubeAcc(WOOD,pts,rad,22,(i,u)=>{const c=sC(.6,.39,.26);c.multiplyScalar(.78+.3*(1-u));return[c.r,c.g,c.b]},true);
+  for(let i=o;i<WOOD.P.length/3;i++){const X=WOOD.P[i*3],Y=WOOD.P[i*3+1],Z=WOOD.P[i*3+2],dx=X-x,dz=Z-z,l=Math.hypot(dx,dz)||1,
+      n=fbm3(X*1.4,Y*1.4,Z*1.4,3)-.5+.16*Math.pow(Math.abs(Math.sin(Math.atan2(dz,dx)*3.5+Y*.35)),3)*ss(y0+h*.9,y0,Y);
     WOOD.P[i*3]+=dx/l*n*.35;WOOD.P[i*3+2]+=dz/l*n*.35;WOOD.P[i*3+1]+=n*.1}
   /* a second chimney leaning off the first */
   const p2=[],r2=[];for(let i=0;i<=6;i++){const u=i/6;p2.push(new V3(x+.35*h*.4+u*.1,y0+h*.25+u*h*.5,z+.2*h*.4));r2.push(mix(h*.17,h*.04,u))}
-  tubeAcc(WOOD,p2,r2,9,()=>{const c=sC(.58,.34,.2);return[c.r,c.g,c.b]},true)}
+  tubeAcc(WOOD,p2,r2,10,()=>{const c=sC(.58,.38,.25);return[c.r,c.g,c.b]},true)}
 /* hanging roots under the trees: they come out of the island's underside and dangle in the air */
 function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r()-.5)*4,pz=z+(r()-.5)*4;if(!inIsland(px,pz,2))continue;
   const rho=islandF(px,pz),uy=underY(px,pz,rho)+.6,L=len*(.5+.7*r()),pts=[];let cx=px,cz=pz;
@@ -144,10 +145,12 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
 withSoft(rockM,"serRockS");
 (function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
-  const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position;
+  const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
       _v.multiplyScalar(1+.42*n+.1*n2);if(!under&&_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(under&&_v.y>.4)_v.y=.4+(_v.y-.4)*.3;
-      /* a split: one plane cut through some boulders */
+      /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off in sheets */
+      if(!under){const d=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z;if(d>jd)_v.addScaledVector(jn,(jd-d)*.9);
+        if(_v.y>.25){const t=(_v.y-.25)/.17,f=t-Math.floor(t);_v.y-=ss(.55,1,f)*.05}}
       P.setXYZ(i,_v.x,_v.y,_v.z)}
     g.computeVertexNormals();q.setFromAxisAngle(_yAx,yaw);sc.set(rx,ry,rz);M.compose(p.set(x,y,z),q,sc);
     accAdd(under?AU:A,g,M,(i,X,Y,Z)=>{const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),up=g.attributes.normal.getY(i),lich=ss(.55,.75,fbm3(X*2.2,Y*2.2,Z*2.2,3))*ss(.2,.8,up);

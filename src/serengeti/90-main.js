@@ -18,6 +18,11 @@ function update(dt){
   step(Math.min(dt,.05))}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
+/* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
+   from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
+function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
+  root.traverse(o=>drop(o.geometry));for(const k in GEO)drop(GEO[k]);for(const k in GEOL)drop(GEOL[k]);
+  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
   root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
@@ -27,9 +32,11 @@ function show(on){
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
     applyLighting(0)}
   else{if(MOB&&Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
+    if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
     if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===1<<L4)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
-    if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null}
+    if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
+    if(window.__serReady)release()}
   if(X.Ui)try{X.Ui()}catch(e){}
   HIDE.forEach(f=>f(on))}
 onSer(root);

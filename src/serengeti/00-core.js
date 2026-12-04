@@ -57,6 +57,11 @@ float dn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(dh3(i),dh3(i+vec3(1,0,0)),f.x),mix(dh3(i+vec3(0,1,0)),dh3(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(dh3(i+vec3(0,0,1)),dh3(i+vec3(1,0,1)),f.x),mix(dh3(i+vec3(0,1,1)),dh3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
+/* the shared renderer's soft-PCF filter is a fixed 3×3 that ignores shadow.radius; the savanna's own materials take the
+   17-tap PCF path instead, which spreads by the radius the scene sets on its sun, so a body's shadow has a penumbra */
+const softShadow=fs=>"#ifdef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF_SOFT\n#define SHADOWMAP_TYPE_PCF\n#endif\n"+fs;
+const SH_RADIUS=MOB?2:3.2;
+const withSoft=(m,key)=>{const ob=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);sh.fragmentShader=softShadow(sh.fragmentShader)};m.customProgramCacheKey=()=>key;return m};
 const _v=new V3(),_v2=new V3(),_q=new Q4(),_yAx=new V3(0,1,0),_xAx=new V3(1,0,0),_zAx=new V3(0,0,1);
 const toW=(x,y,z)=>W.localToWorld(_v.set(x,y,z)).clone();
 const ROOT=()=>(window.CY&&CY.root)||"";

@@ -6,7 +6,7 @@ function ripple(x,z,amp){const r=RIP[_ripI++%NRIP];r.set(x,z,st.t,amp==null?1:am
 QX.ripple=ripple;
 const poU={uT:{value:0},uWL:{value:POND.wy},uRip:{value:RIP},uRain:{value:0},uWind:{value:new T.V2(1,0)},uWS:{value:.3},
   uRef:{value:null},uTM:{value:new T.M4()},uHasR:{value:0},uMud:{value:0},uNt:{value:0}};
-let POND_MESH=null;
+let POND_MESH=null,POND_RT=null;
 (function buildPond(){
   const x0=POND.x-POND.rx*1.45,x1=POND.x+POND.rx*1.45,z0=POND.z-POND.rz*1.5,z1=POND.z+POND.rz*1.5,d=MOB?.35:.24;
   const nx=Math.ceil((x1-x0)/d)+1,nz=Math.ceil((z1-z0)/d)+1,P=[],B=[],I=[],id=new Int32Array(nx*nz).fill(-1);
@@ -34,7 +34,10 @@ let POND_MESH=null;
           float on=step(h1,uRain*1.1);h+=on*.012*sin((dd-ph*1.2)*28.)*exp(-pow((dd-ph*1.2)*5.,2.))*(1.-ph);}}
         return h;}`)
       .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-        float e=.05,h0=wH(vLp.xz);vec3 wn=normalize(vec3((h0-wH(vLp.xz+vec2(e,0)))/e,1.,(h0-wH(vLp.xz+vec2(0,e)))/e));
+        float e=.05,h0=wH(vLp.xz);vec3 wn=vec3((h0-wH(vLp.xz+vec2(e,0)))/e,1.,(h0-wH(vLp.xz+vec2(0,e)))/e);
+        /* from afar a pixel spans many ripples: their normals average out, so the water settles into a clean mirror
+           instead of a speckle of sky and silt */
+        float pxw=length(fwidth(vLp.xz));wn.xz*=1.-.85*smoothstep(.025,.12,pxw);wn=normalize(wn);
         normal=normalize(vAX*wn.x+vAY*wn.y+vAZ*wn.z);
         float dep=uWL-vBed;if(dep<-.01)discard;`)
       .replace("#include <color_fragment>",`#include <color_fragment>
@@ -45,7 +48,7 @@ let POND_MESH=null;
         diffuseColor.a=smoothstep(0.,.07,dp)*mix(.6,.96,smoothstep(.02,.55,dp));`)
       .replace("#include <opaque_fragment>",`
         vec3 vd=normalize(vViewPosition);float fres=.03+.97*pow(1.-clamp(dot(normal,vd),0.,1.),5.);
-        fres=mix(.2,1.,fres);
+        fres=mix(.26,1.,fres);
         vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
         outgoingLight=mix(outgoingLight,rc,fres*.92);
@@ -57,7 +60,7 @@ let POND_MESH=null;
   /* the mirror: rendered from the camera reflected in the water plane, with the near plane tilted onto the water
      (an oblique projection) so nothing below the surface leaks into it */
   const sc=MOB?.32:.5,rt=new RTc(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0),{type:bloom.renderTargetsHorizontal[0].texture.type});
-  rt.texture.generateMipmaps=false;poU.uRef.value=rt.texture;
+  rt.texture.generateMipmaps=false;poU.uRef.value=rt.texture;POND_RT=rt;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();
   const TM=poU.uTM.value,TB=new T.M4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);

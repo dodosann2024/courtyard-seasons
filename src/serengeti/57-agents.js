@@ -1,0 +1,266 @@
+/* ---------------- animals IV: bodies in motion, and what moves them ----------------
+   Each animal carries hunger, thirst, fatigue and alertness that rise and fall with what it does. Every half second it
+   scores what it could do next (graze, drink, rest, browse, wander, patrol…) by those needs, the hour and its herd, and
+   keeps doing it until it is done or something more pressing comes up — a lion walking too close. Walking is a path on
+   the walkable grid with the herd kept apart; the gait is a phase clock that lifts each foot in turn and plants it on the
+   ground ahead, and the legs reach those feet by two-bone inverse kinematics. Necks are solved by FABRIK toward where the
+   mouth has to be: a tuft of grass, the waterline, a leaf; the elephant's trunk is its own chain. */
+const SPP={
+  elephant:{r:1.35,walk:.8,trot:1.9,stW:1.9,stT:2.6,duty:.7,turn:.55,lift:.26,bob:.03,lie:0,alertD:0,gr:2.1,reach:2.0},
+  giraffe:{r:.8,walk:1,trot:2.6,stW:2.7,stT:3.6,duty:.65,turn:.9,lift:.3,bob:.02,lie:0,alertD:12,gr:1.9,reach:2.2,pace:1},
+  zebra:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.95,reach:1.15},
+  gnu:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.92,reach:1.12},
+  impala:{r:.42,walk:.95,trot:3.4,stW:1.05,stT:1.9,duty:.62,turn:2.2,lift:.1,bob:.018,lie:.36,alertD:16,gr:.68,reach:.82},
+  lion:{r:.55,walk:.9,trot:2.3,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95},
+  ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75},
+  crane:{r:.28,walk:.45,trot:1.4,stW:.5,stT:.8,duty:.6,turn:2,lift:.07,bob:.012,biped:1,lie:0,alertD:10,gr:.3,reach:.4}};
+const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
+const GEO={},SPD={},AG=[];
+const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
+/* each body is meshed twice: at its own cell for close views and at a coarser one (a quarter of the triangles) for an animal
+   far from the camera, which is every animal in the default view; the two share bones and skin weights */
+const GEOL={};
+function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col);GEOL[key]=buildBody(def.R,def.cell*2.1,def.col)}
+function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
+  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.customDepthMaterial=skinDepth(P.U);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.userData.refl=1;W.add(m);
+  const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
+  const a={k,geo,D,M:D.meta,P,m,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
+    hun:.2+.5*rnd(),thr:.1+.5*rnd(),fat:.1+.4*rnd(),alert:0,act:null,think:rnd()*.5,down:0,roll:0,jaw:0,earT:rnd()*9,
+    legs:D.meta.legs.map(()=>({F:new V3(),sw:false,u:0,A:new V3(),B:new V3(),dur:.3,init:false})),
+    nkP:[],trP:[],hT:new V3(),hQ:new Q4(),hInit:false,want:{mode:0,M:new V3(),f:new V3(0,0,1),ly:0,lp:0,tr:0,T:new V3()},
+    path:null,pi:0,stuck:0,tw:rnd()*9,male:!!o.male};
+  if(o.lie){a.down=1}
+  AG.push(a);return a}
+const _f=new V3(),_rt=new V3(),_up=new V3(0,1,0),_qy=new Q4(),_qp=new Q4(),_qr=new Q4(),_qt=new Q4(),_qi=new Q4(),_b0=new V3(),_b1=new V3(),_b2=new V3(),_b3=new V3(),_b4=new V3(),_cd=new V3();
+const fwd=(a,o)=>(o||_f).set(Math.sin(a.yaw),0,Math.cos(a.yaw));
+const nightK=()=>LK.night||0,duskK=()=>(LK.sunset||0)+(LK.sunrise||0);
+/* ---------- decisions ---------- */
+function nearestLion(a){let best=null,bd=1e9;for(const o of AG){if(!o.lion)continue;const d=Math.hypot(o.x-a.x,o.z-a.z);if(d<bd){bd=d;best=o}}return[best,bd]}
+function randAround(cx,cz,R,r,lion){for(let i=0;i<20;i++){const an=rnd()*TAU,d=Math.sqrt(rnd())*R,x=cx+Math.cos(an)*d,z=cz+Math.sin(an)*d;if(clear(x,z,lion)>=r+.3)return[x,z]}return navSnap(cx,cz,r,lion)}
+function goTo(a,x,z,spd,yaw){const p=navPath(a.x,a.z,x,z,a.r,a.lion);a.path=p;a.pi=0;a.spd=spd;a.fy=yaw;a.stuck=0;return!!p}
+function setAct(a,k,o){if(a.act&&a.act.k==="drink")unreserve(a);a.act=Object.assign({k,t:0,ph:0,pt:0},o||{});a.path=null}
+function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
+  if(a.mother){setAct(a,"follow",{dur:9e9});return}
+  const opts=[];
+  if(k==="lion"){opts.push(["rest",.45+.45*(1-night-dusk*.5)+a.fat],["patrol",.18+.55*(night+dusk)],["drink",a.thr*1.2-.1]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.35])}
+  else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.14],["rest",a.fat*.6]);
+  else{opts.push([k==="ostrich"||k==="crane"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);if(k==="crane")opts.push(["display",.06])}
+  const cx=H[0],cz=H[1];if(Math.hypot(a.x-cx,a.z-cz)>H[2]*1.6)opts.push(["home",.9]);
+  let best=null,bs=-1;for(const[o,u]of opts){const v=u*(.85+.3*rnd())+(a.act&&a.act.k===o?-.15:0);if(v>bs){bs=v;best=o}}
+  startAct(a,best)}
+function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
+  if(k==="graze"||k==="forage"||k==="wander"||k==="home"){const[x,z]=randAround(H[0],H[1],k==="home"?H[2]*.6:H[2],a.r,a.lion);
+    setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(18,40)});goTo(a,x,z,sp.walk*(k==="graze"||k==="forage"?.75:1))}
+  else if(k==="drink"){const sdk=drinkSpot(a,sp.reach*s);if(!sdk){setAct(a,"wander",{dur:5});return}reserve(a,sdk);setAct(a,"drink",{dur:rr(10,18),spot:sdk});goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
+  else if(k==="rest"){setAct(a,"rest",{dur:rr(30,80),pose:rnd()<.5?1:0});if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.8,b[2]+rr(-.2,.2))}}
+  else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
+  else if(k==="patrol"){setAct(a,"patrol",{dur:rr(40,70),wp:0,pts:[[11.2,-.6],[13.2,7.6],[8.4,4.4],rnd()<.5?[7.6,1.6]:[17.6,7.2],[17.8,-1]]});}
+  else if(k==="browse"){const mine=AG.filter(o=>o!==a&&o.act&&o.act.leaf).map(o=>o.act.leaf);let L=null;
+    for(let i=0;i<30&&!L;i++){const c=pick(BROWSE);if(mine.some(m=>Math.hypot(m.x-c.x,m.z-c.z)<3))continue;const t=c.t,dx=c.x-t.x,dz=c.z-t.z,dl=Math.hypot(dx,dz)||1;
+      const st=1.95*s,px=c.x+dx/dl*st*.15-dx/dl*0,pz=c.z+dz/dl*st*.15;
+      /* stand off the leaf's own side of the canopy, facing in toward it */
+      const ox=c.x+dx/dl*st,oz=c.z+dz/dl*st;if(clear(ox,oz,false)>=a.r)L={x:c.x,y:c.y,z:c.z,sx:ox,sz:oz,yaw:Math.atan2(-dx,-dz)}}
+    if(!L){startAct(a,"wander");return}setAct(a,"browse",{dur:rr(14,26),leaf:L});goTo(a,L.sx,L.sz,sp.walk,L.yaw)}
+  else if(k==="display")setAct(a,"display",{dur:rr(4,7)});
+  else setAct(a,"stand",{dur:rr(3,8)})}
+function think(a,dt){const sp=a.sp;
+  a.hun=cl(a.hun+dt*.0045,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK())),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
+  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>.25&&!(L.act&&L.act.k==="rest");
+    const thr=moving&&d<sp.alertD?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
+    if(L&&moving&&d<sp.alertD*.45&&(!a.act||a.act.k!=="flee")){const dx=a.x-L.x,dz=a.z-L.z,dl=Math.hypot(dx,dz)||1;let tx=a.x+dx/dl*10,tz=a.z+dz/dl*10;[tx,tz]=navSnap(tx,tz,a.r,false);
+      setAct(a,"flee",{dur:8,from:L});a.down=Math.min(a.down,.6);goTo(a,tx,tz,sp.trot);return}
+    if(a.alert>.55&&a.act&&!/flee|alert/.test(a.act.k)&&!a.mother){setAct(a,"alert",{dur:rr(3,6),from:L});return}}
+  if(!a.act||a.act.t>a.act.dur)decide(a)}
+/* ---------- locomotion ---------- */
+function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
+  if(a.path&&a.pi<a.path.length){const w=a.path[a.pi];tx=w[0];tz=w[1];spd=a.spd||sp.walk;const d=Math.hypot(tx-a.x,tz-a.z);
+    if(d<(a.pi===a.path.length-1?.25:.8)){a.pi++;if(a.pi>=a.path.length){a.path=null;tx=null}}
+    else if(a.pi===a.path.length-1)spd*=cl(d/1.2,.25,1)}
+  if(a.act&&a.act.k==="follow"&&a.mother){const M=a.mother,mf=fwd(M,_b0),rx=mf.z,rz=-mf.x;tx=M.x-mf.x*1.4*M.s+rx*1.8*M.s;tz=M.z-mf.z*1.4*M.s+rz*1.8*M.s;
+    const d=Math.hypot(tx-a.x,tz-a.z);spd=d<.4?0:Math.min(sp.trot*.7,M.v*1.05+d*.6);if(d<.4)tx=null}
+  let dx=0,dz=0;if(tx!=null){dx=tx-a.x;dz=tz-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l}
+  /* the others: keep a body's width apart */
+  for(const o of AG){if(o===a||o===a.mother||o.mother===a)continue;const ox=a.x-o.x,oz=a.z-o.z,d=Math.hypot(ox,oz),m=a.r+o.r+.5;if(d<m&&d>1e-3){const k=(m-d)/m;dx+=ox/d*k*1.6;dz+=oz/d*k*1.6;if(tx==null)spd=Math.max(spd,.25)}}
+  let yd=a.yaw;
+  /* standing at its spot, a crowding neighbour shuffles it aside rather than turning it away from what it faces */
+  if(tx==null&&a.fy!=null){yd=a.fy;if(dx||dz){const nx=a.x+dx*.35*dt,nz=a.z+dz*.35*dt;if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}}dx=dz=0;spd=0}
+  else if(dx||dz)yd=Math.atan2(dx,dz);
+  const err=wrapA(yd-a.yaw),wMax=sp.turn*(a.v>sp.walk*1.3?1.4:1);const wT=cl(err*2.2,-wMax,wMax);a.w+=(wT-a.w)*Math.min(1,dt*4);a.yaw=wrapA(a.yaw+a.w*dt);
+  if(Math.abs(err)>1.1)spd*=.25;if(a.down>.05||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>.05?0:Math.min(spd,.3);
+  a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4));
+  if(a.v>.01){const f=fwd(a),nx=a.x+f.x*a.v*dt,nz=a.z+f.z*a.v*dt;
+    if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}
+    else{let ok=false;for(const da of[.5,-.5,1,-1]){const ya=a.yaw+da,mx=a.x+Math.sin(ya)*a.v*dt,mz=a.z+Math.cos(ya)*a.v*dt;if(clear(mx,mz,a.lion)>=a.r*.8){a.x=mx;a.z=mz;a.yaw=wrapA(a.yaw+da*dt*2);ok=true;break}}
+      if(!ok){a.v*=.3;a.stuck+=dt;if(a.stuck>2&&a.path){const g=a.path[a.path.length-1];goTo(a,g[0],g[1],a.spd,a.fy);if(!a.path)a.act&&(a.act.t=a.act.dur+1)}}}}}
+/* ---------- the pose ---------- */
+function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
+  _qy.setFromAxisAngle(_yAx,a.yaw);
+  let pitch=0,gy;
+  let roll=0;
+  if(!sp.biped){const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gH(a.x+f.x*hz,a.z+f.z*hz),gs=gH(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
+    /* across a slope the downhill feet must still reach: sit lower, and lean a little into the hill */
+    const w=M.legs[0].toe.x*s*1.6,rx=f.z,rz=-f.x,gl=gH(a.x+rx*w,a.z+rz*w),gr=gH(a.x-rx*w,a.z-rz*w);let lo=gy;
+    for(const L of a.legs)if(L.init)lo=Math.min(lo,L.F.y-(L.sw?sp.lift*s:0));gy=Math.min(gy,mix(gy,lo,.8)+.02*s);roll=cl(Math.atan2(gl-gr,2*w)*.6,-.2,.2)}
+  else{gy=gH(a.x,a.z);let lo=gy;for(const L of a.legs)if(L.init&&!L.sw)lo=Math.min(lo,L.F.y);gy=mix(gy,lo,.7)}
+  a.gRoll=(a.gRoll==null?roll:a.gRoll+(roll-a.gRoll)*Math.min(1,dt*5));
+  a.pitch=(a.pitch==null?pitch:a.pitch+(pitch-a.pitch)*Math.min(1,dt*6));
+  const gait=a.v>sp.walk*1.35?"trot":"walk",per=(gait==="trot"?sp.stT:sp.stW)*s/Math.max(a.v,.05);
+  const bob=a.v>.05?-sp.bob*s*(1-Math.cos(a.ph*TAU*2))*.5*cl(a.v/sp.walk,0,1.5):0;
+  /* lying: the hips sink to sp.lie·s, the body may roll onto its side (lions) */
+  const hipH=M.hipP.y*s,lieDrop=sp.lie?(hipH-sp.lie*s)*ss(0,1,a.down):0;
+  const breath=Math.sin(t*(a.down>.5?1.1:1.6)+a.tw)*.004*s;
+  _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll);
+  _qt.copy(_qy).multiply(_qp).multiply(_qr);
+  const root=_b1.set(a.x,gy+bob-lieDrop+breath,a.z).add(_b2.copy(M.hipP).multiplyScalar(s).applyQuaternion(_qt));
+  if(a.roll>.02)root.y+=Math.sin(a.roll)*.08*s;
+  P.root(0,root,_qt);
+  const bend=cl(a.w*.18,-.2,.2);_qi.setFromAxisAngle(_yAx,bend);P.loc(1,_qi);
+  return{gait,per,gy}}
+const _lieF=new V3(),_cdF=new V3(),_lC=new V3(),_lF=new V3(),_rF=new V3(),_pl=new V3();
+function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.biped?OFF.bi:a.v>sp.walk*1.35?OFF.trot:sp.pace?OFF.pace:OFF.walk;
+  const moving=a.v>.06,vel=_b3.set(f.x*a.v,0,f.z*a.v),per=g.per,duty=sp.duty,rx=f.z,rz=-f.x;
+  if(moving)a.ph=(a.ph+dt/per)%1;
+  let anySw=0;for(const L of a.legs)if(L.sw)anySw++;
+  M.legs.forEach((lg,i)=>{const L=a.legs[i];
+    const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
+    if(!L.init){L.F.set(nx,gH(nx,nz),nz);L.init=true}
+    if(moving){const lp=(a.ph+offs[i])%1;if(lp>=duty&&!L.sw&&L.lp!=null&&L.lp<duty){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=Math.max(.12,(1-duty)*per)}L.lp=lp}
+    else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.16*s+.05){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
+    if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
+      L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
+      const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gH(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
+      if(L.u>=1){L.sw=false;L.F.y=gH(L.F.x,L.F.z)}}
+    else L.F.y=gH(L.F.x,L.F.z);
+    /* the cannon: its rest slope carried by the body; it folds back as the foot swings */
+    const cb=a.D.R.B[lg.c];_cdF.copy(cb.dir).applyQuaternion(_qy);
+    if(L.sw){const u=Math.min(1,L.u),fl=Math.sin(Math.PI*u)*(sp.biped?.6:lg.front?1.15:.55);_cdF.applyAxisAngle(_b4.set(rx,0,rz),fl)}
+    let F=L.F,cd=_cdF;
+    if(a.down>.01&&sp.lie){/* folded under the body (or, for a lion, the forepaws stretched out in front) */
+      const lion=a.lion,front=lg.front;let lz=front?(lion?M.shP.z+.32:M.shP.z-.02):(lion?M.hipP.z+.3:M.hipP.z+.28),lx=lg.toe.x*(lion?1.05:1.2);
+      _lieF.set(a.x+(f.x*lz+rx*lx)*s,0,a.z+(f.z*lz+rz*lx)*s);_lieF.y=gH(_lieF.x,_lieF.z)+.02*s;
+      const cdl=_lC.copy(f).multiplyScalar(front&&!lion?-1:1).addScaledVector(_up,-.15).normalize();
+      const k=ss(0,1,a.down);F=_lF.copy(L.F).lerp(_lieF,k);cd=_cdF.lerp(cdl,k).normalize()}
+    if(a.roll>.6){const top=P.fp(lg.u),k=ss(.6,1.4,a.roll);const fr=_rF.copy(top).addScaledVector(_up,-.25*s).addScaledVector(f,(lg.front?.2:-.1)*s+.06*s*Math.sin(a.tw*3+i+performance.now()*.002));F=_lF.copy(F).lerp(fr,k);cd=_cdF.lerp(_up,k*.5).normalize()}
+    const pole=_pl.copy(f).multiplyScalar(lg.pole);if(a.roll>.02)pole.applyAxisAngle(f,a.roll);
+    P.leg(lg.u,lg.l,lg.c,F,cd,pole)})}
+/* the head and neck: aim the mouth at what the behaviour wants, ease there in the body's frame */
+const _hD=new V3(),_hQ=new Q4(),_hL=new V3(),_qyi=new Q4(),_nb=new V3();
+function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
+  if(!M.nk.length)return;
+  const base=_nb.copy(P.fp(M.nk[0]));
+  const hb=a.D.R.B[M.head],nb0=a.D.R.B[M.nk[0]];
+  if(W2.mode===1){/* mouth on a point */
+    const fh=_b1.copy(W2.f).normalize(),ay=Math.abs(fh.y),upR=_b2.copy(_up).multiplyScalar(1-ay).addScaledVector(f,ay).normalize();
+    qLook(fh,upR,M.f0,_hQ);const mo=_b3.copy(M.mouth).sub(hb.h).multiplyScalar(s).applyQuaternion(_hQ);_hD.copy(W2.M).sub(mo)}
+  else{/* looking: the neck turns half the way, the head the rest */
+    _qi.setFromAxisAngle(_yAx,W2.ly*.5);const rv=_b1.copy(hb.h).sub(nb0.h).multiplyScalar(s).applyQuaternion(P.Q[1]).applyQuaternion(_qi);
+    rv.applyAxisAngle(_b2.set(f.z,0,-f.x),-W2.lp*.6);_hD.copy(base).add(rv);
+    const fh=_b3.copy(M.f0).applyQuaternion(P.Q[1]).applyAxisAngle(_yAx,W2.ly).applyAxisAngle(_b2.set(f.z,0,-f.x).normalize(),-W2.lp);qLook(fh,_up,M.f0,_hQ)}
+  _qyi.setFromAxisAngle(_yAx,-a.yaw);_hL.copy(_hD).sub(base).applyQuaternion(_qyi);
+  if(!a.hInit){a.hT.copy(_hL);a.hQ.copy(_qyi).multiply(_hQ);a.hInit=true}
+  const k1=1-Math.exp(-dt*(W2.fast?6:3)),k2=1-Math.exp(-dt*(W2.fast?7:3.5));a.hT.lerp(_hL,k1);_qt.copy(_qyi).multiply(_hQ);a.hQ.slerp(_qt,k2);
+  const T0=_b4.copy(a.hT).applyQuaternion(_qy).add(base);
+  let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
+  P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
+  P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
+  if(M.jaw>=0){_qi.setFromAxisAngle(_xAx,a.jaw);P.loc(M.jaw,_qi)}
+  M.ears.forEach((e,i)=>{const sd=i?-1:1;let ang=0;
+    if(a.k==="elephant"){const fl=Math.max(0,Math.sin(t*1.7+a.tw))**3;ang=-sd*(.12+.75*fl*(.4+.6*(a.act&&a.act.k==="alert"?1:.5)))}
+    else{a.earT-=dt*.5;const tw=Math.max(0,Math.sin(t*9+a.tw+i))*ss(.3,0,Math.abs(((t*.13+a.tw+i*.37)%1)-.5));ang=sd*.35*tw*(a.alert>.5?0:1)-sd*.15*a.alert}
+    _qi.setFromAxisAngle(_yAx,ang);P.loc(e,_qi)})}
+/* the trunk: a six-bone chain to where its tip should be, shaped by a prior curve so it hangs and curls like one */
+const _pr=[];for(let i=0;i<8;i++)_pr.push(new V3());
+function trunkPose(a,dt,t){const P=a.P,M=a.M,s=a.s;if(!M.tr)return;const W2=a.want,f=fwd(a,_b0),n=M.tr.length;
+  const base=_b1.copy(P.fp(M.tr[0]));let L=0;for(const i of M.tr)L+=a.D.R.B[i].len*s;
+  if(!a.trT){a.trT=new V3().copy(base).addScaledVector(_up,-L*.95)}
+  const want=_b2;
+  if(W2.tr===1)want.copy(W2.T);
+  else if(W2.tr===2)want.copy(P.pt(M.head,M.mouth,_b3)).addScaledVector(f,.08*s).addScaledVector(_up,-.06*s);
+  else want.copy(base).addScaledVector(_up,-L*.9).addScaledVector(f,.25*s+.08*s*Math.sin(t*.7+a.tw)).addScaledVector(_b3.set(f.z,0,-f.x),.1*s*Math.sin(t*.43+a.tw));
+  a.trT.lerp(want,1-Math.exp(-dt*(W2.tr?2.2:1.4)));
+  const dl=a.trT.distanceTo(base);if(dl>L*.97)a.trT.sub(base).multiplyScalar(L*.97/dl).add(base);
+  /* a prior: hang forward and down, or, toward the mouth, curl back up under the chin */
+  const curl=W2.tr===2?1:0;
+  for(let k=0;k<=n;k++){const u=k/n,o=_pr[k];
+    if(curl){const ang=u*Math.PI*1.05;o.copy(base).addScaledVector(_up,-Math.sin(ang)*L*.32).addScaledVector(f,(1-Math.cos(ang))*L*.16)}
+    else o.copy(base).lerp(a.trT,u).addScaledVector(f,Math.sin(u*Math.PI)*L*.08)}
+  _pr.w=curl?.35:.18;
+  a.trD=W2.tr===1;P.chain(M.tr,a.trT,a.trP,_pr,5);
+  if(W2.tr===1&&a.trP.length){const tip=a.trP[n];if(Math.abs(tip.y-POND.wy)<.12&&pondD(tip.x,tip.z)<0&&(a.rpT=(a.rpT||0)-dt)<0){a.rpT=rr(.25,.6);ripple(tip.x,tip.z,.8)}}}
+function tailPose(a,dt,t){const P=a.P,M=a.M,n=M.tl.length;const k=a.k,sw=k==="lion"?.25:k==="elephant"?.18:.35;
+  for(let i=0;i<n;i++){const ph=t*(k==="lion"?1.1:2.2)+a.tw-i*.7,flick=Math.max(0,Math.sin(t*.5+a.tw*3))**4;
+    _qi.setFromAxisAngle(_yAx,Math.sin(ph)*sw*(.4+.6*flick)*(i+1)/n);
+    if(k==="lion"&&i===n-1)_qp.setFromAxisAngle(_xAx,-.6-.3*Math.sin(ph));else _qp.setFromAxisAngle(_xAx,(a.down>.5?-.2:0)+(a.act&&a.act.k==="flee"?-.35/n:0));
+    _qi.multiply(_qp);P.loc(M.tl[i],_qi)}
+  if(M.wings)M.wings.forEach((w,i)=>{const sd=i?-1:1,disp=a.act&&a.act.k==="display"?ss(0,.6,a.act.t)*ss(a.act.dur,a.act.dur-.6,a.act.t):0;
+    const fl=(a.v>a.sp.walk*1.4?.35:0)+disp*1.2;_qi.setFromAxisAngle(_zAx,sd*(fl+disp*.25*Math.sin(t*6)));P.loc(w,_qi)})}
+/* ---------- what each behaviour does with the body once it is there ---------- */
+function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!A)return;A.t+=dt;
+  const arrived=!a.path;W2.mode=0;W2.tr=0;W2.fast=false;
+  /* idle looking about */
+  if((a.lkT=(a.lkT||0)-dt)<0){a.lkT=rr(2,6);a.lkY=rr(-.8,.8)*(a.v>.3?.3:1);a.lkP=rr(-.15,.12)}
+  W2.ly+=(a.lkY-W2.ly)*Math.min(1,dt*2);W2.lp+=((a.trD?-.32:a.lkP)-W2.lp)*Math.min(1,dt*2);
+  const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gH(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
+  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:1.4));
+  a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
+  a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)?.75:0)-a.jaw)*Math.min(1,dt*3);
+  switch(A.k){
+  case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(a.k==="crane"?.35:1):rr(1.5,3.5)}
+      if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
+        else{const peck=a.k==="crane"||a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,a.k==="crane"?.6:.35);W2.M.y+=peck;W2.fast=a.k==="crane"}
+        a.hun=Math.max(0,a.hun-dt*.035);
+        if((A.st=(A.st||0)-dt)<0){A.st=rr(5,10);const[x,z]=randAround(a.x+f.x*.8,a.z+f.z*.8,.8,a.r,a.lion);goTo(a,x,z,sp.walk*.3)}}}
+    break;
+  case"drink":if(arrived&&A.spot){const S=A.spot;a.fy=S.yaw;
+      if(Math.abs(wrapA(a.yaw-S.yaw))<.35){const into=_b1.set(Math.sin(S.yaw),0,Math.cos(S.yaw));
+        if(a.k==="elephant"){const c=(A.t%5.6)/5.6;W2.tr=c<.55?1:2;W2.T.set(S.wx+into.x*.45,POND.wy-.06,S.wz+into.z*.45)}
+        else{const up=((A.t%9)>7.6);if(!up){W2.mode=1;W2.M.set(S.wx+into.x*.12,POND.wy-.015,S.wz+into.z*.12);W2.f.copy(into).multiplyScalar(.5).addScaledVector(_up,-1);
+          if((a.rpT=(a.rpT||0)-dt)<0){a.rpT=rr(.9,1.8);ripple(W2.M.x,W2.M.z,.45)}}}
+        a.thr=Math.max(0,a.thr-dt*.06);if(a.thr<.02&&A.t>8)A.t=A.dur+1}}
+    break;
+  case"rest":if(!sp.lie){W2.ly*=.5;W2.lp=-.12}if(a.down>.9&&a.lion&&A.pose===0&&((A.t+a.tw*5)%31)>27)W2.lp=.25;
+    a.fat=Math.max(0,a.fat-dt*.012);
+    if(a.lion&&a.down>.95&&A.pose===0&&!A.rolled&&A.t>A.dur*.5&&rnd()<dt*.02){A.rolled=1;setAct(a,"roll",{dur:4.5,back:A})}
+    break;
+  case"roll":if(A.t>A.dur){const b=A.back;a.act=b}break;
+  case"stretch":a.down=Math.max(0,a.down-dt);W2.lp=.15;break;
+  case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
+      W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;
+  case"patrol":if(!a.path){if(A.wp>=A.pts.length)A.t=A.dur+1;else{const p=A.pts[A.wp++];goTo(a,p[0],p[1],sp.walk)}}W2.ly=0;break;
+  case"alert":case"flee":{const L=A.from;if(L){const ang=wrapA(Math.atan2(L.x-a.x,L.z-a.z)-a.yaw);W2.ly=cl(ang,-1.2,1.2);W2.lp=.18}
+      if(A.k==="alert"&&!a.path)a.fy=null;if(A.k==="flee"&&!a.path)A.t=A.dur+1}break;
+  case"display":W2.lp=.2*Math.sin(t*5);break;
+  case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
+        W2.tr=((A.t%6)/6<.5)?1:2;W2.T.set(a.x+sk.x*(sp.reach*s+.4),POND.wy-.05,a.z+sk.z*(sp.reach*s+.4));if(pondD(W2.T.x,W2.T.z)>0)W2.tr=0;a.fy=Mo.yaw}
+      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
+/* the grass round the sixteen animals nearest the camera bends away from them */
+const _anS=[];
+function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
+  for(let i=0;i<16;i++){const e=_anS[i];if(!e){arr[i].set(0,0,0,0);continue}const a=e[1];arr[i].set(a.x,a.z,(a.r*1.25+.25)*(1+.5*a.down),.7+.5*a.down)}}
+let _aiT=0;
+function animalsUpdate(dt,t){if(!AG.length)return;
+  _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,lo=a.m.geometry===GEOL[a.geo];
+    if(lo&&d<15)a.m.geometry=GEO[a.geo];else if(!lo&&d>17.5)a.m.geometry=GEOL[a.geo]}
+  for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
+  grassPush()}
+UPD.push(animalsUpdate);
+/* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
+BUILD.push(async()=>{
+  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],
+    ["impalaM",()=>SPECIES.impala(true)],["impalaF",()=>SPECIES.impala(false)],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
+    ["ostrichM",()=>SPECIES.ostrich(true)],["ostrichF",()=>SPECIES.ostrich(false)],["crane",()=>SPECIES.crane()]];
+  for(const[k,f]of list){mkGeo(k,f());await yieldT()}
+  const H=HOME;
+  const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele});mkAgent("elephant","elephant",{x:-8.5,z:5.5,home:H.ele,s:1.06});
+  mkAgent("elephant","elephant",{x:-4,z:4.5,s:.44,mother:mom,home:H.ele});
+  mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});mkAgent("giraffe","giraffe",{x:-6.5,z:-9,home:H.gir,s:.94});
+  for(let i=0;i<5;i++)mkAgent("zebra","zebra",{x:H.herd[0]-3+rr(-3,3),z:H.herd[1]+rr(-3,3),home:H.herd,s:rr(.95,1.04)});
+  for(let i=0;i<6;i++)mkAgent("gnu","gnu",{x:H.herd[0]+3+rr(-3,3),z:H.herd[1]+rr(-3,3),home:H.herd,s:rr(.95,1.05)});
+  for(let i=0;i<4;i++)mkAgent("impala",i<1?"impalaM":"impalaF",{x:H.impala[0]+rr(-3,3),z:H.impala[1]+rr(-3,3),home:H.impala,s:rr(.95,1.03),male:i<1});
+  mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
+  mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});mkAgent("ostrich","ostrichF",{x:H.ost[0]+2,z:H.ost[1]+1.5,home:H.ost});
+  mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
+  for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
+  for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
+QX.AG=AG;QX.BOULD=BOULD;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};

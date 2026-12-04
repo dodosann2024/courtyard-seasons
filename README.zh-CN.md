@@ -13,6 +13,8 @@
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><strong>沙漠绿洲</strong></a>
   ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><strong>塞伦盖蒂草原</strong></a>
+  ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/sea/"><strong>空中海洋</strong></a>
   ·
   <a href="#画廊">画廊</a>
@@ -40,6 +42,7 @@
 
 - **五座浮空小院** — 默认木屋、日式竹庭、中式合院、韩式韩屋、欧式石屋，各自栖在一片云岛上。
 - **沙漠绿洲** — 崖沿泻下的沙瀑、随风扬起的沙尘、随风力倾斜的沙丘、雨水，以及不规则、半透明的小冰块冰雹；绿洲水塘边还有野生动物。
+- **塞伦盖蒂草原** — 云海上的草原浮岛：随风起伏的草浪雨季返青、旱季转金，左侧金合欢疏林、后方猴面包树、右侧花岗岩石丘，正中一汪映着天光的水塘。大象用鼻子饮水，长颈鹿啃食金合欢树冠，斑马、角马与黑斑羚吃草并会警惕狮子，秃鹫盘旋、落枝。所有动物都由代码程序化建模与驱动（不下载任何模型）。
 - **四季与昼夜** — 春花、夏绿、秋叶、冬雪；入夜后窗口与灯笼会亮起来。
 - **可感知的天气** — 晴、阴、雨与雷雨、冰雹、飘雪（随风漂移），院子里还会卷起尘旋风。天气可以只落在浮岛上，也可以铺满整个画面。
 - **会呼吸的细节** — 夜间萤火虫、欧式喷泉、应季的鸟鸣虫声；想看时还可以打开流星雨与星座线。
@@ -87,6 +90,16 @@
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">打开沙漠绿洲</a>
 </p>
 
+### 塞伦盖蒂草原
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><img src="src/thumbs/serengeti.webp" alt="塞伦盖蒂草原" width="240"></a>
+</p>
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">打开塞伦盖蒂草原</a>
+</p>
+
 ## 技术栈
 
 | 部分 | 说明 |
@@ -112,12 +125,13 @@ python3 -m http.server 8000     # 任意静态服务器均可
 ## 目录结构
 
 ```
-├── index.html / jp/ cn/ kr/ eu/ desert/ sea/   # 各场景入口页
+├── index.html / jp/ cn/ kr/ eu/ desert/ sea/ serengeti/   # 各场景入口页
 ├── sw.js                                       # Service Worker
 ├── assets/                                     # 哈希后的 JS、音频、缩略图
 ├── src/                                        # 源码
 │   ├── app.js          # 小院、四季、天气、音效
 │   ├── desert.js       # 沙漠绿洲（按需加载）
+│   ├── serengeti/      # 塞伦盖蒂草原，按文件名顺序拼接（按需加载）
 │   ├── sea.js          # 空中海洋（按需加载）
 │   ├── ui.js / ui.css  # 面板、PWA 注册
 │   ├── page.html       # HTML 壳
@@ -163,6 +177,8 @@ python3 -m http.server 8000     # 任意静态服务器均可
   <a href="https://dodosann2024.github.io/courtyard-seasons/">打开在线站点</a>
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">沙漠绿洲</a>
+  ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">塞伦盖蒂草原</a>
   ·
   <a href="README.md">English</a>
   ·

@@ -14,6 +14,8 @@
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><strong>砂漠のオアシス</strong></a>
   ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><strong>セレンゲティ平原</strong></a>
+  ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/sea/"><strong>空中の海</strong></a>
   ·
   <a href="#ギャラリー">ギャラリー</a>
@@ -41,6 +43,7 @@
 
 - **五つの浮遊する庭** — デフォルトの小屋、日本の竹庭、中国の中庭、韓国の韓屋、ヨーロッパの石造りの家。それぞれが雲の島に載っています。
 - **砂漠のオアシス · 沙漠绿洲** — 崖縁を落ちる砂の滝、風に舞う砂、風に合わせて傾く砂丘、雨、不規則で半透明の小さな氷の雹。オアシスの池のまわりには野生動物もいます。
+- **セレンゲティ平原 · 塞伦盖蒂草原** — 雲海に浮かぶサバンナの島。風に波打つ草は雨季に青く、乾季に金色に。アカシアの疎林、バオバブ、花崗岩のコピエ、空を映す水場。ゾウは鼻で水を飲み、キリンはアカシアの梢を食み、シマウマ・ヌー・インパラは草を食みながらライオンを警戒し、ハゲワシが旋回して枝に降ります。動物はすべてコードで造形・アニメーションしています（モデルのダウンロードなし）。
 - **四季と昼夜** — 春の花、夏の緑、秋の紅葉、冬の雪。夜は窓と灯籠が灯ります。
 - **体感できる天気** — 晴れ、曇り、雨と雷雨、雹、雪（風に流される）、庭を横切る砂塵の渦。天気は島の上だけにも、画面いっぱいにもできます。
 - **生きたディテール** — 夜の蛍、ヨーロッパ庭の噴水、季節の鳥や虫。流星群や星座の線もオンにできます。
@@ -88,6 +91,16 @@
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">砂漠のオアシスを開く</a>
 </p>
 
+### セレンゲティ平原 · 塞伦盖蒂草原
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><img src="src/thumbs/serengeti.webp" alt="塞伦盖蒂草原" width="240"></a>
+</p>
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">セレンゲティ平原を開く</a>
+</p>
+
 ## 技術スタック
 
 | 項目 | 内容 |
@@ -113,12 +126,13 @@ python3 -m http.server 8000     # 任意の静的サーバーで可
 ## 構成
 
 ```
-├── index.html / jp/ cn/ kr/ eu/ desert/ sea/   # 各シーンのエントリ
+├── index.html / jp/ cn/ kr/ eu/ desert/ sea/ serengeti/   # 各シーンのエントリ
 ├── sw.js                                       # Service Worker
 ├── assets/                                     # ハッシュ付き JS・音声・サムネ
 ├── src/                                        # ソース
 │   ├── app.js          # 庭・四季・天気・音声
 │   ├── desert.js       # 砂漠のオアシス（遅延読み込み）
+│   ├── serengeti/      # セレンゲティ平原（ファイル名順に連結、遅延読み込み）
 │   ├── sea.js          # 空中の海（遅延読み込み）
 │   ├── ui.js / ui.css  # パネル、PWA 登録
 │   ├── page.html       # HTML シェル
@@ -164,6 +178,8 @@ three.js、WebGL シェーダー、フィールド録音を軸にした個人の
   <a href="https://dodosann2024.github.io/courtyard-seasons/">ライブサイトを開く</a>
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">砂漠のオアシス</a>
+  ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">セレンゲティ平原</a>
   ·
   <a href="README.md">English</a>
   ·

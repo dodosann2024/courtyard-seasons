@@ -1,0 +1,104 @@
+/* ---------------- grass: instanced tufts in chunks, bent by the wind and parted by the animals ----------------
+   Red-oat and finger grass in tufts of curved blades. Each 8 m chunk is its own instanced mesh so the camera culls what it
+   cannot see. The vertex shader bends every blade along the wind with gust fronts rolling across the plain, and pushes it
+   aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
+   per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
+const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
+  uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0}};
+const GR_VS=`
+uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD;uniform vec4 uAn[16];
+attribute vec2 aB;varying vec2 vB;varying vec3 vIC;
+${GLSL_NOISE}`;
+/* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
+const GR_BEND=`
+  vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
+  float h=aB.x;vB=aB;vIC=instanceColor;
+  float hh=h*h;
+  float gust=dn2(ip.xz*.09-uWD*uGT*.9)*1.25+dn2(ip.xz*.31+uWD*uGT*.4)*.35;
+  float sway=sin(uT*(1.6+1.4*uWS)+dot(ip.xz,uWD)*.7+aB.y*6.28)*(.25+.35*uWS);
+  float b=(.08+.7*uWS*gust+.12*sway)*hh;
+  vec3 off=vec3(uWD.x*b,0.,uWD.y*b);
+  off.x+=sin(uT*2.3+aB.y*17.)*.025*hh*(.3+uWS);off.z+=cos(uT*2.1+aB.y*11.)*.025*hh*(.3+uWS);
+  for(int i=0;i<16;i++){vec4 a=uAn[i];if(a.z<=0.)continue;vec2 d=ip.xz-a.xy;float L=length(d);float k=a.w*(1.-smoothstep(a.z*.55,a.z,L));
+    if(k>0.){vec2 n=L>1e-3?d/L:vec2(1.,0.);off.xz+=n*k*hh*.9;off.y-=k*h*.35;}}
+  float lo=length(off.xz);off.y-=lo*lo*.35;
+  transformed*=vec3(1.,mix(.55,1.,uH),1.);
+  transformed+=transpose(IR)*off/s2;`;
+const grM=new T.LAM({color:0xffffff,side:2});
+grM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,grU);
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GR_VS)
+    .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.8));");
+  /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
+    .replace("#include <color_fragment>",`#include <color_fragment>
+      float g=clamp(uG+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
+      vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
+      vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
+      tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
+      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
+      c*=1.-.3*uWet;
+      diffuseColor.rgb=c;`)
+    .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+      {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
+       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);}`)};
+grM.customProgramCacheKey=()=>"serGrass";
+/* one tuft: n curved, tapering blades round a small base */
+function tuftGeo(n,seg,seed){const r=lcg(seed),P=[],B=[],I=[];
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=.03+.09*r(),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+    const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
+    for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
+      if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
+    for(let i=0;i<seg-1;i++){const a0=o+i*2;I.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}
+    const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
+  const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
+const GRASS={chunks:[],n:0};
+let IBA=null;
+(function buildGrass(){
+  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11),CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp){
+    const x=gx+(rnd()-.5)*sp*.95,z=gz+(rnd()-.5)*sp*.95;
+    if(!inIsland(x,z,.25))continue;
+    const pd=pondD(x,z),kp=kopF(x,z);if(pd<.35||kp>.5)continue;
+    if(TREE_EXCL.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r))continue;
+    /* tall red-oat stands, short grazed lawns at the front and round the water, patchy ground among the rocks */
+    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(9,14,z)*(1-ss(-10,-4,x))*.0+ss(11,15.5,z),1-ss(.4,2.8,pd),ss(.2,.48,kp));
+    if(kp>.3&&rnd()<.55)continue;if(pd<1.6&&rnd()<.35)continue;
+    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.38,lawn)*(.8+.4*rnd());
+    if(islandF(x,z)>.97)h*=.75;
+    const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);
+    L.push([x,gH(x,z)-.02,z,rnd()*TAU,h,rnd(),patch>.55?rnd():rnd()*.3,rnd()])}
+  for(const L of buckets.values()){const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
+    L.forEach((t,i)=>{p.set(t[0],t[1],t[2]);q.setFromAxisAngle(_yAx,t[3]);s.setScalar(t[4]);M.compose(p,q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(t[5],t[6],t[7]));cx+=t[0];cz+=t[2]});
+    if(!IBA)IBA=im.instanceMatrix.constructor;
+    im.computeBoundingSphere&&im.computeBoundingSphere();
+    if(!im.boundingSphere){}
+    im.receiveShadow=true;im.castShadow=false;im.userData.L5=1;W.add(im);GRASS.chunks.push(im);GRASS.n+=L.length}})();
+/* wildflowers of the rains: little star heads on thin stems, out in the short rains, gone in the dry season */
+const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
+(function buildFlowers(){const petals=5;
+  /* stem as a thin quad, head as a fan */
+  const pos=[-.004,0,0,.004,0,0,-.003,.22,0,.003,.22,0],bb=[0,0,0,0,.9,0,.9,0],ix=[0,1,2,1,3,2];
+  const c0=pos.length/3;pos.push(0,.225,0);bb.push(1,1);
+  for(let i=0;i<petals*2;i++){const a=i/(petals*2)*TAU,r=i&1?.012:.04;pos.push(Math.cos(a)*r,.225+(i&1?.004:0),Math.sin(a)*r);bb.push(1,1)}
+  for(let i=0;i<petals*2;i++)ix.push(c0,c0+1+i,c0+1+(i+1)%(petals*2));
+  const fg=geoFrom(pos,null,null,ix,{aB:{a:bb,n:2}});
+  const pts=[],cols=[sC(.98,.86,.2),sC(.97,.95,.9),sC(.62,.38,.82),sC(.95,.55,.18),sC(.9,.3,.35)];
+  for(let i=0;i<(MOB?500:1400);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,1.2)||pondD(x,z)<.6||kopF(x,z)>.4)continue;
+    if(fbm2(x*.25+2,z*.25+7,2)<.48)continue;pts.push([x,z])}
+  const m=new T.LAM({color:0xffffff,side:2});
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,flU);
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uFl,uT,uWS;uniform vec2 uWD;attribute vec2 aB;varying vec2 vB;")
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        vB=aB;vec3 ip=instanceMatrix[3].xyz;float sel=fract(sin(dot(ip.xz,vec2(12.9,78.2)))*43758.5);
+        float on=smoothstep(sel-.08,sel+.02,uFl);transformed*=on;
+        float b=aB.x*(.05+.12*uWS)*(1.+sin(uT*2.+ip.x));transformed.x+=uWD.x*b*on;transformed.z+=uWD.y*b*on;`);
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vB;")
+      .replace("#include <color_fragment>","#include <color_fragment>\nif(vB.y<.5)diffuseColor.rgb=vec3(.05,.12,.02);")};
+  m.customProgramCacheKey=()=>"serFlower";
+  const im=new T.IM(fg,m,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
+  pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.7,1.5));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
+  im.userData.L5=1;W.add(im);GRASS.fl=im})();
+UPD.push((dt,t)=>{grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+  if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
+  if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});

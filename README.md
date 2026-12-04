@@ -14,6 +14,8 @@
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/"><strong>Desert oasis</strong></a>
   ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><strong>Serengeti</strong></a>
+  ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/sea/"><strong>Sky Sea</strong></a>
   ·
   <a href="#gallery">Gallery</a>
@@ -41,6 +43,7 @@ Five floating courtyards, a desert oasis, and a sky-borne sea, all rendered in t
 
 - **Five floating yards** — Default cabin, Japanese bamboo garden, Chinese courtyard, Korean hanok, and European cottage — each on its own cloud-island.
 - **Desert oasis · 沙漠绿洲** — Sandfalls over the cliff rim, wind-blown sand, dunes that lean with the wind, rain, irregular translucent hail as small ice chunks, and wildlife around the oasis pond.
+- **Serengeti · 塞伦盖蒂草原** — A savanna island over the cloud sea: wind-waved grass that greens in the rains and goes gold in the dry season, an acacia woodland and a baobab, a granite kopje, and a mirror-bright waterhole. Elephants drink with their trunks, giraffes browse the acacia crowns, zebras, wildebeest and impala graze and take fright at the lions, vultures circle and perch. Every animal is built and animated in code (no downloaded models).
 - **Four seasons & day / night** — Spring blossom, summer green, autumn leaves, winter snow; warm windows and lanterns after dark.
 - **Weather you can feel** — Clear skies, cloud, rain and storm, hail, snow (with wind drift), plus dust whirlwinds across the yard. Weather can stay on the island or fill the whole view.
 - **Living details** — Fireflies at night, the European fountain, seasonal birds and insects, meteors and constellation lines when you want them.
@@ -88,6 +91,16 @@ Five floating courtyards, a desert oasis, and a sky-borne sea, all rendered in t
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">Open the desert oasis</a>
 </p>
 
+### Serengeti · 塞伦盖蒂草原
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/"><img src="src/thumbs/serengeti.webp" alt="塞伦盖蒂草原" width="240"></a>
+</p>
+
+<p align="center">
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">Open the Serengeti</a>
+</p>
+
 ## Tech stack
 
 | Piece | Notes |
@@ -113,12 +126,13 @@ Edit under `src/`, then re-run the build. GitHub Pages serves the repo root as-i
 ## Project layout
 
 ```
-├── index.html / jp/ cn/ kr/ eu/ desert/ sea/   # scene entry pages
+├── index.html / jp/ cn/ kr/ eu/ desert/ sea/ serengeti/   # scene entry pages
 ├── sw.js                                       # service worker
 ├── assets/                                     # hashed JS, audio, thumbs
 ├── src/                                        # source of truth
 │   ├── app.js          # yards, seasons, weather, audio
 │   ├── desert.js       # desert oasis (lazy-loaded)
+│   ├── serengeti/      # Serengeti savanna, in parts joined in name order (lazy-loaded)
 │   ├── sea.js          # Sky Sea scene (lazy-loaded)
 │   ├── ui.js / ui.css  # panels, PWA register
 │   ├── page.html       # HTML shell
@@ -164,6 +178,8 @@ Built as a personal creative-coding project around three.js, WebGL shaders, and 
   <a href="https://dodosann2024.github.io/courtyard-seasons/">Open the live site</a>
   ·
   <a href="https://dodosann2024.github.io/courtyard-seasons/desert/">Desert oasis</a>
+  ·
+  <a href="https://dodosann2024.github.io/courtyard-seasons/serengeti/">Serengeti</a>
   ·
   <a href="README.zh-CN.md">中文</a>
   ·

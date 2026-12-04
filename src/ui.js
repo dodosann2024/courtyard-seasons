@@ -343,7 +343,7 @@ function panels(){
    main thread busy, not a stall; what can stall is a script that never runs: the app's, a yard's (sea, desert), or the
    desert's model parsing */
 let swPend=false;
-window.__cyLoad=()=>{if(swPend)return"sw";if(!ready)return sceneCanvas()?"work":"boot";if(busy)return"work";if(cur!=="desert"||!desBusy())return null;
+window.__cyLoad=()=>{if(swPend)return window.__serBusy?"work":"sw";if(!ready)return sceneCanvas()?"work":"boot";if(busy)return"work";if(cur!=="desert"||!desBusy())return null;
   const f=window.__desProg;if(f){const s=f();return s.parsed?"parsed":"d"+Math.round(s.p*1e3)}
   const s=desPreProg();return"p"+(s?Math.round(s.p*1e3):0)};
 

@@ -1,0 +1,116 @@
+// Proof shots of the Serengeti: node ser-shot.mjs [--mobile] [--out dir] [name ...]
+// Each shot sets the camera (island metres), the time of day, weather and season, lets the scene run, then saves a PNG.
+import path from "node:path";
+import fs from "node:fs";
+import {serve, open, sleep} from "./ser-lib.mjs";
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const argv = process.argv.slice(2);
+const mobile = argv.includes("--mobile");
+const oi = argv.indexOf("--out");
+const OUT = oi >= 0 ? argv[oi + 1] : "/tmp/sershots";
+const want = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out");
+fs.mkdirSync(OUT, {recursive: true});
+
+// cam: [eye x,y,z, target x,y,z] in island metres, or null for the default orbit view
+export const SHOTS = {
+  front: {cam: null, tod: "sunset"},
+  side: {cam: [-46, 9, 4, 0, -1, 0], tod: "sunset"},
+  back: {cam: [8, 10, -50, 0, -1, 0], tod: "sunset"},
+  top: {cam: [0.5, 66, 6, 0, 0, 0], tod: "day"},
+  under: {cam: [-30, -16, 30, 0, -4, 0], tod: "sunset"},
+  pond: {cam: [-4, 3.2, 15, 2, 0, 4], tod: "sunset"},
+  dusk: {cam: null, tod: "sunset", hour: 18.6},
+  day: {cam: null, tod: "day"},
+  night: {cam: null, tod: "night"},
+  rain: {cam: null, tod: "day", weather: "hrain", season: 1},
+  dry: {cam: null, tod: "day", season: 3},
+  mist: {cam: null, tod: "sunrise", weather: "fog"},
+  // solo: only these animals drawn (portraits; the herds crowd the pond)
+  // an: [animal index, distance, eye height, angle from its heading, look-at height]; act: a behaviour to start first, run for sim seconds
+  eletop: {cam: [-6, 12, 1.8, -6, 0, 1.72], an0: 0, solo: [0, 2], act: "drink", sim: 4, tod: "day"},
+  ele: {an: [0, 10, 3.2, .7, 1.8], solo: [0, 1, 2], tod: "sunset"},
+  eledrink: {an: [0, 7, 2.2, 1.35, 1.1], solo: [0, 2], act: "drink", sim: 4, tod: "sunset"},
+  zebside: {an: [5, 4.5, 1.5, 1.57, .8], solo: [5], tod: "sunset"},
+  gir: {an: [3, 13, 4, .8, 3], solo: [3, 4], tod: "sunset"},
+  girbrowse: {an: [3, 11, 4.5, 1.5, 3.8], solo: [3], act: "browse", sim: 3, tod: "sunset"},
+  zeb: {an: [5, 5, 1.6, .9, .9], solo: [5, 6, 7], tod: "sunset"},
+  gnu: {an: [10, 5, 1.6, .9, .9], solo: [10, 11, 12], tod: "sunset"},
+  imp: {an: [16, 3.6, 1.2, .9, .6], solo: [16, 17], tod: "sunset"},
+  lion: {an: [20, 4.5, 1.6, 1.2, .5], solo: [20, 21], tod: "sunset"},
+  lioness: {an: [21, 4, 1.4, 1, .5], solo: [21], tod: "sunset"},
+  ost: {an: [22, 6, 2, .9, 1.3], solo: [22, 23], tod: "sunset"},
+  crane: {an: [24, 2.6, 1, .9, .6], solo: [24, 25], tod: "sunset"},
+  // fb: [flying-bird index, distance, height above it, angle]
+  roller: {fb: [3, 1.3, -.2, 1.2], tod: "day"},
+  vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
+  vulperch: {fb: [0, 5, .8, 1.4], perch: 1, tod: "sunset"},
+  herd: {an: [5, 14, 4, .5, 1], tod: "sunset"},
+};
+
+const srv = await serve(ROOT);
+const {browser, page, msgs} = await open(`${srv.url}/serengeti/?debug=1`, {mobile});
+const t0 = Date.now();
+await Promise.race([page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 1200000, polling: 500}),
+  new Promise((_, no) => {const iv = globalThis.__errIv = setInterval(() => {const e = msgs.find(m => /pageerror/.test(m));if (e) {clearInterval(iv);no(new Error(e))}}, 500)})]);
+const err = await page.evaluate(() => window.__serErr || null);
+if (err) console.log("serErr:", err);
+clearInterval(globalThis.__errIv);
+console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`, JSON.stringify(await page.evaluate(() => window.__serQA && window.__serQA().count())));
+await page.evaluate(() => {document.body.classList.add("col", "snc");const s = document.createElement("style");s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info,body>.t{display:none!important}";document.head.appendChild(s)});
+// frames actually drawn to the canvas (the app skips rAFs while the GPU is behind), so a shot waits for the scene to catch up
+await page.evaluate(() => {const gl = document.querySelector("canvas").getContext("webgl2");let cur = null, drew = false;window.__fr = 0;
+  const bf = gl.bindFramebuffer.bind(gl), da = gl.drawArrays.bind(gl), de = gl.drawElements.bind(gl);
+  gl.bindFramebuffer = (a, b) => {cur = b;return bf(a, b)};gl.drawArrays = (...a) => {if (cur === null) drew = true;return da(...a)};gl.drawElements = (...a) => {if (cur === null) drew = true;return de(...a)};
+  const t = () => {if (drew) {window.__fr++;drew = false}requestAnimationFrame(t)};requestAnimationFrame(t)});
+const frames = async n => {const f0 = await page.evaluate(() => window.__fr);await page.waitForFunction(f => window.__fr >= f, {timeout: 600000, polling: 200}, f0 + n)};
+await sleep(1500);
+// the default far view, put back for every shot without a camera of its own
+await page.evaluate(() => {const Q = window.__serQA();window.__cam0 = {p: Q.De.position.clone(), t: Q.Ce ? Q.Ce.target.clone() : null, md: Q.Ce && Q.Ce.minDistance}});
+const names = want.length ? want : Object.keys(SHOTS);
+for (const n of names) {
+  const s = SHOTS[n];
+  if (!s) { console.log("no shot", n); continue; }
+  await page.evaluate(s => {
+    const Q = window.__serQA(), C = window.__cy || null;Q.freeze(false);
+    window.__set && window.__set({weather: s.weather || "sun", ct: "scattered"});
+    if (s.season != null && window.__setSeason) window.__setSeason(s.season);
+    Q.tod(s.tod || null);Q.hour(s.hour == null ? null : s.hour);
+    if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
+    Q.solo(s.solo || null);
+    if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
+    if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
+    if (s.cam) Q.lookAt(...s.cam);
+    else if (!s.an && !s.fb) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
+    if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
+      // pond: look back at the animal from over the water, so nothing on the bank is in the way
+      const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;
+      // the nearest angle to the asked one whose sight line passes no other animal
+      const yA = y, blocked = y => Q.AG.some(b => {if (b === a || !b.m.visible) return false;const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d, dx = a.x - ex, dz = a.z - ez, L = dx * dx + dz * dz;
+        const t = Math.max(0, Math.min(1, ((b.x - ex) * dx + (b.z - ez) * dz) / L));return Math.hypot(ex + dx * t - b.x, ez + dz * t - b.z) < (b.sp && b.sp.gr || 1) * (b.s || 1) + .5})
+        // or the eye or its sight line is under the ground or inside a boulder (the lions rest on the kopje)
+        || (() => {const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d;
+          for (let k = 0; k <= 16; k++) {const t = k / 16, px = ex + (a.x - ex) * t, pz = ez + (a.z - ez) * t, py = (yA + h) + (th - h) * t;
+            if (t < .85 && py < Q.gH(px, pz) + .25) return true;
+            if (t < .85 && (Q.BOULD || []).some(([bx, bz, rx, ry, rz]) => {const by = Q.gH(bx, bz) + ry * .42;return ((px - bx) / (rx * 1.45)) ** 2 + ((py - by) / (ry * 1.45)) ** 2 + ((pz - bz) / (rz * 1.45)) ** 2 < 1})) return true}
+          return false})();
+      let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}
+      Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
+    if (s.fb) {const b = Q.FB[s.fb[0]];
+      if (s.perch && b.mode !== "perch") {for (let i = 0; i < 400 && b.mode !== "perch"; i++) {if (b.mode === "soar") b.t = -1;Q.step(15, 1 / 30)}}
+      const [, d, h, ang] = s.fb, ya = b.yaw + ang;Q.lookAt(b.pos.x + Math.sin(ya) * d, b.pos.y + h, b.pos.z + Math.cos(ya) * d, b.pos.x, b.pos.y, b.pos.z)}
+    if (s.season != null) Q.season && Q.season(s.season);
+    Q.settle && Q.settle();
+    // a bird in flight moves on between the slow software frames: hold the scene still for it
+    if (s.fb) Q.freeze(true);
+  }, s);
+  await frames(s.frames || 3);
+  console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));
+  const f = path.join(OUT, `${n}${mobile ? "_m" : ""}.png`);
+  await page.screenshot({path: f});
+  console.log("shot", f);
+}
+const bad = msgs.filter(m => /error|warn/i.test(m));
+if (bad.length) console.log("console:", bad.slice(0, 20));
+clearInterval(globalThis.__errIv);
+await browser.close();srv.close();

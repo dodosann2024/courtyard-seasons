@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Build the static site from src/ into the repo root (served by GitHub Pages).
 
-Outputs: index.html, {jp,cn,kr,eu,sea,desert}/index.html, sw.js and content-hashed files in assets/.
+Outputs: index.html, {jp,cn,kr,eu,sea,desert,serengeti}/index.html, sw.js and content-hashed files in assets/.
 """
 import hashlib, json, os, re, shutil, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 ASSETS = os.path.join(ROOT, "assets")
-YARDS = ["def", "jp", "cn", "kr", "eu", "sea", "desert"]
-NAMES = {"def": "默认小院", "jp": "日式庭院", "cn": "中式小院", "kr": "韩式小院", "eu": "欧式小院", "sea": "空中海洋", "desert": "沙漠绿洲"}
+YARDS = ["def", "jp", "cn", "kr", "eu", "sea", "desert", "serengeti"]
+NAMES = {"def": "默认小院", "jp": "日式庭院", "cn": "中式小院", "kr": "韩式小院", "eu": "欧式小院", "sea": "空中海洋", "desert": "沙漠绿洲", "serengeti": "塞伦盖蒂草原"}
 PREFETCH_AUDIO = ["loop", "pour", "clack", "fu"]
 written = set()
 
@@ -110,6 +110,10 @@ def main():
     ui_rel = emit("", "ui", "js", rd("ui.js"))
     sea_rel = emit("", "sea", "js", audio_refs(rd("sea.js")))
     desert_rel = emit("", "desert", "js", audio_refs(rd("desert.js")))
+    # the savanna is written in parts (src/serengeti/NN-*.js) that share one closure; they are joined in name order
+    sdir = os.path.join(SRC, "serengeti")
+    ser_js = "\n".join(rd(f"serengeti/{fn}") for fn in sorted(os.listdir(sdir)) if fn.endswith(".js"))
+    serengeti_rel = emit("", "serengeti", "js", audio_refs(ser_js))
     thumbs = {y: emit("thumbs", y, "webp", rd(f"thumbs/{y}.webp", "rb")) for y in YARDS}
 
     css = rd("style.css") + rd("ui.css")
@@ -126,7 +130,7 @@ def main():
 
     for y in [None] + YARDS[1:]:
         p = "" if y is None else "../"
-        cy = {"p": p, "yard": y or "", "app": app_rel, "sea": sea_rel, "desert": desert_rel, "th": thumbs, "ms": msz, "au": {k: audio[k] for k in PREFETCH_AUDIO}}
+        cy = {"p": p, "yard": y or "", "app": app_rel, "sea": sea_rel, "desert": desert_rel, "serengeti": serengeti_rel, "th": thumbs, "ms": msz, "au": {k: audio[k] for k in PREFETCH_AUDIO}}
         title = "天空之境 | Sky Haven" if y is None else f"{NAMES[y]} · 天空之境 | Sky Haven"
         html = tpl
         for k, v in {

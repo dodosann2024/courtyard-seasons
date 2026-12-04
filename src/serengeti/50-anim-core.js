@@ -1,0 +1,179 @@
+/* ---------------- animals I: bodies from signed distances, meshed once, skinned to their own bones on the GPU ----------------
+   A species is a skeleton of bones (rest pose, metres, +z forward, ground at y=0) and a list of soft primitives hung on
+   those bones: round cones and ellipsoids blended with a smooth minimum, so a shoulder flows into a neck the way muscle
+   and skin do. The field is sampled on a grid and meshed by surface nets; each vertex is weighted to the bones of the
+   primitives nearest it, so joints bend smoothly. Thin lower legs are plain tubes, rigid to their bone. Patterns
+   (stripes, giraffe patches) are drawn per pixel from the rest-pose position, so they stay sharp and ride the skin. */
+const NB=32;
+function Rig(){this.B=[];this.by={};this.prims=[];this.tubes=[]}
+Rig.prototype.bone=function(n,p,h,t){const i=this.B.length,H=new V3(...h),Tt=new V3(...t);
+  this.B.push({n,p:p==null?-1:this.by[p],h:H,t:Tt,len:H.distanceTo(Tt),dir:new V3().subVectors(Tt,H).normalize()});this.by[n]=i;return i};
+/* soft primitives: c = round cone a→b (radii ra→rb), e = ellipsoid (centre, radii, forward axis) */
+Rig.prototype.c=function(bn,a,b,ra,rb,o){o=o||{};const A=new V3(...a),B=new V3(...b),ba=new V3().subVectors(B,A),l2=Math.max(ba.lengthSq(),1e-8),rr0=ra-rb,a2=l2-rr0*rr0,il2=1/l2;
+  const d=(px,py,pz)=>{const pax=px-A.x,pay=py-A.y,paz=pz-A.z,y=pax*ba.x+pay*ba.y+paz*ba.z,z=y-l2;
+    const xx=pax*l2-ba.x*y,xy=pay*l2-ba.y*y,xz=paz*l2-ba.z*y,x2=xx*xx+xy*xy+xz*xz,y2=y*y*l2,z2=z*z*l2,k=Math.sign(rr0)*rr0*rr0*x2;
+    if(Math.sign(z)*a2*z2>k)return Math.sqrt(x2+z2)*il2-rb;
+    if(Math.sign(y)*a2*y2<k)return Math.sqrt(x2+y2)*il2-ra;
+    return(Math.sqrt(Math.max(0,x2*a2*il2))+y*rr0)*il2-ra};
+  const m=Math.max(ra,rb)+(o.n||0);
+  this._p(bn,d,[Math.min(A.x,B.x)-m,Math.min(A.y,B.y)-m,Math.min(A.z,B.z)-m,Math.max(A.x,B.x)+m,Math.max(A.y,B.y)+m,Math.max(A.z,B.z)+m],o);return this};
+Rig.prototype.e=function(bn,c,r,o){o=o||{};const C=new V3(...c),R=new V3(...r),f=new V3(...(o.f||[0,0,1])).normalize(),u=new V3(...(o.u||[0,1,0]));
+  const x=new V3().crossVectors(u,f).normalize();u.crossVectors(f,x).normalize();
+  const d=(px,py,pz)=>{const qx=px-C.x,qy=py-C.y,qz=pz-C.z,lx=(qx*x.x+qy*x.y+qz*x.z)/R.x,ly=(qx*u.x+qy*u.y+qz*u.z)/R.y,lz=(qx*f.x+qy*f.y+qz*f.z)/R.z;
+    const k0=Math.sqrt(lx*lx+ly*ly+lz*lz),k1=Math.sqrt(lx*lx/(R.x*R.x)+ly*ly/(R.y*R.y)+lz*lz/(R.z*R.z));return k1<1e-9?-Math.min(R.x,R.y,R.z):k0*(k0-1)/k1};
+  const m=Math.max(R.x,R.y,R.z)+(o.n||0);this._p(bn,d,[C.x-m,C.y-m,C.z-m,C.x+m,C.y+m,C.z+m],o);return this};
+Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.length*7.3;
+  const d=n?(x,y,z)=>d0(x,y,z)+n*(fbm3(x*nf+sd,y*nf,z*nf,3)-.5)*2:d0;
+  this.prims.push({b:this.by[bn],d,bb,k:o.k==null?.06:o.k,tag:o.tag||0,rg:o.rg||0,w:o.w||1,sub:!!o.sub})};
+/* a rigid tube (lower legs, bird legs): rings along a→b */
+Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new V3(...a),bb:new V3(...b),ra,rb,o:o||{}});return this};
+
+/* sample, mesh and skin. cell: grid spacing; colF(p,n,tag,rg,bone) → [r,g,b] (linear) */
+function buildBody(R,cell,colF){
+  const P=R.prims;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
+  for(const p of P){x0=Math.min(x0,p.bb[0]);y0=Math.min(y0,p.bb[1]);z0=Math.min(z0,p.bb[2]);x1=Math.max(x1,p.bb[3]);y1=Math.max(y1,p.bb[4]);z1=Math.max(z1,p.bb[5])}
+  const pad=cell*2+.08;x0-=pad;y0-=pad;z0-=pad;x1+=pad;y1+=pad;z1+=pad;
+  const nx=Math.ceil((x1-x0)/cell)+1,ny=Math.ceil((y1-y0)/cell)+1,nz=Math.ceil((z1-z0)/cell)+1,sxy=nx*ny;
+  const F=new Float32Array(nx*ny*nz).fill(9);
+  for(const p of P){const ex=p.k+cell*2,i0=Math.max(0,Math.floor((p.bb[0]-ex-x0)/cell)),i1=Math.min(nx-1,Math.ceil((p.bb[3]+ex-x0)/cell)),
+      j0=Math.max(0,Math.floor((p.bb[1]-ex-y0)/cell)),j1=Math.min(ny-1,Math.ceil((p.bb[4]+ex-y0)/cell)),k0=Math.max(0,Math.floor((p.bb[2]-ex-z0)/cell)),k1=Math.min(nz-1,Math.ceil((p.bb[5]+ex-z0)/cell)),k=p.k;
+    for(let kk=k0;kk<=k1;kk++){const z=z0+kk*cell;for(let j=j0;j<=j1;j++){const y=y0+j*cell;let o=kk*sxy+j*nx+i0;for(let i=i0;i<=i1;i++,o++){
+      const v=p.d(x0+i*cell,y,z),f=F[o];
+      if(p.sub){const h=k>0?Math.max(k-Math.abs(-v-f),0)/k:0;F[o]=Math.max(f,-v)+h*h*k*.25}
+      else if(k>0){const h=Math.max(k-Math.abs(f-v),0)/k;F[o]=Math.min(f,v)-h*h*k*.25}else F[o]=Math.min(f,v)}}}}
+  const sF=(x,y,z)=>{let fx=(x-x0)/cell,fy=(y-y0)/cell,fz=(z-z0)/cell;fx=cl(fx,0,nx-1.001);fy=cl(fy,0,ny-1.001);fz=cl(fz,0,nz-1.001);
+    const i=fx|0,j=fy|0,k=fz|0,tx=fx-i,ty=fy-j,tz=fz-k,o=k*sxy+j*nx+i;
+    const a=F[o]+(F[o+1]-F[o])*tx,b=F[o+nx]+(F[o+nx+1]-F[o+nx])*tx,c=F[o+sxy]+(F[o+sxy+1]-F[o+sxy])*tx,d=F[o+sxy+nx]+(F[o+sxy+nx+1]-F[o+sxy+nx])*tx;
+    const e=a+(b-a)*ty,f=c+(d-c)*ty;return e+(f-e)*tz};
+  /* surface nets: one vertex per sign-changing cell, at the mean of its edge crossings */
+  const cx=nx-1,cy=ny-1,cz=nz-1,cxy=cx*cy,VID=new Int32Array(cx*cy*cz).fill(-1),Pp=[];
+  const E=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]],cO=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],cv=new Float32Array(8);
+  for(let k=0;k<cz;k++)for(let j=0;j<cy;j++)for(let i=0;i<cx;i++){let m=0;
+    for(let c=0;c<8;c++){const v=F[(k+cO[c][2])*sxy+(j+cO[c][1])*nx+i+cO[c][0]];cv[c]=v;if(v<0)m|=1<<c}
+    if(m===0||m===255)continue;let sx=0,sy=0,sz=0,n=0;
+    for(const[a,b]of E){const va=cv[a],vb=cv[b];if((va<0)===(vb<0))continue;const t=va/(va-vb);
+      sx+=cO[a][0]+(cO[b][0]-cO[a][0])*t;sy+=cO[a][1]+(cO[b][1]-cO[a][1])*t;sz+=cO[a][2]+(cO[b][2]-cO[a][2])*t;n++}
+    VID[k*cxy+j*cx+i]=Pp.length/3;Pp.push(x0+(i+sx/n)*cell,y0+(j+sy/n)*cell,z0+(k+sz/n)*cell)}
+  const I=[],cid=(i,j,k)=>i<0||j<0||k<0||i>=cx||j>=cy||k>=cz?-1:VID[k*cxy+j*cx+i];
+  const quad=(a,b,c,d,flip)=>{if(a<0||b<0||c<0||d<0)return;if(flip)I.push(a,c,b,a,d,c);else I.push(a,b,c,a,c,d)};
+  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const o=k*sxy+j*nx+i,v=F[o]<0;
+    if(i<nx-1&&v!==(F[o+1]<0))quad(cid(i,j-1,k-1),cid(i,j,k-1),cid(i,j,k),cid(i,j-1,k),v);
+    if(j<ny-1&&v!==(F[o+nx]<0))quad(cid(i-1,j,k-1),cid(i-1,j,k),cid(i,j,k),cid(i,j,k-1),v);
+    if(k<nz-1&&v!==(F[o+sxy]<0))quad(cid(i-1,j-1,k),cid(i,j-1,k),cid(i,j,k),cid(i-1,j,k),v)}
+  /* outward normals from the field's gradient; the winding is checked against them once */
+  const nV=Pp.length/3,N=new Float32Array(nV*3),e=cell*.75;
+  for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2];_v.set(sF(x+e,y,z)-sF(x-e,y,z),sF(x,y+e,z)-sF(x,y-e,z),sF(x,y,z+e)-sF(x,y,z-e)).normalize();N[v*3]=_v.x;N[v*3+1]=_v.y;N[v*3+2]=_v.z}
+  {let agree=0;const a=new V3(),b=new V3(),c=new V3();for(let t=0;t<I.length;t+=3*Math.max(1,(I.length/300|0))){a.fromArray(Pp,I[t]*3);b.fromArray(Pp,I[t+1]*3).sub(a);c.fromArray(Pp,I[t+2]*3).sub(a);b.cross(c);
+    agree+=Math.sign(b.x*N[I[t]*3]+b.y*N[I[t]*3+1]+b.z*N[I[t]*3+2])}
+    if(agree<0)for(let t=0;t<I.length;t+=3){const s0=I[t+1];I[t+1]=I[t+2];I[t+2]=s0}}
+  const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],I};
+  const nb=R.B.length,wb=new Float32Array(nb),dd=new Float32Array(P.length);
+  for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2];let dmin=1e9,pm=0;
+    for(let q=0;q<P.length;q++){const p=P[q];if(p.sub){dd[q]=9;continue}
+      if(x<p.bb[0]-.3||x>p.bb[3]+.3||y<p.bb[1]-.3||y>p.bb[4]+.3||z<p.bb[2]-.3||z>p.bb[5]+.3){dd[q]=9;continue}
+      const d=p.d(x,y,z);dd[q]=d;if(d<dmin){dmin=d;pm=q}}
+    wb.fill(0);for(let q=0;q<P.length;q++){if(dd[q]>8)continue;const p=P[q],sg=Math.max(.012,p.k*.6);wb[p.b]+=p.w*Math.exp(-Math.max(0,dd[q]-dmin)/sg)}
+    skin4(wb,out);
+    /* ambient occlusion from the field: how far the surface is free along its normal */
+    const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2],h1=cell*2.5,ao=cl(.35+.65*(cl(sF(x+nx2*h1,y+ny2*h1,z+nz2*h1)/h1,0,1)*.6+cl(sF(x+nx2*h1*3,y+ny2*h1*3,z+nz2*h1*3)/(h1*3),0,1)*.4),0,1);
+    const pr=P[pm],c=colF(_v.set(x,y,z),_v2.set(nx2,ny2,nz2),pr.tag,pr.rg,R.B[pr.b].n);
+    out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg)}
+  for(const tb of R.tubes)tubeInto(R,tb,out,colF);
+  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1}});
+  return g}
+function skin4(wb,out){const idx=[0,0,0,0],w=[0,0,0,0];
+  for(let b=0;b<wb.length;b++){const x=wb[b];if(x<=w[3])continue;let k=3;while(k>0&&x>w[k-1]){w[k]=w[k-1];idx[k]=idx[k-1];k--}w[k]=x;idx[k]=b}
+  const s=w[0]+w[1]+w[2]+w[3]||1;out.SI.push(idx[0],idx[1],idx[2],idx[3]);out.SW.push(w[0]/s,w[1]/s,w[2]/s,w[3]/s)}
+function tubeInto(R,tb,out,colF){const m=tb.o.m||9,n=tb.o.n||5,o=out.P.length/3,ax=new V3().subVectors(tb.bb,tb.a),L=ax.length();ax.normalize();
+  const u=Math.abs(ax.y)>.9?new V3(1,0,0):new V3(0,1,0),bx=new V3().crossVectors(ax,u).normalize(),by=new V3().crossVectors(bx,ax);
+  for(let i=0;i<=n;i++){const t=i/n,r=mix(tb.ra,tb.rb,t)*(tb.o.bulge?1+tb.o.bulge*Math.sin(t*Math.PI):1),c=_v2.copy(tb.a).addScaledVector(ax,L*t);
+    for(let k=0;k<m;k++){const a=k/m*TAU,nx=bx.x*Math.cos(a)+by.x*Math.sin(a),ny=bx.y*Math.cos(a)+by.y*Math.sin(a),nz=bx.z*Math.cos(a)+by.z*Math.sin(a);
+      const px=c.x+nx*r,py=c.y+ny*r,pz=c.z+nz*r;out.P.push(px,py,pz);out.N.push(nx,ny,nz);
+      const col=colF(_v.set(px,py,pz),new V3(nx,ny,nz),tb.o.tag||0,tb.o.rg==null?1:tb.o.rg,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);
+      out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(tb.o.rg==null?1:tb.o.rg)}}
+  for(let i=0;i<n;i++)for(let k=0;k<m;k++){const a=o+i*m+k,b=o+i*m+(k+1)%m;out.I.push(a,a+m,b,b,a+m,b+m)}
+  /* a closed bottom (hoof / foot) */
+  const ci=out.P.length/3;out.P.push(tb.bb.x,tb.bb.y-tb.rb*.4,tb.bb.z);out.N.push(ax.x,ax.y,ax.z);
+  const col=colF(_v.copy(tb.bb),ax,tb.o.tag||0,1,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(1);
+  for(let k=0;k<m;k++)out.I.push(o+n*m+k,o+n*m+(k+1)%m,ci)}
+
+/* the skinned material: a standard (or, on phones, Lambert) surface whose vertices are moved by up to four bones;
+   pat picks the per-pixel coat: 0 plain fur, 1 zebra, 2 giraffe, 3 wildebeest brindle, 4 elephant skin, 5 feathers */
+const PAT_GLSL={
+0:``,
+1:`{float rg=vRG,ph;vec3 p=vRP;float w=dn3(p*3.1)*.5;
+  if(rg<.5){ph=p.z*7.2+sin(p.y*5.+p.z*2.)*.35+w;
+    if(p.z<uZ.x){float r=length(vec2(p.z-uZ.x,(p.y-uZ.y)*1.25));ph=mix(ph,r*8.8+w,smoothstep(0.,.25,uZ.x-p.z));}}
+  else if(rg<1.5)ph=p.y*13.+w*.6;
+  else if(rg<2.5)ph=p.y*16.+p.z*5.+w*.6;
+  else if(rg<3.5)ph=(p.z*.6+p.y*.8)*9.5+w;
+  else ph=p.z*11.+w;
+  float s=smoothstep(-.18,.18,sin(ph*6.2832));
+  float bel=smoothstep(uZ.z+.08,uZ.z-.06,p.y)*step(rg,.5);s*=1.-bel*.85;
+  if(rg>4.5&&rg<5.5)s=.15;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.016),s*step(rg,4.5));}`,
+2:`{vec3 p=vRP;float rg=vRG;float sc=rg<.5?4.:rg<1.5?7.5:rg<2.5?12.:5.;
+  if(rg<3.5&&!(rg>.5&&rg<1.5&&p.y<uZ.y)){vec3 q=p*sc+vec3(dn3(p*6.)*.35);vec3 i=floor(q),f=fract(q);float d1=9.,d2=9.;vec3 cid;
+    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),o=vec3(dh3(i+g),dh3(i+g+17.1),dh3(i+g+31.7));
+      float d=length(g+o-f);if(d<d1){d2=d1;d1=d;cid=i+g;}else if(d<d2)d2=d;}
+    float b=smoothstep(.06,.14,d2-d1);vec3 pc=mix(vec3(.25,.1,.028),vec3(.42,.2,.06),dh3(cid))*(1.-.25*dh3(cid+5.));
+    diffuseColor.rgb=mix(diffuseColor.rgb,pc*(diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*1.4,b);}}`,
+3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.35*s;}}`,
+4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
+5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
+function skinMat(pat,U,zP){
+  const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
+  m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG;varying vec3 vRP;varying float vRG;")
+      .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP;varying float vRG;uniform vec3 uZ;"+GLSL_NOISE)
+      .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));")};
+  m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
+function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
+  vertexShader:`uniform mat4 uB[${NB}];attribute vec4 aSI,aSW;void main(){mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;
+    gl_Position=projectionMatrix*modelViewMatrix*(SK*vec4(position,1.));}`,
+  fragmentShader:`#include <packing>
+    void main(){gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`})}
+
+/* ---------------- pose: forward kinematics with rest-relative rotations, two-bone legs, FABRIK chains ---------------- */
+const _a1=new V3(),_a2=new V3(),_a3=new V3(),_a4=new V3(),_qa=new Q4(),_qb=new Q4(),_m4=new T.M4(),_sV=new V3();
+function Pose(R,s){this.R=R;this.s=s;const n=R.B.length;this.H=[];this.Q=[];for(let i=0;i<n;i++){this.H.push(new V3());this.Q.push(new Q4())}
+  this.U={uB:{value:Array.from({length:NB},()=>new T.M4())}}}
+/* where bone i's head sits given its parent's pose */
+Pose.prototype.fp=function(i){const b=this.R.B[i],p=b.p;if(p<0)return this.H[i];
+  return this.H[i].copy(b.h).sub(this.R.B[p].h).multiplyScalar(this.s).applyQuaternion(this.Q[p]).add(this.H[p])};
+Pose.prototype.root=function(i,pos,q){this.H[i].copy(pos);this.Q[i].copy(q)};
+Pose.prototype.loc=function(i,lq){this.fp(i);const p=this.R.B[i].p;this.Q[i].copy(this.Q[p]);if(lq)this.Q[i].multiply(lq);return this};
+/* point bone i along a world direction with the least twist from its parent */
+Pose.prototype.aim=function(i,dir){this.fp(i);const p=this.R.B[i].p,pq=p<0?_qb.identity():this.Q[p];
+  _a1.copy(this.R.B[i].dir).applyQuaternion(pq);_a2.copy(dir).normalize();_qa.setFromUnitVectors(_a1,_a2);this.Q[i].copy(_qa).multiply(pq);return this};
+Pose.prototype.tip=function(i,o){const b=this.R.B[i];return(o||new V3()).copy(b.t).sub(b.h).multiplyScalar(this.s).applyQuaternion(this.Q[i]).add(this.H[i])};
+/* a rest-pose point carried by bone i */
+Pose.prototype.pt=function(i,rp,o){const b=this.R.B[i];return(o||new V3()).copy(rp).sub(b.h).multiplyScalar(this.s).applyQuaternion(this.Q[i]).add(this.H[i])};
+Pose.prototype.upload=function(){const B=this.R.B,M=this.U.uB.value,s=this.s;_sV.set(s,s,s);
+  for(let i=0;i<B.length;i++){const m=M[i];m.compose(this.H[i],this.Q[i],_sV);_a1.copy(B[i].h).multiplyScalar(s).applyQuaternion(this.Q[i]);
+    m.elements[12]=this.H[i].x-_a1.x;m.elements[13]=this.H[i].y-_a1.y;m.elements[14]=this.H[i].z-_a1.z}};
+/* two-bone leg: u (hip→knee), l (knee→ankle), c (ankle→foot). F = foot on the ground, cd = direction ankle→foot,
+   pole = which way the middle joint points */
+Pose.prototype.leg=function(u,l,c,F,cd,pole){const s=this.s,B=this.R.B,Lu=B[u].len*s,Ll=B[l].len*s,Lc=B[c].len*s;
+  const A=this.fp(u),K=_a3.copy(F).addScaledVector(cd,-Lc),d=_a1.subVectors(K,A);let dist=d.length();
+  const dc=cl(dist,Math.abs(Lu-Ll)+1e-3,(Lu+Ll)*.999);d.multiplyScalar(1/Math.max(dist,1e-6));K.copy(A).addScaledVector(d,dc);dist=dc;
+  const a=(Lu*Lu-Ll*Ll+dist*dist)/(2*dist),h=Math.sqrt(Math.max(0,Lu*Lu-a*a));
+  const pv=_a2.copy(pole).addScaledVector(d,-pole.dot(d));if(pv.lengthSq()<1e-8)pv.set(0,0,1);pv.normalize();
+  const J=_a4.copy(A).addScaledVector(d,a).addScaledVector(pv,h);
+  this.aim(u,_v.subVectors(J,A));this.aim(l,_v.subVectors(K,this.fp(l)));this.aim(c,_v.copy(cd));return this};
+/* FABRIK through a chain of bones ids[] from its fixed base to target T; P keeps the joints between frames */
+Pose.prototype.chain=function(ids,T0,P,prior,it){const s=this.s,B=this.R.B,n=ids.length;
+  const base=this.fp(ids[0]).clone();
+  if(!P.length){for(let k=0;k<=n;k++)P.push(new V3());let acc=base.clone();P[0].copy(base);
+    for(let k=0;k<n;k++){const dv=_v.copy(B[ids[k]].dir).applyQuaternion(this.Q[B[ids[0]].p]);acc.addScaledVector(dv,B[ids[k]].len*s);P[k+1].copy(acc)}}
+  if(prior)for(let k=1;k<n;k++)P[k].lerp(prior[k],prior.w||.2);
+  for(let r=0;r<(it||5);r++){P[n].copy(T0);for(let k=n-1;k>=0;k--){const L=B[ids[k]].len*s;_v.subVectors(P[k],P[k+1]);const l=_v.length()||1;P[k].copy(P[k+1]).addScaledVector(_v,L/l)}
+    P[0].copy(base);for(let k=0;k<n;k++){const L=B[ids[k]].len*s;_v.subVectors(P[k+1],P[k]);const l=_v.length()||1;P[k+1].copy(P[k]).addScaledVector(_v,L/l)}}
+  for(let k=0;k<n;k++)this.aim(ids[k],_v2.subVectors(P[k+1],P[k]));return this};
+/* a rotation whose forward is f and up is near u, relative to the rest forward f0 / up (0,1,0) */
+const _mb=new T.M4(),_mc=new T.M4();
+function qLook(f,u,f0,o){const z=_a1.copy(f).normalize(),x=_a2.crossVectors(u,z);if(x.lengthSq()<1e-8)x.set(1,0,0);x.normalize();const y=_a3.crossVectors(z,x);
+  _mb.makeBasis(x,y,z);const z0=_a4.copy(f0).normalize(),x0=_v.crossVectors(_yAx,z0).normalize(),y0=_v2.crossVectors(z0,x0);_mc.makeBasis(x0,y0,z0).transpose();
+  return(o||new Q4()).setFromRotationMatrix(_mb.multiply(_mc))}

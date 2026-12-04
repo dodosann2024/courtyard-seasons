@@ -213,7 +213,7 @@ function wxUpdate(dt){
 function strike(far){WX.bAge=0;WX.boltA=wrapA(Math.atan2(-De.matrixWorld.elements[8],-De.matrixWorld.elements[10])+(rnd()<.5?-1:1)*rr(.3,.7));
   WX.boltS=rr(0,100);WX.boltE=SKY_HOR-mix(.12,.02,far);if(typeof thunder==="function")thunder(far)}
 
-const LMASK=(1<<L4)|(1<<L5);
+const LMASK=(1<<L4)|(1<<L5),SHMASK=(1<<L4)|(1<<L6);
 function applyLighting(dt){
   const ph=phaseNow();st.phase=ph;
   const fol=Ct.mode==="follow"&&!st.tod&&nightRaw()<=.5;
@@ -231,11 +231,11 @@ function applyLighting(dt){
     pi.intensity=blendL("I")*WX.sunK*(1-.4*gl*(1-.5*nk))+WX.flash*2.4;pi.castShadow=true;
     const sc=pi.shadow.camera;if(sc.right!==12.5){Object.assign(sc,{left:-12.5,right:12.5,top:12.5,bottom:-12.5,near:1,far:90});sc.updateProjectionMatrix()}
     if(_shR==null)_shR=pi.shadow.radius;pi.shadow.radius=SH_RADIUS;pi.shadow.bias=-.0004;pi.shadow.normalBias=.025;pi.layers.enable(L4);pi.layers.enable(LR);
-    if(pi.shadow.camera.layers.mask!==(1<<L4)){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=1<<L4}}
+    if(pi.shadow.camera.layers.mask!==SHMASK){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=SHMASK}}
   if(dc){blendC("sky",dc.color);dc.color.lerp(_c1.set("#a4acb8").multiplyScalar(1-.9*nk),.6*WX.ovc).lerp(_c1.set("#d6dade").multiplyScalar(1-.85*nk),.6*WX.fa);
     if(dc.groundColor)blendC("gnd",dc.groundColor);
     gd(dc.color,.4*gl,0);dc.intensity=blendL("hI")*(1+.2*WX.ovc+.55*WX.fa)*(1-.35*WX.dark)*(1-.36*gl*(1+.5*nk))+WX.flash*1.6;dc.layers.enable(L4);dc.layers.enable(LR)}
-  if(Cn){Cn.toneMappingExposure=blendL("exp")*(1+.1*WX.ovc)*(1-.22*gl*(1+.5*nk));Cn.shadowMap.enabled=true}
+  if(Cn){Cn.toneMappingExposure=blendL("exp")*(1+.1*WX.ovc)*(1-.22*gl*(1+.5*nk));Cn.shadowMap.enabled=true;if(!(dt>0))Cn.shadowMap.needsUpdate=true}
   const as=appSkyMesh();
   if(as){as.layers.enable(L4);as.layers.enable(LR);as.visible=true;as.position.set(De.position.x,De.position.y-VD_DROP,De.position.z)}
   const sunVis=(1-nk)*(1-ss(.45,.85,WX.ovc));

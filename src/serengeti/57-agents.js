@@ -250,6 +250,19 @@ function animalsUpdate(dt,t){if(!AG.length)return;
   for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
   grassPush()}
 UPD.push(animalsUpdate);
+/* the pond's mirror shows only what lands inside the water's outline: animals outside that rectangle (rc = [x0,x1,y0,y1]
+   in the mirror's clip space) are left out of its pass, since their meshes skip three's culling, which cannot follow a
+   body posed in the shader. on(cam,rc) hides, on(null) restores. */
+const _mrC=new V3(),_mrV=new T.V4(),_mrPV=new T.M4(),_mrH=[];
+function mirCull(cam,rc){
+  if(!cam){for(const a of _mrH)a.m.visible=true;_mrH.length=0;return}
+  if(!rc)return;
+  _mrPV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const pm=cam.projectionMatrix.elements;
+  for(const a of AG){if(!a.m.visible)continue;const g=a.m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const bs=g.boundingSphere;
+    _mrC.set(a.x,gH(a.x,a.z)+bs.center.y*a.s,a.z);W.localToWorld(_mrC);const r=(bs.radius+Math.hypot(bs.center.x,bs.center.z))*a.s*1.2*S;
+    _mrV.set(_mrC.x,_mrC.y,_mrC.z,1).applyMatrix4(_mrPV);if(_mrV.w<=r)continue;
+    const x=_mrV.x/_mrV.w,y=_mrV.y/_mrV.w,rx=r*Math.abs(pm[0])/_mrV.w,ry=r*Math.abs(pm[5])/_mrV.w;
+    if(x+rx<rc[0]||x-rx>rc[1]||y+ry<rc[2]||y-ry>rc[3]){a.m.visible=false;_mrH.push(a)}}}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
   const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],

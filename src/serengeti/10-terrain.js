@@ -76,7 +76,12 @@ let TER=null;
   const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}});
   /* the shared centre points (top and bottom) take one averaged normal */
   const N=g.attributes.normal;[0,NJ-1].forEach(j=>{const s=new V3();for(let ia=0;ia<NA;ia++)s.add(_v.fromBufferAttribute(N,ia*NJ+j));s.normalize();for(let ia=0;ia<NA;ia++)N.setXYZ(ia*NJ+j,s.x,s.y,s.z)});
-  TER={g,NA,NJ}})();
+  /* the shadow map and the mirror get the top alone at half the rings and spokes: the cliff and underside never reach
+     either, and at their resolution the finer mesh draws the same */
+  const J=[];for(let j=0;j<NT-1;j+=2)J.push(j);J.push(NT-1,NT);
+  const Ic=[];for(let ia=0;ia<NA;ia+=2){const ib=(ia+2)%NA;for(let k=0;k<J.length-1;k++){const a=ia*NJ+J[k],b=ib*NJ+J[k],a1=ia*NJ+J[k+1],b1=ib*NJ+J[k+1];Ic.push(a,b,a1,b,b1,a1)}}
+  const gc=new T.BG();for(const k in g.attributes)gc.setAttribute(k,g.attributes[k]);gc.setIndex(Ic);gc.computeBoundingSphere();
+  TER={g,gc,NA,NJ}})();
 const terU={uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
@@ -120,4 +125,5 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
        vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));")};
 withSoft(terM,"serTerS");
-const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.castShadow=true;terMesh.userData.refl=1;W.add(terMesh);
+const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.userData.L5=1;W.add(terMesh);
+const terProxy=new T.Mesh(TER.gc,terM);terProxy.receiveShadow=terProxy.castShadow=true;terProxy.userData.L6=1;W.add(terProxy);

@@ -11,8 +11,8 @@ function init(getX){
 const X=getX(),T=X.T,{Jt,De,Ce,Cn,Ta,Ue,Ct,qt,jt,pi,dc}=X,MOB=!!X.kn;
 const V3=T.V3,C3=T.Color,Q4=T.Quat,TAU=Math.PI*2,D2R=Math.PI/180;
 /* layer 4: the savanna's own objects; 5: drawn by the main camera only (grass, particles), never in the pond's reflection;
-   7: what the pond reflects */
-const L4=4,L5=5,LR=7;
+   6: coarse stand-ins drawn only into the shadow map and the pond's mirror; 7: what the pond reflects */
+const L4=4,L5=5,L6=6,LR=7;
 const S=.3,YAW=-.21;
 let sd=20261203;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const rr=(a,b)=>a+(b-a)*rnd(),cl=(x,a,b)=>x<a?a:x>b?b:x;
@@ -28,7 +28,7 @@ const lcg=s=>{let a=s>>>0||1;return()=>{a^=a<<13;a>>>=0;a^=a>>17;a^=a<<5;a>>>=0;
 const root=new T.Group();root.visible=false;root.name="serengeti";Jt.add(root);
 const W=new T.Group();W.scale.setScalar(S);W.rotation.y=YAW;W.position.y=1.7;root.add(W);
 let PAR=false;try{PAR=Cn.extensions.has("KHR_parallel_shader_compile")}catch(_){}
-const onSer=o=>o.traverse(c=>{if(c.userData.L5){c.layers.mask=1<<L5;return}c.layers.mask=(1<<L4)|(c.userData.refl?1<<LR:0)});
+const onSer=o=>o.traverse(c=>{if(c.userData.L5){c.layers.mask=1<<L5;return}if(c.userData.L6){c.layers.mask=(1<<L6)|(1<<LR);return}c.layers.mask=(1<<L4)|(c.userData.refl?1<<LR:0)});
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
 const yieldT=()=>new Promise(r=>setTimeout(r,0));
 /* long builds hand the main thread back now and then, so the loading pill keeps moving */

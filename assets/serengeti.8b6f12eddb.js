@@ -57,6 +57,11 @@ float dn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(dh3(i),dh3(i+vec3(1,0,0)),f.x),mix(dh3(i+vec3(0,1,0)),dh3(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(dh3(i+vec3(0,0,1)),dh3(i+vec3(1,0,1)),f.x),mix(dh3(i+vec3(0,1,1)),dh3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
+/* the shared renderer's soft-PCF filter is a fixed 3×3 that ignores shadow.radius; the savanna's own materials take the
+   17-tap PCF path instead, which spreads by the radius the scene sets on its sun, so a body's shadow has a penumbra */
+const softShadow=fs=>"#ifdef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF_SOFT\n#define SHADOWMAP_TYPE_PCF\n#endif\n"+fs;
+const SH_RADIUS=MOB?2:3.2;
+const withSoft=(m,key)=>{const ob=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);sh.fragmentShader=softShadow(sh.fragmentShader)};m.customProgramCacheKey=()=>key;return m};
 const _v=new V3(),_v2=new V3(),_q=new Q4(),_yAx=new V3(0,1,0),_xAx=new V3(1,0,0),_zAx=new V3(0,0,1);
 const toW=(x,y,z)=>W.localToWorld(_v.set(x,y,z)).clone();
 const ROOT=()=>(window.CY&&CY.root)||"";
@@ -182,8 +187,13 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;varying vec2 vK;varying vec3 vWp;"+GLSL_NOISE)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
-      vec3 gr=mix(vec3(.2,.13,.045),vec3(.06,.1,.02),uGreen);
-      diffuseColor.rgb=mix(diffuseColor.rgb,gr,vK.x*(.35+.3*n)*(.4+.6*uGreen));
+      /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
+         lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
+      float gS=clamp(uGreen*.75+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
+      vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
+      float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
+      float bare=smoothstep(.6,.76,dfbm(vWp.xz*.23+5.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(thB,thT,.3+.5*th)*vec3(1.1,.97,.82),vK.x*(1.-bare)*(1.-vK.y)*(.55+.2*n));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the pond's margin: wet and dark just above the waterline, cracked pale mud higher up in the dry season */
       float above=vWp.y-uWL,wetB=vK.y*(1.-smoothstep(.02,.35,above));
@@ -192,7 +202,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.19,.11),vK.y*smoothstep(.1,.5,above)*(1.-uWet)*.6);
       diffuseColor.rgb*=1.-.35*crack;`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));")};
-terM.customProgramCacheKey=()=>"serTer";
+withSoft(terM,"serTerS");
 const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.castShadow=true;terMesh.userData.refl=1;W.add(terMesh);
 
 /* ---------------- where things stand (island metres; +x right, +z toward the default view) ----------------
@@ -337,10 +347,10 @@ let _appSky;
 function appSkyMesh(){if(_appSky!==undefined)return _appSky;_appSky=X.vd||null;if(_appSky)return _appSky;
   Jt.traverse(o=>{if(!_appSky&&o.isMesh&&o.material&&o.material.uniforms&&o.material.uniforms.uMoonVis&&o.material.uniforms.top)_appSky=o});return _appSky}
 
-const gradeM=new T.SM({uniforms:{tDiffuse:{value:null},uCon:{value:.08},uSat:{value:1.06},uLift:{value:.012},uVig:{value:.26},uRay:{value:.32},uAsp:{value:1},uTint:{value:new V3(1.02,1,.97)},uSun:{value:new T.V2(.8,.7)},uSunOn:{value:1}},
+const gradeM=new T.SM({uniforms:{tDiffuse:{value:null},uCon:{value:.08},uSat:{value:1.06},uLift:{value:.012},uVig:{value:.26},uRay:{value:.32},uAsp:{value:1},uTint:{value:new V3(1.02,1,.97)},uSun:{value:new T.V2(.8,.7)},uSunOn:{value:1},uSplit:{value:0},uBH:{value:0}},
   depthTest:false,depthWrite:false,
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`uniform sampler2D tDiffuse;uniform float uSat,uLift,uVig,uRay,uAsp,uCon,uSunOn;uniform vec3 uTint;uniform vec2 uSun;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float uSat,uLift,uVig,uRay,uAsp,uCon,uSunOn,uSplit,uBH;uniform vec3 uTint;uniform vec2 uSun;varying vec2 vUv;
   void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;
    if(uRay*uSunOn>.001){
     const int NS=${MOB?10:18};vec2 d=(uSun-vUv)/float(NS)*.7;
@@ -349,7 +359,10 @@ const gradeM=new T.SM({uniforms:{tDiffuse:{value:null},uCon:{value:.08},uSat:{va
     for(int i=0;i<NS;i++){vec2 o=d*.35;vec3 s=(texture2D(tDiffuse,p).rgb*2.+texture2D(tDiffuse,p+vec2(o.y,-o.x)).rgb+texture2D(tDiffuse,p-vec2(o.y,-o.x)).rgb)*.25;
      vec2 qs=p-uSun;qs.x*=uAsp;float l=dot(s,vec3(.3,.55,.15));acc+=s*smoothstep(.5,1.5,l)*(.35+.65*exp(-dot(qs,qs)*7.))*w;ws+=w;w*=.94;p+=d;}
     c+=acc/ws*uRay*uSunOn*.6*vec3(1.,.82,.6)*exp(-dot(dq,dq)*1.6);}
-   c=max(c,0.);c=.18*pow(c/.18+1e-5,vec3(1.+uCon));float L=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(L),c,uSat);c*=uTint;c+=uLift*vec3(1.,.95,.9)/(1.+L*6.);
+   c=max(c,0.);c=.18*pow(c/.18+1e-5,vec3(1.+uCon));float L=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(L),c,uSat);c*=uTint;
+   /* golden hour: warm highlights over cool shade; blue hour: the land sinks into the cold after-glow, the sky keeps its light */
+   c*=mix(vec3(1.),mix(vec3(.93,.97,1.08),vec3(1.05,1.,.92),smoothstep(.03,.45,L)),uSplit);
+   c=mix(c,c*mix(vec3(.8,.9,1.2),vec3(.95,.97,1.04),smoothstep(.05,.6,L)),uBH);c+=uLift*vec3(1.,.95,.9)/(1.+L*6.);
    vec2 q=vUv-.5;q.x*=uAsp;c*=1.-uVig*dot(q,q)*1.4;gl_FragColor=vec4(c,1.);}`});
 const gradeQ=new T.Mesh(new T.Plane(2,2),gradeM);gradeQ.frustumCulled=false;const gradeC=new T.OC(-1,1,1,-1,0,1);
 const grade={enabled:false,needsSwap:true,clear:false,renderToScreen:false,setSize(){},dispose(){},render(r,w,rd){gradeM.uniforms.tDiffuse.value=rd.texture;r.setRenderTarget(this.renderToScreen?null:w);r.render(gradeQ,gradeC)}};
@@ -389,7 +402,7 @@ let LK={sunset:1,sunrise:0,day:0,night:0};
 function blendL(k){let s=0;for(const p in LK)s+=LK[p]*LIT[p][k];return s}
 function blendC(k,out){out.setRGB(0,0,0);for(const p in LK){if(LK[p]>0){_c2.set(LIT[p][k]);out.r+=_c2.r*LK[p];out.g+=_c2.g*LK[p];out.b+=_c2.b*LK[p]}}return out}
 const moonAzL=98*D2R;
-let _shMask=null;
+let _shMask=null,_shR=null;
 
 /* ---------------- weather ----------------
    晴 clear (scattered/towering/cirrus), 阴 overcast, 雾 morning mist, 雨 rain (light/moderate/heavy/thunderstorm). The long
@@ -442,7 +455,7 @@ function applyLighting(dt){
     blendC("col",pi.color);pi.color.lerp(_c1.set("#dfe4ee"),.5*WX.ovc).lerp(_c1.set("#f1ece4"),.55*WX.fa).lerp(_c1.set("#ffc27a"),.4*WX.clr);
     pi.intensity=blendL("I")*WX.sunK*(1-.4*gl*(1-.5*nk))+WX.flash*2.4;pi.castShadow=true;
     const sc=pi.shadow.camera;if(sc.right!==12.5){Object.assign(sc,{left:-12.5,right:12.5,top:12.5,bottom:-12.5,near:1,far:90});sc.updateProjectionMatrix()}
-    pi.shadow.bias=-.0004;pi.shadow.normalBias=.025;pi.layers.enable(L4);pi.layers.enable(LR);
+    if(_shR==null)_shR=pi.shadow.radius;pi.shadow.radius=SH_RADIUS;pi.shadow.bias=-.0004;pi.shadow.normalBias=.025;pi.layers.enable(L4);pi.layers.enable(LR);
     if(pi.shadow.camera.layers.mask!==(1<<L4)){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=1<<L4}}
   if(dc){blendC("sky",dc.color);dc.color.lerp(_c1.set("#a4acb8").multiplyScalar(1-.9*nk),.6*WX.ovc).lerp(_c1.set("#d6dade").multiplyScalar(1-.85*nk),.6*WX.fa);
     if(dc.groundColor)blendC("gnd",dc.groundColor);
@@ -475,6 +488,8 @@ function applyLighting(dt){
     const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),fk=.72*WX.fa;Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(far*.45,cdw*.4,fk);
     _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9);Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
+  {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);
+   g.uBH.value=cl(4*lo*LK.night,0,1)*(1-.6*WX.ovc);g.uSat.value*=1-.12*g.uBH.value}
   g.uTint.value.set(0,0,0);for(const p in LK){const t=LIT[p].tint;g.uTint.value.x+=t[0]*LK[p];g.uTint.value.y+=t[1]*LK[p];g.uTint.value.z+=t[2]*LK[p]}
   g.uTint.value.lerp(_v.set(.97,.99,1.03),.5*WX.ovc).lerp(_v.set(1.05,.99,.9),.45*WX.clr);
   g.uAsp.value=innerWidth/Math.max(1,innerHeight)}
@@ -548,10 +563,10 @@ grM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
        totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);}`)};
-grM.customProgramCacheKey=()=>"serGrass";
+withSoft(grM,"serGrassS");
 /* one tuft: n curved, tapering blades round a small base */
 function tuftGeo(n,seg,seed){const r=lcg(seed),P=[],B=[],I=[];
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=.03+.09*r(),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=.04+.14*Math.sqrt(r()),bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
@@ -638,12 +653,12 @@ leafM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,trU);
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),4.);totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*.9+.08)*(1.-uNt);}`)
     .replace("#include <common>","#include <common>\nuniform float uG,uNt;uniform vec3 uSunV,uSunC;varying float vKeep;")
     .replace("#include <map_fragment>","if(vKeep<0.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.25,.95,.45),vec3(1.),uG);")};
-leafM.customProgramCacheKey=()=>"serLeaf";
+withSoft(leafM,"serLeafS");
 const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),side:2,
   vertexShader:`${LEAF_VS}varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${LEAF_BV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
   fragmentShader:`#include <packing>
     uniform sampler2D map;varying vec2 vUv;varying float vKeep;void main(){if(vKeep<0.||texture2D(map,vUv).a<.45)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`});
-const barkM=new T.MSM({vertexColors:true,roughness:.93,metalness:0});
+const barkM=withSoft(new T.MSM({vertexColors:true,roughness:.93,metalness:0}),"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[];
 function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st2=Math.sin(tilt);
   const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct;
@@ -717,7 +732,7 @@ const leafG=geoFrom(LEAF.P,null,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:
 {const N=leafG.attributes.normal;for(let i=0;i<N.count;i++)N.setXYZ(i,N.getX(i)*.3,Math.abs(N.getY(i))*.7+.3,N.getZ(i)*.3);}
 const leafMesh=new T.Mesh(leafG,leafM);leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.customDepthMaterial=leafDepthM;leafMesh.userData.refl=1;W.add(leafMesh);
 /* granite: boulders worn round, split and lichened; a few more stick out of the underside */
-const rockM=new T.MSM({vertexColors:true,roughness:.88,metalness:0});
+const rockM=withSoft(new T.MSM({vertexColors:true,roughness:.88,metalness:0}),"serRockS");
 (function rocks(){const A=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
   const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position;
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
@@ -749,7 +764,7 @@ function ripple(x,z,amp){const r=RIP[_ripI++%NRIP];r.set(x,z,st.t,amp==null?1:am
 QX.ripple=ripple;
 const poU={uT:{value:0},uWL:{value:POND.wy},uRip:{value:RIP},uRain:{value:0},uWind:{value:new T.V2(1,0)},uWS:{value:.3},
   uRef:{value:null},uTM:{value:new T.M4()},uHasR:{value:0},uMud:{value:0},uNt:{value:0}};
-let POND_MESH=null;
+let POND_MESH=null,POND_RT=null;
 (function buildPond(){
   const x0=POND.x-POND.rx*1.45,x1=POND.x+POND.rx*1.45,z0=POND.z-POND.rz*1.5,z1=POND.z+POND.rz*1.5,d=MOB?.35:.24;
   const nx=Math.ceil((x1-x0)/d)+1,nz=Math.ceil((z1-z0)/d)+1,P=[],B=[],I=[],id=new Int32Array(nx*nz).fill(-1);
@@ -777,7 +792,10 @@ let POND_MESH=null;
           float on=step(h1,uRain*1.1);h+=on*.012*sin((dd-ph*1.2)*28.)*exp(-pow((dd-ph*1.2)*5.,2.))*(1.-ph);}}
         return h;}`)
       .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-        float e=.05,h0=wH(vLp.xz);vec3 wn=normalize(vec3((h0-wH(vLp.xz+vec2(e,0)))/e,1.,(h0-wH(vLp.xz+vec2(0,e)))/e));
+        float e=.05,h0=wH(vLp.xz);vec3 wn=vec3((h0-wH(vLp.xz+vec2(e,0)))/e,1.,(h0-wH(vLp.xz+vec2(0,e)))/e);
+        /* from afar a pixel spans many ripples: their normals average out, so the water settles into a clean mirror
+           instead of a speckle of sky and silt */
+        float pxw=length(fwidth(vLp.xz));wn.xz*=1.-.85*smoothstep(.025,.12,pxw);wn=normalize(wn);
         normal=normalize(vAX*wn.x+vAY*wn.y+vAZ*wn.z);
         float dep=uWL-vBed;if(dep<-.01)discard;`)
       .replace("#include <color_fragment>",`#include <color_fragment>
@@ -788,7 +806,7 @@ let POND_MESH=null;
         diffuseColor.a=smoothstep(0.,.07,dp)*mix(.6,.96,smoothstep(.02,.55,dp));`)
       .replace("#include <opaque_fragment>",`
         vec3 vd=normalize(vViewPosition);float fres=.03+.97*pow(1.-clamp(dot(normal,vd),0.,1.),5.);
-        fres=mix(.2,1.,fres);
+        fres=mix(.26,1.,fres);
         vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
         outgoingLight=mix(outgoingLight,rc,fres*.92);
@@ -800,7 +818,7 @@ let POND_MESH=null;
   /* the mirror: rendered from the camera reflected in the water plane, with the near plane tilted onto the water
      (an oblique projection) so nothing below the surface leaks into it */
   const sc=MOB?.32:.5,rt=new RTc(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0),{type:bloom.renderTargetsHorizontal[0].texture.type});
-  rt.texture.generateMipmaps=false;poU.uRef.value=rt.texture;
+  rt.texture.generateMipmaps=false;poU.uRef.value=rt.texture;POND_RT=rt;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();
   const TM=poU.uTM.value,TB=new T.M4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
@@ -926,7 +944,7 @@ function buildBody(R,cell,colF){
   {let agree=0;const a=new V3(),b=new V3(),c=new V3();for(let t=0;t<I.length;t+=3*Math.max(1,(I.length/300|0))){a.fromArray(Pp,I[t]*3);b.fromArray(Pp,I[t+1]*3).sub(a);c.fromArray(Pp,I[t+2]*3).sub(a);b.cross(c);
     agree+=Math.sign(b.x*N[I[t]*3]+b.y*N[I[t]*3+1]+b.z*N[I[t]*3+2])}
     if(agree<0)for(let t=0;t<I.length;t+=3){const s0=I[t+1];I[t+1]=I[t+2];I[t+2]=s0}}
-  const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],I};
+  const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],TG:[],I};
   const nb=R.B.length,wb=new Float32Array(nb),dd=new Float32Array(P.length);
   for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2];let dmin=1e9,pm=0;
     for(let q=0;q<P.length;q++){const p=P[q];if(p.sub){dd[q]=9;continue}
@@ -937,9 +955,9 @@ function buildBody(R,cell,colF){
     /* ambient occlusion from the field: how far the surface is free along its normal */
     const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2],h1=cell*2.5,ao=cl(.35+.65*(cl(sF(x+nx2*h1,y+ny2*h1,z+nz2*h1)/h1,0,1)*.6+cl(sF(x+nx2*h1*3,y+ny2*h1*3,z+nz2*h1*3)/(h1*3),0,1)*.4),0,1);
     const pr=P[pm],c=colF(_v.set(x,y,z),_v2.set(nx2,ny2,nz2),pr.tag,pr.rg,R.B[pr.b].n);
-    out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg)}
+    out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg);out.TG.push(pr.tag)}
   for(const tb of R.tubes)tubeInto(R,tb,out,colF);
-  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1}});
+  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
   return g}
 function skin4(wb,out){const idx=[0,0,0,0],w=[0,0,0,0];
   for(let b=0;b<wb.length;b++){const x=wb[b];if(x<=w[3])continue;let k=3;while(k>0&&x>w[k-1]){w[k]=w[k-1];idx[k]=idx[k-1];k--}w[k]=x;idx[k]=b}
@@ -950,11 +968,11 @@ function tubeInto(R,tb,out,colF){const m=tb.o.m||9,n=tb.o.n||5,o=out.P.length/3,
     for(let k=0;k<m;k++){const a=k/m*TAU,nx=bx.x*Math.cos(a)+by.x*Math.sin(a),ny=bx.y*Math.cos(a)+by.y*Math.sin(a),nz=bx.z*Math.cos(a)+by.z*Math.sin(a);
       const px=c.x+nx*r,py=c.y+ny*r,pz=c.z+nz*r;out.P.push(px,py,pz);out.N.push(nx,ny,nz);
       const col=colF(_v.set(px,py,pz),new V3(nx,ny,nz),tb.o.tag||0,tb.o.rg==null?1:tb.o.rg,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);
-      out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(tb.o.rg==null?1:tb.o.rg)}}
+      out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(tb.o.rg==null?1:tb.o.rg);out.TG.push(tb.o.tag||0)}}
   for(let i=0;i<n;i++)for(let k=0;k<m;k++){const a=o+i*m+k,b=o+i*m+(k+1)%m;out.I.push(a,a+m,b,b,a+m,b+m)}
   /* a closed bottom (hoof / foot) */
   const ci=out.P.length/3;out.P.push(tb.bb.x,tb.bb.y-tb.rb*.4,tb.bb.z);out.N.push(ax.x,ax.y,ax.z);
-  const col=colF(_v.copy(tb.bb),ax,tb.o.tag||0,1,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(1);
+  const col=colF(_v.copy(tb.bb),ax,tb.o.tag||0,1,R.B[tb.b].n);out.C.push(col[0],col[1],col[2]);out.SI.push(tb.b,0,0,0);out.SW.push(1,0,0,0);out.RG.push(1);out.TG.push(tb.o.tag||0);
   for(let k=0;k<m;k++)out.I.push(o+n*m+k,o+n*m+(k+1)%m,ci)}
 
 /* the skinned material: a standard (or, on phones, Lambert) surface whose vertices are moved by up to four bones;
@@ -968,7 +986,7 @@ const PAT_GLSL={
   else if(rg<2.5)ph=p.y*16.+p.z*5.+w*.6;
   else if(rg<3.5)ph=(p.z*.6+p.y*.8)*9.5+w;
   else ph=p.z*11.+w;
-  float s=smoothstep(-.18,.18,sin(ph*6.2832));
+  float sv=sin(ph*6.2832)+(dn3(p*38.)-.5)*.22,aa=max(fwidth(sv)*.75,.015);float s=smoothstep(-aa,aa,sv);
   float bel=smoothstep(uZ.z+.08,uZ.z-.06,p.y)*step(rg,.5);s*=1.-bel*.85;
   if(rg>4.5&&rg<5.5)s=.15;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.016,.016),s*step(rg,4.5));}`,
@@ -981,14 +999,32 @@ const PAT_GLSL={
 3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.35*s;}}`,
 4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
+/* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
+   short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
+const BUMP_GLSL={
+0:`float h=0.;if(vTG>4.5&&vTG<5.5){h=(dn3(p*vec3(26.,5.,26.))-.5)*.016*fd(px,.05)+(dn3(p*vec3(70.,12.,70.))-.5)*.006*fd(px,.016);}
+  else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0016*fd(px,.01)+(dn3(p*9.)-.5)*.004*fd(px,.1);`,
+1:`float h=(dn3(p*vec3(110.,110.,20.))-.5)*.0012*fd(px,.01);`,
+2:`float h=(dn3(p*vec3(100.,100.,20.))-.5)*.0012*fd(px,.01);`,
+3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,
+4:`float fq=vRG>.5&&vRG<1.5?24.:vRG>5.5?34.:11.,ph=p.y*fq+dn3(p*4.)*3.;
+  float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
+  float ck=-(abs(dn3(p*9.)-.5)*.0026+abs(dn3(p*23.)-.5)*.0012)*fd(px,.04)-abs(dn3(p*60.)-.5)*.0005*fd(px,.012);
+  float h=cr*(vTG>6.5&&vTG<7.5?.4:1.)+ck;`,
+5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
 function skinMat(pat,U,zP){
   const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
   m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG;varying vec3 vRP;varying float vRG;")
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP;varying float vRG,vTG;")
       .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP;varying float vRG;uniform vec3 uZ;"+GLSL_NOISE)
-      .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));")};
+      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;vTG=aTG;");
+    sh.fragmentShader=softShadow(sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP;varying float vRG,vTG;uniform vec3 uZ;"+GLSL_NOISE+
+        "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}")
+      .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
+        (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
+      .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
+        "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
+        "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}
 function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
   vertexShader:`uniform mat4 uB[${NB}];attribute vec4 aSI,aSW;void main(){mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;
@@ -1084,7 +1120,7 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
    .e("head",[0,2.26,1.9],[.5,.56,.48],{k:.14,rg:2}).e("head",[0,2.52,1.92],[.4,.26,.36],{k:.12,rg:2})
    .e("head",[0,1.92,2.1],[.36,.32,.32],{k:.12,rg:2}).e("head",[0,1.62,2.06],[.24,.16,.22],{k:.06,rg:2,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.33*s,2.12,2.08],[.035,.035,.035],{k:.006,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.64*s,1.98,1.58],[.07,.72,.6],{k:.06,rg:2,f:[.25*s,0,1],tag:TG.ear,n:.02,nf:3});
+    R.e("e"+(s>0?"L":"R"),[.74*s,1.86,1.62],[.09,.8,.7],{k:.05,rg:2,f:[-.12*s,0,1],tag:TG.ear,n:.012,nf:3});
     R.tube("head",[.2*s,1.66,2.24],[.24*s,1.32,2.55],.07,.06,{tag:TG.horn,rg:5,m:8,n:3});R.tube("head",[.24*s,1.32,2.55],[.26*s,1.12,2.86],.06,.03,{tag:TG.horn,rg:5,m:8,n:3})}
   for(let i=0;i<tr.length;i++){const b=R.B[tr[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.27,.085,i/tr.length),mix(.27,.085,(i+1)/tr.length),{k:.05,rg:6})}
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
@@ -1194,8 +1230,8 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
    .e("jaw",[0,y(.85),1.04],[.085,.05,.1],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.07*s,y(1.04),1.08],[.018,.016,.016],{k:.003,tag:TG.eye,rg:5});
     R.e("e"+(s>0?"L":"R"),[.115*s,y(1.17),.85],[.045,.05,.02],{k:.015,rg:2,tag:TG.ear})}
-  if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.05,nf:7}).e("nk0",[0,y(.82),.55],[.22,.3,.22],{k:.08,tag:TG.mane,rg:4,n:.04,nf:7})
-    .e("head",[0,y(1.08),.86],[.26,.28,.2],{k:.08,tag:TG.mane,rg:4,n:.05,nf:7})}
+  if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.065,nf:9}).e("nk0",[0,y(.8),.55],[.23,.32,.23],{k:.08,tag:TG.mane,rg:4,n:.055,nf:9})
+    .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.05,.025,i/4),mix(.05,.025,(i+1)/4),{k:.02})}
   R.e("tl3",[0,.24,-1.56],[.04,.04,.07],{k:.02,tag:TG.tuft,n:.012,nf:22});
   legPrims(R,meta,{fr:[.13,.095,.075,.07,.06],hr:[.15,.085,.06,.06,.07],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z],[.065,.045,.08],{k:.03,rg:1})});
@@ -1592,21 +1628,24 @@ UPD.push(animalsUpdate);
 BUILD.push(async()=>{
   const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],
     ["impalaM",()=>SPECIES.impala(true)],["impalaF",()=>SPECIES.impala(false)],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
-    ["ostrichM",()=>SPECIES.ostrich(true)],["ostrichF",()=>SPECIES.ostrich(false)],["crane",()=>SPECIES.crane()]];
+    ["ostrichM",()=>SPECIES.ostrich(true)],["crane",()=>SPECIES.crane()]];
   for(const[k,f]of list){mkGeo(k,f());await yieldT()}
   const H=HOME;
-  const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele});mkAgent("elephant","elephant",{x:-8.5,z:5.5,home:H.ele,s:1.06});
-  mkAgent("elephant","elephant",{x:-4,z:4.5,s:.44,mother:mom,home:H.ele});
-  mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});mkAgent("giraffe","giraffe",{x:-6.5,z:-9,home:H.gir,s:.94});
-  for(let i=0;i<5;i++)mkAgent("zebra","zebra",{x:H.herd[0]-3+rr(-3,3),z:H.herd[1]+rr(-3,3),home:H.herd,s:rr(.95,1.04)});
-  for(let i=0;i<6;i++)mkAgent("gnu","gnu",{x:H.herd[0]+3+rr(-3,3),z:H.herd[1]+rr(-3,3),home:H.herd,s:rr(.95,1.05)});
-  for(let i=0;i<4;i++)mkAgent("impala",i<1?"impalaM":"impalaF",{x:H.impala[0]+rr(-3,3),z:H.impala[1]+rr(-3,3),home:H.impala,s:rr(.95,1.03),male:i<1});
+  /* a cow and her calf, one giraffe, small loose groups of zebra and wildebeest apart from each other, a pair of impala:
+     few enough that each reads on its own from the orbit camera */
+  const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele,s:1.04});
+  mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele});
+  mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});
+  const ring=(cx,cz,n,r,a0)=>Array.from({length:n},(_,i)=>{const a=a0+i/n*TAU+rr(-.4,.4),d=r*rr(.7,1.15);return[cx+Math.cos(a)*d,cz+Math.sin(a)*d]});
+  for(const[x,z]of ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3))mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04)});
+  for(const[x,z]of ring(H.herd[0]+4.5,H.herd[1]-1,3,2.4,1.1))mkAgent("gnu","gnu",{x,z,home:H.herd,s:rr(.95,1.05)});
+  mkAgent("impala","impalaM",{x:H.impala[0]-1.2,z:H.impala[1],home:H.impala,s:1.02,male:true});mkAgent("impala","impalaF",{x:H.impala[0]+1.4,z:H.impala[1]+1.1,home:H.impala,s:.97});
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
-  mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});mkAgent("ostrich","ostrichF",{x:H.ost[0]+2,z:H.ost[1]+1.5,home:H.ost});
+  mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.BOULD=BOULD;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};
+QX.AG=AG;QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=!l||l.includes(i)};
 
 /* ---------------- birds in the air and butterflies over the flowers ----------------
    Vultures ride thermals in wide circles above the island and now and then glide down to a baobab or acacia branch, sit,
@@ -1667,7 +1706,7 @@ UPD.push(birdsUpdate);
 
 /* ----- butterflies: a pair of painted wings each, flapping in the vertex shader, wandering over the flower patches ----- */
 const BF={im:null,n:0,a:[],U:{uT:{value:0}}};
-function buildButterflies(){const n=MOB?10:22,pos=[],ix=[],bb=[];
+function buildButterflies(){const n=MOB?8:14,pos=[],ix=[],bb=[];
   for(const sg of[1,-1]){const o=pos.length/3;pos.push(0,0,.012,0,0,-.012,sg*.05,0,.03,sg*.045,0,-.035);bb.push(0,0,sg,sg);ix.push(o,o+2,o+1,o+1,o+2,o+3)}
   const g=geoFrom(pos,null,null,ix,{aW:{a:bb,n:1}});
   const m=new T.LAM({color:0xffffff,side:2});
@@ -1691,9 +1730,9 @@ UPD.push((dt,t)=>{if(!BF.im)return;BF.U.uT.value=t;
 
 BUILD.push(async()=>{mkGeo("vulture",SPECIES.vulture());await yieldT();mkGeo("roller",SPECIES.roller());await yieldT();
   const g=new T.Group();
-  for(let i=0;i<3;i++){const c=VUL_C[i];mkBird("vulture","vulture",{x:c[0]+12,y:15+i*2,z:c[1],c,cr:9+i*3,ch:13+i*2.5,mode:"soar",s:rr(.95,1.05)})}
+  for(let i=0;i<2;i++){const c=VUL_C[i];mkBird("vulture","vulture",{x:c[0]+12,y:15+i*2,z:c[1],c,cr:9+i*3,ch:13+i*2.5,mode:"soar",s:rr(.95,1.05)})}
   const tops=PERCH.filter(q=>q.y>3);
-  for(let i=0;i<5;i++){const p=tops[(i*7)%Math.max(1,tops.length)]||PERCH[i%PERCH.length];const b=mkBird("roller","roller",{x:p.x,y:p.y,z:p.z,mode:"perch",c:[0,0]});b.perch=p;b.fold=1}
+  for(let i=0;i<3;i++){const p=tops[(i*7)%Math.max(1,tops.length)]||PERCH[i%PERCH.length];const b=mkBird("roller","roller",{x:p.x,y:p.y,z:p.z,mode:"perch",c:[0,0]});b.perch=p;b.fold=1}
   buildButterflies();BF.im.userData.L5=1;
   for(let i=0;i<30;i++)birdsUpdate(1/30,i/30);
   for(const b of FB)onSer(b.m);onSer(BF.im)});
@@ -1743,6 +1782,11 @@ function update(dt){
   step(Math.min(dt,.05))}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
+/* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
+   from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
+function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
+  root.traverse(o=>drop(o.geometry));for(const k in GEO)drop(GEO[k]);for(const k in GEOL)drop(GEOL[k]);
+  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
   root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
@@ -1752,9 +1796,11 @@ function show(on){
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
     applyLighting(0)}
   else{if(MOB&&Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
+    if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
     if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===1<<L4)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
-    if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null}
+    if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
+    if(window.__serReady)release()}
   if(X.Ui)try{X.Ui()}catch(e){}
   HIDE.forEach(f=>f(on))}
 onSer(root);

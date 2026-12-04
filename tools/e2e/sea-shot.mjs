@@ -16,12 +16,13 @@ fs.mkdirSync(OUT, {recursive: true});
 const SHOTS = {
   front: {mode: "sunset"},
   side: {mode: "sunset", k: 1, az: 1.57, el: .2, tgt: "disc"},
-  top: {mode: "day", k: 1.2, az: 0, el: 1.45, tgt: "disc"},
   mid: {mode: "sunset", k: .45, az: .5, el: .28, tgt: "ship"},
   near: {mode: "sunset", k: .2, az: .8, el: .18, tgt: "ship"},
   dusk: {mode: "sunset"},
   night: {mode: "full"},
   rain: {mode: "day", weather: "hrain"},
+  // last: a near-vertical camera can leave the orbit controls in a state that blanks later shots
+  top: {mode: "day", k: 1.2, az: 0, el: 1.3, tgt: "disc"},
 };
 const srv = await serve(ROOT);
 const {browser, page} = await open(`${srv.url}/sea/?nosw=1&debug=1`, {mobile, log: false});

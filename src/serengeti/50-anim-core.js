@@ -125,7 +125,7 @@ const PAT_GLSL={
    short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
 const BUMP_GLSL={
 0:`float h=0.;if(vTG>4.5&&vTG<5.5){h=(dn3(p*vec3(26.,5.,26.))-.5)*.016*fd(px,.05)+(dn3(p*vec3(70.,12.,70.))-.5)*.006*fd(px,.016);}
-  else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0016*fd(px,.01)+(dn3(p*9.)-.5)*.004*fd(px,.1);`,
+  else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0011*fd(px,.01)+(dn3(p*9.)-.5)*.0012*fd(px,.1);`,
 1:`float h=(dn3(p*vec3(110.,110.,20.))-.5)*.0012*fd(px,.01);`,
 2:`float h=(dn3(p*vec3(100.,100.,20.))-.5)*.0012*fd(px,.01);`,
 3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,

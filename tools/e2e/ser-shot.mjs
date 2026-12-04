@@ -48,6 +48,13 @@ export const SHOTS = {
   vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
   vulperch: {fb: [0, 5, .8, 1.4], perch: 1, tod: "sunset"},
   herd: {an: [3, 14, 4, .5, 1], tod: "sunset"},
+  // head portraits: ear set, eyes, brow and the joins between head and neck
+  // hd: [animal index, distance, height above the head, angle from its heading], aimed at the head bone itself
+  elehead: {hd: [0, 4.6, .5, 1.25], solo: [0], tod: "sunset"},
+  lionhead: {hd: [11, 1.2, .1, .7], solo: [11], tod: "sunset"},
+  lionesshead: {hd: [12, 1.1, .1, .7], solo: [12], tod: "sunset"},
+  zebhead: {hd: [3, 1.5, .25, 1.1], solo: [3], tod: "sunset"},
+  gnuhead: {hd: [6, 1.3, .05, .8], solo: [6], tod: "sunset"},
 };
 
 const srv = await serve(ROOT);
@@ -83,7 +90,7 @@ for (const n of names) {
     if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     if (s.cam) Q.lookAt(...s.cam);
-    else if (!s.an && !s.fb) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
+    else if (!s.an && !s.fb && !s.hd) {const c = window.__cam0;Q.De.position.copy(c.p);if (Q.Ce) {Q.Ce.target.copy(c.t);Q.Ce.minDistance = c.md;Q.Ce.update()}Q.De.lookAt(c.t)}
     if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
       // pond: look back at the animal from over the water, so nothing on the bank is in the way
       const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : a.yaw + ang;
@@ -102,13 +109,15 @@ for (const n of names) {
           return false})();
       let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
+    if (s.hd) {const a = Q.AG[s.hd[0]], [, d, h, ang] = s.hd, hp = a.P.tip(a.M.head), ya = a.yaw + ang;
+      Q.lookAt(hp.x + Math.sin(ya) * d, hp.y + h, hp.z + Math.cos(ya) * d, hp.x, hp.y - .05 * d, hp.z)}
     if (s.fb) {const b = Q.FB[s.fb[0]];
       if (s.perch && b.mode !== "perch") {for (let i = 0; i < 400 && b.mode !== "perch"; i++) {if (b.mode === "soar") b.t = -1;Q.step(15, 1 / 30)}}
       const [, d, h, ang] = s.fb, ya = b.yaw + ang;Q.lookAt(b.pos.x + Math.sin(ya) * d, b.pos.y + h, b.pos.z + Math.cos(ya) * d, b.pos.x, b.pos.y, b.pos.z)}
     if (s.season != null) Q.season && Q.season(s.season);
     Q.settle && Q.settle();
     // a bird in flight moves on between the slow software frames: hold the scene still for it
-    if (s.fb) Q.freeze(true);
+    if (s.fb || s.hd) Q.freeze(true);
   }, s);
   await frames(s.frames || 3);
   console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));

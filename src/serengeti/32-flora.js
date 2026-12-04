@@ -131,16 +131,16 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;varying float vUp;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vUp=normal.y;");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet;varying vec3 vRk;varying float vUp;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
-      vec3 p=vRk;float px=length(fwidth(p)),gr=dn3(p*38.),fe=smoothstep(.66,.74,gr)*fd(px,.03),mi=smoothstep(.3,.22,dn3(p*31.+7.))*fd(px,.03);
-      diffuseColor.rgb*=1.+.4*fe-.45*mi;
+      vec3 p=vRk;float px=length(fwidth(p)),gr=dn3(p*38.),fe=smoothstep(.62,.8,gr)*fd(px,.03),mi=smoothstep(.34,.18,dn3(p*31.+7.))*fd(px,.03);
+      diffuseColor.rgb*=1.+.22*fe-.25*mi;
       float lc=smoothstep(.56,.64,dn3(p*1.6+3.)+.18*(dn3(p*11.)-.5))*smoothstep(.15,.7,vUp);
       vec3 lcC=mix(vec3(.42,.25,.06),vec3(.27,.29,.2),step(.5,dn3(p*.5+1.)))*(.75+.5*dn3(p*24.));
       diffuseColor.rgb=mix(diffuseColor.rgb,lcC,lc*.8);
       float stn=smoothstep(.55,.72,dn3(vec3(p.x*3.,p.y*.35,p.z*3.)))*(1.-vUp*vUp);diffuseColor.rgb*=1.-.3*stn;
-      float ck=smoothstep(.035,.0,abs(dn3(p*.8+11.)-.5))*fd(px,.12);diffuseColor.rgb*=1.-.55*ck;
+      float ck=smoothstep(.012,.0,abs(dn3(p*.8+11.)-.5))*smoothstep(.5,.62,dn3(p*.35+4.))*fd(px,.06);diffuseColor.rgb*=1.-.45*ck;
       diffuseColor.rgb*=1.-.35*uWet;`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      {float h=(gr-.5)*.0035*fd(px,.03)+(dn3(p*6.)-.5)*.022*fd(px,.15)+(dn3(p*1.8)-.5)*.05*fd(px,.5)-ck*.025+lc*.003;${DBUMP}}`)
+      {float h=(gr-.5)*.0035*fd(px,.03)+(dn3(p*6.)-.5)*.022*fd(px,.15)+(dn3(p*1.8)-.5)*.05*fd(px,.5)-ck*.012+lc*.003;${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
 withSoft(rockM,"serRockS");
 (function rocks(){const A=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
@@ -164,7 +164,7 @@ withSoft(rockM,"serRockS");
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.9,1.7));M.compose(_v.set(x,gH(x,z)-.05,z),q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(.95,.2,rnd()))});
   im.receiveShadow=true;im.userData.L5=1;W.add(im)})();
 /* stones and pebbles: on the kopje's skirts, round the water and wherever the ground lies bare */
-(function pebbles(){const g=new T.Sphere(1,MOB?6:8,MOB?4:6),P=g.attributes.position,r=lcg(919);
+(function pebbles(){const g=new T.Sphere(1,MOB?5:6,MOB?3:4),P=g.attributes.position,r=lcg(919);
   for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.7,_v.y*1.7,_v.z*1.7,2)-.5;_v.multiplyScalar(1+.45*n);if(_v.y<-.2)_v.y=-.2+(_v.y+.2)*.3;P.setXYZ(i,_v.x,_v.y*.62,_v.z)}
   g.deleteAttribute("uv");const gg=g;gg.computeVertexNormals();gg.setAttribute("color",new T.BA(new Float32Array(P.count*3).fill(.2),3));
   const pts=[];for(let i=0;i<6000&&pts.length<(MOB?260:720);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8))continue;
@@ -173,15 +173,17 @@ withSoft(rockM,"serRockS");
   const im=new T.IM(gg,rockM,pts.length),M=new T.M4(),q=new Q4(),sc=new V3();
   pts.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.5));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));M.compose(_v.set(x,gH(x,z)+s0*.05,z),q,sc);im.setMatrixAt(i,M);
     const v=rr(.75,1.25);im.setColorAt(i,_c1.setRGB(v*rr(.95,1.08),v,v*rr(.9,1)))});
-  im.receiveShadow=true;im.castShadow=!MOB;im.userData.refl=1;W.add(im)})();
+  im.receiveShadow=true;W.add(im)})();
 /* bulrushes standing in the shallows: a stiff stem, a brown cigar of a seed head, a few flag leaves */
-(function bulrushes(){const P=[],C=[],B=[],I=[],st=sC(.3,.36,.16),hd=sC(.26,.15,.08),lf=sC(.36,.42,.2);
+(function bulrushes(){const P=[],C=[],B=[],I=[],st=sC(.3,.36,.16),hd=sC(.2,.12,.07),lf=sC(.36,.42,.2);
   const quad=(x0,y0,x1,y1,w,c,b0,b1,dz)=>{const o=P.length/3;P.push(x0-w,y0,0,x0+w,y0,0,x1-w*.3,y1,dz||0,x1+w*.3,y1,dz||0);for(let k=0;k<4;k++)C.push(c.r,c.g,c.b);B.push(b0,b0,b1,b1);I.push(o,o+1,o+3,o,o+3,o+2)};
   quad(0,0,0,1.15,.007,st,0,.95);
-  {const M=8,o=P.length/3;for(let j=0;j<=1;j++)for(let k=0;k<M;k++){const a=k/M*TAU;P.push(Math.cos(a)*.022,.86+j*.2,Math.sin(a)*.022);C.push(hd.r,hd.g,hd.b);B.push(.9,.9)}
-    for(let k=0;k<M;k++){const a=o+k,b=o+(k+1)%M;I.push(a,a+M,b,b,a+M,b+M)}}
+  {const M=7,R=[.009,.016,.017,.016,.01],o=P.length/3;for(let j=0;j<R.length;j++)for(let k=0;k<M;k++){const a=k/M*TAU;P.push(Math.cos(a)*R[j],.88+j*.04,Math.sin(a)*R[j]);C.push(hd.r,hd.g,hd.b);B.push(.9,.9)}
+    for(let j=0;j<R.length-1;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;I.push(a,a+M,b,b,a+M,b+M)}}
   for(let l=0;l<3;l++){const a=l*2.1+.4,o=P.length/3,dx=Math.cos(a),dz=Math.sin(a);
-    P.push(-dz*.012,0,dx*.012,dz*.012,0,-dx*.012,dx*.18,.62,dz*.18,dx*.32,.95,dz*.32);for(let k=0;k<4;k++)C.push(lf.r,lf.g,lf.b);B.push(0,0,.65,1);I.push(o,o+1,o+2,o,o+2,o+3)}
+    const w=.011,tx=-dz*w,tz=dx*w;
+    P.push(-tx,0,-tz,tx,0,tz,dx*.1-tx*.8,.55,dz*.1-tz*.8,dx*.1+tx*.8,.55,dz*.1+tz*.8,dx*.26,.92,dz*.26);for(let k=0;k<5;k++)C.push(lf.r,lf.g,lf.b);B.push(0,0,.6,.6,1);
+    I.push(o,o+1,o+3,o,o+3,o+2,o+2,o+3,o+4)}
   const g=geoFrom(P,null,C,I,{aB:{a:B,n:2}});
   const m=new T.LAM({vertexColors:true,side:2});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS});

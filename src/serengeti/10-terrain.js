@@ -116,7 +116,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       diffuseColor.rgb*=1.-.35*crack;`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       {vec3 p=vWp;float px=length(fwidth(vWp)),h;
-       if(vK.z<.5){float pb=smoothstep(.66,.8,dn2(p.xz*13.));h=(dn2(p.xz*6.)-.5)*.012*fd(px,.16)+pb*.007*fd(px,.08)+(dn2(p.xz*41.)-.5)*.0035*fd(px,.025);h*=(1.-.8*vK.y*(1.-smoothstep(.0,.3,p.y-uWL)))*(.25+.75*vK.x);}
+       if(vK.z<.5){float pb=smoothstep(.6,.92,dn2(p.xz*13.));h=(dn2(p.xz*6.)-.5)*.012*fd(px,.16)+pb*pb*.005*fd(px,.08)+(dn2(p.xz*41.)-.5)*.0035*fd(px,.025);h*=(1.-.8*vK.y*(1.-smoothstep(.0,.3,p.y-uWL)))*(.25+.75*vK.x);}
        else{float ang=atan(p.z,p.x),sy=p.y*4.2+dn2(p.xz*.35)*2.2;
          h=(dn2(vec2(sy,.37))-.5)*.07*fd(px,.24)+(dn2(vec2(sy*3.1,5.1))-.5)*.025*fd(px,.08)
           +(dn2(vec2(ang*160.,p.y*2.))-.5)*.012*fd(px,.06);

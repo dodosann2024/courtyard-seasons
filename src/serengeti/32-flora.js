@@ -45,7 +45,7 @@ barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <co
       {float h=mix(-smoothstep(.4,.2,fi)*.014*fd(px,.06)+(pl-.5)*.01*fd(px,.15)+(dn3(p*40.)-.5)*.002*fd(px,.02),
         (tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03),tm);${DBUMP}}`)};
 withSoft(barkM,"serBarkS");
-const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[];
+const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[],TWIGS=[];
 function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st2=Math.sin(tilt);
   const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct;
   for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(col[0],col[1],col[2]);LEAF.L.push(...lw)}
@@ -65,9 +65,9 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
     const ns=2+Math.floor(r()*2);
     for(let j=0;j<ns;j++){const a2=az+(r()-.5)*1.5,rr3=R*(.75+.25*r()),y2=y0+h*(.8+.07*r());
       const e2=new V3(t.x+Math.cos(a2)*rr3,y2,t.z+Math.sin(a2)*rr3),c2=new V3(mix(end.x,e2.x,.5),Math.max(end.y,y2)+.2,mix(end.z,e2.z,.5));
-      branch(bez(end,c2,e2,4,.18,r),tr*.34,tr*.1,colL,6);tips.push(e2);
+      const b2=bez(end,c2,e2,4,.18,r);branch(b2,tr*.34,tr*.1,colL,6);tips.push(e2);TWIGS.push({p:b2,r0:tr*.34,r1:tr*.1,t,w:1});
       for(let k=0;k<3;k++){const a3=a2+(r()-.5)*1.8,l3=.6+r()*1.1,e3=new V3(e2.x+Math.cos(a3)*l3,e2.y+.15+r()*.5,e2.z+Math.sin(a3)*l3);
-        branch([e2,new V3(mix(e2.x,e3.x,.5),mix(e2.y,e3.y,.6)+.05,mix(e2.z,e3.z,.5)),e3],tr*.1,.012,colL,5);tips.push(e3)}}}
+        const tw=[e2,new V3(mix(e2.x,e3.x,.5),mix(e2.y,e3.y,.6)+.05,mix(e2.z,e3.z,.5)),e3];branch(tw,tr*.1,.012,colL,5);tips.push(e3);TWIGS.push({p:tw,r0:tr*.1,r1:.012,t,w:1})}}}
   /* the canopy: flat tiers over the branch tips, the top tier widest, a thinner one below, lower toward the rim */
   const nc=Math.round(R*R*(MOB?5.5:8.5)),top=y0+h;
   for(let i=0;i<nc;i++){const a=r()*TAU,u=Math.sqrt(r()),rad=R*u*(.92+.12*Math.sin(a*3+t.s)),tier=r()<.28?1:0;
@@ -75,6 +75,14 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
     const g=.72+.32*r(),c=sC(.8*g,.86*g,.55*g);card(x,y,z,1.1+.6*r(),(r()-.5)*.55,r()*TAU,[c.r,c.g,c.b],[.35+.65*u,r()*.85,t.s+a,0]);
     if(y<y0+5.1&&y>y0+3.2&&u>.55)BROWSE.push({x,y,z,t});
     if(tier===0&&u<.75&&i%Math.max(1,nc>>2)===0)PERCH.push({x,y:y+.18,z,t})}
+  /* bare dead sprigs poking up through the crown, where a weaver flock perches in the open */
+  if(h>4){const q=lcg(t.s*6007+11),ns=Math.round(R*2.6);
+    for(let i=0;i<ns;i++){const a=q()*TAU,u=.25+.7*Math.sqrt(q()),rad=R*u,x=t.x+Math.cos(a)*rad,z=t.z+Math.sin(a)*rad*.9,y=top-.3-.5*u*u;
+      const l=.9+.7*q(),b=a+(q()-.5)*1.4,p0=new V3(x,y,z),p1=new V3(x+Math.cos(a)*.15,y+.45+.2*q(),z+Math.sin(a)*.15),
+        p2=new V3(p1.x+Math.cos(b)*l,p1.y+.05+.2*q(),p1.z+Math.sin(b)*l),pm=new V3(mix(p1.x,p2.x,.45),Math.max(p1.y,p2.y)+.12,mix(p1.z,p2.z,.45)),
+        pts=[p0,...bez(new V3(mix(p0.x,p1.x,.6),mix(p0.y,p1.y,.6),mix(p0.z,p1.z,.6)),p1,pm,2,0,q).slice(0,2),...bez(p1.clone().lerp(pm,.5),pm,p2,3,0,q)];
+      branch(pts,.024,.007,colL,4);TWIGS.push({p:pts,r0:.024,r1:.007,t,w:1.1})}}
+    TWIGS.push({crown:1,t,top,R,w:0})
   for(const p of tips){if(r()<.5)continue;const g=.72+.32*r(),c=sC(.78*g,.85*g,.52*g);card(p.x+(r()-.5)*.6,Math.min(p.y+.12,top-.1),p.z+(r()-.5)*.6,1+.5*r(),(r()-.5)*.5,r()*TAU,[c.r,c.g,c.b],[.8,r()*.85,t.s,0])}}
 function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=16,M=26,o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY,y=y0-.4+top*u;

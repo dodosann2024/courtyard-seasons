@@ -25,6 +25,10 @@ Rig.prototype.e=function(bn,c,r,o){o=o||{};const C=new V3(...c),R=new V3(...r),f
 Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.length*7.3;
   const d=n?(x,y,z)=>d0(x,y,z)+n*(fbm3(x*nf+sd,y*nf,z*nf,3)-.5)*2:d0;
   this.prims.push({b:this.by[bn],d,bb,k:o.k==null?.06:o.k,tag:o.tag||0,rg:o.rg||0,w:o.w||1,sub:!!o.sub})};
+/* hair: n strands rooted on the meshed surface near the points at(r) gives (rest metres), leaving along dir(p,n,r), each a
+   tapered ribbon that droops under its own weight. Only the near body carries them. o: {n, at, dir, len:[a,b], w, seg,
+   droop, lift (how far the root direction leans to the skin normal), tag, rg, root, tip (colour factors), cv} */
+Rig.prototype.hair=function(bn,o){(this.hairs||(this.hairs=[])).push(Object.assign({b:this.by[bn],seg:4,w:.006,droop:.4,lift:.3,root:.65,tip:1.12,cv:.18,tag:0,rg:4},o));return this};
 /* a rigid tube (lower legs, bird legs): rings along a→b */
 Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new V3(...a),bb:new V3(...b),ra,rb,o:o||{}});return this};
 
@@ -71,22 +75,47 @@ function buildBody(R,cell,colF,opt){opt=opt||{};
     if(agree<0)for(let t=0;t<I.length;t+=3){const s0=I[t+1];I[t+1]=I[t+2];I[t+2]=s0}}
   const out={P:Array.from(Pp),N:Array.from(N),C:[],SI:[],SW:[],RG:[],TG:[],I};
   const nb=R.B.length,wb=new Float32Array(nb),dd=new Float32Array(P.length);
-  for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2];let dmin=1e9,pm=0;
+  const wAt=(x,y,z,o)=>{let dmin=1e9,pm=0;
     for(let q=0;q<P.length;q++){const p=P[q];if(p.sub){dd[q]=9;continue}
       if(x<p.bb[0]-.3||x>p.bb[3]+.3||y<p.bb[1]-.3||y>p.bb[4]+.3||z<p.bb[2]-.3||z>p.bb[5]+.3){dd[q]=9;continue}
       const d=p.d(x,y,z);dd[q]=d;if(d<dmin){dmin=d;pm=q}}
     wb.fill(0);for(let q=0;q<P.length;q++){if(dd[q]>8)continue;const p=P[q],sg=Math.max(.012,p.k*.6);wb[p.b]+=p.w*Math.exp(-Math.max(0,dd[q]-dmin)/sg)}
-    skin4(wb,out);
+    skin4(wb,o);return pm};
+  for(let v=0;v<nV;v++){const x=Pp[v*3],y=Pp[v*3+1],z=Pp[v*3+2],pm=wAt(x,y,z,out);
     /* ambient occlusion from the field: how far the surface is free along its normal */
     const nx2=N[v*3],ny2=N[v*3+1],nz2=N[v*3+2],h1=cell*2.5,ao=cl(.35+.65*(cl(sF(x+nx2*h1,y+ny2*h1,z+nz2*h1)/h1,0,1)*.6+cl(sF(x+nx2*h1*3,y+ny2*h1*3,z+nz2*h1*3)/(h1*3),0,1)*.4),0,1);
     const pr=P[pm],c=colF(_v.set(x,y,z),_v2.set(nx2,ny2,nz2),pr.tag,pr.rg,R.B[pr.b].n);
     out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg);out.TG.push(pr.tag)}
+  out.RP=out.P.slice();
+  if(opt.hair&&R.hairs)R.hairs.forEach((H,hi)=>hairInto(R,H,out,colF,sF,wAt,cell,lcg(hi*7919+R.prims.length*131+17)));
   for(const tb of R.tubes)tubeInto(R,tb,out,colF,opt.lo);
-  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.P.slice(),n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
+  for(let i=out.RP.length;i<out.P.length;i++)out.RP.push(out.P[i]);
+  const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.RP,n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
   return g}
 function skin4(wb,out){const idx=[0,0,0,0],w=[0,0,0,0];
   for(let b=0;b<wb.length;b++){const x=wb[b];if(x<=w[3])continue;let k=3;while(k>0&&x>w[k-1]){w[k]=w[k-1];idx[k]=idx[k-1];k--}w[k]=x;idx[k]=b}
   const s=w[0]+w[1]+w[2]+w[3]||1;out.SI.push(idx[0],idx[1],idx[2],idx[3]);out.SW.push(w[0]/s,w[1]/s,w[2]/s,w[3]/s)}
+/* one hair group: each strand is found a root on the surface (a few Newton steps down the field), takes that spot's skin
+   weights and coat colour, and is laid as a ribbon of seg quads that narrows to a point, both faces emitted so it shows from
+   either side. Its rest position is its root's, so a striped coat stays striped up the hair. */
+const _hP=new V3(),_hn=new V3(),_hd=new V3(),_hs=new V3(),_hc=new V3(),_hr=new V3();
+function hairInto(R,H,out,colF,sF,wAt,cell,rn){const e=cell*.5,tw={SI:[],SW:[]},S=H.seg;
+  const grad=(p,o)=>o.set(sF(p.x+e,p.y,p.z)-sF(p.x-e,p.y,p.z),sF(p.x,p.y+e,p.z)-sF(p.x,p.y-e,p.z),sF(p.x,p.y,p.z+e)-sF(p.x,p.y,p.z-e)).normalize();
+  for(let s=0;s<H.n;s++){_hP.set(...H.at(rn));let d=9;
+    for(let it=0;it<8;it++){d=sF(_hP.x,_hP.y,_hP.z);if(Math.abs(d)<cell*.04)break;grad(_hP,_hn);_hP.addScaledVector(_hn,-d)}
+    if(Math.abs(d)>cell*.6)continue;grad(_hP,_hn);
+    _hd.set(...H.dir(_hP,_hn,rn)).normalize().multiplyScalar(1-H.lift).addScaledVector(_hn,H.lift).normalize();
+    const L=H.len[0]+(H.len[1]-H.len[0])*rn(),w=H.w*(.7+.6*rn());
+    _hr.set(rn()-.5,rn()-.5,rn()-.5);_hs.crossVectors(_hd,_hr).normalize();
+    tw.SI.length=tw.SW.length=0;const pm=wAt(_hP.x,_hP.y,_hP.z,tw);
+    const c=colF(_hP,_hn,H.tag,H.rg,R.B[R.prims[pm].b].n),f=1+H.cv*(rn()*2-1),o=out.P.length/3,rx=_hP.x,ry=_hP.y,rz=_hP.z;
+    _hc.copy(_hP).addScaledVector(_hn,-w*.4);
+    for(let k=0;k<=S;k++){const t=k/S,wk=w*(1-t*.88)*.5,cf=f*(H.root+(H.tip-H.root)*Math.sqrt(t));
+      const nx=_hn.x+_hd.x*.35,ny=_hn.y+_hd.y*.35,nz=_hn.z+_hd.z*.35,nl=Math.hypot(nx,ny,nz)||1;
+      for(const sg of[-1,1]){out.P.push(_hc.x+_hs.x*wk*sg,_hc.y+_hs.y*wk*sg,_hc.z+_hs.z*wk*sg);out.N.push(nx/nl,ny/nl,nz/nl);
+        out.C.push(c[0]*cf,c[1]*cf,c[2]*cf);out.SI.push(...tw.SI);out.SW.push(...tw.SW);out.RG.push(H.rg);out.TG.push(H.tag);out.RP.push(rx,ry,rz)}
+      _hc.addScaledVector(_hd,L/S);_hd.y-=H.droop/S;_hd.x+=(rn()-.5)*.25/S;_hd.z+=(rn()-.5)*.25/S;_hd.normalize()}
+    for(let k=0;k<S;k++){const a=o+k*2,b=a+1,c2=a+2,d2=a+3;out.I.push(a,b,d2,a,d2,c2,a,d2,b,a,c2,d2)}}}
 function tubeInto(R,tb,out,colF,lo){const m=lo?Math.max(5,Math.ceil((tb.o.m||9)/2)):tb.o.m||9,n=lo?Math.max(2,Math.ceil((tb.o.n||5)/2)):tb.o.n||5,o=out.P.length/3,ax=new V3().subVectors(tb.bb,tb.a),L=ax.length();ax.normalize();
   const u=Math.abs(ax.y)>.9?new V3(1,0,0):new V3(0,1,0),bx=new V3().crossVectors(ax,u).normalize(),by=new V3().crossVectors(bx,ax);
   for(let i=0;i<=n;i++){const t=i/n,r=mix(tb.ra,tb.rb,t)*(tb.o.bulge?1+tb.o.bulge*Math.sin(t*Math.PI):1),c=_v2.copy(tb.a).addScaledVector(ax,L*t);
@@ -121,10 +150,14 @@ const PAT_GLSL={
   if(rg<3.5&&!(rg>.5&&rg<1.5&&p.y<uZ.y)){vec3 q=p*sc+vec3(dn3(p*6.)*.35);vec3 i=floor(q),f=fract(q);float d1=9.,d2=9.;vec3 cid;
     for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),o=vec3(dh3(i+g),dh3(i+g+17.1),dh3(i+g+31.7));
       float d=length(g+o-f);if(d<d1){d2=d1;d1=d;cid=i+g;}else if(d<d2)d2=d;}
-    float b=smoothstep(.06,.14,d2-d1);vec3 pc=mix(vec3(.25,.1,.028),vec3(.42,.2,.06),dh3(cid))*(1.-.25*dh3(cid+5.));
+    /* Masai patches: ragged, lobed edges (the cell border pushed about by fine noise), darkest at the heart */
+    float jg=(dn3(p*sc*5.3)-.5)*.11+(dn3(p*sc*13.)-.5)*.05,b=smoothstep(.07+jg,.13+jg,d2-d1);
+    vec3 pc=mix(vec3(.16,.065,.022),vec3(.33,.15,.05),dh3(cid))*(1.-.25*dh3(cid+5.))*mix(.8,1.12,smoothstep(.12,.4,d2-d1));
     diffuseColor.rgb=mix(diffuseColor.rgb,pc*(diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*1.4,b);}}`,
-3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.3*s;}}`,
-4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);}`,
+3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.42*s;}}`,
+4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);
+  float rc=min(abs(dn3(p*26.+3.)-.5),abs(dn3(p*55.)-.5)*1.3);diffuseColor.rgb*=.88+.12*smoothstep(.0,.07,rc);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.86),smoothstep(.45,.7,dn3(p*1.7))*.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
 /* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
    short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
@@ -136,7 +169,7 @@ const BUMP_GLSL={
 3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,
 4:`float fq=vRG>.5&&vRG<1.5?24.:vRG>5.5?34.:11.,ph=p.y*fq+dn3(p*4.)*3.;
   float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
-  float ck=-(abs(dn3(p*9.)-.5)*.0026+abs(dn3(p*23.)-.5)*.0012)*fd(px,.04)-abs(dn3(p*60.)-.5)*.0005*fd(px,.012);
+  float ck=-smoothstep(.06,0.,abs(dn3(p*26.+3.)-.5))*.0016*fd(px,.035)-smoothstep(.06,0.,abs(dn3(p*55.)-.5))*.0007*fd(px,.016);
   float h=cr*(vTG>6.5&&vTG<7.5?.4:1.)+ck;`,
 5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
 function skinMat(pat,U,zP){
@@ -161,6 +194,10 @@ function skinMat(pat,U,zP){
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
         "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+
+        /* skin is not a hard surface: a warm band where the light turns away, and thin ears glow red with the sun behind them */
+        "\n#if NUM_DIR_LIGHTS>0\n{vec3 Ld=directionalLights[0].direction,Lc=directionalLights[0].color;float nl=dot(normal,Ld);"+
+        "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.07*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl)*fur;"+
+        "if(vTG>6.5&&vTG<7.5)totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(1.,.55,.4)*pow(max(dot(-normalize(vViewPosition),Ld),0.),3.)*.2;}\n#endif\n"+
         "if(vTG>.5&&vTG<1.5){float li=.3;\n#if NUM_DIR_LIGHTS>0\nli=min(dot(directionalLights[0].color,vec3(.3,.59,.11)),2.)*.3+.04;\n#endif\n"+
         "totalEmissiveRadiance+=vec3(.92,.95,1.)*li*(pow(max(dot(normal,normalize(vec3(.35,.55,.76))),0.),60.)*1.6+pow(max(dot(normal,normalize(vec3(-.4,.3,.86))),0.),90.)*.5);}}"))};
   m.customProgramCacheKey=()=>"serAn"+pat+(MOB?"m":"");return m}

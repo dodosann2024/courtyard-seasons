@@ -33,6 +33,10 @@ const cA=c=>[c.r,c.g,c.b];
 function bulk(R,meta,L,k){for(const g of meta.legs)for(const[bn,fr,c,r]of L){if(fr!==g.front)continue;
   const b=bn==="u"?R.B[g.u].n:bn==="l"?R.B[g.l].n:bn;R.e(b,[c[0]*g.side,c[1],c[2]],r,{k:k||.06,rg:bn==="u"||bn==="l"?1:0})}}
 
+/* hair roots: a point along a polyline (rest metres) with jitter, or on an ellipsoid shell, skipping where keep() says no */
+const polyAt=(L,r,j)=>{const t=r()*(L.length-1),i=Math.min(L.length-2,t|0),u=t-i,a=L[i],b=L[i+1];return[mix(a[0],b[0],u)+(r()-.5)*2*j[0],mix(a[1],b[1],u)+(r()-.5)*2*j[1],mix(a[2],b[2],u)+(r()-.5)*2*j[2]]};
+const ellAt=(c,R,r,keep)=>{let p=c;for(let i=0;i<24;i++){let x=r()*2-1,y=r()*2-1,z=r()*2-1;const l=Math.hypot(x,y,z);if(l>1||l<.05)continue;x/=l;y/=l;z/=l;
+  p=[c[0]+x*R[0],c[1]+y*R[1],c[2]+z*R[2]];if(!keep||keep(p,[x,y,z]))return p}return p};
 const SPECIES={};
 /* ----- African bush elephant ----- */
 SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.47,hw:.44,
@@ -48,15 +52,19 @@ SPECIES.elephant=()=>{const{R,meta}=quadRig({hip:[1.9,-1.05],sh:[2.02,1.1],fw:.4
    .e("head",[0,2.26,1.9],[.5,.56,.48],{k:.14,rg:2}).e("head",[0,2.52,1.92],[.4,.26,.36],{k:.12,rg:2})
    .e("head",[0,1.92,2.1],[.36,.32,.32],{k:.12,rg:2}).e("head",[0,1.62,2.06],[.24,.16,.22],{k:.06,rg:2,tag:TG.nose});
   for(const s of SIDES){R.e("head",[.33*s,2.12,2.08],[.035,.035,.035],{k:.006,tag:TG.eye,rg:5});
-    /* the ear stands clear of the neck as a broad flap on a short root, with the African ear's pointed lower lobe */
+    /* the ear on a short root: a shell that flares outward toward its back edge, the top edge rolled over, and the
+       African ear's pointed lower lobe */
     R.e("e"+(s>0?"L":"R"),[.52*s,2.06,1.74],[.17,.28,.2],{k:.08,rg:2,tag:TG.ear})
-     .e("e"+(s>0?"L":"R"),[.9*s,1.92,1.55],[.075,.68,.62],{k:.035,rg:2,f:[-.2*s,0,1],tag:TG.ear,n:.008,nf:3})
-     .e("e"+(s>0?"L":"R"),[.92*s,1.32,1.62],[.065,.32,.24],{k:.06,rg:2,f:[-.18*s,-.25,1],tag:TG.ear,n:.006,nf:3});
+     .e("e"+(s>0?"L":"R"),[.66*s,1.96,1.6],[.05,.66,.32],{k:.04,rg:2,f:[-.3*s,0,1],tag:TG.ear,n:.006,nf:3})
+     .e("e"+(s>0?"L":"R"),[.86*s,1.9,1.3],[.045,.62,.3],{k:.05,rg:2,f:[-.75*s,0,1],tag:TG.ear,n:.006,nf:3})
+     .e("e"+(s>0?"L":"R"),[.82*s,1.28,1.5],[.045,.34,.22],{k:.06,rg:2,f:[-.4*s,-.25,1],tag:TG.ear,n:.006,nf:3})
+     .c("e"+(s>0?"L":"R"),[.56*s,2.5,1.66],[.95*s,2.42,1.12],.06,.045,{k:.05,rg:2,tag:TG.ear});
     R.tube("head",[.2*s,1.66,2.24],[.24*s,1.32,2.55],.07,.06,{tag:TG.horn,rg:5,m:8,n:3});R.tube("head",[.24*s,1.32,2.55],[.26*s,1.12,2.86],.06,.03,{tag:TG.horn,rg:5,m:8,n:3})}
   for(let i=0;i<tr.length;i++){const b=R.B[tr[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.27,.085,i/tr.length),mix(.27,.085,(i+1)/tr.length),{k:.05,rg:6})}
   R.e("tr5",[0,.11,2.47],[.095,.05,.095],{k:.03,rg:6,tag:TG.nose});
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.1,.035,i/3),mix(.1,.035,(i+1)/3),{k:.04})}
   R.e("tl2",[0,.9,-1.72],[.05,.12,.05],{k:.02,tag:TG.tuft,n:.02,nf:9});
+  R.hair("tl2",{n:60,at:r=>polyAt([[0,1.0,-1.72],[0,.86,-1.72]],r,[.03,.01,.03]),dir:()=>[0,-1,-.1],len:[.1,.2],w:.009,droop:.2,lift:.1,tag:TG.tuft,root:.9,tip:1,cv:.15});
   bulk(R,meta,[["pel",false,[.72,1.62,-.98],[.2,.44,.36]]],.2);
   for(const s of SIDES)R.e("head",[.3*s,2.2,2.02],[.08,.06,.1],{k:.06,rg:2});
   legPrims(R,meta,{fr:[.4,.32,.27,.3,.2],hr:[.46,.31,.25,.28,.2],hoof:(R,c,g)=>{for(let k=-1;k<=1;k++)R.e(c.n,[c.t.x+k*.12,.06,c.t.z+(g.front?.24:.2)],[.06,.05,.04],{k:.01,tag:TG.hoof,rg:5})}});
@@ -86,6 +94,9 @@ SPECIES.giraffe=()=>{const NK=[[2.72,.82],[3.13,.98],[3.54,1.13],[3.95,1.26],[4.
     R.e("e"+(s>0?"L":"R"),[.22*s,4.83,1.43],[.09,.03,.045],{k:.02,rg:5,f:[s,0,-.4],tag:TG.ear})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.06,.025,i/3),mix(.06,.025,(i+1)/3),{k:.03})}
   R.e("tl2",[0,1.08,-1.16],[.06,.18,.06],{k:.02,tag:TG.tuft,n:.025,nf:10});
+  const GM=NK.map(([yy,zz],i)=>[0,yy+.05,zz-mix(.2,.09,i/(NK.length-1))]);
+  R.hair("nk2",{n:520,at:r=>polyAt(GM,r,[.012,.01,.01]),dir:(p,n)=>[n.x,n.y,n.z],len:[.035,.065],w:.01,droop:.08,lift:.6,tag:TG.mane,rg:4,root:.75,tip:1.1,cv:.12})
+   .hair("tl2",{n:160,at:r=>polyAt([[0,1.26,-1.16],[0,1.04,-1.16]],r,[.02,.01,.02]),dir:()=>[0,-1,-.1],len:[.18,.34],w:.008,droop:.3,lift:.1,tag:TG.tuft,root:.9,tip:1.05,cv:.15});
   bulk(R,meta,[["sp",true,[.33,2.5,.62],[.08,.3,.16]],["pel",false,[.3,2.3,-.62],[.08,.28,.2]]],.08);
   legPrims(R,meta,{fr:[.17,.11,.07,.06,.06],hr:[.2,.11,.07,.06,.07],tube:[0,1],hoof:(R,c,g)=>R.e(c.n,[c.t.x,.06,c.t.z+.03],[.07,.07,.09],{k:.01,tag:TG.hoof,rg:5})});
   const col=(p,n,tag,rg)=>{let c;
@@ -108,6 +119,9 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
     R.e("e"+(s>0?"L":"R"),[.075*s,1.81,.95],[.035,.09,.03],{k:.015,rg:2,f:[0,0,1],u:[.2*s,1,0],tag:TG.ear})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.045,.02,i/3),mix(.045,.02,(i+1)/3),{k:.02,rg:5})}
   R.e("tl2",[0,.52,-.95],[.035,.12,.035],{k:.015,tag:TG.tuft,rg:5,n:.01,nf:20});
+  /* the upright brush mane, banded like the neck under it, with a forelock between the ears; the tail ends in a black switch */
+  R.hair("nk1",{n:1150,at:r=>polyAt([[0,1.37,.5],[0,1.58,.735],[0,1.72,.9],[0,1.79,.98]],r,[.016,.008,.01]),dir:()=>[0,1,.3],len:[.05,.095],w:.008,droop:.05,lift:.35,tag:TG.mane,rg:4,root:.8,tip:1.05,cv:.12})
+   .hair("tl2",{n:170,at:r=>polyAt([[0,.78,-.94],[0,.5,-.95]],r,[.02,.01,.02]),dir:()=>[0,-1,-.12],len:[.14,.27],w:.007,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1,cv:.15});
   legPrims(R,meta,{fr:[.1,.07,.042,.035,.05],hr:[.14,.075,.042,.035,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
   bulk(R,meta,[["sp",true,[.2,1.02,.4],[.07,.2,.12]],["u",true,[.17,.86,.4],[.055,.1,.08]],["pel",false,[.19,1.0,-.5],[.075,.2,.18]],["l",false,[.14,.66,-.46],[.045,.08,.06]]]);
   for(const s of SIDES){R.e("head",[.07*s,1.625,1.04],[.032,.018,.04],{k:.02,rg:2});R.e("head",[.075*s,1.48,1.06],[.035,.07,.075],{k:.03,rg:2})}
@@ -116,30 +130,42 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
 /* ----- blue wildebeest ----- */
 SPECIES.gnu=()=>{const{R,meta}=quadRig({hip:[.98,-.5],sh:[1.18,.5],fw:.16,hw:.14,
   fl:[[1.1,.52],[.75,.42],[.4,.5],[0,.53]],hl:[[.96,-.5],[.68,-.35],[.42,-.6],[0,-.53]],
-  neck:[[1.25,.6],[1.4,.82],[1.48,.96]],snout:[1.04,1.3],mouth:[1.02,1.28],ear:[[.1,1.54,.97],[.2,1.52,.92]],
+  neck:[[1.25,.6],[1.4,.82],[1.48,.96]],snout:[1.07,1.33],mouth:[1.05,1.31],ear:[[.1,1.54,.97],[.2,1.52,.92]],
   tail:[[1.0,-.78],[.8,-.86],[.58,-.88],[.42,-.88]]});
   R.e("pel",[0,.98,-.44],[.23,.26,.28],{k:.08}).e("pel",[0,1.0,-.04],[.25,.31,.52],{k:.1}).e("sp",[0,1.12,.38],[.27,.4,.36],{k:.1})
    .e("sp",[0,1.4,.42],[.15,.12,.3],{k:.1});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.22,.14,u0),mix(.22,.14,u1),{k:.07,rg:3});
     R.c(b.n,[0,b.h.y+mix(.2,.12,u0),b.h.z-.05],[0,b.t.y+mix(.2,.12,u1),b.t.z-.04],.04,.03,{k:.03,rg:4,tag:TG.mane,n:.015,nf:22});
     R.c(b.n,[0,b.h.y-mix(.18,.11,u0),b.h.z+.02],[0,b.t.y-mix(.2,.14,u1),b.t.z+.04],.04,.05,{k:.04,rg:4,tag:TG.mane,n:.03,nf:18})}
-  R.c("head",[0,1.46,1.0],[0,1.1,1.27],.13,.1,{k:.06,rg:2}).e("head",[0,1.08,1.27],[.1,.08,.08],{k:.04,rg:2,tag:TG.nose}).e("head",[0,1.44,.99],[.12,.1,.1],{k:.05,rg:2});
-  for(const s of SIDES){R.e("head",[.1*s,1.4,1.05],[.02,.02,.022],{k:.004,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.16*s,1.53,.95],[.07,.025,.04],{k:.015,rg:2,f:[s,0,-.3],tag:TG.ear});
-    R.tube("head",[.06*s,1.54,1.0],[.2*s,1.52,.98],.035,.03,{tag:TG.horn,rg:5,m:7,n:3});R.tube("head",[.2*s,1.52,.98],[.25*s,1.68,1.03],.03,.012,{tag:TG.horn,rg:5,m:7,n:3})}
+  /* the skull: a broad brow under the horn boss, a long face that is flat in front and straight-sided (two cones side by
+     side, not one tube), narrowing a little at the cheeks before the wide square muzzle */
+  R.e("head",[0,1.47,1.0],[.115,.09,.095],{k:.05,rg:2}).e("head",[0,1.535,.975],[.13,.045,.06],{k:.03,rg:2,tag:TG.horn});
+  for(const s of SIDES)R.c("head",[.036*s,1.44,1.03],[.03*s,1.18,1.28],.06,.046,{k:.05,rg:2});
+  R.c("head",[0,1.45,1.06],[0,1.18,1.32],.04,.045,{k:.04,rg:2,f:[0,0,1]}).e("head",[0,1.14,1.31],[.078,.06,.066],{k:.04,rg:2,tag:TG.nose});
+  for(const s of SIDES){R.e("head",[.095*s,1.415,1.045],[.019,.019,.021],{k:.004,tag:TG.eye,rg:5});
+    R.e("e"+(s>0?"L":"R"),[.16*s,1.5,.95],[.075,.026,.038],{k:.015,rg:2,f:[s,-.35,-.3],tag:TG.ear});
+    /* the horns leave the boss sideways, dip a little, then sweep up and hook back in, like a cow's */
+    const H=[[.06,1.54,.985],[.15,1.53,.98],[.22,1.53,.985],[.26,1.6,.99],[.25,1.69,.97],[.21,1.74,.94]];
+    for(let k=0;k<H.length-1;k++)R.tube("head",[H[k][0]*s,H[k][1],H[k][2]],[H[k+1][0]*s,H[k+1][1],H[k+1][2]],mix(.036,.008,k/5),mix(.036,.008,(k+1)/5),{tag:TG.horn,rg:5,m:8,n:2})}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.025,{k:.02,rg:5,tag:TG.tuft})}
   R.e("tl1",[0,.6,-.88],[.06,.24,.06],{k:.02,tag:TG.tuft,rg:5,n:.02,nf:18});
+  /* a black mane that falls to either side, the long throat beard, and the horse-like tail */
+  R.hair("nk1",{n:560,at:r=>polyAt([[0,1.44,.53],[0,1.56,.78],[0,1.61,.93]],r,[.018,.01,.01]),dir:(p,n,r)=>[(r()<.5?-1:1)*.6,.55,-.35],len:[.07,.13],w:.012,droop:.5,lift:.25,tag:TG.mane,rg:4,root:.8,tip:1.1,cv:.15})
+   .hair("nk1",{n:520,at:r=>polyAt([[0,1.08,.6],[0,1.24,.84],[0,1.33,.99]],r,[.03,.012,.012]),dir:()=>[0,-1,.12],len:[.1,.22],w:.012,droop:.6,lift:.15,tag:TG.mane,rg:4,root:.8,tip:1.15,cv:.15})
+   .hair("tl1",{n:220,at:r=>polyAt([[0,.96,-.81],[0,.62,-.88]],r,[.02,.01,.02]),dir:()=>[0,-1,-.15],len:[.2,.36],w:.008,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1.05,cv:.15});
   legPrims(R,meta,{fr:[.11,.07,.04,.034,.05],hr:[.13,.07,.04,.033,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
   bulk(R,meta,[["sp",true,[.21,1.1,.42],[.08,.22,.14]],["u",true,[.16,.86,.42],[.055,.09,.08]],["pel",false,[.17,.92,-.46],[.07,.17,.16]],["l",false,[.14,.6,-.42],[.04,.07,.055]]]);
   /* the long Roman-nosed face: a broad square muzzle, flared nostrils, brows over the eyes and heavy cheeks */
-  R.e("head",[0,1.12,1.29],[.115,.07,.085],{k:.04,rg:2,f:[0,-.8,.6]});
-  for(const s of SIDES){R.e("head",[.095*s,1.435,1.04],[.035,.02,.045],{k:.02,rg:2});R.e("head",[.085*s,1.3,1.1],[.04,.07,.07],{k:.03,rg:2})}
+  R.e("head",[0,1.15,1.32],[.088,.058,.07],{k:.04,rg:2,f:[0,-.8,.6]});
+  for(const s of SIDES){R.e("head",[.092*s,1.437,1.04],[.033,.018,.042],{k:.02,rg:2});R.e("head",[.062*s,1.29,1.11],[.03,.055,.06],{k:.03,rg:2});
+    R.e("head",[.056*s,1.135,1.34],[.018,.014,.018],{k:.012,rg:2,sub:true})}
   const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.2,.18,.16).lerp(sC(.38,.35,.31),ss(.12,.24,Math.abs(p.x)));
     else if(tag===TG.mane||tag===TG.tuft)c=sC(.1,.095,.09);
     /* slate with a blue cast, a dark face and dark socks: the herd has to read as grey, not black, once the sun is low */
-    else{c=sC(.4,.41,.44);c.lerp(sC(.47,.46,.44),ss(.85,.7,p.y)*ss(.2,-.4,n.y)*.5);if(rg===2)c=sC(.19,.18,.18).lerp(sC(.28,.27,.26),ss(1.3,1.45,p.y)*.6);
+    /* a cool blue-grey, so the warm low sun turns it slate rather than tan */
+    else{c=sC(.29,.315,.37);c.lerp(sC(.36,.37,.4),ss(.85,.7,p.y)*ss(.2,-.4,n.y)*.5);if(rg===2)c=sC(.12,.115,.12).lerp(sC(.24,.23,.24),Math.max(ss(1.3,1.45,p.y)*.5,Math.abs(n.x)*ss(1.2,1.35,p.y)*.45));
       if(rg===1)c.lerp(sC(.2,.19,.17),ss(.55,.2,p.y));
-      if(rg===2&&p.y<1.15&&p.z>1.25){c.multiplyScalar(.7);if(Math.abs(Math.abs(p.x)-.045)<.02&&p.y<1.09)c=sC(.03,.028,.026)}}return cA(c)};
+      if(rg===2&&p.y<1.18&&p.z>1.28){c.multiplyScalar(.7);if(Math.abs(Math.abs(p.x)-.056)<.018&&p.y<1.12)c=sC(.03,.028,.026)}}return cA(c)};
   return{R,meta,col,pat:3,cell:MOB?.04:.026,zP:new V3(.05,0,0)}};
 /* ----- impala ----- */
 SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.105,hw:.095,
@@ -148,9 +174,10 @@ SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.1
   tail:[[.8,-.56],[.68,-.62],[.58,-.63]]});
   R.e("pel",[0,.78,-.32],[.15,.18,.2],{k:.06}).e("pel",[0,.75,0],[.16,.19,.38],{k:.07}).e("sp",[0,.77,.25],[.15,.2,.19],{k:.07});
   for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.11,.065,u0),mix(.11,.065,u1),{k:.05,rg:3})}
-  R.c("head",[0,1.11,.68],[0,.98,.9],.07,.04,{k:.03,rg:2}).e("head",[0,1.08,.7],[.06,.06,.07],{k:.03,rg:2}).e("head",[0,.97,.91],[.035,.03,.04],{k:.015,rg:5,tag:TG.nose});
+  R.c("head",[0,1.11,.68],[0,.985,.89],.068,.046,{k:.03,rg:2}).e("head",[0,1.08,.7],[.06,.062,.07],{k:.03,rg:2}).e("head",[0,.97,.905],[.04,.036,.042],{k:.015,rg:5,tag:TG.nose})
+   .e("head",[0,1.06,.77],[.045,.05,.06],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.05*s,1.1,.74],[.014,.014,.015],{k:.003,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.1*s,1.23,.645],[.055,.03,.016],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
+    R.e("e"+(s>0?"L":"R"),[.105*s,1.235,.645],[.07,.036,.017],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
     if(male){const pts=[[.035,1.17,.69],[.08,1.32,.63],[.12,1.45,.6],[.1,1.56,.64],[.07,1.62,.68]];for(let k=0;k<4;k++)R.tube("head",[pts[k][0]*s,pts[k][1],pts[k][2]],[pts[k+1][0]*s,pts[k+1][1],pts[k+1][2]],mix(.022,.006,k/4),mix(.022,.006,(k+1)/4),{tag:TG.horn,rg:5,m:6,n:2})}}
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.03,{k:.015,rg:5,tag:TG.tuft})}
   bulk(R,meta,[["sp",true,[.12,.76,.28],[.045,.13,.08]],["pel",false,[.115,.74,-.34],[.05,.13,.12]],["l",false,[.095,.44,-.33],[.03,.05,.04]]],.04);
@@ -176,21 +203,29 @@ SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.
   R.e("head",[0,y(1.03),1.1],[.05,.045,.09],{k:.04,rg:2,f:[0,-.35,1]}).e("jaw",[0,y(.865),1.09],[.045,.026,.04],{k:.03,rg:2});
   for(const s of SIDES){R.e("head",[.072*s,y(1.045),1.075],[.022,.019,.016],{k:.003,tag:TG.eye,rg:5});
     R.e("head",[.036*s,y(.93),1.15],[.042,.038,.04],{k:.03,rg:2}).e("head",[.1*s,y(1.0),1.0],[.06,.06,.07],{k:.05,rg:2});
+    R.e("head",[.064*s,y(1.078),1.055],[.036,.014,.03],{k:.015,rg:2,f:[.3*s,0,1]});
     R.e("e"+(s>0?"L":"R"),[.128*s,y(1.17),.8],[.044,.05,.022],{k:.012,rg:2,f:[.5*s,0,1],tag:TG.ear})}
   if(male){R.e("nk1",[0,y(1.02),.74],[.31,.37,.3],{k:.08,tag:TG.mane,rg:4,n:.065,nf:9}).e("nk0",[0,y(.8),.55],[.23,.32,.23],{k:.08,tag:TG.mane,rg:4,n:.055,nf:9})
-    .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11})}
+    .e("head",[0,y(1.08),.86],[.27,.29,.2],{k:.08,tag:TG.mane,rg:4,n:.06,nf:9}).e("nk0",[0,y(.66),.66],[.13,.17,.14],{k:.06,tag:TG.mane,rg:4,n:.04,nf:11});
+    /* the mane itself: locks that frame the face, fall back over the neck and hang down the chest, longest at the throat */
+    const fc=[0,y(1.0),1.02],face=p=>Math.hypot(p[0]-fc[0],(p[1]-fc[1])*1.1,p[2]-fc[2])>.165;
+    const mdir=c=>p=>[(p.x-c[0])*1.2,(p.y-c[1])*.5-.25,(p.z-c[2])*.35-.55];
+    R.hair("head",{n:1500,at:r=>ellAt([0,y(1.06),.84],[.3,.32,.22],r,face),dir:mdir([0,y(1.0),.84]),len:[.09,.17],w:.013,droop:.5,lift:.25,tag:TG.mane,rg:4,root:.55,tip:1.2,cv:.22})
+     .hair("nk1",{n:1400,at:r=>ellAt([0,y(.98),.66],[.32,.38,.3],r,(p,d)=>d[2]<.7),dir:mdir([0,y(.95),.7]),len:[.11,.2],w:.014,droop:.6,lift:.2,tag:TG.mane,rg:4,root:.55,tip:1.15,cv:.22})
+     .hair("nk0",{n:620,at:r=>ellAt([0,y(.7),.66],[.15,.18,.15],r,(p,d)=>d[1]<.2),dir:()=>[0,-1,-.2],len:[.12,.22],w:.013,droop:.8,lift:.1,tag:TG.mane,rg:4,root:.5,tip:1.1,cv:.2})}
+  R.hair("tl3",{n:140,at:r=>ellAt([0,.24,-1.56],[.035,.035,.06],r),dir:(p,n)=>[n.x*.4,-.3,-1],len:[.05,.1],w:.008,droop:.4,lift:.4,tag:TG.tuft,rg:0,root:.8,tip:1,cv:.15});
   for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.05,.025,i/4),mix(.05,.025,(i+1)/4),{k:.02})}
   R.e("tl3",[0,.24,-1.56],[.04,.04,.07],{k:.02,tag:TG.tuft,n:.012,nf:22});
   bulk(R,meta,[["sp",true,[.17,y(.8),.36],[.07,.16,.12]],["u",true,[.15,y(.64),.42],[.06,.1,.08]],["pel",false,[.15,y(.76),-.52],[.07,.15,.15]]]);
   legPrims(R,meta,{fr:[.13,.095,.075,.07,.06],hr:[.15,.085,.06,.06,.07],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z],[.065,.045,.08],{k:.03,rg:1})});
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.25,.18,.05);else if(tag===TG.nose){c=sC(.35,.22,.18);if(p.y/sY<.968&&Math.abs(Math.abs(p.x)-.02)<.01)c=sC(.06,.04,.035)}else if(tag===TG.tuft)c=sC(.07,.05,.04);
+  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.5,.32,.08);else if(tag===TG.nose){c=sC(.36,.19,.14);if(p.y/sY<.968&&Math.abs(Math.abs(p.x)-.02)<.01)c=sC(.06,.04,.035)}else if(tag===TG.tuft)c=sC(.07,.05,.04);
     else if(tag===TG.mane){c=sC(.42,.27,.13).lerp(sC(.12,.07,.04),ss(.3,-.2,n.y)*.6+ss(.7,.4,p.y)*.4)}
     else{c=sC(.7,.54,.33);c.lerp(sC(.86,.76,.6),ss(.1,-.6,n.y));
       if(rg===2){const yy=p.y/sY,ex=Math.abs(p.x)-.072,ey=yy-1.045,ez=p.z-1.075,de=Math.hypot(ex,ey*1.3,ez);
         if(p.z>1.05)c.lerp(sC(.9,.86,.8),ss(.95,.88,yy)*.75);
-        c.lerp(sC(.92,.88,.8),ss(.05,.03,de)*ss(1.04,1.02,yy)*.6);c.lerp(sC(.12,.08,.05),ss(.032,.024,de)*.85);
+        c.lerp(sC(.92,.88,.8),ss(.05,.03,de)*ss(1.04,1.02,yy)*.6);c.lerp(sC(.1,.07,.045),ss(.029,.023,de)*.8);
         if(p.z>1.1&&Math.abs(p.x)<.02&&yy>.95)c.lerp(sC(.55,.4,.25),.5);
-        if(Math.abs(yy-.885)<.008&&p.z>1.06)c.lerp(sC(.1,.06,.05),.8)}
+        if(Math.abs(yy-.885)<.005&&p.z>1.06)c.lerp(sC(.12,.07,.05),.6)}
       if(tag===TG.ear&&n.z<0)c.lerp(sC(.1,.07,.05),.7)}
     return cA(c)};
   return{R,meta,col,pat:0,cell:MOB?.032:.02,zP:new V3()}};

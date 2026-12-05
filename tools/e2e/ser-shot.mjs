@@ -81,10 +81,10 @@ export const SHOTS = {
   lgetup1: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", .5], tod: "sunset"},
   lgetup2: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1], tod: "sunset"},
   lgetup3: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1.5], tod: "sunset"},
-  zebdrink: {an: [3, 4.2, 1.7, 1.45, .4], solo: [3], act: "drink", sim: .6, pond: 1, tod: "sunset"},
-  liondrink: {an: [12, 3.8, 1.5, 1.45, .3], solo: [12], act: "drink", sim: .6, pond: 1, tod: "sunset"},
-  girdrink2: {an: [2, 8, 2.2, 1.45, 1.3], solo: [2], act: "drink", sim: .6, pond: 1, tod: "sunset"},
-  eledrink2: {an: [0, 6.5, 2, 1.3, 1.2], solo: [0, 1], act: "drink", sim: .6, pond: 1, tod: "sunset"},
+  zebdrink: {an: [3, 4.2, 1.3, 1.57, .4], solo: [3], act: "drink", sim: 1.2, tod: "sunset"},
+  liondrink: {an: [12, 3.4, 1.6, 1.1, .25], solo: [12], act: "drink", sim: 1.2, tod: "sunset"},
+  girdrink2: {an: [2, 8, 2.2, 1.45, 1.3], solo: [2], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
+  eledrink2: {an: [0, 6.5, 2, 1.3, 1.2], solo: [0, 1], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
   calf: {hq: [1, 2.6, -.5, .35], an0: 1, act: "follow", solo: [1], tod: "sunset"},
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
@@ -128,7 +128,9 @@ for (const n of names) {
     Q.solo(s.solo || null);
     if (s.act && !s.go) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     // drinking: until the pose has settled (the head or trunk at the water)
-    if (s.act === "drink") {const a = Q.AG[s.an[0]];for (let n = 0; n < 120 && !(a.md && a.md.rig && a.md.rig.dk > .95); n++) Q.step(5, 1 / 30)}
+    if (s.act === "drink") {const i = s.an[0], a = Q.AG[i];
+      for (let n = 0; n < 400 && !(!a.path && a.act && a.act.k === "drink" && a.want && (a.want.mode === 1 || a.want.tr > 0)); n++) {
+        if (!a.act || a.act.k !== "drink") {Q.act(i, "drink");a.thr = 1;if (a.act) a.act.dur = 90}Q.step(3, 1 / 30)}}
     if (s.pre) {const [i, j] = s.pre, L = Q.AG[i], b = Q.AG[j];L.x = b.x + 8;L.z = b.z + 1;L.down = 0;Q.act(i, "hunt");L.act.prey = b;
       for (let n = 0; n < 300 && !(b.act && b.act.k === "flee" && b.v > 1.5); n++) Q.step(1, 1 / 30)}
     if (s.then) {const i = s.an ? s.an[0] : s.an0, a = Q.AG[i];for (let n = 0; n < 40 && a.down < .97; n++) Q.step(15, 1 / 30);

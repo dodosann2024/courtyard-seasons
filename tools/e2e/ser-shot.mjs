@@ -65,6 +65,15 @@ export const SHOTS = {
   zebdusk: {an: [3, 5, 1.6, .9, .9], solo: [3, 4, 5], tod: "sunset", hour: 18.6},
   zebgraze: {an: [3, 4.2, 1.3, 1.2, .5], solo: [3], act: "graze", sim: 3, tod: "sunset"},
   girdrink: {an: [2, 10, 3, 1.3, 1.6], solo: [2], act: "drink", sim: 4, tod: "sunset"},
+  // the pride (11 the male, 12 and 16 the lionesses): resting on the kopje, the male's head, his roar, a lioness on patrol and
+  // on a rush at the herd (go: start the behaviour and shoot it under way, not once it has arrived)
+  pride: {an: [11, 6.5, 2.6, 1.25, .5], solo: [11, 12, 16], tod: "day"},
+  lmhead: {hq: [11, 1.7, .62, .22], an0: 11, act: "stand", solo: [11], tod: "sunset"},
+  lmroar: {hq: [11, 1.5, .35, .12], an0: 11, act: "roar", go: 1, sim: 1.7, solo: [11], tod: "sunset"},
+  lfwalk: {an: [12, 4.2, 1.3, 1.45, .55], solo: [12], act: "patrol", go: 1, sim: 8, tod: "sunset"},
+  lfhunt: {an: [12, 8, 2.2, 1.6, .6], act: "hunt", go: 1, sim: 5, tod: "sunset"},
+  lfsit: {an: [12, 4, 1.3, 1, .6], solo: [12], act: "alert", go: 1, sim: 1.5, tod: "sunset"},
+  pridedusk: {an: [11, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
@@ -105,7 +114,7 @@ for (const n of names) {
     Q.tod(s.tod || null);Q.hour(s.hour == null ? null : s.hour);
     if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
     Q.solo(s.solo || null);
-    if (s.act) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
+    if (s.act && !s.go) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     // the orbit target sits inside the island: close views aim at the ground between the pond and the herd instead, as the
     // ocean's aim at its galleon, from the same fraction of the orbit distance
@@ -134,7 +143,7 @@ for (const n of names) {
           return false})();
       let ya = ya0;for (let k = 0; k <= 24; k++) {const c = ya0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .26;if (!blocked(c)) {ya = c;break}}
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
-    if (s.hd) {const a = Q.AG[s.hd[0]], [, d, h, ang] = s.hd, hp = a.P.tip(a.M.head), ya = a.yaw + ang;
+    if (s.hd) {const a = Q.AG[s.hd[0]], [, d, h, ang] = s.hd, M = Q.mdHead && Q.mdHead(s.hd[0]), hp = M ? M.tip : a.P.tip(a.M.head), ya = a.yaw + ang;
       Q.lookAt(hp.x + Math.sin(ya) * d, hp.y + h, hp.z + Math.cos(ya) * d, hp.x, hp.y - .05 * d, hp.z)}
     // an animal drawn from a rigged model is framed on that model's head bone, not the procedural pose running underneath
     if (s.hq) {const a = Q.AG[s.hq[0]], [, d, ang, h] = s.hq, M = Q.mdHead && Q.mdHead(s.hq[0]), H = M ? M.H : a.P.H[a.M.head], tp = M ? M.tip : a.P.tip(a.M.head), c = H.clone().lerp(tp, .55),
@@ -146,7 +155,7 @@ for (const n of names) {
     if (s.season != null) Q.season && Q.season(s.season);
     Q.settle && Q.settle();Q.lod && Q.lod();
     // a bird in flight moves on between the slow software frames: hold the scene still for it
-    if (s.fb || s.hd || s.hq) Q.freeze(true);
+    if (s.fb || s.hd || s.hq || s.go) Q.freeze(true);
   }, s);
   await frames(s.frames || 3);
   console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));

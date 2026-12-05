@@ -11,7 +11,9 @@
    centred over; feet: hooves, hind first (hind:2 says how many), from which the clips' ground speed is measured and which are
    held planted while the body blends into and out of grazing; head: the bone the close-up camera follows.
    walkV/runV: a clip's ground speed in file metres per second, measured from its hooves when not given.
-   mix: a clip drawn with a share of another under it (the giraffe's high-stepping walk and the zebra's deep graze, softened) */
+   mix: a clip drawn with a share of another under it (the giraffe's high-stepping walk and the zebra's deep graze, softened).
+   couple: how far the body's own speed is drawn toward the pace its clip is held at, where that pace is clamped (the lions'
+   gallop covers ground faster than their chase) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
@@ -22,7 +24,14 @@ const MODELS={
   /* gwalk: the zebras drift on as they graze, so the walk is drawn half in the graze pose then, head down */
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],
-    feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]}}};
+    feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]}},
+  /* the lions: lie (sphinx, breathing) for rest, sit for watching, roar for the male; the lionesses share one model */
+  lionM:{file:"ser_lion_male",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.8,couple:.25,
+    legs:["tripo0_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Left_Limb_0","tripo1_Right_Limb_0"],
+    feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3"},
+  lionF:{file:"ser_lion_female",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.6,couple:.25,
+    legs:["tripo1_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Right_Limb_0","hindL_0"],
+    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"}};
 const mdIsLeg=(C,n)=>Array.isArray(C.legs)?C.legs.includes(n):C.legs.test(n);
 const MD={st:{},ready:{}};
 let _mdMod=null,_mdLd=null;
@@ -86,6 +95,8 @@ function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp
   src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
+    /* a second animal of the same model (the lionesses) may carry its own coat tint */
+    if(a.tint)inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
     const L={e:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
       if(o.name==="PROXY"){o.userData.L6=1;o.castShadow=o.receiveShadow=true;L.p=o;return}
       o.userData.L5=1;o.receiveShadow=true;o.castShadow=false;if(/^Eye/.test(o.name))L.e.push(o);else L[o.name]=o});
@@ -121,6 +132,9 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
     if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
     /* the gallop covers ground faster than any flight here: it is held at half pace at least, slipping some, not floating */
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
+  if(k==="roar"&&C.roar)return["roar",1];
+  if((k==="rest"||k==="roll")&&C.lie&&a.down>.5)return["lie",1];
+  if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
   if((k==="graze"||k==="forage"||k==="browse"||k==="drink")&&C.graze)return["graze",1];
@@ -131,6 +145,9 @@ const _mdA=new V3(),_mdB=new V3();
 function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   const[key,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
   mdPlay(D.r,key,key===prev?0:.45);const n=D.r.acts[D.C.clips[key]];if(n)n.timeScale+=(ts-n.timeScale)*Math.min(1,dt*3);
+  /* the ground speed of the clip at the pace it plays: where that pace is clamped it differs from the body's, and steering
+     draws the body toward it a little (MODELS couple) */
+  const V=D.C[key+"V"];D.vc=V&&a.v>.12*a.s?ts*V*D.fit.k*a.s:null;
   /* lowering into a graze or browse stance (or rising out of it) moves the legs: through that blend the body is shifted so the
      hind hooves stay where they stood, and the shift is let go while it walks, where the gait hides it */
   if(key!==prev&&D.hind.length&&a.v<=.12*a.s&&(low(key)||low(prev)))D.c0=mdHind(D,new V3());

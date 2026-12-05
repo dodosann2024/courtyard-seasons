@@ -187,8 +187,10 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   else if(D.off.x||D.off.z){if(a.v>.12*a.s)D.off.multiplyScalar(Math.exp(-dt*2.5));if(D.off.lengthSq()<1e-6)D.off.set(0,0,0)}
   D.inner.position.set(D.base.x+D.off.x,D.base.y,D.base.z+D.off.z);
   /* the body sits on the ground under its feet and leans with the slope fore and aft; then the feet are planted (56f-feet.js) */
-  const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gH(a.x+fx*L*.5,a.z+fz*L*.5),gB=gH(a.x-fx*L*.5,a.z-fz*L*.5);
-  D.G.position.set(a.x,Math.min(gF,gB,gH(a.x,a.z))+.01,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
+  const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gS(a.x+fx*L*.5,a.z+fz*L*.5),gB=gS(a.x-fx*L*.5,a.z-fz*L*.5);
+  /* up or down a ledge of the kopje the body follows the rock over a few frames, as a bound, not in one step */
+  const gC=gS(a.x,a.z),gy=(rkH(a.x,a.z)>-90?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC))+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);
+  D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
   mdPlant(a,D,dt)}
   mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
@@ -202,7 +204,7 @@ function mdBlobs(){if(!MD.T3)return;
     const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
   let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;
-    _mdP.set(a.x,gH(a.x,a.z)+.03,a.z);_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
+    _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
     _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
   _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
 /* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */

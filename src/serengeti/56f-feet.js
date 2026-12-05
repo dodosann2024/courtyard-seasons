@@ -69,15 +69,15 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     /* stance is the foot near the lowest it gets in this clip (a gallop never sets the hoof as low as the standing pose) */
     const ck=D.r.cur,lk=f.lk||(f.lk={}),lo0=lk[ck]==null?h0:Math.min(lk[ck]+dt*.01,h0),h=h0-(lk[ck]=lo0);
     _kL.y=0;G.localToWorld(_kL).applyMatrix4(_kWi);_kT.copy(_kP).applyMatrix4(_kWi);
-    const g=gH(_kT.x,_kT.z),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,.3*C.len*s);
+    const g=gS(_kT.x,_kT.z),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,(rkH(_kT.x,_kT.z)>-90?.45:.3)*C.len*s);
     const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
     /* stance: held where it landed; a foot let go by the stretch steps back under the hip with a small lift */
     const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
     if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT)}
     if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0}
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
-    if(f.lw>0){const e=ss(0,1,f.lw),ht=_kT.y-gH(_kT.x,_kT.z);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
-      _kT.y=gH(_kT.x,_kT.z)+ht+(f.re?Math.sin(Math.PI*f.lw)*.035*C.len*s:0)}
+    if(f.lw>0){const e=ss(0,1,f.lw),ht=_kT.y-gS(_kT.x,_kT.z);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
+      _kT.y=gS(_kT.x,_kT.z)+ht+(f.re?Math.sin(Math.PI*f.lw)*.035*C.len*s:0)}
     _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
   if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
   if(!R.dk)return;

@@ -30,6 +30,11 @@ function mdLoad(sp){const C=MODELS[sp],file=C.file+(MOB?"_mobile":""),st=MD.st[s
     if(!_mdLd){const k=new m.KTX2Loader().setTranscoderPath(ROOT()+"assets/vendor/").setWorkerLimit(MOB?1:2);k.workerConfig=mdKtx();
       _mdLd={ld:new m.GLTFLoader().setMeshoptDecoder(md).setKTX2Loader(k),k}}
     _mdLd.ld.load(ROOT()+"assets/models/"+file+".glb",g=>{st.ms=Math.round(performance.now()-st.t0);res({m,g})},e=>{if(e&&e.loaded)st.bytes=e.loaded},rej)}))}
+/* the desert keeps its own KTX2 loader (and its transcoder workers) alive; this one only lives until the models are parsed,
+   so three's advice against two active loaders is moot here and is the one message kept out of the console meanwhile */
+let _mdW=null;
+function mdQuiet(on){if(on&&!_mdW){const w=_mdW=console.warn;console.warn=function(s){if(typeof s==="string"&&s.startsWith("THREE.KTX2Loader: Multiple active"))return;return w.apply(console,arguments)}}
+  else if(!on&&_mdW){console.warn=_mdW;_mdW=null;if(_mdLd){try{_mdLd.k.dispose()}catch(_){}_mdLd=null}}}
 /* skin is not a hard surface: the same soft shadow edge, silhouette sheen and warm terminator band the procedural coats get */
 function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=null)mt.roughness=Math.max(mt.roughness,.6);
   mt.onBeforeCompile=sh=>{sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
@@ -94,5 +99,6 @@ BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
   const wait=[];let herds=false;const got={};
   const att=sp=>{if(!herds||!got[sp]||MD.ready[sp])return;const{m,g}=got[sp];mdAttach(sp,m,g);
     MD.st[sp].heapMB=performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null};
-  for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
+  mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
+  Promise.all(wait).then(()=>mdQuiet(false));
   BUILD.push(async()=>{herds=true;await Promise.race([Promise.all(wait),new Promise(r=>setTimeout(r,MOB?20000:12000))]);for(const sp in MODELS)att(sp)})});

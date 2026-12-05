@@ -4,15 +4,20 @@
    aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
-  uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0}};
+  uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
+  uCam:{value:new V3(0,30,60)},uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD;uniform vec4 uAn[16];
+uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
 attribute vec2 aB;varying vec2 vB;varying vec3 vIC;
 ${GLSL_NOISE}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
   vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
   float h=aB.x;vB=aB;vIC=instanceColor;
+  /* the under-sward (instance colour z lifted by 2) thins out over the far side of whatever the camera looks at: a tuft whose
+     colour z is past the share kept at its distance shrinks away (grassLod stops drawing those wholly gone) */
+  float ul=step(1.5,vIC.z),fo=1.;vIC.z-=2.*ul;
+  if(ul>0.){float keep=1.-.75*smoothstep(uFd.x,uFd.y,distance(ip,uCam));fo=1.-smoothstep(keep-.12,keep,vIC.z);}
   float hh=h*h;
   float gust=dn2(ip.xz*.09-uWD*uGT*.9)*1.25+dn2(ip.xz*.31+uWD*uGT*.4)*.35;
   float sway=sin(uT*(1.6+1.4*uWS)+dot(ip.xz,uWD)*.7+aB.y*6.28)*(.25+.35*uWS);
@@ -23,11 +28,11 @@ const GR_BEND=`
     if(k>0.){vec2 n=L>1e-3?d/L:vec2(1.,0.);off.xz+=n*k*hh*.9;off.y-=k*h*.35;}}
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
-  transformed+=transpose(IR)*off/s2;`;
+  transformed+=transpose(IR)*off/s2;transformed*=fo;`;
 /* far tufts are three crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
    camera the field reads denser than the blades it stands in for */
 const bladeTex=(()=>{const W=256,H=256,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),r=lcg(31);x.clearRect(0,0,W,H);
-  for(let b=0;b<34;b++){const bx=W*(.06+.88*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
+  for(let b=0;b<54;b++){const bx=W*(.04+.92*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
     const g=x.createLinearGradient(0,H,0,H-h);g.addColorStop(0,`rgba(${v*.78|0},${v*.78|0},${v*.78|0},1)`);g.addColorStop(.5,`rgba(${v*.88|0},${v*.88|0},${v*.88|0},1)`);g.addColorStop(1,`rgba(${v},${v},${v},1)`);
     x.fillStyle=g;x.beginPath();x.moveTo(bx-w,H);x.quadraticCurveTo(bx-w*.6+ln*.35,H-h*.55,bx+ln,H-h);x.quadraticCurveTo(bx+w*.6+ln*.35,H-h*.55,bx+w,H);x.fill()}
   const t=new T.CTex(c);t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
@@ -68,26 +73,30 @@ function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
     const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
 /* three crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
-function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.3,dz=Math.sin(a)*.3,o=P.length/3;
+function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.37,dz=Math.sin(a)*.37,o=P.length/3;
     P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.33,0,q*.33,1,q*.33,1,q*.33);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
 const GRASS={chunks:[],n:0};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
-  for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp){
-    const x=gx+(rnd()-.5)*sp*.95,z=gz+(rnd()-.5)*sp*.95;
-    if(!inIsland(x,z,.25))continue;
-    const pd=pondD(x,z),kp=kopF(x,z);if(pd<.35||kp>.5)continue;
-    if(TREE_EXCL.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r))continue;
-    /* tall red-oat stands, short grazed lawns at the front and round the water, patchy ground among the rocks */
-    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(9,14,z)*(1-ss(-10,-4,x))*.0+ss(11,15.5,z),1-ss(.4,2.8,pd),ss(.2,.48,kp));
-    if(kp>.3&&rnd()<.55)continue;if(pd<1.6&&rnd()<.35)continue;
-    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.38,lawn)*(.8+.4*rnd());
-    if(islandF(x,z)>.97)h*=.75;
+  const sp=MOB?.5:.34,geo=tuftGeo(MOB?6:9,MOB?3:4,11,1.25);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  /* one tuft near (gx,gz), drawing on R; under: the short sward between the stands, lifted by 2 in colour z (GR_BEND) */
+  const tuft=(gx,gz,R,under)=>{
+    const x=gx+(R()-.5)*sp*.95,z=gz+(R()-.5)*sp*.95;
+    if(!inIsland(x,z,.25))return;
+    const pd=pondD(x,z),kp=kopF(x,z);if(pd<.35||inBould(x,z,-.18))return;
+    if(TREE_EXCL.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r))return;
+    /* tall red-oat stands, short grazed lawns at the front and round the water, thinner and shorter on the kopje's grus */
+    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(11,15.5,z),1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
+    if(kp>.3&&R()<.28)return;if(pd<1.6&&R()<.35)return;
+    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R());
+    if(islandF(x,z)>.97)h*=.75;if(under)h*=.62+.2*R();
     const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);
-    L.push([x,gH(x,z)-.02,z,rnd()*TAU,h,rnd(),patch>.55?rnd():rnd()*.3,rnd()])}
-  for(const L of buckets.values()){const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
+    L.push([x,gH(x,z)-.02,z,R()*TAU,h,R(),patch>.55?R():R()*.3,R()+(under?2:0)])};
+  for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp)tuft(gx,gz,rnd,false);
+  {const R=lcg(5150);for(let gz=-21+sp/2;gz<21;gz+=sp)for(let gx=-26+sp/2;gx<26;gx+=sp)if(R()<(MOB?.72:.8))tuft(gx,gz,R,true)}
+  for(const L of buckets.values()){L.sort((a,b)=>a[7]<2&&b[7]<2?0:a[7]-b[7]);const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
+    const n0=L.findIndex(t=>t[7]>=2);im.userData.n0=n0<0?L.length:n0;im.userData.sel=Float32Array.from(L.slice(im.userData.n0),t=>t[7]-2);
     L.forEach((t,i)=>{p.set(t[0],t[1],t[2]);q.setFromAxisAngle(_yAx,t[3]);s.setScalar(t[4]);M.compose(p,q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(t[5],t[6],t[7]));cx+=t[0];cz+=t[2]});
     im.userData.c=[cx/L.length,cz/L.length];im.userData.lv=1;
     if(!IBA)IBA=im.instanceMatrix.constructor;
@@ -121,9 +130,11 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
 /* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
    cards beyond (with a metre of slack so a chunk does not flicker between two) */
-function grassLod(){const g=GRASS.geo;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
-    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?16.5:17.5)?1:2;
+function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
+    /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
+    const S=im.userData.sel,k=1-.75*ss(fd.x,fd.y,d-5.7)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
+    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
     if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
-UPD.push((dt,t)=>{grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});

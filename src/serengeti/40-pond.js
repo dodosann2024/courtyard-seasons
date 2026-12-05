@@ -1,4 +1,6 @@
 /* ---------------- the pond: a planar mirror of the island and sky, murky depth, ripples from trunks, wind and rain ---------------- */
+/* everything from here on (the pond, the herds, the birds) keeps the draws it had before the kopje and the sward were rebuilt */
+sd=MOB?1123379385:-2028828192;
 const RTc=bloom&&bloom.renderTargetsHorizontal&&bloom.renderTargetsHorizontal[0]?bloom.renderTargetsHorizontal[0].constructor:null;
 const NRIP=12,RIP=[];for(let i=0;i<NRIP;i++)RIP.push(new T.V4(0,0,-99,0));let _ripI=0;
 /* a ring spreading from (x,z) in island metres; amp ~1 for a trunk or a muzzle, ~.4 for a raindrop */

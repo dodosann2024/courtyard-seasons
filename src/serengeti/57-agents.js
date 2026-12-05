@@ -97,7 +97,9 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   if(tx==null&&a.fy!=null){yd=a.fy;if(dx||dz){const nx=a.x+dx*.35*dt,nz=a.z+dz*.35*dt;if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}}dx=dz=0;spd=0}
   else if(dx||dz)yd=Math.atan2(dx,dz);
   const err=wrapA(yd-a.yaw),wMax=sp.turn*(a.v>sp.walk*1.3?1.4:1);const wT=cl(err*2.2,-wMax,wMax);a.w+=(wT-a.w)*Math.min(1,dt*4);a.yaw=wrapA(a.yaw+a.w*dt);
-  if(Math.abs(err)>1.1)spd*=.25;if(a.down>.05||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>.05?0:Math.min(spd,.3);
+  /* a model lion is on its feet once its sit has its forequarters up; it may set off then, while the hind legs come under it */
+  const dn=a.lion&&a.md?.3:.05,up=a.md&&a.md.via&&a.md.via.up&&a.md.via.t<a.md.via.T*.85;
+  if(Math.abs(err)>1.1)spd*=.25;if(a.down>dn||up||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>dn||up?0:Math.min(spd,.3);
   if(a.md&&a.md.C.couple&&a.md.vc!=null&&spd>sp.walk*.5)spd+=(a.md.vc-spd)*a.md.C.couple;
   a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4));
   if(a.v>.01){const f=fwd(a),nx=a.x+f.x*a.v*dt,nz=a.z+f.z*a.v*dt;
@@ -109,11 +111,11 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   _qy.setFromAxisAngle(_yAx,a.yaw);
   let pitch=0,gy;
   let roll=0;
-  if(!sp.biped){const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gH(a.x+f.x*hz,a.z+f.z*hz),gs=gH(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
+  if(!sp.biped){const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gS(a.x+f.x*hz,a.z+f.z*hz),gs=gS(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
     /* across a slope the downhill feet must still reach: sit lower, and lean a little into the hill */
-    const w=M.legs[0].toe.x*s*1.6,rx=f.z,rz=-f.x,gl=gH(a.x+rx*w,a.z+rz*w),gr=gH(a.x-rx*w,a.z-rz*w);let lo=gy;
+    const w=M.legs[0].toe.x*s*1.6,rx=f.z,rz=-f.x,gl=gS(a.x+rx*w,a.z+rz*w),gr=gS(a.x-rx*w,a.z-rz*w);let lo=gy;
     for(const L of a.legs)if(L.init)lo=Math.min(lo,L.F.y-(L.sw?sp.lift*s:0));gy=Math.min(gy,mix(gy,lo,.8)+.02*s);roll=cl(Math.atan2(gl-gr,2*w)*.6,-.2,.2)}
-  else{gy=gH(a.x,a.z);let lo=gy;for(const L of a.legs)if(L.init&&!L.sw)lo=Math.min(lo,L.F.y);gy=mix(gy,lo,.7)}
+  else{gy=gS(a.x,a.z);let lo=gy;for(const L of a.legs)if(L.init&&!L.sw)lo=Math.min(lo,L.F.y);gy=mix(gy,lo,.7)}
   a.gRoll=(a.gRoll==null?roll:a.gRoll+(roll-a.gRoll)*Math.min(1,dt*5));
   a.pitch=(a.pitch==null?pitch:a.pitch+(pitch-a.pitch)*Math.min(1,dt*6));
   const gait=a.v>sp.walk*1.35?"trot":"walk",per=(gait==="trot"?sp.stT:sp.stW)*s/Math.max(a.v,.05);
@@ -144,21 +146,21 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.b
   let anySw=0;for(const L of a.legs)if(L.sw)anySw++;
   M.legs.forEach((lg,i)=>{const L=a.legs[i];
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
-    if(!L.init){L.F.set(nx,gH(nx,nz),nz);L.init=true}
+    if(!L.init){L.F.set(nx,gS(nx,nz),nz);L.init=true}
     if(moving){const lp=(a.ph+offs[i])%1;if(lp>=duty&&!L.sw&&L.lp!=null&&L.lp<duty){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=Math.max(.12,(1-duty)*per)}L.lp=lp}
     else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.11*s+.035){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
     if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
       L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
-      const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gH(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
-      if(L.u>=1){L.sw=false;L.F.y=gH(L.F.x,L.F.z)}}
-    else L.F.y=gH(L.F.x,L.F.z);
+      const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gS(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
+      if(L.u>=1){L.sw=false;L.F.y=gS(L.F.x,L.F.z)}}
+    else L.F.y=gS(L.F.x,L.F.z);
     /* the cannon: its rest slope carried by the body; it folds back as the foot swings */
     const cb=a.D.R.B[lg.c];_cdF.copy(cb.dir).applyQuaternion(_qy);
     if(L.sw){const u=Math.min(1,L.u),fl=Math.sin(Math.PI*u)*(sp.biped?.6:lg.front?1.15:.55);_cdF.applyAxisAngle(_b4.set(rx,0,rz),fl)}
     let F=L.F,cd=_cdF;
     if(a.down>.01&&sp.lie){/* folded under the body (or, for a lion, the forepaws stretched out in front) */
       const lion=a.lion,front=lg.front;let lz=front?(lion?M.shP.z+.32:M.shP.z-.02):(lion?M.hipP.z+.3:M.hipP.z+.28),lx=lg.toe.x*(lion?1.05:1.2);
-      _lieF.set(a.x+(f.x*lz+rx*lx)*s,0,a.z+(f.z*lz+rz*lx)*s);_lieF.y=gH(_lieF.x,_lieF.z)+.02*s;
+      _lieF.set(a.x+(f.x*lz+rx*lx)*s,0,a.z+(f.z*lz+rz*lx)*s);_lieF.y=gS(_lieF.x,_lieF.z)+.02*s;
       const cdl=_lC.copy(f).multiplyScalar(front&&!lion?-1:1).addScaledVector(_up,-.15).normalize();
       const k=ss(0,1,a.down);F=_lF.copy(L.F).lerp(_lieF,k);cd=_cdF.lerp(cdl,k).normalize()}
     if(a.roll>.6){const top=P.fp(lg.u),k=ss(.6,1.4,a.roll);const fr=_rF.copy(top).addScaledVector(_up,-.25*s).addScaledVector(f,(lg.front?.2:-.1)*s+.06*s*Math.sin(a.tw*3+i+performance.now()*.002));F=_lF.copy(F).lerp(fr,k);cd=_cdF.lerp(_up,k*.5).normalize()}
@@ -233,13 +235,13 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   /* idle looking about */
   if((a.lkT=(a.lkT||0)-dt)<0){a.lkT=rr(2,6);a.lkY=rr(-.8,.8)*(a.v>.3?.3:1);a.lkP=rr(-.15,.12)}
   W2.ly+=(a.lkY-W2.ly)*Math.min(1,dt*2);W2.lp+=((a.trD?-.32:a.lkP)-W2.lp)*Math.min(1,dt*2);
-  const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gH(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
-  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:1.4));
+  const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gS(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
+  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
   a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
   a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
   case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(a.k==="crane"?.35:1):rr(1.5,3.5)}
-      if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
+      if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
         else{const peck=a.k==="crane"||a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,a.k==="crane"?.6:.35);W2.M.y+=peck;W2.fast=a.k==="crane"}
         a.hun=Math.max(0,a.hun-dt*.035);
         if((A.st=(A.st||0)-dt)<0){A.st=rr(5,10);const[x,z]=randAround(a.x+f.x*.8,a.z+f.z*.8,.8,a.r,a.lion);goTo(a,x,z,sp.walk*.3)}}}
@@ -268,7 +270,7 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   case"display":W2.lp=.2*Math.sin(t*5);break;
   case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
         W2.tr=((A.t%6)/6<.5)?1:2;W2.T.set(a.x+sk.x*(sp.reach*s+.4),POND.wy-.05,a.z+sk.z*(sp.reach*s+.4));if(pondD(W2.T.x,W2.T.z)>0)W2.tr=0;a.fy=Mo.yaw}
-      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
+      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
 /* the grass round the sixteen animals nearest the camera bends away from them */
 const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
@@ -296,7 +298,7 @@ function mirSees(E,px,py,pz){const wy=POND.wy;if(py<=wy+.02||E.y<=wy)return fals
 function mirCull(E){
   if(!E){for(const a of _mrH)a.mp.visible=true;_mrH.length=0;return}
   for(const a of AG){if(!a.mp.visible)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
-    const g=gH(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
+    const g=gS(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
     let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
       if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
     if(!vis){a.mp.visible=false;_mrH.push(a)}}}
@@ -310,10 +312,13 @@ BUILD.push(async()=>{
   /* a cow and her calf, one giraffe, small loose groups of zebra and wildebeest apart from each other, a pair of impala:
      few enough that each reads on its own from the orbit camera */
   const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele,s:1.04});
-  mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele});
+  mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele,tint:[1.05,1.03,1.02]});
   mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});
   const ring=(cx,cz,n,r,a0)=>Array.from({length:n},(_,i)=>{const a=a0+i/n*TAU+rr(-.4,.4),d=r*rr(.7,1.15);return[cx+Math.cos(a)*d,cz+Math.sin(a)*d]});
-  for(const[x,z]of ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3))mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04)});
+  /* no two zebras quite alike: size, and a coat a shade darker or lighter, the white a little warmer or cooler (a fixed table,
+     so the seeded layout after them is unchanged) */
+  const ZT=[[1.03,1,.94],[.93,.94,.95],[1.04,1.03,1.01]];
+  ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3).forEach(([x,z],i)=>mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04),tint:ZT[i]}));
   for(const[x,z]of ring(H.herd[0]+4.5,H.herd[1]-1,3,2.4,1.1))mkAgent("gnu","gnu",{x,z,home:H.herd,s:rr(.95,1.05)});
   mkAgent("impala","impalaM",{x:H.impala[0]-1.2,z:H.impala[1],home:H.impala,s:1.02,male:true});mkAgent("impala","impalaF",{x:H.impala[0]+1.4,z:H.impala[1]+1.1,home:H.impala,s:.97});
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
@@ -323,4 +328,4 @@ BUILD.push(async()=>{
   mkAgent("lion","lionF",{x:LION_BEDS[2][0],z:LION_BEDS[2][1],yaw:LION_BEDS[2][2],home:H.lion,lie:true,s:.94,tint:[1.06,1,.93]});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
+QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

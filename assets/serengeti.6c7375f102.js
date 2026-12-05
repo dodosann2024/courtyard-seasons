@@ -117,17 +117,15 @@ const islandF=(x,z)=>Math.hypot(x,z)/rimR(Math.atan2(z,x));
 const POND={x:1.2,z:5.6,rx:6.4,rz:4.1,wWet:-.1,wDry:-.46,wy:-.1};
 const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz);
   const rb=1+.13*Math.sin(2*a+.7)+.08*Math.sin(3*a+2.1)+.05*Math.sin(5*a+.4);return(r-rb)*Math.min(POND.rx,POND.rz)*.92};
-/* the kopje: a granite outcrop on the right whose flat slabs the lions lie on */
-const KOP={x:14.2,z:2.6};
-const kopF=(x,z)=>ss(.18,.62,G2(x,z,KOP.x,KOP.z,5.4,4.2)+.55*G2(x,z,16.8,-1.6,2.6,2.2)+.45*G2(x,z,12.4,6.4,2.4,2));
-const BEDH=[];
+/* the kopje: a pile of granite boulders on the right (15-layout.js) the lions lie on. kopF is its skirt: the low swell the pile
+   sits in and the coarse grus weathered off it, thinning the grass toward the rock */
+const KOP={x:14.9,z:2.0};
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.9,3.1)+.6*G2(x,z,17.6,-.8,2,1.8));
 function groundRaw(x,z){
   let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,6,5);
-  const k=kopF(x,z);h+=k*(1.45+.25*(fbm2(x*.9,z*.9,2)-.5))+.6*G2(x,z,16.8,-1.6,2.,1.6);
-  /* the lions' beds: flat granite slabs near the top of the kopje */
-  for(const[bx,bz,bh]of BEDH){const w=ss(1.9,.9,Math.hypot(x-bx,z-bz));if(w>0)h=mix(h,bh,w)}
+  h+=.28*G2(x,z,KOP.x+.6,KOP.z-.4,5.5,4.4);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
@@ -135,7 +133,6 @@ function groundRaw(x,z){
   const f=islandF(x,z);h-=.35*ss(.9,1,f);
   return h}
 /* the ground is sampled from a cached grid: feet, grass and trees all ask it every frame */
-for(const[bx,bz]of[[14.4,1.8],[15.2,3.6],[13.4,4.2]])BEDH.push([bx,bz,groundRaw(bx,bz)+.05]);
 const HG={x0:-27,z0:-22,dx:.2,nx:271,nz:221};HG.a=new Float32Array(HG.nx*HG.nz);
 for(let j=0;j<HG.nz;j++)for(let i=0;i<HG.nx;i++)HG.a[j*HG.nx+i]=groundRaw(HG.x0+i*HG.dx,HG.z0+j*HG.dx);
 function gH(x,z){let fx=(x-HG.x0)/HG.dx,fz=(z-HG.z0)/HG.dx;fx=cl(fx,0,HG.nx-1.001);fz=cl(fz,0,HG.nz-1.001);
@@ -156,7 +153,7 @@ let TER=null;
 (function buildTerrain(){
   const NA=MOB?200:264,NT=MOB?62:84,NS=14,NU=MOB?24:30,NJ=NT+NS+NU+1;
   const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*3);
-  const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),rock=sC(.5,.46,.42),rockD=sC(.33,.3,.27);
+  const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),grus=sC(.58,.47,.36),rockD=sC(.33,.3,.27);
   const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
   const c=new C3();
   for(let ia=0;ia<NA;ia++){const a=ia/NA*TAU,ca=Math.cos(a),sa=Math.sin(a),R=rimR(a);
@@ -165,7 +162,7 @@ let TER=null;
         const pd=pondD(x,z),kp=kopF(x,z),n=fbm2(x*.5,z*.5,3);
         c.copy(soil).lerp(soilD,n);
         if(pd<1.6){const w=1-ss(-.2,1.6,pd);c.lerp(mud,w);k1=w}
-        if(kp>.3){c.lerp(rock,ss(.3,.75,kp));c.lerp(rockD,.5*fbm2(x*1.3,z*1.3,3)*ss(.3,.75,kp));k0=1-ss(.3,.6,kp)}
+        if(kp>.2){const w=ss(.2,.9,kp);c.lerp(grus,w*.4);c.lerp(rockD,.25*ss(.55,.8,fbm2(x*1.7,z*1.7,3))*w);k0=1-.55*w}
       }else if(j<NT+NS){const t=(j-NT)/(NS-1);
         const top=gH(ca*R*.985,sa*R*.985),bot=Math.min(top-2.4,underY(ca*R,sa*R,1)+.4);
         /* the lip rounds over, then a near-vertical wall bulges out between the ledges */
@@ -244,14 +241,25 @@ const TREES=[
   {k:"acacia",x:4.6,z:-13.4,h:4.2,r:3.2,s:9},
   {k:"acacia",x:-11.5,z:9.4,h:3.2,r:2.4,s:13},
   {k:"baobab",x:12.6,z:-10.8,h:9.6,r:5.2,s:21}];
-const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6]];
+const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
+  /* bushes rooted in the kopje's gaps */
+  [17,-2.5,.6],[13.75,-1.5,.6],[18.5,3.5,.5],[11.5,.5,.5],[19.25,.25,.5]];
 const TERMITE=[[-4.6,-6.4,2.1],[10.4,9.6,1.3]];
-/* the kopje's boulders: granite worn round and split; the flat slabs between them are part of the ground (the lions' beds) */
-const BOULD=[[16.2,-1.4,1.9,1.4,1.5,.3],[17.9,1.6,1.4,1.1,1.2,1.1],[13.2,-1.8,1.1,.8,1,2],[12.2,5.4,1.2,1,.9,.5],[15.8,5.6,.9,.7,.8,2.4],
-  [18.6,-3.8,1.,.8,.9,1.2],[11,1.6,.7,.5,.6,.2],[14.6,8.4,.8,.6,.7,2.9],[19.4,4,.8,.6,.7,.9],[9.8,-3.6,.6,.45,.55,1.7],[-20.6,-8.6,.7,.5,.6,.4],[6.4,-16.2,.6,.4,.5,2.2]];
-const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r])=>[x,z,r*.6]),...BOULD.map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
-/* where the lions rest: the flat tops of the kopje, each with the heading that keeps two lions side by side, looking west to the water */
-const LION_BEDS=[[14.4,1.8,-1.15],[15.2,3.6,-1.15],[13.4,4.2,-1.4]];
+/* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
+   the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
+   The low slabs step up to the two broad ledges the lions lie on; the round tors behind and the one perched on top give the
+   outline. The last two are lone boulders out on the plain. */
+const NKOP=13;
+const BOULD=[[14.5,1.1,2.4,1.05,1.85,.35,.42],[16.6,3.5,1.85,.85,1.55,1.5,.4],[12.6,3.7,1.5,.6,1.25,2.3,.35],[11.3,2.0,.8,.42,.7,.6,.3],
+  [17.4,-.2,1.9,1.75,1.6,.9],[15.3,-1.3,1.4,1.2,1.2,2.6],[18.9,1.9,1.4,1.35,1.3,.4],[12.8,-.3,1.0,.8,.95,1.9],
+  [14.9,5.2,.85,.5,.75,2.8,.35],[18.2,4.9,.9,.75,.8,1.],[18.6,-2.3,.95,.85,.9,2.],[16.3,-.6,.9,.85,.85,1.2,0,1.55],[10.6,-1.6,.55,.4,.5,1.7],
+  [-20.6,-8.6,.7,.5,.6,.4],[6.4,-16.2,.6,.4,.5,2.2]];
+/* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
+const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
+  return(u/(rx+m))**2+(v/(rz+m))**2<1});
+const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r])=>[x,z,r*.6]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
+/* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
+const LION_BEDS=[[14.6,1.1,-1.2],[16.7,3.5,-1.05],[12.7,3.7,-1.4]];
 
 /* ---------------- sky: the desert's sky, unchanged ----------------
    The shared sky sphere (clouds, sun, moon, stars) follows the camera, lowered so its horizon lies on the cloud sea's horizon;
@@ -555,15 +563,20 @@ UPD.push(dt=>{seasonUpdate(dt);windUpdate(dt)});
    aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
-  uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0}};
+  uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
+  uCam:{value:new V3(0,30,60)},uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD;uniform vec4 uAn[16];
+uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
 attribute vec2 aB;varying vec2 vB;varying vec3 vIC;
 ${GLSL_NOISE}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
   vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
   float h=aB.x;vB=aB;vIC=instanceColor;
+  /* the under-sward (instance colour z lifted by 2) thins out over the far side of whatever the camera looks at: a tuft whose
+     colour z is past the share kept at its distance shrinks away (grassLod stops drawing those wholly gone) */
+  float ul=step(1.5,vIC.z),fo=1.;vIC.z-=2.*ul;
+  if(ul>0.){float keep=1.-.75*smoothstep(uFd.x,uFd.y,distance(ip,uCam));fo=1.-smoothstep(keep-.12,keep,vIC.z);}
   float hh=h*h;
   float gust=dn2(ip.xz*.09-uWD*uGT*.9)*1.25+dn2(ip.xz*.31+uWD*uGT*.4)*.35;
   float sway=sin(uT*(1.6+1.4*uWS)+dot(ip.xz,uWD)*.7+aB.y*6.28)*(.25+.35*uWS);
@@ -574,11 +587,11 @@ const GR_BEND=`
     if(k>0.){vec2 n=L>1e-3?d/L:vec2(1.,0.);off.xz+=n*k*hh*.9;off.y-=k*h*.35;}}
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
-  transformed+=transpose(IR)*off/s2;`;
+  transformed+=transpose(IR)*off/s2;transformed*=fo;`;
 /* far tufts are three crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
    camera the field reads denser than the blades it stands in for */
 const bladeTex=(()=>{const W=256,H=256,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),r=lcg(31);x.clearRect(0,0,W,H);
-  for(let b=0;b<34;b++){const bx=W*(.06+.88*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
+  for(let b=0;b<54;b++){const bx=W*(.04+.92*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
     const g=x.createLinearGradient(0,H,0,H-h);g.addColorStop(0,`rgba(${v*.78|0},${v*.78|0},${v*.78|0},1)`);g.addColorStop(.5,`rgba(${v*.88|0},${v*.88|0},${v*.88|0},1)`);g.addColorStop(1,`rgba(${v},${v},${v},1)`);
     x.fillStyle=g;x.beginPath();x.moveTo(bx-w,H);x.quadraticCurveTo(bx-w*.6+ln*.35,H-h*.55,bx+ln,H-h);x.quadraticCurveTo(bx+w*.6+ln*.35,H-h*.55,bx+w,H);x.fill()}
   const t=new T.CTex(c);t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
@@ -619,26 +632,30 @@ function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
     const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
 /* three crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
-function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.3,dz=Math.sin(a)*.3,o=P.length/3;
+function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.37,dz=Math.sin(a)*.37,o=P.length/3;
     P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.33,0,q*.33,1,q*.33,1,q*.33);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
 const GRASS={chunks:[],n:0};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.5:.34,geo=tuftGeo(MOB?5:7,MOB?3:4,11);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
-  for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp){
-    const x=gx+(rnd()-.5)*sp*.95,z=gz+(rnd()-.5)*sp*.95;
-    if(!inIsland(x,z,.25))continue;
-    const pd=pondD(x,z),kp=kopF(x,z);if(pd<.35||kp>.5)continue;
-    if(TREE_EXCL.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r))continue;
-    /* tall red-oat stands, short grazed lawns at the front and round the water, patchy ground among the rocks */
-    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(9,14,z)*(1-ss(-10,-4,x))*.0+ss(11,15.5,z),1-ss(.4,2.8,pd),ss(.2,.48,kp));
-    if(kp>.3&&rnd()<.55)continue;if(pd<1.6&&rnd()<.35)continue;
-    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.38,lawn)*(.8+.4*rnd());
-    if(islandF(x,z)>.97)h*=.75;
+  const sp=MOB?.5:.34,geo=tuftGeo(MOB?6:9,MOB?3:4,11,1.25);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  /* one tuft near (gx,gz), drawing on R; under: the short sward between the stands, lifted by 2 in colour z (GR_BEND) */
+  const tuft=(gx,gz,R,under)=>{
+    const x=gx+(R()-.5)*sp*.95,z=gz+(R()-.5)*sp*.95;
+    if(!inIsland(x,z,.25))return;
+    const pd=pondD(x,z),kp=kopF(x,z);if(pd<.35||inBould(x,z,-.18))return;
+    if(TREE_EXCL.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r))return;
+    /* tall red-oat stands, short grazed lawns at the front and round the water, thinner and shorter on the kopje's grus */
+    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(11,15.5,z),1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
+    if(kp>.3&&R()<.28)return;if(pd<1.6&&R()<.35)return;
+    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R());
+    if(islandF(x,z)>.97)h*=.75;if(under)h*=.62+.2*R();
     const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);
-    L.push([x,gH(x,z)-.02,z,rnd()*TAU,h,rnd(),patch>.55?rnd():rnd()*.3,rnd()])}
-  for(const L of buckets.values()){const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
+    L.push([x,gH(x,z)-.02,z,R()*TAU,h,R(),patch>.55?R():R()*.3,R()+(under?2:0)])};
+  for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp)tuft(gx,gz,rnd,false);
+  {const R=lcg(5150);for(let gz=-21+sp/2;gz<21;gz+=sp)for(let gx=-26+sp/2;gx<26;gx+=sp)if(R()<(MOB?.72:.8))tuft(gx,gz,R,true)}
+  for(const L of buckets.values()){L.sort((a,b)=>a[7]<2&&b[7]<2?0:a[7]-b[7]);const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
+    const n0=L.findIndex(t=>t[7]>=2);im.userData.n0=n0<0?L.length:n0;im.userData.sel=Float32Array.from(L.slice(im.userData.n0),t=>t[7]-2);
     L.forEach((t,i)=>{p.set(t[0],t[1],t[2]);q.setFromAxisAngle(_yAx,t[3]);s.setScalar(t[4]);M.compose(p,q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(t[5],t[6],t[7]));cx+=t[0];cz+=t[2]});
     im.userData.c=[cx/L.length,cz/L.length];im.userData.lv=1;
     if(!IBA)IBA=im.instanceMatrix.constructor;
@@ -672,10 +689,12 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
 /* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
    cards beyond (with a metre of slack so a chunk does not flicker between two) */
-function grassLod(){const g=GRASS.geo;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
-    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?16.5:17.5)?1:2;
+function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
+    /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
+    const S=im.userData.sel,k=1-.75*ss(fd.x,fd.y,d-5.7)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
+    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
     if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
-UPD.push((dt,t)=>{grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});
 
@@ -726,7 +745,7 @@ barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <co
       {float h=mix(-smoothstep(.4,.2,fi)*.014*fd(px,.06)+(pl-.5)*.01*fd(px,.15)+(dn3(p*40.)-.5)*.002*fd(px,.02),
         (tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03),tm);${DBUMP}}`)};
 withSoft(barkM,"serBarkS");
-const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[];
+const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[],TWIGS=[];
 function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st2=Math.sin(tilt);
   const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct;
   for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(col[0],col[1],col[2]);LEAF.L.push(...lw)}
@@ -746,9 +765,9 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
     const ns=2+Math.floor(r()*2);
     for(let j=0;j<ns;j++){const a2=az+(r()-.5)*1.5,rr3=R*(.75+.25*r()),y2=y0+h*(.8+.07*r());
       const e2=new V3(t.x+Math.cos(a2)*rr3,y2,t.z+Math.sin(a2)*rr3),c2=new V3(mix(end.x,e2.x,.5),Math.max(end.y,y2)+.2,mix(end.z,e2.z,.5));
-      branch(bez(end,c2,e2,4,.18,r),tr*.34,tr*.1,colL,6);tips.push(e2);
+      const b2=bez(end,c2,e2,4,.18,r);branch(b2,tr*.34,tr*.1,colL,6);tips.push(e2);TWIGS.push({p:b2,r0:tr*.34,r1:tr*.1,t,w:1});
       for(let k=0;k<3;k++){const a3=a2+(r()-.5)*1.8,l3=.6+r()*1.1,e3=new V3(e2.x+Math.cos(a3)*l3,e2.y+.15+r()*.5,e2.z+Math.sin(a3)*l3);
-        branch([e2,new V3(mix(e2.x,e3.x,.5),mix(e2.y,e3.y,.6)+.05,mix(e2.z,e3.z,.5)),e3],tr*.1,.012,colL,5);tips.push(e3)}}}
+        const tw=[e2,new V3(mix(e2.x,e3.x,.5),mix(e2.y,e3.y,.6)+.05,mix(e2.z,e3.z,.5)),e3];branch(tw,tr*.1,.012,colL,5);tips.push(e3);TWIGS.push({p:tw,r0:tr*.1,r1:.012,t,w:1})}}}
   /* the canopy: flat tiers over the branch tips, the top tier widest, a thinner one below, lower toward the rim */
   const nc=Math.round(R*R*(MOB?5.5:8.5)),top=y0+h;
   for(let i=0;i<nc;i++){const a=r()*TAU,u=Math.sqrt(r()),rad=R*u*(.92+.12*Math.sin(a*3+t.s)),tier=r()<.28?1:0;
@@ -756,6 +775,14 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
     const g=.72+.32*r(),c=sC(.8*g,.86*g,.55*g);card(x,y,z,1.1+.6*r(),(r()-.5)*.55,r()*TAU,[c.r,c.g,c.b],[.35+.65*u,r()*.85,t.s+a,0]);
     if(y<y0+5.1&&y>y0+3.2&&u>.55)BROWSE.push({x,y,z,t});
     if(tier===0&&u<.75&&i%Math.max(1,nc>>2)===0)PERCH.push({x,y:y+.18,z,t})}
+  /* bare dead sprigs poking up through the crown, where a weaver flock perches in the open */
+  if(h>4){const q=lcg(t.s*6007+11),ns=Math.round(R*2.6);
+    for(let i=0;i<ns;i++){const a=q()*TAU,u=.25+.7*Math.sqrt(q()),rad=R*u,x=t.x+Math.cos(a)*rad,z=t.z+Math.sin(a)*rad*.9,y=top-.3-.5*u*u;
+      const l=.9+.7*q(),b=a+(q()-.5)*1.4,p0=new V3(x,y,z),p1=new V3(x+Math.cos(a)*.15,y+.45+.2*q(),z+Math.sin(a)*.15),
+        p2=new V3(p1.x+Math.cos(b)*l,p1.y+.05+.2*q(),p1.z+Math.sin(b)*l),pm=new V3(mix(p1.x,p2.x,.45),Math.max(p1.y,p2.y)+.12,mix(p1.z,p2.z,.45)),
+        pts=[p0,...bez(new V3(mix(p0.x,p1.x,.6),mix(p0.y,p1.y,.6),mix(p0.z,p1.z,.6)),p1,pm,2,0,q).slice(0,2),...bez(p1.clone().lerp(pm,.5),pm,p2,3,0,q)];
+      branch(pts,.024,.007,colL,4);TWIGS.push({p:pts,r0:.024,r1:.007,t,w:1.1})}}
+    TWIGS.push({crown:1,t,top,R,w:0})
   for(const p of tips){if(r()<.5)continue;const g=.72+.32*r(),c=sC(.78*g,.85*g,.52*g);card(p.x+(r()-.5)*.6,Math.min(p.y+.12,top-.1),p.z+(r()-.5)*.6,1+.5*r(),(r()-.5)*.5,r()*TAU,[c.r,c.g,c.b],[.8,r()*.85,t.s,0])}}
 function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=16,M=26,o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY,y=y0-.4+top*u;
@@ -816,8 +843,8 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vRk;float px=length(fwidth(p)),gr=dn3(p*38.),fe=smoothstep(.62,.8,gr)*fd(px,.03),mi=smoothstep(.34,.18,dn3(p*31.+7.))*fd(px,.03);
       diffuseColor.rgb*=1.+.22*fe-.25*mi;
-      float lc=smoothstep(.56,.64,dn3(p*1.6+3.)+.18*(dn3(p*11.)-.5))*smoothstep(.15,.7,vUp);
-      vec3 lcC=mix(vec3(.42,.25,.06),vec3(.27,.29,.2),step(.5,dn3(p*.5+1.)))*(.75+.5*dn3(p*24.));
+      float lc=.65*smoothstep(.62,.69,dn3(p*2.4+3.)+.22*(dn3(p*11.)-.5))*smoothstep(.15,.7,vUp)*(.55+.45*smoothstep(.4,.6,dn3(p*.6+9.)));
+      vec3 lcC=mix(vec3(.4,.26,.09),vec3(.27,.29,.22),step(.38,dn3(p*.5+1.)))*(.75+.5*dn3(p*24.));
       diffuseColor.rgb=mix(diffuseColor.rgb,lcC,lc*.8);
       float stn=smoothstep(.55,.72,dn3(vec3(p.x*3.,p.y*.35,p.z*3.)))*(1.-vUp*vUp);diffuseColor.rgb*=1.-.3*stn;
       float ck=smoothstep(.012,.0,abs(dn3(p*.8+11.)-.5))*smoothstep(.5,.62,dn3(p*.35+4.))*fd(px,.06);diffuseColor.rgb*=1.-.45*ck;
@@ -826,19 +853,43 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
       {float h=(gr-.5)*.0035*fd(px,.03)+(dn3(p*6.)-.5)*.022*fd(px,.15)+(dn3(p*1.8)-.5)*.05*fd(px,.5)-ck*.012+lc*.003;${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
 withSoft(rockM,"serRockS");
+/* the tops of the kopje's boulders, rasterised from their triangles onto a 10 cm grid: the rock a lion stands, sits or lies on.
+   fp marks each boulder's whole footprint, its bulging sides included, for the paths (55-nav.js) */
+const RK={x0:9,z0:-4.6,d:.1,nx:126,nz:124};RK.a=new Float32Array(RK.nx*RK.nz).fill(-99);RK.fp=new Uint8Array(RK.nx*RK.nz);
+function rkRaster(g,M){const P=g.attributes.position,I=g.index.array,w=new Float32Array(P.count*3),{x0,z0,d,nx,nz,a,fp}=RK;
+  for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i).applyMatrix4(M);w[i*3]=_v.x;w[i*3+1]=_v.y;w[i*3+2]=_v.z}
+  for(let t=0;t<I.length;t+=3){const A=I[t]*3,B=I[t+1]*3,C=I[t+2]*3,ax=w[A],ay=w[A+1],az=w[A+2];
+    const ux=w[B]-ax,uy=w[B+1]-ay,uz=w[B+2]-az,vx=w[C]-ax,vy=w[C+1]-ay,vz=w[C+2]-az,den=ux*vz-uz*vx;if(Math.abs(den)<1e-9)continue;
+    /* only faces that look at the sky carry weight; the steep flanks only mark the footprint */
+    const up=Math.abs(den)>.3*Math.hypot(uy*vz-uz*vy,den,ux*vy-uy*vx);
+    const i0=Math.max(0,Math.ceil((Math.min(ax,ax+ux,ax+vx)-x0)/d)),i1=Math.min(nx-1,Math.floor((Math.max(ax,ax+ux,ax+vx)-x0)/d)),
+      j0=Math.max(0,Math.ceil((Math.min(az,az+uz,az+vz)-z0)/d)),j1=Math.min(nz-1,Math.floor((Math.max(az,az+uz,az+vz)-z0)/d));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=x0+i*d-ax,pz=z0+j*d-az,s=(px*vz-pz*vx)/den,r=(ux*pz-uz*px)/den;
+      if(s<-1e-4||r<-1e-4||s+r>1+1e-4)continue;const k=j*nx+i;fp[k]=1;if(up){const y=ay+s*uy+r*vy;if(y>a[k])a[k]=y}}}}
+/* the rock's height here, or -99 off it; along a top's edge the higher sample wins, so a foot is never set inside the stone */
+function rkH(x,z){const{x0,z0,d,nx,nz,a}=RK,fx=(x-x0)/d,fz=(z-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)return-99;
+  const i=fx|0,j=fz|0,tx=fx-i,tz=fz-j,k=j*nx+i,p=a[k],q=a[k+1],r=a[k+nx],s=a[k+nx+1];
+  return p>-90&&q>-90&&r>-90&&s>-90?(p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz:Math.max(p,q,r,s)}
+/* what an animal stands on: the ground, or the rock where a boulder top rises above it */
+const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
 (function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
-  const add=(x,y,z,rx,ry,rz,yaw,sd,under)=>{const g=new T.Sphere(1,MOB?22:30,MOB?14:20);const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
+  const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown)=>{const sm=!under&&Math.max(rx,rz)<1.05,g=new T.Sphere(1,MOB?(sm?16:22):(sm?20:30),MOB?(sm?10:14):(sm?13:20));const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
       _v.multiplyScalar(1+.42*n+.1*n2);if(!under&&_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(under&&_v.y>.4)_v.y=.4+(_v.y-.4)*.3;
       /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off in sheets */
       if(!under){const e=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z-jd+.1;if(e>0)_v.addScaledVector(jn,-(e>.2?e-.1:e*e*2.5)*.9);
+        if(crown){const w=.24,t=_v.y-crown+w;if(t>2*w)_v.y=crown+(_v.y-crown)*.16;else if(t>0)_v.y-=.84*t*t/(4*w)}
         if(_v.y>.25){const t=(_v.y-.25)/.17,f=t-Math.floor(t);_v.y-=ss(.55,1,f)*.05}}
       P.setXYZ(i,_v.x,_v.y,_v.z)}
     g.computeVertexNormals();q.setFromAxisAngle(_yAx,yaw);sc.set(rx,ry,rz);M.compose(p.set(x,y,z),q,sc);
     accAdd(under?AU:A,g,M,(i,X,Y,Z)=>{const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),up=g.attributes.normal.getY(i),lich=ss(.55,.75,fbm3(X*2.2,Y*2.2,Z*2.2,3))*ss(.2,.8,up);
-      const c=sC(.5+.08*n,.46+.06*n,.42+.05*n);c.multiplyScalar(.72+.4*n);if(under)c.multiplyScalar(.75);
-      c.lerp(sC(.6,.55,.4),lich*.3);c.lerp(sC(.2,.19,.18),ss(.3,.1,n)*.5);return[c.r,c.g,c.b]})};
-  BOULD.forEach(([x,z,rx,ry,rz,yaw],i)=>add(x,gH(x,z)+ry*.42,z,rx,ry,rz,yaw,i+3,false));
+      const c=sC(.47+.08*n,.44+.06*n,.4+.05*n);c.multiplyScalar(.72+.4*n);if(under)c.multiplyScalar(.75);
+      c.lerp(sC(.6,.55,.4),lich*.3);c.lerp(sC(.2,.19,.18),ss(.3,.1,n)*.5);
+      /* the foot of a boulder is stained with the soil and the wet it stands in */
+      if(!under)c.lerp(sC(.34,.27,.19),ss(.45,0,Y-gH(X,Z))*.6);return[c.r,c.g,c.b]});
+    if(!under)rkRaster(g,M)};
+  BOULD.forEach(([x,z,rx,ry,rz,yaw,crown,lift],i)=>add(x,gH(x,z)+ry*.42+(lift||0),z,rx,ry,rz,yaw,i+3,false,crown));
+  {const{nx,a,fp}=RK;for(let k=nx;k<a.length-nx;k++)if(fp[k]&&a[k]<-90){const n=[a[k-1],a[k+1],a[k-nx],a[k+nx]].filter(v=>v>-90);if(n.length>2)a[k]=n.reduce((s,v)=>s+v,0)/n.length}}
   [[-6,-2],[7,-5],[-14,4],[3,9],[-3,-11],[13,6],[-17,-8],[17,-4]].forEach(([x,z],i)=>{const rho=islandF(x,z),y=underY(x,z,rho);add(x,y+.5,z,rr(1.6,2.8),rr(1.4,2.4),rr(1.6,2.6),rnd()*TAU,i+30,true)});
   const m=new T.Mesh(accGeo(A),rockM);m.castShadow=m.receiveShadow=true;m.userData.refl=1;W.add(m);
   /* the boulders under the island: nothing below them takes a shadow and the pond never sees them */
@@ -854,8 +905,8 @@ withSoft(rockM,"serRockS");
 (function pebbles(){const g=new T.Sphere(1,6,4),P=g.attributes.position,r=lcg(919);
   for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.7,_v.y*1.7,_v.z*1.7,2)-.5;_v.multiplyScalar(1+.45*n);if(_v.y<-.2)_v.y=-.2+(_v.y+.2)*.3;P.setXYZ(i,_v.x,_v.y*.62,_v.z)}
   g.deleteAttribute("uv");const gg=g;gg.computeVertexNormals();gg.setAttribute("color",new T.BA(new Float32Array(P.count*3).fill(.2),3));
-  const pts=[];for(let i=0;i<6000&&pts.length<(MOB?220:540);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8))continue;
-    const kp=kopF(x,z),pd=pondD(x,z),bare=ss(.58,.74,fbm2(x*.23+5,z*.23+5,4));const w=Math.max(.45*ss(.08,.4,kp)*(1-ss(.6,.9,kp)),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,.06);
+  const pts=[];for(let i=0;i<6000&&pts.length<(MOB?220:540);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
+    const kp=kopF(x,z),pd=pondD(x,z),bare=ss(.58,.74,fbm2(x*.23+5,z*.23+5,4));const w=Math.max(.5*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,.06);
     if(r()>w)continue;pts.push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
   const im=new T.IM(gg,rockM,pts.length),M=new T.M4(),q=new Q4(),sc=new V3();
   pts.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.5));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));M.compose(_v.set(x,gH(x,z)+s0*.05,z),q,sc);im.setMatrixAt(i,M);
@@ -895,6 +946,8 @@ UPD.push((dt,t)=>{trU.uT.value=t;trU.uWD.value.set(WIND.x,WIND.z);trU.uWS.value=
   trU.uLf.value=.55+.45*SEA.lf;trU.uLfB.value=ss(.45,.9,SEA.lf)*1.05;trU.uLfS.value=.5+.5*SEA.lf;trU.uG.value=.4+.6*SEA.gE});
 
 /* ---------------- the pond: a planar mirror of the island and sky, murky depth, ripples from trunks, wind and rain ---------------- */
+/* everything from here on (the pond, the herds, the birds) keeps the draws it had before the kopje and the sward were rebuilt */
+sd=MOB?1123379385:-2028828192;
 const RTc=bloom&&bloom.renderTargetsHorizontal&&bloom.renderTargetsHorizontal[0]?bloom.renderTargetsHorizontal[0].constructor:null;
 const NRIP=12,RIP=[];for(let i=0;i<NRIP;i++)RIP.push(new T.V4(0,0,-99,0));let _ripI=0;
 /* a ring spreading from (x,z) in island metres; amp ~1 for a trunk or a muzzle, ~.4 for a raindrop */
@@ -1581,17 +1634,22 @@ SPECIES.roller=()=>{const L=.3,S=.55,R=flyRig({L,S});
 /* ---------------- animals III: where they may walk ----------------
    A 0.5 m grid over the island holds, for every cell, the distance to the nearest thing an animal cannot walk through:
    the island's edge, open water (it follows the pond's level through the seasons), tree trunks, shrubs, termite mounds,
-   boulders and — for all but the lions — the kopje's steep granite. An animal of radius r may stand wherever that
+   boulders and — for all but the lions — the tops of the kopje's granite. An animal of radius r may stand wherever that
    distance is at least r; paths are A* over those cells, pulled straight wherever the line between two points is clear. */
 const NAV={x0:-26,z0:-21,d:.5,nx:105,nz:85};
 NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
   const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h])=>[x,z,h*.55]),
-    ...BOULD.map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
+    ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
+  /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
+  const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz||!RK.fp[fj*RK.nx+fi])return 0;
+    const h=rkH(x,z);if(h<gH(x,z)+.08)return 1;let st=0;
+    for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)-h));return st>.8?1:2};
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d,k=j*nx+i;let f=0;
     if(!inIsland(x,z,1.5))f=1;
     else{for(const[ox,oz,r]of OB)if((x-ox)**2+(z-oz)**2<r*r){f=1;break}
-      if(!f){const s=gN(x,z,_v).y;if(s<.8)f=1;else if(kopF(x,z)>.42)f=2}}
+      if(!f)f=kop(x,z);
+      if(!f&&gN(x,z,_v).y<.8)f=1}
     NAV.fix[k]=f}})();
 function chamfer(D){const{nx,nz,d}=NAV,a=d,b=d*1.4142;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i;let v=D[k];if(!v)continue;
@@ -1659,14 +1717,16 @@ const unreserve=ag=>{const i=DRINK.findIndex(o=>o.ag===ag);if(i>=0)DRINK.splice(
    walkV/runV: a clip's ground speed in file metres per second, measured from its hooves when not given.
    mix: a clip drawn with a share of another under it (the giraffe's high-stepping walk and the zebra's deep graze, softened).
    couple: how far the body's own speed is drawn toward the pace its clip is held at, where that pace is clamped (the lions'
-   gallop covers ground faster than their chase) */
+   gallop covers ground faster than their chase).
+   splay: the drinking stance of a model whose clips have none: the body pitched down by [0] radians about the hind feet,
+   the forefeet set [1] metres out to each side (56f-feet.js) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
-    walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,head:"DEF-head"},
+    walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,feet:["DEF-pad_hindL","DEF-pad_hindR","DEF-pad_foreL","DEF-pad_foreR"],hind:2,head:"DEF-head"},
   giraffe:{file:"ser_giraffe",clips:{idle:"idle",walk:"walk",graze:"graze",browse:"browse"},len:2.6,
     legs:["tripo0_Left_Limb_1","tripo0_Right_Limb_0","bone_33","tripo1_Right_Limb_0"],
-    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]}},
+    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]},splay:[.15,.34]},
   /* gwalk: the zebras drift on as they graze, so the walk is drawn half in the graze pose then, head down */
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],
@@ -1708,7 +1768,9 @@ function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=
   mt.onBeforeCompile=sh=>{sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
     "{float nv=abs(dot(normal,normalize(vViewPosition)));totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*.06+"+(MOB?".05":"0.")+");"+
     "\n#if NUM_DIR_LIGHTS>0\n{vec3 Ld=directionalLights[0].direction,Lc=directionalLights[0].color;float nl=dot(normal,Ld);"+
-    "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.06*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl);}\n#endif\n}")};
+    "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.06*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl);"+
+    /* sun behind the animal: light through the fur's edge (the coat's outline glows warm against a low sun) */
+    "float bl=max(0.,-dot(normalize(vViewPosition),Ld));totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(1.,.62,.4)*pow(1.-nv,2.)*bl*bl*.22;}\n#endif\n}")};
   mt.customProgramCacheKey=()=>"serGlb"+(MOB?"m":"")+(mt.map?"t":"")}
 /* bind-pose size of the model against the procedural body it replaces: same standing height, its legs centred where the
    procedural hips and shoulders are, so the nav radius, the drinking spots and the herd spacing still fit */
@@ -1725,16 +1787,18 @@ function mdFit(sp,scene){const C=MODELS[sp],g=GEO[sp];g.computeBoundingBox();sce
     tip=best.applyMatrix4(hb.matrixWorld.clone().invert())}
   return{k,ox:n?-cx/n:0,oz:n?-cz/n:0,oy:-ymin,tip}}
 /* a clip's ground speed in file metres per second, from its hooves sampled through the loop with any mix applied */
-function mdSpeed(T3,src,clips,C,key){const c=clips.find(x=>x.name===C.clips[key]);if(!c||!C.feet)return 1;
+function mdSpeed(T3,src,clips,C,key,k){const c=clips.find(x=>x.name===C.clips[key]);if(!c||!C.feet)return 1;
   const mx=new T3.AnimationMixer(src),a=mx.clipAction(c),mi=C.mix&&C.mix[key],b=mi&&clips.find(x=>x.name===C.clips[mi[0]]);
   a.play();let a2=null;if(b){a2=mx.clipAction(b);a2.play();a2.setEffectiveWeight(mi[1]);a.setEffectiveWeight(1-mi[1])}
   const feet=C.feet.map(n=>src.getObjectByName(n)).filter(Boolean),N=48,dt=c.duration/N,tr=feet.map(()=>[]),w=new V3();
   for(let i=0;i<=N;i++){mx.setTime(i*dt);src.updateMatrixWorld(true);feet.forEach((f,j)=>{w.setFromMatrixPosition(f.matrixWorld);tr[j].push([w.y,w.z])})}
-  /* every hoof sweeps back for about half its stride: a body carried at that sweep's speed leaves the hooves on the ground */
-  const per=tr.map(t=>{let b=0,n=0;for(let i=1;i<t.length;i++){const d=t[i-1][1]-t[i][1];if(d>0){b+=d;n++}}return n?b/(n*dt):0});
+  /* each hoof sweeps back while it is down: a body carried at that sweep's speed leaves the hooves where they stand (only the
+     frames near the hoof's lowest count, so the late part of the swing, still moving back as it lifts, does not slow it) */
+  const per=tr.map(t=>{const lo=Math.min(...t.map(q=>q[0])),ct=lo+.03*C.len/k;let b=0,n=0;
+    for(let i=1;i<t.length;i++){const d=t[i-1][1]-t[i][1];if(d>0&&t[i][0]<ct&&t[i-1][0]<ct){b+=d;n++}}return n?b/(n*dt):0});
   mx.stopAllAction();mx.uncacheRoot(src);const s=per.length?per.reduce((x,y)=>x+y,0)/per.length:0;return s>.05?s:1}
-function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp,src),clips=g.animations||[],C=MODELS[sp];
-  for(const key of["walk","run","gwalk"])if(C[key+"V"]==null&&C.clips[key])C[key+"V"]=mdSpeed(T3,src,clips,C,key);
+function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp,src),clips=g.animations||[],C=MODELS[sp];
+  for(const key of["walk","run","gwalk"])if(C[key+"V"]==null&&C.clips[key])C[key+"V"]=mdSpeed(T3,src,clips,C,key,fit.k);
   const mats=new Set();src.traverse(o=>{if(o.isMesh){[].concat(o.material).forEach(x=>mats.add(x))}});mats.forEach(mdMat);
   MD.ready[sp]={fit,src,clips,mats,tex:[...mats].flatMap(x=>[x.map,x.normalMap,x.roughnessMap,x.metalnessMap].filter(Boolean))};
   /* the mirror cull sizes each animal from its proxy's bounds in body metres: the model is fitted to the procedural size */
@@ -1750,9 +1814,26 @@ function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp
     a.m.visible=a.mp.visible=false;W.remove(a.m);W.remove(a.mp);
     const hind=(C.feet||[]).slice(0,C.hind||0).map(n=>inner.getObjectByName(n)).filter(Boolean);
     a.md={G,L,inner,base:inner.position.clone(),off:new V3(),hind,c0:null,head:C.head&&inner.getObjectByName(C.head),
-      lv:-1,r:{mx,acts,cur:null,fd:null,C},C,fit,ph:rnd()*10};a.m=G;a.mp=L.p;W.add(G);onSer(G);
+      lv:-1,r:{mx,acts,cur:null,fd:null,C},C,fit,ph:rnd()*10,via:null};a.m=G;a.mp=L.p;W.add(G);onSer(G);
+    if(sp==="elephant"&&a.mother)inner.traverse(o=>{if(o.isSkinnedMesh)mdNoTusks(T3,o)});
+    a.md.rig=mdRig(a.md);
     mdLv(a,2);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
   animalLod(true);mdUpdate(0)}
+/* a calf has no tusks yet: the cow's are left out of its index. A tusk is the skin's islands (pieces joined by triangles: the
+   UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well past it; any
+   triangle touching one goes. The geometry is the calf's own, sharing every attribute with the cow's */
+function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,I=g.index,hi=o.skeleton.bones.findIndex(b=>b.name==="DEF-head");
+  if(hi<0||!SI||!SW||!I)return;const n=P.count,par=new Int32Array(n),inb=new Uint8Array(n),isl=new Map();
+  const f=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i};for(let i=0;i<n;i++)par[i]=i;
+  for(let t=0;t<I.count;t+=3){const a=f(I.getX(t)),b=f(I.getX(t+1)),c=f(I.getX(t+2));par[b]=a;par[f(c)]=a}
+  for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);let w=0;
+    for(let k=0;k<4;k++)if(SI.getComponent(i,k)===hi)w+=SW.getComponent(i,k);
+    inb[i]=w>.5&&y<2.4&&z>2.4&&(x<-.24||x>.31)?1:0;const r=f(i);let c=isl.get(r);if(!c)isl.set(r,c=[0,0,-9]);c[0]++;c[1]+=inb[i];c[2]=Math.max(c[2],z)}
+  const tusk=i=>{if(inb[i])return true;const c=isl.get(f(i));return c[1]>c[0]*.6||c[1]>0&&c[2]>2.75},keep=[];
+  for(let t=0;t<I.count;t+=3){const a=I.getX(t),b=I.getX(t+1),c=I.getX(t+2);if(!tusk(a)&&!tusk(b)&&!tusk(c))keep.push(a,b,c)}
+  if(keep.length===I.count)return;
+  const g2=new T3.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);
+  g2.setIndex(keep);g2.boundingSphere=g.boundingSphere;g2.boundingBox=g.boundingBox;o.geometry=g2}
 /* the head camera's target for a model-drawn animal, in island metres: the head bone and the muzzle ahead of it */
 QX.mdHead=i=>{const a=AG[i],D=a&&a.md;if(!D||!D.head)return null;D.G.updateMatrixWorld(true);
   const H=W.worldToLocal(new V3().setFromMatrixPosition(D.head.matrixWorld)),tp=D.fit.tip?W.worldToLocal(D.fit.tip.clone().applyMatrix4(D.head.matrixWorld)):H.clone();
@@ -1780,6 +1861,7 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
   if(k==="roar"&&C.roar)return["roar",1];
   if((k==="rest"||k==="roll")&&C.lie&&a.down>.5)return["lie",1];
+  if(k==="drink"&&C.lie&&!a.path&&A.spot&&Math.abs(wrapA(a.yaw-A.spot.yaw))<.35)return["lie",1];
   if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
@@ -1788,9 +1870,16 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
 /* where the hind hooves stand, in the animal's own frame (metres before its scale) */
 function mdHind(D,out){out.set(0,0,0);D.G.updateMatrixWorld(true);for(const f of D.hind)out.add(D.G.worldToLocal(_mdA.setFromMatrixPosition(f.matrixWorld)));return out.multiplyScalar(1/D.hind.length)}
 const _mdA=new V3(),_mdB=new V3();
+/* a lion lies down and gets up by way of the sit, forequarters first, over about 1.3 s; D.via holds the sit meanwhile */
+function mdVia(D,key,dt){const prev=D.r.cur,V=D.via;
+  if(V){V.t+=dt;if(V.t<V.T)return["sit",V.T];D.via=null;return[key,V.up?.6:.7]}
+  if(prev&&prev!=="sit"&&(prev==="lie")!==(key==="lie")&&D.C.clips.sit){const up=prev==="lie";D.via={t:0,T:up?.7:.6,up};return["sit",up?.7:.6]}
+  return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:.45]}
 function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
-  const[key,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
-  mdPlay(D.r,key,key===prev?0:.45);const n=D.r.acts[D.C.clips[key]];if(n)n.timeScale+=(ts-n.timeScale)*Math.min(1,dt*3);
+  const[key0,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
+  const[key,fade]=D.C.clips.lie?mdVia(D,key0,dt):[key0,key0===prev?0:.45];
+  if(D.rig)mdUnbend(D.rig);
+  mdPlay(D.r,key,fade);const n=D.r.acts[D.C.clips[key]];if(n)n.timeScale+=(ts-n.timeScale)*Math.min(1,dt*3);
   /* the ground speed of the clip at the pace it plays: where that pace is clamped it differs from the body's, and steering
      draws the body toward it a little (MODELS couple) */
   const V=D.C[key+"V"];D.vc=V&&a.v>.12*a.s?ts*V*D.fit.k*a.s:null;
@@ -1801,9 +1890,27 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   if(D.c0){if(!D.r.fd||a.v>.12*a.s)D.c0=null;else{mdHind(D,_mdB);D.off.x+=(D.c0.x-_mdB.x);D.off.z+=(D.c0.z-_mdB.z)}}
   else if(D.off.x||D.off.z){if(a.v>.12*a.s)D.off.multiplyScalar(Math.exp(-dt*2.5));if(D.off.lengthSq()<1e-6)D.off.set(0,0,0)}
   D.inner.position.set(D.base.x+D.off.x,D.base.y,D.base.z+D.off.z);
-  /* the body sits on the ground under its feet and leans with the slope fore and aft (no foot IK on the model) */
-  const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gH(a.x+fx*L*.5,a.z+fz*L*.5),gB=gH(a.x-fx*L*.5,a.z-fz*L*.5);
-  D.G.position.set(a.x,Math.min(gF,gB,gH(a.x,a.z))+.01,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s)}}
+  /* the body sits on the ground under its feet and leans with the slope fore and aft; then the feet are planted (56f-feet.js) */
+  const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gS(a.x+fx*L*.5,a.z+fz*L*.5),gB=gS(a.x-fx*L*.5,a.z-fz*L*.5);
+  /* up or down a ledge of the kopje the body follows the rock over a few frames, as a bound, not in one step */
+  const gC=gS(a.x,a.z),gy=(rkH(a.x,a.z)>-90?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC))+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);
+  D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
+  mdPlant(a,D,dt)}
+  mdBlobs()}
+/* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
+   coarse to darken the grass right under the hooves and belly */
+let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
+function mdBlobs(){if(!MD.T3)return;
+  if(!_mdBl){const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+    for(let i=0;i<=6;i++)gr.addColorStop(i/6,`rgba(0,0,0,${((1-i/6)**1.6).toFixed(3)})`);x.fillStyle=gr;x.fillRect(0,0,N,N);
+    const g=new T.Plane(2,2);g.rotateX(-Math.PI/2);
+    /* black lambert: unlit black, still fogged with the ground */
+    const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;
+    _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
+    _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
+  _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
 /* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
 function mdRelease(){for(const sp in MD.ready){const R=MD.ready[sp];for(const t of R.tex)t.dispose()}
   for(const a of AG)if(a.md)a.md.G.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null}})}
@@ -1817,6 +1924,95 @@ BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
   mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
   Promise.all(wait).then(()=>mdQuiet(false));
   BUILD.push(async()=>{herds=true;await Promise.race([Promise.all(wait),new Promise(r=>setTimeout(r,MOB?20000:12000))]);for(const sp in MODELS)att(sp)})});
+
+/* ---------------- animals VI: the models on the ground ----------------
+   The clips were made on flat ground and are played at whatever pace the body moves, so on their own the feet slide and
+   sink into the slope. After the mixer, for each model nearer than its far level, this pass lifts or drops the body to the lowest
+   foot's ground and bends every leg (two-bone IK: hip and knee, the bones below them rigid) so its foot stands on the
+   terrain under it; a foot the clip has on the ground is held where it landed until the clip lifts it, or the leg would
+   stretch, when it steps back under the hip. At the waterhole the mouth is drawn down to the water over the neck (or the
+   elephant's trunk to the water and back to its mouth), and the giraffe splays its forelegs and drops its chest to get there.
+   It writes the bones' local rotations after the mixer and puts them back before the next update, so a bone no clip keys
+   is never left bent. */
+const _kA=new V3(),_kB=new V3(),_kF=new V3(),_kN=new V3(),_kU=new V3(),_kV=new V3(),_kW=new V3(),_kT=new V3(),_kP=new V3(),_kL=new V3(),_kG=new V3(),
+  _kS=new V3(),_kq=new Q4(),_kq2=new Q4(),_kq3=new Q4(),_kpq=new Q4(),_kI=new Q4();
+const _kwp=(b,o)=>o.setFromMatrixPosition(b.matrixWorld),_kwq=(b,q)=>(b.matrixWorld.decompose(_kS,q,_kG),q);
+/* the bones of a model clone: each foot's chain up to its hip or shoulder, with the joint that splits it most evenly as the
+   knee; the neck from its root to the head; the elephant's trunk */
+function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
+  const by=n=>inner.getObjectByName(n),R={feet:[],mod:[],w:0,dk:0,m:0,nk:null,tr:null};
+  (C.feet||[]).forEach((n,i)=>{const F=by(n);if(!F)return;const ch=[F];let b=F.parent;
+    while(b&&b!==inner&&!mdIsLeg(C,b.name)){ch.unshift(b);b=b.parent}if(!b||b===inner||ch.length<2)return;ch.unshift(b);
+    const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1;let k=1,bd=1e9;
+    for(let j=1;j<e;j++){const d=Math.abs(P[0].distanceTo(P[j])-P[j].distanceTo(P[e]));if(d<bd){bd=d;k=j}}
+    const lc=G.worldToLocal(P[e].clone());
+    R.feet.push({A:ch[0],B:ch[k],F,h0:lc.y,side:Math.sign(lc.x)||1,hind:i<(C.hind||0),on:0,lw:0,re:0,L:new V3()})});
+  if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk}
+  const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
+    R.tr=tr;R.trTip=tr[tr.length-1].children.find(c=>/finger_up/.test(c.name))||tr[tr.length-1];R.lip=by("DEF-lip_lower")}
+  return R}
+function _kSave(R,b){if(b.userData.kS)return;b.userData.kS=1;(b.userData.q0||(b.userData.q0=new Q4())).copy(b.quaternion);R.mod.push(b)}
+/* before the mixer writes the next pose: what this pass bent is put back as the mixer left it */
+function mdUnbend(R){for(const b of R.mod){b.quaternion.copy(b.userData.q0);b.userData.kS=0}R.mod.length=0}
+/* two-bone IK toward T (world): the knee stays on the side the clip bends it to */
+function _kIk(R,f,T){const A=f.A,B=f.B;_kwp(A,_kA);_kwp(B,_kB);_kwp(f.F,_kF);
+  const l1=_kA.distanceTo(_kB),l2=_kB.distanceTo(_kF);_kU.subVectors(T,_kA);let d=_kU.length();if(d<1e-5||l1<1e-5||l2<1e-5)return;_kU.multiplyScalar(1/d);
+  d=cl(d,Math.abs(l1-l2)+1e-4,(l1+l2)*.9995);
+  _kW.subVectors(_kF,_kA).normalize();_kV.subVectors(_kB,_kA);_kV.addScaledVector(_kW,-_kV.dot(_kW));_kV.addScaledVector(_kU,-_kV.dot(_kU));
+  const vl=_kV.length();if(vl<1e-6)return;_kV.multiplyScalar(1/vl);
+  const x=(l1*l1-l2*l2+d*d)/(2*d),y=Math.sqrt(Math.max(0,l1*l1-x*x));_kN.copy(_kA).addScaledVector(_kU,x).addScaledVector(_kV,y);
+  _kW.subVectors(_kB,_kA).normalize();_kT.subVectors(_kN,_kA).normalize();_kq.setFromUnitVectors(_kW,_kT);
+  _kwq(A.parent,_kpq);_kwq(A,_kq2);_kSave(R,A);A.quaternion.copy(_kpq.invert()).multiply(_kq3.copy(_kq).multiply(_kq2));
+  /* the foot as the hip's turn leaves it, then the knee's own turn onto the target */
+  _kF.sub(_kA).applyQuaternion(_kq).add(_kA);_kW.subVectors(_kF,_kN).normalize();_kT.copy(_kA).addScaledVector(_kU,d).sub(_kN).normalize();
+  _kq3.setFromUnitVectors(_kW,_kT);
+  _kwq(B.parent,_kpq);_kwq(B,_kq2);_kSave(R,B);
+  /* local = (qHip·parent)⁻¹ · qKnee·qHip · B */
+  _kq3.multiply(_kq).multiply(_kq2);_kpq.premultiply(_kq).invert();B.quaternion.copy(_kpq).multiply(_kq3)}
+/* cyclic descent over a chain so the point tip (a function giving it in world space) reaches T (world), at most maxA radians a
+   bone per pass; the result is blended in by w */
+const _kP0=[],_kQ0=[];for(let i=0;i<20;i++){_kP0.push(new V3());_kQ0.push(new Q4())}
+function _kReach(R,ch,tip,T,w,it,maxA){const n=ch.length;for(let j=0;j<n;j++){_kwp(ch[j],_kP0[j]);_kwq(ch[j],_kQ0[j])}
+  const E=tip(_kL);for(let p=0;p<it;p++)for(let j=n-1;j>=0;j--){const P=_kP0[j];
+    _kW.subVectors(E,P);_kT.subVectors(T,P);if(_kW.lengthSq()<1e-8||_kT.lengthSq()<1e-8)continue;_kq.setFromUnitVectors(_kW.normalize(),_kT.normalize());
+    const ang=2*Math.acos(Math.min(1,Math.abs(_kq.w)));if(ang>maxA)_kq.copy(_kI.identity()).slerp(_kq,maxA/ang);
+    for(let k=j;k<n;k++){_kQ0[k].premultiply(_kq);if(k>j)_kP0[k].sub(P).applyQuaternion(_kq).add(P)}E.sub(P).applyQuaternion(_kq).add(P)}
+  _kwq(ch[0].parent,_kpq);for(let j=0;j<n;j++){const b=ch[j];_kq2.copy(j?_kQ0[j-1]:_kpq).invert().multiply(_kQ0[j]);_kSave(R,b);b.quaternion.slerp(_kq2,w)}}
+const _kWi=new T.M4();
+/* the pass for one animal: a.md (D) placed by mdUpdate, its clip already sampled */
+function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2=a.want,G=D.G;
+  /* drinking: the head (or trunk) is down at the water and the body faces it */
+  const drink=A&&!a.path&&(A.k==="drink"||(A.k==="follow"&&a.mother&&a.mother.act&&a.mother.act.k==="drink"&&!a.mother.path)),
+    dW=drink&&(R.tr?W2.tr>0:W2.mode===1)?1:0;R.dk+=(dW-R.dk)*Math.min(1,dt*2.2);if(R.dk<1e-3)R.dk=0;
+  const lie=D.r.cur==="lie"||D.via,wT=D.lv<2&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
+  /* the far level (the overview) is left as the mixer posed it: too small there to show, and the herd is all at it */
+  if(D.lv>1||!R.w&&!R.dk)return;
+  /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
+  const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
+  G.position.y+=R.m*R.w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
+  /* a held foot may lag its clip by this much before it steps: more at a gallop, whose short stance the clip drags through */
+  const ct=.022*C.len,slip=.16*C.len*s+a.v*.12,yw=a.yaw,lx=Math.cos(yw),lz=-Math.sin(yw);let lo=1e9;
+  for(const f of R.feet){_kwp(f.F,_kP);_kL.copy(_kP);G.worldToLocal(_kL);const h0=f.h=_kL.y-f.h0;
+    /* stance is the foot near the lowest it gets in this clip (a gallop never sets the hoof as low as the standing pose) */
+    const ck=D.r.cur,lk=f.lk||(f.lk={}),lo0=lk[ck]==null?h0:Math.min(lk[ck]+dt*.01,h0),h=h0-(lk[ck]=lo0);
+    _kL.y=0;G.localToWorld(_kL).applyMatrix4(_kWi);_kT.copy(_kP).applyMatrix4(_kWi);
+    const g=gS(_kT.x,_kT.z),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,(rkH(_kT.x,_kT.z)>-90?.45:.3)*C.len*s);
+    const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
+    /* stance: held where it landed; a foot let go by the stretch steps back under the hip with a small lift */
+    const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
+    if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT)}
+    if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0}
+    f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
+    if(f.lw>0){const e=ss(0,1,f.lw),ht=_kT.y-gS(_kT.x,_kT.z);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
+      _kT.y=gS(_kT.x,_kT.z)+ht+(f.re?Math.sin(Math.PI*f.lw)*.035*C.len*s:0)}
+    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
+  if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
+  if(!R.dk)return;
+  if(R.tr){/* the trunk to the water, then curled back up to the mouth */
+    if(W2.tr===1)_kN.copy(W2.T);else{_kwp(R.lip||D.head,_kN).applyMatrix4(_kWi);_kN.y-=.05*s;_kN.x+=Math.sin(yw)*.12*s;_kN.z+=Math.cos(yw)*.12*s}
+    _kN.applyMatrix4(W.matrixWorld);_kReach(R,R.tr,o=>_kwp(R.trTip,o),_kN,R.dk,4,.22);return}
+  if(R.nk&&D.fit.tip&&W2.mode===1){_kN.copy(W2.M).applyMatrix4(W.matrixWorld);
+    _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),3,.35)}}
 
 /* ---------------- animals IV: bodies in motion, and what moves them ----------------
    Each animal carries hunger, thirst, fatigue and alertness that rise and fall with what it does. Every half second it
@@ -1917,7 +2113,9 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   if(tx==null&&a.fy!=null){yd=a.fy;if(dx||dz){const nx=a.x+dx*.35*dt,nz=a.z+dz*.35*dt;if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}}dx=dz=0;spd=0}
   else if(dx||dz)yd=Math.atan2(dx,dz);
   const err=wrapA(yd-a.yaw),wMax=sp.turn*(a.v>sp.walk*1.3?1.4:1);const wT=cl(err*2.2,-wMax,wMax);a.w+=(wT-a.w)*Math.min(1,dt*4);a.yaw=wrapA(a.yaw+a.w*dt);
-  if(Math.abs(err)>1.1)spd*=.25;if(a.down>.05||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>.05?0:Math.min(spd,.3);
+  /* a model lion is on its feet once its sit has its forequarters up; it may set off then, while the hind legs come under it */
+  const dn=a.lion&&a.md?.3:.05,up=a.md&&a.md.via&&a.md.via.up&&a.md.via.t<a.md.via.T*.85;
+  if(Math.abs(err)>1.1)spd*=.25;if(a.down>dn||up||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>dn||up?0:Math.min(spd,.3);
   if(a.md&&a.md.C.couple&&a.md.vc!=null&&spd>sp.walk*.5)spd+=(a.md.vc-spd)*a.md.C.couple;
   a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4));
   if(a.v>.01){const f=fwd(a),nx=a.x+f.x*a.v*dt,nz=a.z+f.z*a.v*dt;
@@ -1929,11 +2127,11 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   _qy.setFromAxisAngle(_yAx,a.yaw);
   let pitch=0,gy;
   let roll=0;
-  if(!sp.biped){const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gH(a.x+f.x*hz,a.z+f.z*hz),gs=gH(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
+  if(!sp.biped){const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gS(a.x+f.x*hz,a.z+f.z*hz),gs=gS(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
     /* across a slope the downhill feet must still reach: sit lower, and lean a little into the hill */
-    const w=M.legs[0].toe.x*s*1.6,rx=f.z,rz=-f.x,gl=gH(a.x+rx*w,a.z+rz*w),gr=gH(a.x-rx*w,a.z-rz*w);let lo=gy;
+    const w=M.legs[0].toe.x*s*1.6,rx=f.z,rz=-f.x,gl=gS(a.x+rx*w,a.z+rz*w),gr=gS(a.x-rx*w,a.z-rz*w);let lo=gy;
     for(const L of a.legs)if(L.init)lo=Math.min(lo,L.F.y-(L.sw?sp.lift*s:0));gy=Math.min(gy,mix(gy,lo,.8)+.02*s);roll=cl(Math.atan2(gl-gr,2*w)*.6,-.2,.2)}
-  else{gy=gH(a.x,a.z);let lo=gy;for(const L of a.legs)if(L.init&&!L.sw)lo=Math.min(lo,L.F.y);gy=mix(gy,lo,.7)}
+  else{gy=gS(a.x,a.z);let lo=gy;for(const L of a.legs)if(L.init&&!L.sw)lo=Math.min(lo,L.F.y);gy=mix(gy,lo,.7)}
   a.gRoll=(a.gRoll==null?roll:a.gRoll+(roll-a.gRoll)*Math.min(1,dt*5));
   a.pitch=(a.pitch==null?pitch:a.pitch+(pitch-a.pitch)*Math.min(1,dt*6));
   const gait=a.v>sp.walk*1.35?"trot":"walk",per=(gait==="trot"?sp.stT:sp.stW)*s/Math.max(a.v,.05);
@@ -1964,21 +2162,21 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.b
   let anySw=0;for(const L of a.legs)if(L.sw)anySw++;
   M.legs.forEach((lg,i)=>{const L=a.legs[i];
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
-    if(!L.init){L.F.set(nx,gH(nx,nz),nz);L.init=true}
+    if(!L.init){L.F.set(nx,gS(nx,nz),nz);L.init=true}
     if(moving){const lp=(a.ph+offs[i])%1;if(lp>=duty&&!L.sw&&L.lp!=null&&L.lp<duty){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=Math.max(.12,(1-duty)*per)}L.lp=lp}
     else{L.lp=null;if(!L.sw&&anySw===0&&Math.hypot(L.F.x-nx,L.F.z-nz)>.11*s+.035){L.sw=true;L.u=0;L.A.copy(L.F);L.dur=.32*Math.sqrt(s);anySw++}}
     if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
       L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
-      const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gH(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
-      if(L.u>=1){L.sw=false;L.F.y=gH(L.F.x,L.F.z)}}
-    else L.F.y=gH(L.F.x,L.F.z);
+      const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gS(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
+      if(L.u>=1){L.sw=false;L.F.y=gS(L.F.x,L.F.z)}}
+    else L.F.y=gS(L.F.x,L.F.z);
     /* the cannon: its rest slope carried by the body; it folds back as the foot swings */
     const cb=a.D.R.B[lg.c];_cdF.copy(cb.dir).applyQuaternion(_qy);
     if(L.sw){const u=Math.min(1,L.u),fl=Math.sin(Math.PI*u)*(sp.biped?.6:lg.front?1.15:.55);_cdF.applyAxisAngle(_b4.set(rx,0,rz),fl)}
     let F=L.F,cd=_cdF;
     if(a.down>.01&&sp.lie){/* folded under the body (or, for a lion, the forepaws stretched out in front) */
       const lion=a.lion,front=lg.front;let lz=front?(lion?M.shP.z+.32:M.shP.z-.02):(lion?M.hipP.z+.3:M.hipP.z+.28),lx=lg.toe.x*(lion?1.05:1.2);
-      _lieF.set(a.x+(f.x*lz+rx*lx)*s,0,a.z+(f.z*lz+rz*lx)*s);_lieF.y=gH(_lieF.x,_lieF.z)+.02*s;
+      _lieF.set(a.x+(f.x*lz+rx*lx)*s,0,a.z+(f.z*lz+rz*lx)*s);_lieF.y=gS(_lieF.x,_lieF.z)+.02*s;
       const cdl=_lC.copy(f).multiplyScalar(front&&!lion?-1:1).addScaledVector(_up,-.15).normalize();
       const k=ss(0,1,a.down);F=_lF.copy(L.F).lerp(_lieF,k);cd=_cdF.lerp(cdl,k).normalize()}
     if(a.roll>.6){const top=P.fp(lg.u),k=ss(.6,1.4,a.roll);const fr=_rF.copy(top).addScaledVector(_up,-.25*s).addScaledVector(f,(lg.front?.2:-.1)*s+.06*s*Math.sin(a.tw*3+i+performance.now()*.002));F=_lF.copy(F).lerp(fr,k);cd=_cdF.lerp(_up,k*.5).normalize()}
@@ -2053,13 +2251,13 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   /* idle looking about */
   if((a.lkT=(a.lkT||0)-dt)<0){a.lkT=rr(2,6);a.lkY=rr(-.8,.8)*(a.v>.3?.3:1);a.lkP=rr(-.15,.12)}
   W2.ly+=(a.lkY-W2.ly)*Math.min(1,dt*2);W2.lp+=((a.trD?-.32:a.lkP)-W2.lp)*Math.min(1,dt*2);
-  const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gH(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
-  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:1.4));
+  const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gS(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
+  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
   a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
   a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
   case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(a.k==="crane"?.35:1):rr(1.5,3.5)}
-      if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
+      if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
         else{const peck=a.k==="crane"||a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,a.k==="crane"?.6:.35);W2.M.y+=peck;W2.fast=a.k==="crane"}
         a.hun=Math.max(0,a.hun-dt*.035);
         if((A.st=(A.st||0)-dt)<0){A.st=rr(5,10);const[x,z]=randAround(a.x+f.x*.8,a.z+f.z*.8,.8,a.r,a.lion);goTo(a,x,z,sp.walk*.3)}}}
@@ -2088,7 +2286,7 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   case"display":W2.lp=.2*Math.sin(t*5);break;
   case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
         W2.tr=((A.t%6)/6<.5)?1:2;W2.T.set(a.x+sk.x*(sp.reach*s+.4),POND.wy-.05,a.z+sk.z*(sp.reach*s+.4));if(pondD(W2.T.x,W2.T.z)>0)W2.tr=0;a.fy=Mo.yaw}
-      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
+      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
 /* the grass round the sixteen animals nearest the camera bends away from them */
 const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
@@ -2116,7 +2314,7 @@ function mirSees(E,px,py,pz){const wy=POND.wy;if(py<=wy+.02||E.y<=wy)return fals
 function mirCull(E){
   if(!E){for(const a of _mrH)a.mp.visible=true;_mrH.length=0;return}
   for(const a of AG){if(!a.mp.visible)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
-    const g=gH(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
+    const g=gS(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
     let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
       if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
     if(!vis){a.mp.visible=false;_mrH.push(a)}}}
@@ -2130,10 +2328,13 @@ BUILD.push(async()=>{
   /* a cow and her calf, one giraffe, small loose groups of zebra and wildebeest apart from each other, a pair of impala:
      few enough that each reads on its own from the orbit camera */
   const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele,s:1.04});
-  mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele});
+  mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele,tint:[1.05,1.03,1.02]});
   mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});
   const ring=(cx,cz,n,r,a0)=>Array.from({length:n},(_,i)=>{const a=a0+i/n*TAU+rr(-.4,.4),d=r*rr(.7,1.15);return[cx+Math.cos(a)*d,cz+Math.sin(a)*d]});
-  for(const[x,z]of ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3))mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04)});
+  /* no two zebras quite alike: size, and a coat a shade darker or lighter, the white a little warmer or cooler (a fixed table,
+     so the seeded layout after them is unchanged) */
+  const ZT=[[1.03,1,.94],[.93,.94,.95],[1.04,1.03,1.01]];
+  ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3).forEach(([x,z],i)=>mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04),tint:ZT[i]}));
   for(const[x,z]of ring(H.herd[0]+4.5,H.herd[1]-1,3,2.4,1.1))mkAgent("gnu","gnu",{x,z,home:H.herd,s:rr(.95,1.05)});
   mkAgent("impala","impalaM",{x:H.impala[0]-1.2,z:H.impala[1],home:H.impala,s:1.02,male:true});mkAgent("impala","impalaF",{x:H.impala[0]+1.4,z:H.impala[1]+1.1,home:H.impala,s:.97});
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
@@ -2143,7 +2344,7 @@ BUILD.push(async()=>{
   mkAgent("lion","lionF",{x:LION_BEDS[2][0],z:LION_BEDS[2][1],yaw:LION_BEDS[2][2],home:H.lion,lie:true,s:.94,tint:[1.06,1,.93]});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
+QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
 
 /* ---------------- birds in the air and butterflies over the flowers ----------------
    Vultures ride thermals in wide circles above the island and now and then glide down to a baobab or acacia branch, sit,
@@ -2239,6 +2440,196 @@ BUILD.push(async()=>{mkGeo("vulture",SPECIES.vulture());await yieldT();mkGeo("ro
   for(const b of FB)onSer(b.m);onSer(BF.im)});
 QX.FB=FB;
 
+/* ---------------- the quelea flock: a murmuration over the plain ----------------
+   A few thousand red-billed quelea sit packed along the twigs of the big acacias. Every so often they go up together, a
+   wave running out from one side of the trees, and the cloud wheels over the grass: stretched into a ribbon, folded,
+   rippled by density waves that run through it, torn in two and joined again. It heads off to the horizon until it is lost
+   in the haze, comes back later, swirls over the trees and pours down onto the branches.
+   Every bird's place is worked out on the GPU from a handful of flock uniforms (centre, velocity, radius, clock, the
+   takeoff and landing times) and its own perch, slot in the flock and seeds, so the CPU only moves the flock's centre.
+   Far birds are point sprites drawn as a flapping "V" (or a hunched blob on the branch); within a few tens of metres an
+   instanced ten-triangle bird with vertex-animated wings takes over, and the sprite for that bird is dropped. */
+const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(),pc:new V3(),G:new V3(-1,0,-1.5),pa:0,sT:0,
+  r:lcg(424242),pts:null,im:null,aRn:null,per:null,
+  U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
+    uNear:{value:0},uNpx:{value:6},uPx:{value:600},uC:{value:new V3()},uCv:{value:new V3()},uSd:{value:new V3(1,0,0)},
+    uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4}}};
+const MUR_GL=GLSL_NOISE+`
+uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf;uniform vec3 uC,uCv,uSd;
+attribute vec4 aPr,aFl,aRn;
+mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+/* the flock's shape at time t for the bird whose slot in the unit ball is p0 */
+vec3 mShape(vec3 p0,float g,float t){
+  vec3 q=p0*vec3(1.35+.6*sin(t*.11),.34+.22*sin(t*.17+1.3),.75+.32*sin(t*.13+2.1));
+  float ph=q.x*2.6-t*1.9;
+  q.x+=.16*sin(ph);q.y+=.1*sin(ph+1.2)+.3*sin(q.z*2.1+t*.37)+.18*sin(q.x*1.7-t*.29);
+  q.yz=r2(.9*sin(t*.23)*q.x)*q.yz;
+  vec3 s=p0*1.6+vec3(t*.21,t*.17,-t*.19);
+  q+=(vec3(dn3(s),dn3(s+5.3),dn3(s+11.7))-.5)*.6;
+  q.xz=r2(t*.07+1.1*sin(t*.029))*q.xz;
+  return q*uR+uSd*(g-.5)*2.*uSpl;}
+vec3 fP(float t){return uC+uCv*(t-uT)+mShape(aFl.xyz,aFl.w,t)+vec3(sin(t*1.3+aRn.z*31.),.6*sin(t*1.7+aRn.z*17.),sin(t*1.1+aRn.z*23.))*.08;}
+/* perched, on the way up (k), with the flock, or on the way down (l): a curved path between the branch and the flock slot */
+vec3 birdP(float t,out float k,out float l){vec3 P=aPr.xyz;
+  k=clamp((t-uTo-aRn.x*uSpr)/uDur,0.,1.);l=clamp((t-uTl-aRn.y*uSpr)/uDur,0.,1.);
+  if(k<=0.)return P;
+  vec3 F=fP(t);
+  if(l>0.){float e=l*l*(3.-2.*l);vec3 m=P+vec3(0,1.6,0)+(F-P)*.35;return mix(mix(F,m,e),mix(m,P,e),e);}
+  float e=k*k*(3.-2.*k);vec3 m=P+vec3(0,1.2,0)+(F-P)*.2;return mix(mix(P,m,e),mix(m,F,e),e);}
+float flapK(float k,float l){float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
+  float gl=step(-.3,sin(uT*.9+aRn.z*17.));float hard=max(1.-k,l);return a*mix(mix(.15,.9,gl),1.,hard);}
+`;
+const MUR_V_PT=MUR_GL+`
+varying float vF,vS,vA,vFg;
+void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mv=modelViewMatrix*vec4(p,1.);float sz=uPx/-mv.z;
+  float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
+  vF=a>.5?flapK(k,l)*sin(uT*aRn.w+aRn.z*6.283):-2.;
+  vS=max(sz*1.1,1.5);vA=min(1.,sz*1.1/1.5);vFg=smoothstep(uFn,uFf,-mv.z);
+  gl_Position=projectionMatrix*mv;gl_PointSize=min(vS,64.);
+  if(fract(aRn.z*91.7)>uVis||(uNear>.5&&sz>=uNpx)){gl_Position=vec4(2,2,2,1);gl_PointSize=0.;}}`;
+const MUR_F_PT=`uniform vec3 uCol,uFogC;varying float vF,vS,vA,vFg;
+float sg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
+void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
+  if(vF<-1.5)d=length(c*vec2(2.4,1.6)+vec2(0,.05))-.3;
+  else{vec2 q=vec2(abs(c.x),c.y),e=vec2(.2,.18*vF),tp=vec2(.46,.36*vF-.04);
+    d=min(min(sg(q,vec2(0),e)-.06,sg(q,e,tp)-.035),length(c*vec2(2.6,1.2))-.1);}
+  float aa=1.5/vS,al=1.-smoothstep(-aa,aa,d);
+  if(vS<4.)al=max(al,1.-smoothstep(.15,.5,length(c)));
+  al*=vA;if(al<.03)discard;gl_FragColor=vec4(mix(uCol,uFogC,vFg),al);}`;
+const MUR_V_ME=MUR_GL+`
+attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
+void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);float sz=uPx/-mc.z;
+  float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
+  float k2,l2;vec3 f=p-birdP(uT-.05,k2,l2);
+  vec3 fp=normalize(vec3(sin(aPr.w),.32,cos(aPr.w)));
+  f=length(f)>.002?normalize(f):fp;f=normalize(mix(fp,f,a));
+  vec3 rt=cross(vec3(0,1,0),f);rt=length(rt)<.01?vec3(1,0,0):normalize(rt);vec3 u2=cross(f,rt);
+  float ph=uT*aRn.w+aRn.z*6.283,fl=flapK(k,l);
+  /* a perched bird now and then flicks its wings open */
+  float flick=(1.-a)*smoothstep(.97,1.,sin(uT*.37+aRn.z*40.));
+  float fold=(1.-a)*(1.-.7*flick),t1=fl*.95*sin(ph)+.12+flick*.6*sin(uT*14.),t2=fl*.55*sin(ph-.9);
+  vec3 v=position;float sd=v.x<0.?-1.:1.,ax=abs(v.x);
+    if(aW>.5){float j=.055,x0=.014,r1=min(ax,j)-x0,r2=max(ax-j,0.);
+    vec2 e=vec2(x0+cos(t1)*r1,sin(t1)*r1),tp=e+vec2(cos(t1+t2),sin(t1+t2))*r2;
+    vec3 w=vec3(sd*tp.x,tp.y,v.z);
+    /* folded: laid back along the flank, the tip toward the tail */
+    vec3 fo=vec3(sd*(.021+.04*r2),.016,v.z-.85*ax+.012);v=mix(w,fo,fold);}
+  v*=.75*(.85+.3*fract(aRn.z*13.1));
+  vec3 wp=p+rt*v.x+u2*v.y+f*v.z;
+  if(uNear<.5||sz<uNpx||fract(aRn.z*91.7)>uVis)wp=p;
+  vL=.8+.5*max(u2.y,0.);vK=mix(aK*vec3(2.,1.75,1.5),vec3(1),a);
+  vec4 mv=modelViewMatrix*vec4(wp,1.);vFg=smoothstep(uFn,uFf,-mv.z);gl_Position=projectionMatrix*mv;}`;
+const MUR_F_ME=`uniform vec3 uCol,uFogC;varying float vFg,vL;varying vec3 vK;void main(){gl_FragColor=vec4(mix(uCol*vL*vK,uFogC,vFg),1.);}`;
+
+/* a quelea (built large and scaled to 0.75 in the shader, a little over life size so a perched flock reads from afar), from two crossed cards: the side profile (bill, crown, back, the long tail, belly,
+   breast) and the plan (cheeks, shoulders, hips, tail), with two wings of an inner panel and a pointed outer one.
+   aW 1 marks the wing; aK tints the vertex: brown back, buff belly, the red bill */
+function murGeo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);W.push(w);K.push(...k);return P.length/3-1};
+  const br=[1,1,1],bf=[1.8,1.6,1.3],bl=[3.4,.8,.5],dk=[.8,.75,.7];
+  const fan=(c,ring)=>{for(let i=0;i<ring.length-1;i++)I.push(c,ring[i],ring[i+1])};
+  const c1=v(0,0,.01,0,br);
+  fan(c1,[v(0,.012,.09,0,br),v(0,.03,.07,0,br),v(0,.02,.045,0,br),v(0,.022,0,0,br),v(0,.012,-.045,0,br),v(0,.006,-.125,0,dk),
+    v(0,-.004,-.125,0,dk),v(0,-.012,-.045,0,bf),v(0,-.026,0,0,bf),v(0,-.02,.045,0,bf),v(0,-.002,.078,0,bf),v(0,.012,.09,0,br)]);
+  I.push(v(0,.017,.084,0,bl),v(0,.004,.084,0,bl),v(0,.01,.108,0,bl));
+  const c2=v(0,.012,.01,0,br);
+  fan(c2,[v(0,.012,.09,0,br),v(.015,.014,.068,0,br),v(.022,.008,.025,0,br),v(.018,.006,-.045,0,br),v(.02,.006,-.125,0,dk),
+    v(-.02,.006,-.125,0,dk),v(-.018,.006,-.045,0,br),v(-.022,.008,.025,0,br),v(-.015,.014,.068,0,br),v(0,.012,.09,0,br)]);
+  for(const s of[-1,1]){const a=v(s*.014,.008,.03,1,br),b=v(s*.014,.008,-.03,1,br),c=v(s*.055,.008,.026,1,br),d=v(s*.055,.008,-.034,1,dk),e=v(s*.11,.008,-.03,1,dk);
+    I.push(a,b,c,b,d,c,c,d,e)}
+  return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
+
+function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
+  const tw=TWIGS.filter(s=>s.t.h>=4.2&&!s.crown),cr=TWIGS.filter(s=>s.t.h>=4.2&&s.crown);if(!tw.length)return;
+  const wl=tw.map(s=>{let l=0;for(let i=1;i<s.p.length;i++)l+=s.p[i].distanceTo(s.p[i-1]);return l*s.w}),tot=wl.reduce((a,b)=>a+b,0);
+  /* perches: spread along the branches by length, the dead sprigs above the crown taking more, each bird on top of its twig */
+  const per=[];for(let i=0;i<N;i++){
+    /* some on the leafy top of the crown itself */
+    if(cr.length&&R()<.4){const c=cr[Math.floor(R()*cr.length)],t=c.t,a=R()*TAU,u=Math.sqrt(R())*.85;
+      per.push([t.x+Math.cos(a)*c.R*u,c.top-.12-.5*u*u+.08+.06*R(),t.z+Math.sin(a)*c.R*u*.9,R()*TAU]);continue}
+    let u=R()*tot,j=0;while(j<tw.length-1&&u>wl[j]){u-=wl[j];j++}
+    const s=tw[j],e=rq(s.w>1?.5:.2,1)*(s.p.length-1),k=Math.min(s.p.length-2,Math.floor(e)),f=e-k,a=s.p[k],b=s.p[k+1];
+    const rad=mix(s.r0,s.r1,e/(s.p.length-1));per.push([mix(a.x,b.x,f),mix(a.y,b.y,f)+rad+.022,mix(a.z,b.z,f),Math.atan2(b.x-a.x,b.z-a.z)+(R()<.5?1:-1)*Math.PI/2+(R()-.5)*.6])}
+  const pc=MU.pc.set(0,0,0);for(const p of per)pc.x+=p[0]/N,pc.y+=p[1]/N,pc.z+=p[2]/N;
+  /* slots in the flock: a ball, a little denser to the middle, paired with the perches along the line to the plain so the
+     birds of one side of the trees go to one end of the cloud */
+  const sl=[];for(let i=0;i<N;i++){let x,y,z;do{x=R()*2-1;y=R()*2-1;z=R()*2-1}while(x*x+y*y+z*z>1);const k=Math.pow(x*x+y*y+z*z,.15);sl.push([x*k,y*k*.55,z*k,R()<.5?0:1])}
+  const dx=MU.G.x-pc.x,dz=MU.G.z-pc.z,dl=Math.hypot(dx,dz)||1;
+  const oi=per.map((p,i)=>i).sort((a,b)=>(per[a][0]*dx+per[a][2]*dz)-(per[b][0]*dx+per[b][2]*dz)),os=sl.map((p,i)=>i).sort((a,b)=>sl[a][0]-sl[b][0]);
+  const aPr=new Float32Array(N*4),aFl=new Float32Array(N*4),aRn=new Float32Array(N*4);
+  for(let n=0;n<N;n++){const i=oi[n],p=per[i],q=sl[os[n]];aPr.set(p,i*4);
+    /* the group a bird keeps to when the cloud splits follows its slot, so each half is a whole piece of the shape */
+    q[3]=q[2]+.35*Math.sin(q[0]*3)>0?1:0;aFl.set(q,i*4);aRn.set([0,0,R(),TAU*rq(7.5,10)],i*4)}
+  MU.per=per;MU.dir=new V3(dx/dl,0,dz/dl);
+  const IBAc=IBA||new T.IM(new T.BG(),undefined,1).instanceMatrix.constructor;
+  const g=new T.BG();g.setAttribute("position",new T.BA(new Float32Array(N*3),3));
+  const A={aPr:new T.BA(aPr,4),aFl:new T.BA(aFl,4),aRn:new T.BA(aRn,4)};for(const k in A)g.setAttribute(k,A[k]);
+  const pm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_PT,fragmentShader:MUR_F_PT,transparent:true,depthWrite:false});
+  const pts=new T.Points(g,pm);pts.frustumCulled=false;pts.userData.L5=1;
+  const mg=murGeo(),B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)};for(const k in B)mg.setAttribute(k,B[k]);
+  const mm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
+  const im=new T.IM(mg,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;
+  MU.pts=pts;MU.im=im;MU.aRn=aRn;MU.attR=[A.aRn,B.aRn];W.add(pts);W.add(im);onSer(pts);onSer(im)}
+
+/* where the wave starts: birds go up (or come down) in order of distance from a point, with a little scatter */
+function murWave(o,ch){const R=MU.r,N=MU.n,p=MU.per;let mx=1e-3;const d=new Float32Array(N);
+  for(let i=0;i<N;i++){d[i]=Math.hypot(p[i][0]-o.x,p[i][1]-o.y,p[i][2]-o.z);mx=Math.max(mx,d[i])}
+  for(let i=0;i<N;i++)MU.aRn[i*4+ch]=cl(d[i]/mx*.8+R()*.2,0,1);for(const a of MU.attR)a.needsUpdate=true}
+const _mv=new V3(),_mv2=new V3();
+function murGo(ph){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),U=MU.U;MU.ph=ph;
+  if(ph==="perch"){const tw=(LK.sunset||0)+(LK.sunrise||0);MU.tm=rq(40,100)*(1-.45*cl(tw,0,1));U.uTo.value=U.uTl.value=1e9}
+  else if(ph==="take"){MU.ck=0;U.uTo.value=.15;U.uTl.value=1e9;const o=MU.per[Math.floor(R()*MU.n)];murWave(_mv.set(o[0],o[1],o[2]),0);
+    MU.C.copy(MU.pc).addScaledVector(MU.dir,4);MU.C.y+=5;MU.Cv.set(MU.dir.x*3,2,MU.dir.z*3);U.uR.value=3.5;MU.pa=R()*TAU;
+    MU.tm=U.uSpr.value+U.uDur.value+1.5;murSnd("take")}
+  else if(ph==="mur")MU.tm=rq(35,60);
+  else if(ph==="mur2")MU.tm=rq(18,30);
+  else if(ph==="leave"){const a=-Math.PI/2+rq(-.9,.9);MU.D.set(Math.cos(a)*190,rq(30,45),Math.sin(a)*190);MU.tm=20}
+  else if(ph==="away")MU.tm=rq(25,60);
+  else if(ph==="back"){const a=-Math.PI/2+rq(-1.1,1.1);MU.C.set(Math.cos(a)*170,rq(28,40),Math.sin(a)*170);
+    MU.Cv.copy(MU.C).multiplyScalar(-1).setY(0).normalize().multiplyScalar(14);MU.tm=16}
+  else if(ph==="home")MU.tm=16;
+  else if(ph==="land"){U.uTl.value=MU.ck;murWave(_mv.copy(MU.C),1);MU.tm=U.uSpr.value+U.uDur.value+.6;murSnd("land")}}
+const NEXT={take:"mur",mur:"leave",leave:"away",away:"back",back:"mur2",mur2:"home",home:"land",land:"perch",perch:"take"};
+
+function murSnd(k){if(!sOK())return;const R=MU.r;
+  if(k==="take"){const p=MU.pc.clone();sShot("sWhoosh",1,p,16,.92);sLater(.35,()=>sShot("sFlut",.85,p,14,1));sLater(1.2,()=>sShot("sFlut",.6,p,14,1.08))}
+  else if(k==="land"){const p=MU.pc.clone();sShot("sWhoosh",.6,p,14,1.08);sLater(1.4,()=>sShot("sFlut",.7,p,14,.95))}
+  else if(k==="fly"){sShot("sFlut",.5,MU.C,12,.9+.22*R());if(MU.Cv.length()>5&&R()<.35)sShot("sWhoosh",.55,MU.C,14,.9+.2*R())}}
+
+function murUpdate(dt,t){if(!MU.pts)return;const U=MU.U,R=MU.r;MU.ck+=dt;MU.tm-=dt;
+  const roost=(LK.night||0)>.5||WX.rain>.5,fly=MU.ph!=="perch";
+  if(MU.ph==="perch"){if(MU.tm<0&&!roost)murGo("take");else if(MU.tm<0)MU.tm=10}
+  else if(roost&&/^(mur|mur2|back)$/.test(MU.ph))murGo("home");
+  else if(MU.ph==="home"&&(MU.tm<0||MU.C.distanceTo(_mv.copy(MU.pc).setY(MU.pc.y+7))<4))murGo("land");
+  else if(MU.tm<0)murGo(NEXT[MU.ph]);
+  /* the centre chases a target on a damped spring: a looping path over the grass, the horizon, or the trees */
+  const ck=MU.ck,ph=MU.ph;let tgt=_mv,k=.45,vmax=7.5;
+  if(ph==="leave"){tgt.copy(MU.D);k=.2;vmax=16}
+  else if(ph==="home"||ph==="land")tgt.set(MU.pc.x+4*Math.sin(ck*.5),MU.pc.y+7,MU.pc.z+4*Math.cos(ck*.5));
+  else{const a=MU.pa;tgt.set(MU.G.x+13*Math.sin(.19*ck+a),11.5+3*Math.sin(.27*ck+2*a),MU.G.z+8*Math.sin(.31*ck+3*a))}
+  if(ph!=="perch"&&ph!=="away"){_mv2.subVectors(tgt,MU.C).multiplyScalar(k).addScaledVector(MU.Cv,-1.25);MU.Cv.addScaledVector(_mv2,dt);
+    const v=MU.Cv.length();if(v>vmax)MU.Cv.multiplyScalar(vmax/v);MU.C.addScaledVector(MU.Cv,dt)}
+  /* the cloud swells once up, and tightens over the trees before it settles; now and then it tears in two */
+  const rT=ph==="take"?5:ph==="home"||ph==="land"?4.2:ph==="leave"||ph==="back"?5:5.8;U.uR.value+=(rT-U.uR.value)*Math.min(1,dt*.35);
+  const sp=/^mur/.test(ph)?5*Math.pow(Math.max(0,Math.sin(ck*.083+MU.pa)),3):0;U.uSpl.value+=(sp-U.uSpl.value)*Math.min(1,dt*.5);
+  U.uSd.value.set(Math.cos(ck*.05+MU.pa),.25,Math.sin(ck*.05+MU.pa));
+  const hd=Math.hypot(MU.C.x,MU.C.z);U.uVis.value=ph==="leave"||ph==="back"?1-ss(70,165,hd):1;
+  MU.pts.visible=ph!=="away";
+  U.uT.value=ck;U.uC.value.copy(MU.C);U.uCv.value.copy(MU.Cv);
+  /* near the camera the meshed birds take over from the sprites */
+  const dn=fly?_cl.distanceTo(MU.C)-U.uR.value*2:_cl.distanceTo(MU.pc)-12;U.uNear.value=dn<32&&ph!=="away"?1:0;MU.im.visible=U.uNear.value>0;
+  const sc=W.matrixWorld.getMaxScaleOnAxis(),H=Cn?Cn.domElement.height:720;U.uPx.value=De.projectionMatrix.elements[5]*H/2*sc*.2;
+  /* dark brown, lit by the day; against a low sun the flock reads as a silhouette */
+  const lf=(.22+.78*cl((LK.day||0)+.5*((LK.sunrise||0)+(LK.sunset||0)),0,1))*(1-.4*WX.ovc)*(1-.75*(LK.night||0));
+  U.uCol.value.setRGB(.05*lf,.04*lf,.034*lf);
+  if(Jt.fog){U.uFogC.value.copy(Jt.fog.color);U.uFn.value=Jt.fog.near;U.uFf.value=Jt.fog.far}
+  if(fly&&ph!=="away"){MU.sT-=dt;if(MU.sT<0){MU.sT=.8+.7*R();if(_cl.distanceTo(MU.C)<35)murSnd("fly")}}}
+UPD.push(murUpdate);
+BUILD.push(async()=>{murBuild();MU.tm=15+20*MU.r()});
+QX.MU=MU;QX.murSync=()=>{_cl.copy(De.position);W.worldToLocal(_cl);murUpdate(0,st.t)};
+/* debug: put the flock in a phase (take, mur, leave, back, home, land, perch), flying through the takeoff first */
+QX.mur=ph=>{if(ph==="perch"){murGo("perch");MU.tm=1e4;return}murGo("take");if(ph==="take")return;
+  for(let i=0;i<190;i++)step(1/30);murGo(ph);if(ph!=="land")MU.tm=1e4};
+
 /* ---------------- rain over the island ----------------
    Streaks that fall entirely in the vertex shader: each drop has a fixed spot in a box that wraps round a centre, and falls
    through the box's height on its own phase, slanted by the wind. From afar the box covers the whole island; as the camera
@@ -2318,7 +2709,7 @@ window.__serShow=show;window.__serU=update;
    The savanna reuses the desert's CC0 field recordings (docs/desert-audio.md) for what the two places share: the open-plain
    air and the gusting wind, the rain beds and thunder, crickets in the grass and frogs at the water. The animals' voices are
    made here: an elephant's rumble (a low harmonic stack round 20 Hz), a lion's roar and the grunts after it, a zebra's
-   barking "kwa-ha", wildebeest grunts, a crane's two-note honk and a roller's harsh "chak". Every placed sound pans from the
+   barking "kwa-ha", wildebeest grunts, a crane's two-note honk and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
    camera's right axis and dulls with distance; all of it plays through the site's master (volume, tap to start). */
 const SQ={dWnd:"audio/dWnd.ff02237487.mp3",dCalm:"audio/dCalm.89da1bd867.mp3",dRn:"audio/dRn.962d3a4b8e.mp3",dRn2:"audio/dRn2.c4bd152bef.mp3",dTh1:"audio/dTh1.b13785294f.mp3",dTh2:"audio/dTh2.2231810e14.mp3",dTh3:"audio/dTh3.7d73564cb4.mp3",dTh4:"audio/dTh4.ddd885035b.mp3",dTh5:"audio/dTh5.b55b99d3da.mp3",
   dOk1:"audio/dOk1.e1cd0b8449.mp3",dOk2:"audio/dOk2.187122caa9.mp3",dOk3:"audio/dOk3.12a14d4f0e.mp3",dOk4:"audio/dOk4.2e238f8827.mp3",dOc1:"audio/dOc1.31d35bc855.mp3",dOc2:"audio/dOc2.ba99be553d.mp3",dOc3:"audio/dOc3.f21d195427.mp3",
@@ -2373,7 +2764,18 @@ const SYS={
     o=new Float32Array(a.length+b.length+Math.round(.05*R));o.set(a);o.set(b,a.length+Math.round(.05*R));return o},
   /* lilac-breasted roller: a harsh "chak" */
   sChak:R=>{const n=Math.round(.11*R),o=new Float32Array(n),rn=slcg(41);let b1=0,b2=0;
-    for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o}};
+    for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o},
+  /* a quelea flock: the whoosh of the whole cloud turning (band noise sweeping up and down, rippled by the beats) and the
+     flutter of many small wings, each stream a train of soft noise clicks at its own wingbeat */
+  sWhoosh:R=>{const n=Math.round(1.9*R),o=new Float32Array(n),rn=slcg(53);let lo=0,bd=0,pk=1e-6;
+    for(let i=0;i<n;i++){const u=i/n,t=i/R,fc=350+1500*Math.sin(Math.PI*Math.min(1,u*1.3))**2,f=2*Math.sin(Math.PI*fc/R),hi=rn()*2-1-lo-.9*bd;bd+=f*hi;lo+=f*bd;
+      o[i]=bd*(1-.35*(.5+.5*Math.sin(TAU*17*t+3*Math.sin(TAU*2.3*t))))*Math.sin(Math.PI*u)**1.6;pk=Math.max(pk,Math.abs(o[i]))}
+    for(let i=0;i<n;i++)o[i]*=.5/pk;return o},
+  sFlut:R=>{const n=Math.round(1.3*R),o=new Float32Array(n),rn=slcg(59),Wb=[];for(let k=0;k<9;k++)Wb.push([13+rn()*9,rn()*TAU,.4+.6*rn()]);
+    const f=2*Math.sin(Math.PI*900/R);let lo=0,bd=0,pk=1e-6;
+    for(let i=0;i<n;i++){const t=i/R,u=i/n,hi=rn()*2-1-lo-1.1*bd;bd+=f*hi;lo+=f*bd;let a=0;for(const[fr,ph,g]of Wb)a+=g*Math.max(0,Math.sin(TAU*fr*t+ph))**6;
+      o[i]=(bd*.8+lo*.3)*a*Math.min(1,u*6)*Math.pow(1-u,1.3);pk=Math.max(pk,Math.abs(o[i]))}
+    for(let i=0;i<n;i++)o[i]*=.5/pk;return o}};
 
 /* thunder from the weather's lightning: the crack first when the strike is near, the roll later and duller when it is far */
 function thunder(far){const near=far<.45,k=near?pick(["dTh1","dTh2","dTh3"]):pick(["dTh4","dTh5"]);sLater(.4+far*5,()=>sShot(k,near?.9:.6,null,1,1-.06*far))}

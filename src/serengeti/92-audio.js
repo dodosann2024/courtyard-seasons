@@ -2,7 +2,7 @@
    The savanna reuses the desert's CC0 field recordings (docs/desert-audio.md) for what the two places share: the open-plain
    air and the gusting wind, the rain beds and thunder, crickets in the grass and frogs at the water. The animals' voices are
    made here: an elephant's rumble (a low harmonic stack round 20 Hz), a lion's roar and the grunts after it, a zebra's
-   barking "kwa-ha", wildebeest grunts, a crane's two-note honk and a roller's harsh "chak". Every placed sound pans from the
+   barking "kwa-ha", wildebeest grunts, a crane's two-note honk and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
    camera's right axis and dulls with distance; all of it plays through the site's master (volume, tap to start). */
 const SQ={dWnd:"@a:dWnd",dCalm:"@a:dCalm",dRn:"@a:dRn",dRn2:"@a:dRn2",dTh1:"@a:dTh1",dTh2:"@a:dTh2",dTh3:"@a:dTh3",dTh4:"@a:dTh4",dTh5:"@a:dTh5",
   dOk1:"@a:dOk1",dOk2:"@a:dOk2",dOk3:"@a:dOk3",dOk4:"@a:dOk4",dOc1:"@a:dOc1",dOc2:"@a:dOc2",dOc3:"@a:dOc3",
@@ -57,7 +57,18 @@ const SYS={
     o=new Float32Array(a.length+b.length+Math.round(.05*R));o.set(a);o.set(b,a.length+Math.round(.05*R));return o},
   /* lilac-breasted roller: a harsh "chak" */
   sChak:R=>{const n=Math.round(.11*R),o=new Float32Array(n),rn=slcg(41);let b1=0,b2=0;
-    for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o}};
+    for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o},
+  /* a quelea flock: the whoosh of the whole cloud turning (band noise sweeping up and down, rippled by the beats) and the
+     flutter of many small wings, each stream a train of soft noise clicks at its own wingbeat */
+  sWhoosh:R=>{const n=Math.round(1.9*R),o=new Float32Array(n),rn=slcg(53);let lo=0,bd=0,pk=1e-6;
+    for(let i=0;i<n;i++){const u=i/n,t=i/R,fc=350+1500*Math.sin(Math.PI*Math.min(1,u*1.3))**2,f=2*Math.sin(Math.PI*fc/R),hi=rn()*2-1-lo-.9*bd;bd+=f*hi;lo+=f*bd;
+      o[i]=bd*(1-.35*(.5+.5*Math.sin(TAU*17*t+3*Math.sin(TAU*2.3*t))))*Math.sin(Math.PI*u)**1.6;pk=Math.max(pk,Math.abs(o[i]))}
+    for(let i=0;i<n;i++)o[i]*=.5/pk;return o},
+  sFlut:R=>{const n=Math.round(1.3*R),o=new Float32Array(n),rn=slcg(59),Wb=[];for(let k=0;k<9;k++)Wb.push([13+rn()*9,rn()*TAU,.4+.6*rn()]);
+    const f=2*Math.sin(Math.PI*900/R);let lo=0,bd=0,pk=1e-6;
+    for(let i=0;i<n;i++){const t=i/R,u=i/n,hi=rn()*2-1-lo-1.1*bd;bd+=f*hi;lo+=f*bd;let a=0;for(const[fr,ph,g]of Wb)a+=g*Math.max(0,Math.sin(TAU*fr*t+ph))**6;
+      o[i]=(bd*.8+lo*.3)*a*Math.min(1,u*6)*Math.pow(1-u,1.3);pk=Math.max(pk,Math.abs(o[i]))}
+    for(let i=0;i<n;i++)o[i]*=.5/pk;return o}};
 
 /* thunder from the weather's lightning: the crack first when the strike is near, the roll later and duller when it is far */
 function thunder(far){const near=far<.45,k=near?pick(["dTh1","dTh2","dTh3"]):pick(["dTh4","dTh5"]);sLater(.4+far*5,()=>sShot(k,near?.9:.6,null,1,1-.06*far))}

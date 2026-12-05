@@ -74,6 +74,31 @@ export const SHOTS = {
   lfhunt: {an: [12, 8, 2.2, 1.6, .6], act: "hunt", go: 1, sim: 5, tod: "sunset"},
   lfsit: {an: [12, 4, 1.3, 1, .6], solo: [12], act: "alert", go: 1, sim: 1.5, tod: "sunset"},
   pridedusk: {an: [11, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
+  // the kopje as a whole by day with the pride on it, and the sward close up and across the plain
+  kopje: {cam: [6.5, 4.2, 10.5, 15.2, .9, 1.8], tod: "day"},
+  grass: {cam: [-7, 1.5, 13, -5, .2, 2], solo: [-1], tod: "day"},
+  grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},
+  // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting
+  // up off her bed (rest until lying, then: [behaviour, seconds]), and each species at the waterhole; the calf beside its mother
+  zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [16, 3], sim: .4, go: 1, tod: "sunset"},
+  lgetup0: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 0], tod: "sunset"},
+  lgetup1: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", .5], tod: "sunset"},
+  lgetup2: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1], tod: "sunset"},
+  lgetup3: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1.5], tod: "sunset"},
+  zebdrink: {an: [3, 4.2, 1.3, 1.57, .4], solo: [3], act: "drink", sim: 1.2, tod: "sunset"},
+  liondrink: {an: [12, 3.4, 1.6, 1.1, .25], solo: [12], act: "drink", sim: 1.2, tod: "sunset"},
+  girdrink2: {an: [2, 8, 2.2, 1.45, 1.3], solo: [2], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
+  eledrink2: {an: [0, 6.5, 2, 1.3, 1.2], solo: [0, 1], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
+  calf: {hq: [1, 2.6, -.5, .35], an0: 1, act: "follow", solo: [1], tod: "sunset"},
+  // the quelea flock (mur: [phase, seconds on]; mc: the eye relative to the flock's centre): sitting in the acacias, going up,
+  // wheeling over the plain, a dusk silhouette from the grass, and the far view of the cloud
+  qperch: {cam: [-8.2, 8.7, .6, -12, 7.7, -2.6], mur: ["perch", 0], tod: "day"},
+  qtrees: {cam: [-1, 7, 11, -13, 6.6, -2.5], mur: ["perch", 0], tod: "day"},
+  qtake: {cam: [-1, 6, 12, -12, 8, -2], mur: ["take", 2.2], tod: "day"},
+  qmur: {mur: ["mur", 14], mc: [8, -7, 30], tod: "day"},
+  qdusk: {mur: ["mur", 22], mc: [-6, -10, 26], tod: "sunset", hour: 18.55},
+  qfar: {mur: ["mur", 9], tod: "sunset"},
+  qland: {cam: [-1, 6, 12, -12, 8, -2], mur: ["land", 2.6], tod: "sunset"},
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
@@ -115,7 +140,16 @@ for (const n of names) {
     if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
     Q.solo(s.solo || null);
     if (s.act && !s.go) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
+    // drinking: until the pose has settled (the head or trunk at the water)
+    if (s.act === "drink") {const i = s.an[0], a = Q.AG[i];
+      for (let n = 0; n < 400 && !(!a.path && a.act && a.act.k === "drink" && a.want && (a.want.mode === 1 || a.want.tr > 0)); n++) {
+        if (!a.act || a.act.k !== "drink") {Q.act(i, "drink");a.thr = 1;if (a.act) a.act.dur = 90}Q.step(3, 1 / 30)}}
+    if (s.pre) {const [i, j] = s.pre, L = Q.AG[i], b = Q.AG[j];L.x = b.x + 8;L.z = b.z + 1;L.down = 0;Q.act(i, "hunt");L.act.prey = b;
+      for (let n = 0; n < 300 && !(b.act && b.act.k === "flee" && b.v > 1.5); n++) Q.step(1, 1 / 30)}
+    if (s.then) {const i = s.an ? s.an[0] : s.an0, a = Q.AG[i];for (let n = 0; n < 40 && a.down < .97; n++) Q.step(15, 1 / 30);
+      Q.step(60, 1 / 30);Q.act(i, s.then[0]);Q.step(Math.round(s.then[1] * 30), 1 / 30);Q.freeze(true)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
+    if (s.mur) {Q.mur(s.mur[0]);Q.step(Math.round(s.mur[1] * 30), 1 / 30)}
     // the orbit target sits inside the island: close views aim at the ground between the pond and the herd instead, as the
     // ocean's aim at its galleon, from the same fraction of the orbit distance
     if (s.rel) {const c = window.__cam0, [k, az, el] = s.rel, t = Q.toW(0, Q.gH(0, 1) + 1.2, 1), d = c.p.distanceTo(c.t) * k, a0 = Math.atan2(c.p.x - t.x, c.p.z - t.z) + az;
@@ -152,10 +186,12 @@ for (const n of names) {
     if (s.fb) {const b = Q.FB[s.fb[0]];
       if (s.perch && b.mode !== "perch") {for (let i = 0; i < 400 && b.mode !== "perch"; i++) {if (b.mode === "soar") b.t = -1;Q.step(15, 1 / 30)}}
       const [, d, h, ang] = s.fb, ya = b.yaw + ang;Q.lookAt(b.pos.x + Math.sin(ya) * d, b.pos.y + h, b.pos.z + Math.cos(ya) * d, b.pos.x, b.pos.y, b.pos.z)}
+    if (s.mc) {const c = Q.MU.C, m = s.mc;Q.lookAt(c.x + m[0], c.y + m[1], c.z + m[2], c.x, c.y, c.z)}
     if (s.season != null) Q.season && Q.season(s.season);
     Q.settle && Q.settle();Q.lod && Q.lod();
+    if (s.mur) Q.murSync();
     // a bird in flight moves on between the slow software frames: hold the scene still for it
-    if (s.fb || s.hd || s.hq || s.go) Q.freeze(true);
+    if (s.fb || s.hd || s.hq || s.go || s.mur) Q.freeze(true);
   }, s);
   await frames(s.frames || 3);
   console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));

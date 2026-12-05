@@ -1,17 +1,22 @@
 /* ---------------- animals III: where they may walk ----------------
    A 0.5 m grid over the island holds, for every cell, the distance to the nearest thing an animal cannot walk through:
    the island's edge, open water (it follows the pond's level through the seasons), tree trunks, shrubs, termite mounds,
-   boulders and — for all but the lions — the kopje's steep granite. An animal of radius r may stand wherever that
+   boulders and — for all but the lions — the tops of the kopje's granite. An animal of radius r may stand wherever that
    distance is at least r; paths are A* over those cells, pulled straight wherever the line between two points is clear. */
 const NAV={x0:-26,z0:-21,d:.5,nx:105,nz:85};
 NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
   const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h])=>[x,z,h*.55]),
-    ...BOULD.map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
+    ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
+  /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
+  const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz||!RK.fp[fj*RK.nx+fi])return 0;
+    const h=rkH(x,z);if(h<gH(x,z)+.08)return 1;let st=0;
+    for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)-h));return st>.8?1:2};
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d,k=j*nx+i;let f=0;
     if(!inIsland(x,z,1.5))f=1;
     else{for(const[ox,oz,r]of OB)if((x-ox)**2+(z-oz)**2<r*r){f=1;break}
-      if(!f){const s=gN(x,z,_v).y;if(s<.8)f=1;else if(kopF(x,z)>.42)f=2}}
+      if(!f)f=kop(x,z);
+      if(!f&&gN(x,z,_v).y<.8)f=1}
     NAV.fix[k]=f}})();
 function chamfer(D){const{nx,nz,d}=NAV,a=d,b=d*1.4142;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i;let v=D[k];if(!v)continue;

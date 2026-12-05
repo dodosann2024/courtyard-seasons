@@ -29,7 +29,12 @@ const parent=body.getParentNode(),scene=root.listScenes()[0],bp=body.getMesh().l
 const add=(name,prim)=>{const m=doc.createMesh(name).addPrimitive(prim),n=doc.createNode(name).setMesh(m).setSkin(body.getSkin())
   .setTranslation(body.getTranslation()).setRotation(body.getRotation()).setScale(body.getScale());(parent||scene).addChild(n);return n};
 const [t0,t1,t2,tp]=CFG.tris;
-['LOD1','LOD2'].forEach((nm,i)=>add(nm,toTris(bp,[t1,t2][i])));
+/* a level the seams hold back takes the grid-clustering simplifier; its corners keep their own uvs, so far off the coat
+   only smears a little across a seam */
+['LOD1','LOD2'].forEach((nm,i)=>{const n=[t1,t2][i],p=toTris(bp,n);
+  if(tris(p)>n*1.08){const[ni]=MeshoptSimplifier.simplifySloppy(Uint32Array.from(p.getIndices().getArray()),p.getAttribute('POSITION').getArray(),3,null,n*3,1);
+    p.getIndices().setArray(new Uint32Array(ni))}
+  add(nm,p)});
 /* the proxy is only ever seen as a shadow or blurred in the pond: without its uvs the seams weld shut and it simplifies
    much further, and it is drawn flat in the coat's mean colour */
 {const c=bp.clone();for(const s of c.listSemantics())if(/^(TEXCOORD|TANGENT)/.test(s))c.setAttribute(s,null);weldPrimitive(c);

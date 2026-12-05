@@ -11,7 +11,8 @@ node "$H/mirrorleg.mjs" "$IN/giraffe_v1.glb" "$T/g.glb" --dst bone_33,bone_34,bo
   --src "tripo::1_Right_Limb_0,tripo::1_Right_Limb_1,tripo::1_Right_Limb_2,tripo::1_Right_Limb_3,tripo::1_Right_Limb_4" --ref "tripo::0_Left_Limb_0,tripo::0_Right_Limb_0"
 node "$H/mirrorleg.mjs" "$IN/zebra_v1.glb" "$T/z.glb" --dst bone_6,bone_7,bone_8,bone_9 \
   --src "tripo::0_Left_Limb_0,tripo::0_Left_Limb_1,tripo::0_Left_Limb_2,tripo::0_Left_Limb_3" --ref "tripo::1_Left_Limb_0,tripo::0_Right_Limb_0"
-for s in "g giraffe --lod2 3200 --proxy 1000" "z zebra --lod2 2400 --proxy 800"; do set -- $s
-  for m in "" --mobile; do sfx=${m:+_mobile}
-    node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1$sfx.p.glb" $m $3 $4 $5 $6 && node "$H/ktx.mjs" "$T/$1$sfx.p.glb" "$OUT/ser_$2$sfx.glb"; done; done
+# far level and proxy per animal, desktop then mobile: on a phone the whole herd stands at the far level in the overview
+for s in "g giraffe 3200 1000 2000 700" "z zebra 2400 800 1500 560"; do set -- $s
+  node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1.p.glb" --lod2 $3 --proxy $4 && node "$H/ktx.mjs" "$T/$1.p.glb" "$OUT/ser_$2.glb"
+  node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1_m.p.glb" --mobile --lod2 $5 --proxy $6 && node "$H/ktx.mjs" "$T/$1_m.p.glb" "$OUT/ser_$2_mobile.glb"; done
 ls -l "$OUT"/ser_giraffe*.glb "$OUT"/ser_zebra*.glb; rm -rf "$T"

@@ -1710,7 +1710,9 @@ function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=
   mt.onBeforeCompile=sh=>{sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
     "{float nv=abs(dot(normal,normalize(vViewPosition)));totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*.06+"+(MOB?".05":"0.")+");"+
     "\n#if NUM_DIR_LIGHTS>0\n{vec3 Ld=directionalLights[0].direction,Lc=directionalLights[0].color;float nl=dot(normal,Ld);"+
-    "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.06*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl);}\n#endif\n}")};
+    "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.06*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl);"+
+    /* sun behind the animal: light through the fur's edge (the coat's outline glows warm against a low sun) */
+    "float bl=max(0.,-dot(normalize(vViewPosition),Ld));totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(1.,.62,.4)*pow(1.-nv,2.)*bl*bl*.22;}\n#endif\n}")};
   mt.customProgramCacheKey=()=>"serGlb"+(MOB?"m":"")+(mt.map?"t":"")}
 /* bind-pose size of the model against the procedural body it replaces: same standing height, its legs centred where the
    procedural hips and shoulders are, so the nav radius, the drinking spots and the herd spacing still fit */
@@ -1737,7 +1739,7 @@ function mdSpeed(T3,src,clips,C,key,k){const c=clips.find(x=>x.name===C.clips[ke
   const per=tr.map(t=>{const lo=Math.min(...t.map(q=>q[0])),ct=lo+.03*C.len/k;let b=0,n=0;
     for(let i=1;i<t.length;i++){const d=t[i-1][1]-t[i][1];if(d>0&&t[i][0]<ct&&t[i-1][0]<ct){b+=d;n++}}return n?b/(n*dt):0});
   mx.stopAllAction();mx.uncacheRoot(src);const s=per.length?per.reduce((x,y)=>x+y,0)/per.length:0;return s>.05?s:1}
-function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp,src),clips=g.animations||[],C=MODELS[sp];
+function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp,src),clips=g.animations||[],C=MODELS[sp];
   for(const key of["walk","run","gwalk"])if(C[key+"V"]==null&&C.clips[key])C[key+"V"]=mdSpeed(T3,src,clips,C,key,fit.k);
   const mats=new Set();src.traverse(o=>{if(o.isMesh){[].concat(o.material).forEach(x=>mats.add(x))}});mats.forEach(mdMat);
   MD.ready[sp]={fit,src,clips,mats,tex:[...mats].flatMap(x=>[x.map,x.normalMap,x.roughnessMap,x.metalnessMap].filter(Boolean))};
@@ -1833,7 +1835,22 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   /* the body sits on the ground under its feet and leans with the slope fore and aft; then the feet are planted (56f-feet.js) */
   const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gH(a.x+fx*L*.5,a.z+fz*L*.5),gB=gH(a.x-fx*L*.5,a.z-fz*L*.5);
   D.G.position.set(a.x,Math.min(gF,gB,gH(a.x,a.z))+.01,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdPlant(a,D,dt)}}
+  mdPlant(a,D,dt)}
+  mdBlobs()}
+/* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
+   coarse to darken the grass right under the hooves and belly */
+let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
+function mdBlobs(){if(!MD.T3)return;
+  if(!_mdBl){const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+    for(let i=0;i<=6;i++)gr.addColorStop(i/6,`rgba(0,0,0,${((1-i/6)**1.6).toFixed(3)})`);x.fillStyle=gr;x.fillRect(0,0,N,N);
+    const g=new T.Plane(2,2);g.rotateX(-Math.PI/2);
+    /* black lambert: unlit black, still fogged with the ground */
+    const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;
+    _mdP.set(a.x,gH(a.x,a.z)+.03,a.z);_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
+    _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
+  _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
 /* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
 function mdRelease(){for(const sp in MD.ready){const R=MD.ready[sp];for(const t of R.tex)t.dispose()}
   for(const a of AG)if(a.md)a.md.G.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null}})}
@@ -1850,7 +1867,7 @@ BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
 
 /* ---------------- animals VI: the models on the ground ----------------
    The clips were made on flat ground and are played at whatever pace the body moves, so on their own the feet slide and
-   sink into the slope. After the mixer, for each model near the camera, this pass lifts or drops the body to the lowest
+   sink into the slope. After the mixer, for each model nearer than its far level, this pass lifts or drops the body to the lowest
    foot's ground and bends every leg (two-bone IK: hip and knee, the bones below them rigid) so its foot stands on the
    terrain under it; a foot the clip has on the ground is held where it landed until the clip lifts it, or the leg would
    stretch, when it steps back under the hip. At the waterhole the mouth is drawn down to the water over the neck (or the
@@ -1907,8 +1924,9 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   /* drinking: the head (or trunk) is down at the water and the body faces it */
   const drink=A&&!a.path&&(A.k==="drink"||(A.k==="follow"&&a.mother&&a.mother.act&&a.mother.act.k==="drink"&&!a.mother.path)),
     dW=drink&&(R.tr?W2.tr>0:W2.mode===1)?1:0;R.dk+=(dW-R.dk)*Math.min(1,dt*2.2);if(R.dk<1e-3)R.dk=0;
-  const lie=D.r.cur==="lie"||D.via,wT=(D.lv<2||R.dk>0)&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
-  if(!R.w&&!R.dk)return;
+  const lie=D.r.cur==="lie"||D.via,wT=D.lv<2&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
+  /* the far level (the overview) is left as the mixer posed it: too small there to show, and the herd is all at it */
+  if(D.lv>1||!R.w&&!R.dk)return;
   /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
   const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
   G.position.y+=R.m*R.w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();

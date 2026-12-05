@@ -74,6 +74,18 @@ export const SHOTS = {
   lfhunt: {an: [12, 8, 2.2, 1.6, .6], act: "hunt", go: 1, sim: 5, tod: "sunset"},
   lfsit: {an: [12, 4, 1.3, 1, .6], solo: [12], act: "alert", go: 1, sim: 1.5, tod: "sunset"},
   pridedusk: {an: [11, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
+  // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting
+  // up off her bed (rest until lying, then: [behaviour, seconds]), and each species at the waterhole; the calf beside its mother
+  zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [16, 3], sim: .4, go: 1, tod: "sunset"},
+  lgetup0: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 0], tod: "sunset"},
+  lgetup1: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", .5], tod: "sunset"},
+  lgetup2: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1], tod: "sunset"},
+  lgetup3: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1.5], tod: "sunset"},
+  zebdrink: {an: [3, 4.2, 1.7, 1.45, .4], solo: [3], act: "drink", sim: .6, pond: 1, tod: "sunset"},
+  liondrink: {an: [12, 3.8, 1.5, 1.45, .3], solo: [12], act: "drink", sim: .6, pond: 1, tod: "sunset"},
+  girdrink2: {an: [2, 8, 2.2, 1.45, 1.3], solo: [2], act: "drink", sim: .6, pond: 1, tod: "sunset"},
+  eledrink2: {an: [0, 6.5, 2, 1.3, 1.2], solo: [0, 1], act: "drink", sim: .6, pond: 1, tod: "sunset"},
+  calf: {hq: [1, 2.6, -.5, .35], an0: 1, act: "follow", solo: [1], tod: "sunset"},
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
@@ -115,6 +127,12 @@ for (const n of names) {
     if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
     Q.solo(s.solo || null);
     if (s.act && !s.go) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
+    // drinking: until the pose has settled (the head or trunk at the water)
+    if (s.act === "drink") {const a = Q.AG[s.an[0]];for (let n = 0; n < 120 && !(a.md && a.md.rig && a.md.rig.dk > .95); n++) Q.step(5, 1 / 30)}
+    if (s.pre) {const [i, j] = s.pre, L = Q.AG[i], b = Q.AG[j];L.x = b.x + 8;L.z = b.z + 1;L.down = 0;Q.act(i, "hunt");L.act.prey = b;
+      for (let n = 0; n < 300 && !(b.act && b.act.k === "flee" && b.v > 1.5); n++) Q.step(1, 1 / 30)}
+    if (s.then) {const i = s.an ? s.an[0] : s.an0, a = Q.AG[i];for (let n = 0; n < 40 && a.down < .97; n++) Q.step(15, 1 / 30);
+      Q.step(60, 1 / 30);Q.act(i, s.then[0]);Q.step(Math.round(s.then[1] * 30), 1 / 30);Q.freeze(true)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     // the orbit target sits inside the island: close views aim at the ground between the pond and the herd instead, as the
     // ocean's aim at its galleon, from the same fraction of the orbit distance

@@ -1,18 +1,27 @@
 #!/bin/sh
-# Rebuild the Serengeti's giraffe and zebra from the owner's release files:
-#   gh release download serengeti-models-2026-12-05 -R dodosann2024/courtyard-seasons -D <dir>
+# Rebuild the Serengeti's Tripo animals from the owner's release files (either release, or both, in one folder):
+#   gh release download serengeti-models-2026-12-05 -R dodosann2024/courtyard-seasons -D <dir>        giraffe, zebra
+#   gh release download serengeti-models-lions-2026-12-05 -R dodosann2024/courtyard-seasons -D <dir>  lions
 #   sh tools/glbpack/serengeti-pack.sh <dir>
-# Each walk leaves one leg unkeyed (giraffe left hind, zebra left fore, also in the zebra's run): mirrorleg.mjs rebuilds it from
-# the leg beside it. Then serengeti.mjs makes the levels of detail and the shadow proxy, and ktx.mjs stores the textures as KTX2.
+# Each giraffe and zebra walk leaves one leg unkeyed (giraffe left hind, zebra left fore, also in the zebra's run):
+# mirrorleg.mjs rebuilds it from the leg beside it. The lions come with all four legs keyed. Then serengeti.mjs makes the
+# levels of detail and the shadow proxy, and ktx.mjs stores the textures as KTX2. Only the animals whose files are in <dir>
+# are rebuilt.
 # The elephant (ser_elephant*.glb) came from the AnimalAnimator rig in round 6: serengeti.mjs + ktx.mjs, default levels.
 set -e
 IN=${1:?release dir}; T=$(mktemp -d); H=$(dirname "$0"); OUT=$H/../../assets/models
+if [ -f "$IN/giraffe_v1.glb" ]; then
 node "$H/mirrorleg.mjs" "$IN/giraffe_v1.glb" "$T/g.glb" --dst bone_33,bone_34,bone_35,bone_36,bone_37 \
-  --src "tripo::1_Right_Limb_0,tripo::1_Right_Limb_1,tripo::1_Right_Limb_2,tripo::1_Right_Limb_3,tripo::1_Right_Limb_4" --ref "tripo::0_Left_Limb_0,tripo::0_Right_Limb_0"
+  --src "tripo::1_Right_Limb_0,tripo::1_Right_Limb_1,tripo::1_Right_Limb_2,tripo::1_Right_Limb_3,tripo::1_Right_Limb_4" --ref "tripo::0_Left_Limb_0,tripo::0_Right_Limb_0"; fi
+if [ -f "$IN/zebra_v1.glb" ]; then
 node "$H/mirrorleg.mjs" "$IN/zebra_v1.glb" "$T/z.glb" --dst bone_6,bone_7,bone_8,bone_9 \
-  --src "tripo::0_Left_Limb_0,tripo::0_Left_Limb_1,tripo::0_Left_Limb_2,tripo::0_Left_Limb_3" --ref "tripo::1_Left_Limb_0,tripo::0_Right_Limb_0"
+  --src "tripo::0_Left_Limb_0,tripo::0_Left_Limb_1,tripo::0_Left_Limb_2,tripo::0_Left_Limb_3" --ref "tripo::1_Left_Limb_0,tripo::0_Right_Limb_0"; fi
+if [ -f "$IN/lion_male_v1.glb" ]; then cp "$IN/lion_male_v1.glb" "$T/lm.glb"; fi
+if [ -f "$IN/lion_female_v1.glb" ]; then cp "$IN/lion_female_v1.glb" "$T/lf.glb"; fi
 # far level and proxy per animal, desktop then mobile: on a phone the whole herd stands at the far level in the overview
-for s in "g giraffe 3200 1000 2000 700" "z zebra 2400 800 1500 560"; do set -- $s
+for s in "g giraffe 3200 1000 2000 700" "z zebra 2400 800 1500 560" "lm lion_male 2400 700 1150 430" "lf lion_female 2400 700 1150 430"; do set -- $s
+  [ -f "$T/$1.glb" ] || continue
   node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1.p.glb" --lod2 $3 --proxy $4 && node "$H/ktx.mjs" "$T/$1.p.glb" "$OUT/ser_$2.glb"
-  node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1_m.p.glb" --mobile --lod2 $5 --proxy $6 && node "$H/ktx.mjs" "$T/$1_m.p.glb" "$OUT/ser_$2_mobile.glb"; done
-ls -l "$OUT"/ser_giraffe*.glb "$OUT"/ser_zebra*.glb; rm -rf "$T"
+  node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1_m.p.glb" --mobile --lod2 $5 --proxy $6 && node "$H/ktx.mjs" "$T/$1_m.p.glb" "$OUT/ser_$2_mobile.glb"
+  ls -l "$OUT/ser_$2.glb" "$OUT/ser_$2_mobile.glb"; done
+rm -rf "$T"

@@ -265,13 +265,13 @@ function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a o
 let _aiT=0;
 /* the body level by distance (in body lengths of its own scale), with some hysteresis; snap skips it, for a still camera */
 function animalLod(snap){_cl.copy(De.position);W.worldToLocal(_cl);
-  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s,g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s;if(a.md){mdLod(a,d,snap);continue}const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
     const want=snap?(d<16?0:d<38?1:2):lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false);
-  for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);a.P.upload()}
-  grassPush()}
+  for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
+  mdUpdate(dt);grassPush()}
 UPD.push(animalsUpdate);
 /* the pond's mirror: an animal is drawn into it only if some point of it, seen in the water from the eye E (island metres),
    lands inside the pond and the bank between that spot and the animal does not hide it. From the default view most of the

@@ -1,0 +1,50 @@
+// node tools/glbpack/serengeti.mjs <in.glb> <out.glb> [--mobile]  -- pack a rigged savanna animal for src/serengeti
+// Every level of detail is a separate mesh bound to the one skin, so a single AnimationMixer drives them all and the scene
+// only toggles which one is drawn: LOD0 (the body as delivered, or about 40 % of it on phones), LOD1 and LOD2 for the mid
+// and the default overview, and PROXY, a very coarse body the shadow map and the pond's mirror draw instead. The eyes are
+// kept for LOD0 only and are simplified. Then run tools/glbpack/ktx.mjs on the result to store the textures as KTX2.
+// Positions stay float (as pack.mjs); normals, uvs, joints and weights are quantised; clips are resampled.
+import {NodeIO} from '@gltf-transform/core';
+import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
+import {quantize,reorder,dedup,prune,resample,weld,weldPrimitive,simplifyPrimitive,textureCompress} from '@gltf-transform/functions';
+import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';
+import sharp from 'sharp';
+const [,,inp,out]=process.argv,MOB=process.argv.includes('--mobile');
+/* triangle targets per level; the desktop LOD0 is the delivered body. Texture caps: colour / normal / roughness, eyes */
+const CFG={tris:MOB?[32000,12000,3600,1100]:[0,18000,3600,1100],eye:MOB?300:700,tex:MOB?[1024,512,256,256]:[2048,1024,512,512]};
+await MeshoptEncoder.ready;await MeshoptDecoder.ready;await MeshoptSimplifier.ready;
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
+const doc=await io.read(inp),root=doc.getRoot();
+for(const e of root.listExtensionsUsed())if(e.extensionName==='KHR_materials_clearcoat')e.dispose();
+await doc.transform(weld());
+const tris=p=>(p.getIndices()?p.getIndices().getCount():p.getAttribute('POSITION').getCount())/3;
+/* simplify toward a triangle count: raise the error bound until the target is reached (UV seams and the skin's borders hold it back) */
+function toTris(prim,n){let best=null;for(const err of[.002,.005,.01,.02,.04,.08,.16]){const c=prim.clone();
+  simplifyPrimitive(c,{simplifier:MeshoptSimplifier,ratio:Math.min(1,n/tris(prim)),error:err,lockBorder:false});
+  if(best)best.dispose();best=c;if(tris(c)<=n*1.08)break}return best}
+const nodes=root.listNodes().filter(n=>n.getMesh()&&n.getSkin()),body=nodes.reduce((a,b)=>tris(b.getMesh().listPrimitives()[0])>tris(a.getMesh().listPrimitives()[0])?b:a);
+const parent=body.getParentNode(),scene=root.listScenes()[0],bp=body.getMesh().listPrimitives()[0];
+const add=(name,prim)=>{const m=doc.createMesh(name).addPrimitive(prim),n=doc.createNode(name).setMesh(m).setSkin(body.getSkin())
+  .setTranslation(body.getTranslation()).setRotation(body.getRotation()).setScale(body.getScale());(parent||scene).addChild(n);return n};
+const [t0,t1,t2,tp]=CFG.tris;
+['LOD1','LOD2'].forEach((nm,i)=>add(nm,toTris(bp,[t1,t2][i])));
+/* the proxy is only ever seen as a shadow or blurred in the pond: without its uvs the seams weld shut and it simplifies
+   much further, and it is drawn flat in the coat's mean colour */
+{const c=bp.clone();for(const s of c.listSemantics())if(/^TEXCOORD/.test(s))c.setAttribute(s,null);weldPrimitive(c);
+  const p=toTris(c,tp);c.dispose();const st=await sharp(Buffer.from(bp.getMaterial().getBaseColorTexture().getImage())).resize(64,64).stats();
+  p.setMaterial(doc.createMaterial('PROXY').setBaseColorFactor([...st.channels.slice(0,3).map(ch=>(ch.mean/255)**2.2),1]).setRoughnessFactor(.9).setMetallicFactor(0));
+  add('PROXY',p)}
+if(t0){const p=toTris(bp,t0);body.getMesh().removePrimitive(bp);bp.dispose();body.getMesh().addPrimitive(p)}
+body.setName('LOD0');body.getMesh().setName('LOD0');
+for(const n of nodes)if(n!==body){const p=n.getMesh().listPrimitives()[0],s=toTris(p,CFG.eye);n.getMesh().removePrimitive(p);p.dispose();n.getMesh().addPrimitive(s)}
+const [cB,cN,cR,cE]=CFG.tex,eyeTex=new Set(nodes.filter(n=>n!==body).map(n=>n.getMesh().listPrimitives()[0].getMaterial().getBaseColorTexture()).filter(Boolean));
+await doc.transform(
+  textureCompress({encoder:sharp,targetFormat:'png',resize:[cB,cB],slots:/baseColor/,pattern:/^(?!eye)/i}),
+  textureCompress({encoder:sharp,targetFormat:'png',resize:[cN,cN],slots:/normal/}),
+  textureCompress({encoder:sharp,targetFormat:'png',resize:[cR,cR],slots:/metallicRoughness|occlusion/}),
+  resample({tolerance:5e-4}),prune(),dedup(),reorder({encoder:MeshoptEncoder,target:'size'}),
+  quantize({pattern:/^(NORMAL|TANGENT|TEXCOORD_\d+|JOINTS_\d+|WEIGHTS_\d+|COLOR_\d+)$/,quantizeNormal:10,quantizeTexcoord:14,quantizeWeight:8,patternTargets:/^$/}));
+for(const t of eyeTex){const img=sharp(Buffer.from(t.getImage())),m=await img.metadata();if(m.width>cE)t.setImage(new Uint8Array(await img.resize(cE,cE).png().toBuffer())).setMimeType('image/png')}
+doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE});
+await io.write(out,doc);
+for(const n of root.listNodes())if(n.getMesh())console.log(n.getName(),tris(n.getMesh().listPrimitives()[0]));

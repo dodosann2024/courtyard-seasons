@@ -62,6 +62,11 @@ const SYS={
 /* thunder from the weather's lightning: the crack first when the strike is near, the roll later and duller when it is far */
 function thunder(far){const near=far<.45,k=near?pick(["dTh1","dTh2","dTh3"]):pick(["dTh4","dTh5"]);sLater(.4+far*5,()=>sShot(k,near?.9:.6,null,1,1-.06*far))}
 window.__serThn=()=>thunder(rnd());
+/* a lion's roar and the grunts after it, from where it stands: on the ambient timer, or as the male roars on screen (which
+   puts the timer off a while, so two roars don't follow each other) */
+function lionRoarSnd(a,timed){if(!sOK()||!sAmb())return;if(!timed)SA.t.lion=Math.max(SA.t.lion,rr(30,60));
+  const p=_sP.set(a.x,gH(a.x,a.z)+1,a.z).clone();sShot("sRoar",.9,p,12,a.male?.92:1.05);
+  for(let i=0;i<5+(rnd()*5|0);i++)sLater(1.9+i*rr(.7,1),()=>sShot("sGrunt",.75-i*.06,p,12,a.male?.92:1.05))}
 
 function audioUpdate(dt,t){
   for(let i=SA.q.length-1;i>=0;i--)if(SA.q[i].t<=st.t){const e=SA.q[i];SA.q.splice(i,1);e.fn()}
@@ -72,8 +77,7 @@ function audioUpdate(dt,t){
   const T=SA.t;for(const k in T)T[k]-=dt;const near=a=>_sP.set(a.x,gH(a.x,a.z)+1,a.z);
   if(T.ele<0){T.ele=rr(18,40);const a=pick(AG.filter(o=>o.k==="elephant"));if(a)sShot("sEle",.9*(a.mother?.6:1),near(a),10,a.mother?1.6:rr(.9,1.1))}
   if(T.lion<0){T.lion=rr(40,90)*(1.6-nt);const L=AG.filter(o=>o.lion),a=L.length&&pick(L);
-    if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25)){const p=near(a).clone();sShot("sRoar",.9,p,12,a.male?.92:1.05);
-      for(let i=0;i<5+(rnd()*5|0);i++)sLater(1.9+i*rr(.7,1),()=>sShot("sGrunt",.75-i*.06,p,12,a.male?.92:1.05))}}
+    if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25))lionRoarSnd(a,1)}
   if(T.zeb<0){T.zeb=rr(10,30);const Z=AG.filter(o=>o.k==="zebra"),a=Z.length&&(Z.find(o=>o.act&&/alert|flee/.test(o.act.k))||pick(Z));if(a&&nt<.7)sShot("sZeb",.7,near(a),9,rr(.95,1.08))}
   if(T.gnu<0){T.gnu=rr(3,9);const G=AG.filter(o=>o.k==="gnu"),a=G.length&&pick(G);if(a)sShot("sGnu",.55,near(a),7,rr(.9,1.12))}
   if(T.crane<0){T.crane=rr(25,60);const C=AG.filter(o=>o.k==="crane");if(C.length&&nt<.6){sShot("sCrane",.6,near(C[0]),9,1);if(C[1])sLater(.7,()=>sShot("sCrane",.5,near(C[1]),9,1.06))}}

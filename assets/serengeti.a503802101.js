@@ -1657,7 +1657,9 @@ const unreserve=ag=>{const i=DRINK.findIndex(o=>o.ag===ag);if(i>=0)DRINK.splice(
    centred over; feet: hooves, hind first (hind:2 says how many), from which the clips' ground speed is measured and which are
    held planted while the body blends into and out of grazing; head: the bone the close-up camera follows.
    walkV/runV: a clip's ground speed in file metres per second, measured from its hooves when not given.
-   mix: a clip drawn with a share of another under it (the giraffe's high-stepping walk and the zebra's deep graze, softened) */
+   mix: a clip drawn with a share of another under it (the giraffe's high-stepping walk and the zebra's deep graze, softened).
+   couple: how far the body's own speed is drawn toward the pace its clip is held at, where that pace is clamped (the lions'
+   gallop covers ground faster than their chase) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
@@ -1668,7 +1670,14 @@ const MODELS={
   /* gwalk: the zebras drift on as they graze, so the walk is drawn half in the graze pose then, head down */
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],
-    feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]}}};
+    feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]}},
+  /* the lions: lie (sphinx, breathing) for rest, sit for watching, roar for the male; the lionesses share one model */
+  lionM:{file:"ser_lion_male",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.8,couple:.25,
+    legs:["tripo0_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Left_Limb_0","tripo1_Right_Limb_0"],
+    feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3"},
+  lionF:{file:"ser_lion_female",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.6,couple:.25,
+    legs:["tripo1_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Right_Limb_0","hindL_0"],
+    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"}};
 const mdIsLeg=(C,n)=>Array.isArray(C.legs)?C.legs.includes(n):C.legs.test(n);
 const MD={st:{},ready:{}};
 let _mdMod=null,_mdLd=null;
@@ -1732,6 +1741,8 @@ function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp
   src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
+    /* a second animal of the same model (the lionesses) may carry its own coat tint */
+    if(a.tint)inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
     const L={e:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
       if(o.name==="PROXY"){o.userData.L6=1;o.castShadow=o.receiveShadow=true;L.p=o;return}
       o.userData.L5=1;o.receiveShadow=true;o.castShadow=false;if(/^Eye/.test(o.name))L.e.push(o);else L[o.name]=o});
@@ -1767,6 +1778,9 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
     if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
     /* the gallop covers ground faster than any flight here: it is held at half pace at least, slipping some, not floating */
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
+  if(k==="roar"&&C.roar)return["roar",1];
+  if((k==="rest"||k==="roll")&&C.lie&&a.down>.5)return["lie",1];
+  if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
   if((k==="graze"||k==="forage"||k==="browse"||k==="drink")&&C.graze)return["graze",1];
@@ -1777,6 +1791,9 @@ const _mdA=new V3(),_mdB=new V3();
 function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   const[key,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
   mdPlay(D.r,key,key===prev?0:.45);const n=D.r.acts[D.C.clips[key]];if(n)n.timeScale+=(ts-n.timeScale)*Math.min(1,dt*3);
+  /* the ground speed of the clip at the pace it plays: where that pace is clamped it differs from the body's, and steering
+     draws the body toward it a little (MODELS couple) */
+  const V=D.C[key+"V"];D.vc=V&&a.v>.12*a.s?ts*V*D.fit.k*a.s:null;
   /* lowering into a graze or browse stance (or rising out of it) moves the legs: through that blend the body is shifted so the
      hind hooves stay where they stood, and the shift is let go while it walks, where the gait hides it */
   if(key!==prev&&D.hind.length&&a.v<=.12*a.s&&(low(key)||low(prev)))D.c0=mdHind(D,new V3());
@@ -1814,7 +1831,7 @@ const SPP={
   zebra:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.95,reach:1.15},
   gnu:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.92,reach:1.12},
   impala:{r:.42,walk:.95,trot:3.4,stW:1.05,stT:1.9,duty:.62,turn:2.2,lift:.1,bob:.018,lie:.36,alertD:16,gr:.68,reach:.82},
-  lion:{r:.55,walk:.9,trot:2.3,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95},
+  lion:{r:.55,walk:.9,trot:2.3,chase:4,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95},
   ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75},
   crane:{r:.28,walk:.45,trot:1.4,stW:.5,stT:.8,duty:.6,turn:2,lift:.07,bob:.012,biped:1,lie:0,alertD:10,gr:.3,reach:.4}};
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
@@ -1835,7 +1852,7 @@ function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
     hun:.2+.5*rnd(),thr:.1+.5*rnd(),fat:.1+.4*rnd(),alert:0,act:null,think:rnd()*.5,down:0,roll:0,jaw:0,earT:rnd()*9,
     legs:D.meta.legs.map(()=>({F:new V3(),sw:false,u:0,A:new V3(),B:new V3(),dur:.3,init:false})),
     nkP:[],trP:[],hT:new V3(),hQ:new Q4(),hInit:false,want:{mode:0,M:new V3(),f:new V3(0,0,1),ly:0,lp:0,tr:0,T:new V3()},
-    path:null,pi:0,stuck:0,tw:rnd()*9,male:!!o.male};
+    path:null,pi:0,stuck:0,tw:rnd()*9,male:!!o.male,tint:o.tint||null};
   if(o.lie){a.down=1}
   AG.push(a);return a}
 const _f=new V3(),_rt=new V3(),_up=new V3(0,1,0),_qy=new Q4(),_qp=new Q4(),_qr=new Q4(),_qt=new Q4(),_qi=new Q4(),_b0=new V3(),_b1=new V3(),_b2=new V3(),_b3=new V3(),_b4=new V3(),_cd=new V3();
@@ -1849,7 +1866,9 @@ function setAct(a,k,o){if(a.act&&a.act.k==="drink")unreserve(a);a.act=Object.ass
 function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
   if(a.mother){setAct(a,"follow",{dur:9e9});return}
   const opts=[];
-  if(k==="lion"){opts.push(["rest",.45+.45*(1-night-dusk*.5)+a.fat],["patrol",.18+.55*(night+dusk)],["drink",a.thr*1.2-.1]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.35])}
+  if(k==="lion"){opts.push(["rest",.45+.45*(1-night-dusk*.5)+a.fat],["patrol",.18+.55*(night+dusk)],["drink",a.thr*1.2-.1]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.35]);
+    /* the lionesses hunt as the light goes, the male roars (mostly then too) */
+    if(a.male)opts.push(["roar",.12+.35*(night+dusk)]);else opts.push(["hunt",.1+.35*(night+dusk)+.25*a.hun])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.14],["rest",a.fat*.6]);
   else{opts.push([k==="ostrich"||k==="crane"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);if(k==="crane")opts.push(["display",.06])}
   const cx=H[0],cz=H[1];if(Math.hypot(a.x-cx,a.z-cz)>H[2]*1.6)opts.push(["home",.9]);
@@ -1861,6 +1880,11 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else if(k==="drink"){const sdk=drinkSpot(a,sp.reach*s);if(!sdk){setAct(a,"wander",{dur:5});return}reserve(a,sdk);setAct(a,"drink",{dur:rr(10,18),spot:sdk});goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
   else if(k==="rest"){setAct(a,"rest",{dur:rr(30,80),pose:rnd()<.5?1:0});if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.8,b[2]+rr(-.2,.2))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
+  else if(k==="roar")setAct(a,"roar",{dur:3});
+  else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
+  /* a short rush at the nearest grazer within reach; it runs (its flight is its own), and the lioness gives up and watches */
+  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(!/zebra|gnu|impala/.test(o.k))continue;const d=Math.hypot(o.x-a.x,o.z-a.z);if(d<bd){bd=d;P=o}}
+    if(!P){setAct(a,"stand",{dur:rr(3,6)});return}setAct(a,"hunt",{dur:rr(5,8),prey:P,rt:0})}
   else if(k==="patrol"){setAct(a,"patrol",{dur:rr(40,70),wp:0,pts:[[11.2,-.6],[13.2,7.6],[8.4,4.4],rnd()<.5?[7.6,1.6]:[17.6,7.2],[17.8,-1]]});}
   else if(k==="browse"){const mine=AG.filter(o=>o!==a&&o.act&&o.act.leaf).map(o=>o.act.leaf);let L=null;
     for(let i=0;i<30&&!L;i++){const c=pick(BROWSE);if(mine.some(m=>Math.hypot(m.x-c.x,m.z-c.z)<3))continue;const t=c.t,dx=c.x-t.x,dz=c.z-t.z,dl=Math.hypot(dx,dz)||1;
@@ -1894,6 +1918,7 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   else if(dx||dz)yd=Math.atan2(dx,dz);
   const err=wrapA(yd-a.yaw),wMax=sp.turn*(a.v>sp.walk*1.3?1.4:1);const wT=cl(err*2.2,-wMax,wMax);a.w+=(wT-a.w)*Math.min(1,dt*4);a.yaw=wrapA(a.yaw+a.w*dt);
   if(Math.abs(err)>1.1)spd*=.25;if(a.down>.05||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>.05?0:Math.min(spd,.3);
+  if(a.md&&a.md.C.couple&&a.md.vc!=null&&spd>sp.walk*.5)spd+=(a.md.vc-spd)*a.md.C.couple;
   a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4));
   if(a.v>.01){const f=fwd(a),nx=a.x+f.x*a.v*dt,nz=a.z+f.z*a.v*dt;
     if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}
@@ -2031,7 +2056,7 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gH(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
   a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:1.4));
   a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
-  a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)?.75:0)-a.jaw)*Math.min(1,dt*3);
+  a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
   case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(a.k==="crane"?.35:1):rr(1.5,3.5)}
       if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gH(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
@@ -2052,6 +2077,9 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
     break;
   case"roll":if(A.t>A.dur){const b=A.back;a.act=b}break;
   case"stretch":a.down=Math.max(0,a.down-dt);W2.lp=.15;break;
+  case"roar":if(!A.snd){A.snd=1;lionRoarSnd(a)}W2.ly=0;W2.lp=A.t>.6&&A.t<2.4?.35:0;break;
+  case"hunt":{const P=A.prey;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sp.chase)}W2.ly=0;
+      if(A.t>A.dur||Math.hypot(P.x-a.x,P.z-a.z)<2.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
   case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
       W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;
   case"patrol":if(!a.path){if(A.wp>=A.pts.length)A.t=A.dur+1;else{const p=A.pts[A.wp++];goTo(a,p[0],p[1],sp.walk)}}W2.ly=0;break;
@@ -2111,6 +2139,8 @@ BUILD.push(async()=>{
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
+  /* the pride's second lioness, on the third bed: a little smaller and paler (listed last, so the others keep their places) */
+  mkAgent("lion","lionF",{x:LION_BEDS[2][0],z:LION_BEDS[2][1],yaw:LION_BEDS[2][2],home:H.lion,lie:true,s:.94,tint:[1.06,1,.93]});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
@@ -2348,6 +2378,11 @@ const SYS={
 /* thunder from the weather's lightning: the crack first when the strike is near, the roll later and duller when it is far */
 function thunder(far){const near=far<.45,k=near?pick(["dTh1","dTh2","dTh3"]):pick(["dTh4","dTh5"]);sLater(.4+far*5,()=>sShot(k,near?.9:.6,null,1,1-.06*far))}
 window.__serThn=()=>thunder(rnd());
+/* a lion's roar and the grunts after it, from where it stands: on the ambient timer, or as the male roars on screen (which
+   puts the timer off a while, so two roars don't follow each other) */
+function lionRoarSnd(a,timed){if(!sOK()||!sAmb())return;if(!timed)SA.t.lion=Math.max(SA.t.lion,rr(30,60));
+  const p=_sP.set(a.x,gH(a.x,a.z)+1,a.z).clone();sShot("sRoar",.9,p,12,a.male?.92:1.05);
+  for(let i=0;i<5+(rnd()*5|0);i++)sLater(1.9+i*rr(.7,1),()=>sShot("sGrunt",.75-i*.06,p,12,a.male?.92:1.05))}
 
 function audioUpdate(dt,t){
   for(let i=SA.q.length-1;i>=0;i--)if(SA.q[i].t<=st.t){const e=SA.q[i];SA.q.splice(i,1);e.fn()}
@@ -2358,8 +2393,7 @@ function audioUpdate(dt,t){
   const T=SA.t;for(const k in T)T[k]-=dt;const near=a=>_sP.set(a.x,gH(a.x,a.z)+1,a.z);
   if(T.ele<0){T.ele=rr(18,40);const a=pick(AG.filter(o=>o.k==="elephant"));if(a)sShot("sEle",.9*(a.mother?.6:1),near(a),10,a.mother?1.6:rr(.9,1.1))}
   if(T.lion<0){T.lion=rr(40,90)*(1.6-nt);const L=AG.filter(o=>o.lion),a=L.length&&pick(L);
-    if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25)){const p=near(a).clone();sShot("sRoar",.9,p,12,a.male?.92:1.05);
-      for(let i=0;i<5+(rnd()*5|0);i++)sLater(1.9+i*rr(.7,1),()=>sShot("sGrunt",.75-i*.06,p,12,a.male?.92:1.05))}}
+    if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25))lionRoarSnd(a,1)}
   if(T.zeb<0){T.zeb=rr(10,30);const Z=AG.filter(o=>o.k==="zebra"),a=Z.length&&(Z.find(o=>o.act&&/alert|flee/.test(o.act.k))||pick(Z));if(a&&nt<.7)sShot("sZeb",.7,near(a),9,rr(.95,1.08))}
   if(T.gnu<0){T.gnu=rr(3,9);const G=AG.filter(o=>o.k==="gnu"),a=G.length&&pick(G);if(a)sShot("sGnu",.55,near(a),7,rr(.9,1.12))}
   if(T.crane<0){T.crane=rr(25,60);const C=AG.filter(o=>o.k==="crane");if(C.length&&nt<.6){sShot("sCrane",.6,near(C[0]),9,1);if(C[1])sLater(.7,()=>sShot("sCrane",.5,near(C[1]),9,1.06))}}

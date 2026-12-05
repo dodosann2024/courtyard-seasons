@@ -59,6 +59,12 @@ export const SHOTS = {
   // the grazers and the elephant: made to stand with the head up, framed from the front three-quarters of where it points
   zebhead: {hq: [3, 1.5, .62, .18], an0: 3, act: "stand", solo: [3], tod: "sunset"},
   gnuhead: {hq: [6, 1.5, .62, .18], an0: 6, act: "stand", solo: [6], tod: "sunset"},
+  girhead: {hq: [2, 2.6, .62, .3], an0: 2, act: "stand", solo: [2], tod: "sunset"},
+  // dusk portraits (the low sun and the grade at their warmest) and the grazing stances
+  girdusk: {an: [2, 13, 4, .8, 3], solo: [2], tod: "sunset", hour: 18.6},
+  zebdusk: {an: [3, 5, 1.6, .9, .9], solo: [3, 4, 5], tod: "sunset", hour: 18.6},
+  zebgraze: {an: [3, 4.2, 1.3, 1.2, .5], solo: [3], act: "graze", sim: 3, tod: "sunset"},
+  girdrink: {an: [2, 10, 3, 1.3, 1.6], solo: [2], act: "drink", sim: 4, tod: "sunset"},
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
@@ -111,7 +117,7 @@ for (const n of names) {
     if (s.an) {const a = Q.AG[s.an[0]], [, d, h, ang, th] = s.an, y = Q.gH(a.x, a.z);
       // pond: look back at the animal from over the water, so nothing on the bank is in the way
       // portraits: framed off the way the body actually faces once the pose has settled (root to head), not the walk heading
-      const hY = () => {const H = a.P.H[a.M.head], r = a.P.H[0];return Math.atan2(H.x - r.x, H.z - r.z)};
+      const hY = () => {const M = Q.mdHead && Q.mdHead(s.an[0]);if (M) return Math.atan2(M.H.x - a.x, M.H.z - a.z);const H = a.P.H[a.M.head], r = a.P.H[0];return Math.atan2(H.x - r.x, H.z - r.z)};
       const ya0 = s.pond ? Math.atan2(Q.POND.x - a.x, Q.POND.z - a.z) + .5 : (s.hy ? hY() : a.yaw) + ang;
       // the nearest angle to the asked one whose sight line passes no other animal
       const yA = y, blocked = y => Q.AG.some(b => {if (b === a || !b.m.visible) return false;const ex = a.x + Math.sin(y) * d, ez = a.z + Math.cos(y) * d, dx = a.x - ex, dz = a.z - ez, L = dx * dx + dz * dz;
@@ -130,7 +136,8 @@ for (const n of names) {
       Q.lookAt(a.x + Math.sin(ya) * d, y + h, a.z + Math.cos(ya) * d, a.x, y + th, a.z);}
     if (s.hd) {const a = Q.AG[s.hd[0]], [, d, h, ang] = s.hd, hp = a.P.tip(a.M.head), ya = a.yaw + ang;
       Q.lookAt(hp.x + Math.sin(ya) * d, hp.y + h, hp.z + Math.cos(ya) * d, hp.x, hp.y - .05 * d, hp.z)}
-    if (s.hq) {const a = Q.AG[s.hq[0]], [, d, ang, h] = s.hq, H = a.P.H[a.M.head], tp = a.P.tip(a.M.head), c = H.clone().lerp(tp, .55),
+    // an animal drawn from a rigged model is framed on that model's head bone, not the procedural pose running underneath
+    if (s.hq) {const a = Q.AG[s.hq[0]], [, d, ang, h] = s.hq, M = Q.mdHead && Q.mdHead(s.hq[0]), H = M ? M.H : a.P.H[a.M.head], tp = M ? M.tip : a.P.tip(a.M.head), c = H.clone().lerp(tp, .55),
         ya = Math.atan2(tp.x - H.x, tp.z - H.z) + ang;
       Q.lookAt(c.x + Math.sin(ya) * d, c.y + h, c.z + Math.cos(ya) * d, c.x, c.y, c.z)}
     if (s.fb) {const b = Q.FB[s.fb[0]];

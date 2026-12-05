@@ -12,6 +12,8 @@ import sharp from 'sharp';
 const [,,inp,out]=process.argv,MOB=process.argv.includes('--mobile');
 /* triangle targets per level; the desktop LOD0 is the delivered body. Texture caps: colour / normal / roughness, eyes */
 const CFG={tris:MOB?[32000,12000,3600,1100]:[0,18000,3600,1100],eye:MOB?300:700,tex:MOB?[1024,512,256,256]:[2048,1024,512,512]};
+/* --lod2 N / --proxy N: a smaller animal's overview level and stand-in, so the herd's far view costs no more than the procedural one */
+for(const[k,i]of[['--lod2',2],['--proxy',3]]){const a=process.argv.indexOf(k);if(a>0)CFG.tris[i]=+process.argv[a+1]}
 await MeshoptEncoder.ready;await MeshoptDecoder.ready;await MeshoptSimplifier.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
 const doc=await io.read(inp),root=doc.getRoot();
@@ -19,7 +21,7 @@ for(const e of root.listExtensionsUsed())if(e.extensionName==='KHR_materials_cle
 await doc.transform(weld());
 const tris=p=>(p.getIndices()?p.getIndices().getCount():p.getAttribute('POSITION').getCount())/3;
 /* simplify toward a triangle count: raise the error bound until the target is reached (UV seams and the skin's borders hold it back) */
-function toTris(prim,n){let best=null;for(const err of[.002,.005,.01,.02,.04,.08,.16]){const c=prim.clone();
+function toTris(prim,n){let best=null;for(const err of[.002,.005,.01,.02,.04,.08,.16,.32]){const c=prim.clone();
   simplifyPrimitive(c,{simplifier:MeshoptSimplifier,ratio:Math.min(1,n/tris(prim)),error:err,lockBorder:false});
   if(best)best.dispose();best=c;if(tris(c)<=n*1.08)break}return best}
 const nodes=root.listNodes().filter(n=>n.getMesh()&&n.getSkin()),body=nodes.reduce((a,b)=>tris(b.getMesh().listPrimitives()[0])>tris(a.getMesh().listPrimitives()[0])?b:a);
@@ -30,8 +32,20 @@ const [t0,t1,t2,tp]=CFG.tris;
 ['LOD1','LOD2'].forEach((nm,i)=>add(nm,toTris(bp,[t1,t2][i])));
 /* the proxy is only ever seen as a shadow or blurred in the pond: without its uvs the seams weld shut and it simplifies
    much further, and it is drawn flat in the coat's mean colour */
-{const c=bp.clone();for(const s of c.listSemantics())if(/^TEXCOORD/.test(s))c.setAttribute(s,null);weldPrimitive(c);
-  const p=toTris(c,tp);c.dispose();const st=await sharp(Buffer.from(bp.getMaterial().getBaseColorTexture().getImage())).resize(64,64).stats();
+{const c=bp.clone();for(const s of c.listSemantics())if(/^(TEXCOORD|TANGENT)/.test(s))c.setAttribute(s,null);weldPrimitive(c);
+  let p=toTris(c,tp);
+  /* hard normal seams hold some bodies back as well: weld those shut too and give the result smooth normals again */
+  if(tris(p)>tp*1.08){p.dispose();c.setAttribute('NORMAL',null);weldPrimitive(c);p=toTris(c,tp);
+    /* and a body made of many loose shells still won't collapse: the proxy then takes the grid-clustering simplifier */
+    if(tris(p)>tp*1.08){const[ni]=MeshoptSimplifier.simplifySloppy(Uint32Array.from(p.getIndices().getArray()),p.getAttribute('POSITION').getArray(),3,null,tp*3,1);
+      p.getIndices().setArray(new Uint32Array(ni))}
+    const P=p.getAttribute('POSITION'),I=p.getIndices(),N=new Float32Array(P.getCount()*3),a=[0,0,0],b=[0,0,0],d=[0,0,0];
+    for(let i=0;i<I.getCount();i+=3){const[i0,i1,i2]=[I.getScalar(i),I.getScalar(i+1),I.getScalar(i+2)];P.getElement(i0,a);P.getElement(i1,b);P.getElement(i2,d);
+      const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+      for(const k of[i0,i1,i2])for(let j=0;j<3;j++)N[k*3+j]+=n[j]}
+    for(let k=0;k<N.length;k+=3){const l=Math.hypot(N[k],N[k+1],N[k+2])||1;N[k]/=l;N[k+1]/=l;N[k+2]/=l}
+    p.setAttribute('NORMAL',doc.createAccessor().setType('VEC3').setArray(N).setBuffer(root.listBuffers()[0]))}
+  c.dispose();const st=await sharp(Buffer.from(bp.getMaterial().getBaseColorTexture().getImage())).resize(64,64).stats();
   p.setMaterial(doc.createMaterial('PROXY').setBaseColorFactor([...st.channels.slice(0,3).map(ch=>(ch.mean/255)**2.2),1]).setRoughnessFactor(.9).setMetallicFactor(0));
   add('PROXY',p)}
 if(t0){const p=toTris(bp,t0);body.getMesh().removePrimitive(bp);bp.dispose();body.getMesh().addPrimitive(p)}

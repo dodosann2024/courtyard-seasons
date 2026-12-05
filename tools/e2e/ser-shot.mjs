@@ -74,6 +74,10 @@ export const SHOTS = {
   lfhunt: {an: [12, 8, 2.2, 1.6, .6], act: "hunt", go: 1, sim: 5, tod: "sunset"},
   lfsit: {an: [12, 4, 1.3, 1, .6], solo: [12], act: "alert", go: 1, sim: 1.5, tod: "sunset"},
   pridedusk: {an: [11, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
+  // the kopje as a whole by day with the pride on it, and the sward close up and across the plain
+  kopje: {cam: [6.5, 4.2, 10.5, 15.2, .9, 1.8], tod: "day"},
+  grass: {cam: [-7, 1.5, 13, -5, .2, 2], solo: [-1], tod: "day"},
+  grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},
   // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting
   // up off her bed (rest until lying, then: [behaviour, seconds]), and each species at the waterhole; the calf beside its mother
   zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [16, 3], sim: .4, go: 1, tod: "sunset"},

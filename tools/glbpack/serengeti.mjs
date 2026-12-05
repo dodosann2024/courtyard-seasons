@@ -56,6 +56,29 @@ const [t0,t1,t2,tp]=CFG.tris;
 if(t0){const p=toTris(bp,t0);body.getMesh().removePrimitive(bp);bp.dispose();body.getMesh().addPrimitive(p)}
 body.setName('LOD0');body.getMesh().setName('LOD0');
 for(const n of nodes)if(n!==body){const p=n.getMesh().listPrimitives()[0],s=toTris(p,CFG.eye);n.getMesh().removePrimitive(p);p.dispose();n.getMesh().addPrimitive(s)}
+/* the gutters between the coat's uv islands are a flat dark fill: shrunk and mipmapped, it bleeds into every seam (a dark
+   seam line across the far herd). Fill them push-pull from the islands' own texels, colour and normal map alike */
+async function fillGutters(prim){const UV=prim.getAttribute('TEXCOORD_0'),I=prim.getIndices(),mt=prim.getMaterial();if(!UV||!I||!mt)return;
+  for(const tex of new Set([mt.getBaseColorTexture(),mt.getNormalTexture()].filter(Boolean))){
+    const{data,info}=await sharp(Buffer.from(tex.getImage())).removeAlpha().raw().toBuffer({resolveWithObject:true}),W=info.width,H=info.height,mask=new Uint8Array(W*H);
+    const a=[0,0],b=[0,0],c=[0,0],ix=I.getArray();
+    for(let t=0;t<ix.length;t+=3){UV.getElement(ix[t],a);UV.getElement(ix[t+1],b);UV.getElement(ix[t+2],c);const P=[a,b,c].map(q=>[q[0]*W,q[1]*H]);
+      const e=(p,q,x,y)=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]),ar=e(P[0],P[1],P[2][0],P[2][1]);if(Math.abs(ar)<1e-9)continue;
+      const x0=Math.max(0,Math.floor(Math.min(P[0][0],P[1][0],P[2][0]))-1),x1=Math.min(W-1,Math.ceil(Math.max(P[0][0],P[1][0],P[2][0]))+1),
+        y0=Math.max(0,Math.floor(Math.min(P[0][1],P[1][1],P[2][1]))-1),y1=Math.min(H-1,Math.ceil(Math.max(P[0][1],P[1][1],P[2][1]))+1);
+      /* a texel counts if the triangle reaches within about a texel of its centre: the islands' rims keep their own colour */
+      const tol=1.5/Math.max(1,Math.abs(ar)/Math.max(Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1]),Math.hypot(P[2][0]-P[1][0],P[2][1]-P[1][1]),Math.hypot(P[0][0]-P[2][0],P[0][1]-P[2][1]),1e-6));
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const px=x+.5,py=y+.5;if(e(P[1],P[2],px,py)/ar>=-tol&&e(P[2],P[0],px,py)/ar>=-tol&&e(P[0],P[1],px,py)/ar>=-tol)mask[y*W+x]=1}}
+    /* push: average the covered texels down a pyramid; pull: each uncovered texel takes the first level above that has colour */
+    const lv=[{w:W,h:H,c:Float32Array.from(data,(v,i)=>mask[(i/3)|0]?v:0),n:Float32Array.from(mask)}];
+    while(lv[lv.length-1].w>1||lv[lv.length-1].h>1){const p=lv[lv.length-1],w=Math.max(1,p.w>>1),h=Math.max(1,p.h>>1),cc=new Float32Array(w*h*3),nn=new Float32Array(w*h);
+      for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++){const s=y*p.w+x,d=Math.min(h-1,y>>1)*w+Math.min(w-1,x>>1);nn[d]+=p.n[s];for(let k=0;k<3;k++)cc[d*3+k]+=p.c[s*3+k]}
+      lv.push({w,h,c:cc,n:nn})}
+    const col=(L,x,y,k)=>{for(;L<lv.length;L++,x>>=1,y>>=1){const q=lv[L],i=Math.min(q.h-1,y)*q.w+Math.min(q.w-1,x);if(q.n[i]>0)return q.c[i*3+k]/q.n[i]}return 0};
+    let filled=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(mask[i])continue;filled++;for(let k=0;k<3;k++)data[i*3+k]=Math.round(col(1,x>>1,y>>1,k))}
+    tex.setImage(new Uint8Array(await sharp(data,{raw:{width:W,height:H,channels:3}}).png().toBuffer())).setMimeType('image/png');
+    console.log('gutter fill',tex.getName()||tex.getURI()||'tex',W+'x'+H,'filled',(filled/W/H*100).toFixed(1)+'%')}}
+await fillGutters(body.getMesh().listPrimitives()[0]);
 const [cB,cN,cR,cE]=CFG.tex,eyeTex=new Set(nodes.filter(n=>n!==body).map(n=>n.getMesh().listPrimitives()[0].getMaterial().getBaseColorTexture()).filter(Boolean));
 await doc.transform(
   textureCompress({encoder:sharp,targetFormat:'png',resize:[cB,cB],slots:/baseColor/,pattern:/^(?!eye)/i}),

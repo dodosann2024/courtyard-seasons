@@ -1,6 +1,6 @@
 /* ---------------- animals VI: the models on the ground ----------------
    The clips were made on flat ground and are played at whatever pace the body moves, so on their own the feet slide and
-   sink into the slope. After the mixer, for each model near the camera, this pass lifts or drops the body to the lowest
+   sink into the slope. After the mixer, for each model nearer than its far level, this pass lifts or drops the body to the lowest
    foot's ground and bends every leg (two-bone IK: hip and knee, the bones below them rigid) so its foot stands on the
    terrain under it; a foot the clip has on the ground is held where it landed until the clip lifts it, or the leg would
    stretch, when it steps back under the hip. At the waterhole the mouth is drawn down to the water over the neck (or the
@@ -57,8 +57,9 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   /* drinking: the head (or trunk) is down at the water and the body faces it */
   const drink=A&&!a.path&&(A.k==="drink"||(A.k==="follow"&&a.mother&&a.mother.act&&a.mother.act.k==="drink"&&!a.mother.path)),
     dW=drink&&(R.tr?W2.tr>0:W2.mode===1)?1:0;R.dk+=(dW-R.dk)*Math.min(1,dt*2.2);if(R.dk<1e-3)R.dk=0;
-  const lie=D.r.cur==="lie"||D.via,wT=(D.lv<2||R.dk>0)&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
-  if(!R.w&&!R.dk)return;
+  const lie=D.r.cur==="lie"||D.via,wT=D.lv<2&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
+  /* the far level (the overview) is left as the mixer posed it: too small there to show, and the herd is all at it */
+  if(D.lv>1||!R.w&&!R.dk)return;
   /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
   const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
   G.position.y+=R.m*R.w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();

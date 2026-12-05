@@ -1,0 +1,87 @@
+/* ---------------- animals VI: the models on the ground ----------------
+   The clips were made on flat ground and are played at whatever pace the body moves, so on their own the feet slide and
+   sink into the slope. After the mixer, for each model near the camera, this pass lifts or drops the body to the lowest
+   foot's ground and bends every leg (two-bone IK: hip and knee, the bones below them rigid) so its foot stands on the
+   terrain under it; a foot the clip has on the ground is held where it landed until the clip lifts it, or the leg would
+   stretch, when it steps back under the hip. At the waterhole the mouth is drawn down to the water over the neck (or the
+   elephant's trunk to the water and back to its mouth), and the giraffe splays its forelegs and drops its chest to get there.
+   It writes the bones' local rotations after the mixer and puts them back before the next update, so a bone no clip keys
+   is never left bent. */
+const _kA=new V3(),_kB=new V3(),_kF=new V3(),_kN=new V3(),_kU=new V3(),_kV=new V3(),_kW=new V3(),_kT=new V3(),_kP=new V3(),_kL=new V3(),_kG=new V3(),
+  _kS=new V3(),_kq=new Q4(),_kq2=new Q4(),_kq3=new Q4(),_kpq=new Q4(),_kI=new Q4();
+const _kwp=(b,o)=>o.setFromMatrixPosition(b.matrixWorld),_kwq=(b,q)=>(b.matrixWorld.decompose(_kS,q,_kG),q);
+/* the bones of a model clone: each foot's chain up to its hip or shoulder, with the joint that splits it most evenly as the
+   knee; the neck from its root to the head; the elephant's trunk */
+function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
+  const by=n=>inner.getObjectByName(n),R={feet:[],mod:[],w:0,dk:0,m:0,nk:null,tr:null};
+  (C.feet||[]).forEach((n,i)=>{const F=by(n);if(!F)return;const ch=[F];let b=F.parent;
+    while(b&&b!==inner&&!mdIsLeg(C,b.name)){ch.unshift(b);b=b.parent}if(!b||b===inner||ch.length<2)return;ch.unshift(b);
+    const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1;let k=1,bd=1e9;
+    for(let j=1;j<e;j++){const d=Math.abs(P[0].distanceTo(P[j])-P[j].distanceTo(P[e]));if(d<bd){bd=d;k=j}}
+    const lc=G.worldToLocal(P[e].clone());
+    R.feet.push({A:ch[0],B:ch[k],F,h0:lc.y,side:Math.sign(lc.x)||1,hind:i<(C.hind||0),on:0,lw:0,re:0,L:new V3()})});
+  if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk}
+  const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
+    R.tr=tr;R.trTip=tr[tr.length-1].children.find(c=>/finger_up/.test(c.name))||tr[tr.length-1];R.lip=by("DEF-lip_lower")}
+  return R}
+function _kSave(R,b){if(b.userData.kS)return;b.userData.kS=1;(b.userData.q0||(b.userData.q0=new Q4())).copy(b.quaternion);R.mod.push(b)}
+/* before the mixer writes the next pose: what this pass bent is put back as the mixer left it */
+function mdUnbend(R){for(const b of R.mod){b.quaternion.copy(b.userData.q0);b.userData.kS=0}R.mod.length=0}
+/* two-bone IK toward T (world): the knee stays on the side the clip bends it to */
+function _kIk(R,f,T){const A=f.A,B=f.B;_kwp(A,_kA);_kwp(B,_kB);_kwp(f.F,_kF);
+  const l1=_kA.distanceTo(_kB),l2=_kB.distanceTo(_kF);_kU.subVectors(T,_kA);let d=_kU.length();if(d<1e-5||l1<1e-5||l2<1e-5)return;_kU.multiplyScalar(1/d);
+  d=cl(d,Math.abs(l1-l2)+1e-4,(l1+l2)*.9995);
+  _kW.subVectors(_kF,_kA).normalize();_kV.subVectors(_kB,_kA);_kV.addScaledVector(_kW,-_kV.dot(_kW));_kV.addScaledVector(_kU,-_kV.dot(_kU));
+  const vl=_kV.length();if(vl<1e-6)return;_kV.multiplyScalar(1/vl);
+  const x=(l1*l1-l2*l2+d*d)/(2*d),y=Math.sqrt(Math.max(0,l1*l1-x*x));_kN.copy(_kA).addScaledVector(_kU,x).addScaledVector(_kV,y);
+  _kW.subVectors(_kB,_kA).normalize();_kT.subVectors(_kN,_kA).normalize();_kq.setFromUnitVectors(_kW,_kT);
+  _kwq(A.parent,_kpq);_kwq(A,_kq2);_kSave(R,A);A.quaternion.copy(_kpq.invert()).multiply(_kq3.copy(_kq).multiply(_kq2));
+  /* the foot as the hip's turn leaves it, then the knee's own turn onto the target */
+  _kF.sub(_kA).applyQuaternion(_kq).add(_kA);_kW.subVectors(_kF,_kN).normalize();_kT.copy(_kA).addScaledVector(_kU,d).sub(_kN).normalize();
+  _kq3.setFromUnitVectors(_kW,_kT);
+  _kwq(B.parent,_kpq);_kwq(B,_kq2);_kSave(R,B);
+  /* local = (qHip·parent)⁻¹ · qKnee·qHip · B */
+  _kq3.multiply(_kq).multiply(_kq2);_kpq.premultiply(_kq).invert();B.quaternion.copy(_kpq).multiply(_kq3)}
+/* cyclic descent over a chain so the point tip (a function giving it in world space) reaches T (world), at most maxA radians a
+   bone per pass; the result is blended in by w */
+const _kP0=[],_kQ0=[];for(let i=0;i<20;i++){_kP0.push(new V3());_kQ0.push(new Q4())}
+function _kReach(R,ch,tip,T,w,it,maxA){const n=ch.length;for(let j=0;j<n;j++){_kwp(ch[j],_kP0[j]);_kwq(ch[j],_kQ0[j])}
+  const E=tip(_kL);for(let p=0;p<it;p++)for(let j=n-1;j>=0;j--){const P=_kP0[j];
+    _kW.subVectors(E,P);_kT.subVectors(T,P);if(_kW.lengthSq()<1e-8||_kT.lengthSq()<1e-8)continue;_kq.setFromUnitVectors(_kW.normalize(),_kT.normalize());
+    const ang=2*Math.acos(Math.min(1,Math.abs(_kq.w)));if(ang>maxA)_kq.copy(_kI.identity()).slerp(_kq,maxA/ang);
+    for(let k=j;k<n;k++){_kQ0[k].premultiply(_kq);if(k>j)_kP0[k].sub(P).applyQuaternion(_kq).add(P)}E.sub(P).applyQuaternion(_kq).add(P)}
+  _kwq(ch[0].parent,_kpq);for(let j=0;j<n;j++){const b=ch[j];_kq2.copy(j?_kQ0[j-1]:_kpq).invert().multiply(_kQ0[j]);_kSave(R,b);b.quaternion.slerp(_kq2,w)}}
+const _kWi=new T.M4();
+/* the pass for one animal: a.md (D) placed by mdUpdate, its clip already sampled */
+function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2=a.want,G=D.G;
+  /* drinking: the head (or trunk) is down at the water and the body faces it */
+  const drink=A&&!a.path&&(A.k==="drink"||(A.k==="follow"&&a.mother&&a.mother.act&&a.mother.act.k==="drink"&&!a.mother.path)),
+    dW=drink&&(R.tr?W2.tr>0:W2.mode===1)?1:0;R.dk+=(dW-R.dk)*Math.min(1,dt*2.2);if(R.dk<1e-3)R.dk=0;
+  const lie=D.r.cur==="lie"||D.via,wT=(D.lv<2||R.dk>0)&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
+  if(!R.w&&!R.dk)return;
+  /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
+  const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
+  G.position.y+=R.m*R.w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
+  /* a held foot may lag its clip by this much before it steps: more at a gallop, whose short stance the clip drags through */
+  const ct=.022*C.len,slip=.16*C.len*s+a.v*.12,yw=a.yaw,lx=Math.cos(yw),lz=-Math.sin(yw);let lo=1e9;
+  for(const f of R.feet){_kwp(f.F,_kP);_kL.copy(_kP);G.worldToLocal(_kL);const h0=f.h=_kL.y-f.h0;
+    /* stance is the foot near the lowest it gets in this clip (a gallop never sets the hoof as low as the standing pose) */
+    const ck=D.r.cur,lk=f.lk||(f.lk={}),lo0=lk[ck]==null?h0:Math.min(lk[ck]+dt*.01,h0),h=h0-(lk[ck]=lo0);
+    _kL.y=0;G.localToWorld(_kL).applyMatrix4(_kWi);_kT.copy(_kP).applyMatrix4(_kWi);
+    const g=gH(_kT.x,_kT.z),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,.3*C.len*s);
+    const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
+    /* stance: held where it landed; a foot let go by the stretch steps back under the hip with a small lift */
+    const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
+    if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT)}
+    if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0}
+    f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
+    if(f.lw>0){const e=ss(0,1,f.lw),ht=_kT.y-gH(_kT.x,_kT.z);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
+      _kT.y=gH(_kT.x,_kT.z)+ht+(f.re?Math.sin(Math.PI*f.lw)*.035*C.len*s:0)}
+    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
+  if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
+  if(!R.dk)return;
+  if(R.tr){/* the trunk to the water, then curled back up to the mouth */
+    if(W2.tr===1)_kN.copy(W2.T);else{_kwp(R.lip||D.head,_kN).applyMatrix4(_kWi);_kN.y-=.05*s;_kN.x+=Math.sin(yw)*.12*s;_kN.z+=Math.cos(yw)*.12*s}
+    _kN.applyMatrix4(W.matrixWorld);_kReach(R,R.tr,o=>_kwp(R.trTip,o),_kN,R.dk,4,.22);return}
+  if(R.nk&&D.fit.tip&&W2.mode===1){_kN.copy(W2.M).applyMatrix4(W.matrixWorld);
+    _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),3,.35)}}

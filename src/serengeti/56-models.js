@@ -13,14 +13,16 @@
    walkV/runV: a clip's ground speed in file metres per second, measured from its hooves when not given.
    mix: a clip drawn with a share of another under it (the giraffe's high-stepping walk and the zebra's deep graze, softened).
    couple: how far the body's own speed is drawn toward the pace its clip is held at, where that pace is clamped (the lions'
-   gallop covers ground faster than their chase) */
+   gallop covers ground faster than their chase).
+   splay: the drinking stance of a model whose clips have none: the body pitched down by [0] radians about the hind feet,
+   the forefeet set [1] metres out to each side (56f-feet.js) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
-    walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,head:"DEF-head"},
+    walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,feet:["DEF-pad_hindL","DEF-pad_hindR","DEF-pad_foreL","DEF-pad_foreR"],hind:2,head:"DEF-head"},
   giraffe:{file:"ser_giraffe",clips:{idle:"idle",walk:"walk",graze:"graze",browse:"browse"},len:2.6,
     legs:["tripo0_Left_Limb_1","tripo0_Right_Limb_0","bone_33","tripo1_Right_Limb_0"],
-    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]}},
+    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]},splay:[.15,.34]},
   /* gwalk: the zebras drift on as they graze, so the walk is drawn half in the graze pose then, head down */
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],
@@ -79,16 +81,18 @@ function mdFit(sp,scene){const C=MODELS[sp],g=GEO[sp];g.computeBoundingBox();sce
     tip=best.applyMatrix4(hb.matrixWorld.clone().invert())}
   return{k,ox:n?-cx/n:0,oz:n?-cz/n:0,oy:-ymin,tip}}
 /* a clip's ground speed in file metres per second, from its hooves sampled through the loop with any mix applied */
-function mdSpeed(T3,src,clips,C,key){const c=clips.find(x=>x.name===C.clips[key]);if(!c||!C.feet)return 1;
+function mdSpeed(T3,src,clips,C,key,k){const c=clips.find(x=>x.name===C.clips[key]);if(!c||!C.feet)return 1;
   const mx=new T3.AnimationMixer(src),a=mx.clipAction(c),mi=C.mix&&C.mix[key],b=mi&&clips.find(x=>x.name===C.clips[mi[0]]);
   a.play();let a2=null;if(b){a2=mx.clipAction(b);a2.play();a2.setEffectiveWeight(mi[1]);a.setEffectiveWeight(1-mi[1])}
   const feet=C.feet.map(n=>src.getObjectByName(n)).filter(Boolean),N=48,dt=c.duration/N,tr=feet.map(()=>[]),w=new V3();
   for(let i=0;i<=N;i++){mx.setTime(i*dt);src.updateMatrixWorld(true);feet.forEach((f,j)=>{w.setFromMatrixPosition(f.matrixWorld);tr[j].push([w.y,w.z])})}
-  /* every hoof sweeps back for about half its stride: a body carried at that sweep's speed leaves the hooves on the ground */
-  const per=tr.map(t=>{let b=0,n=0;for(let i=1;i<t.length;i++){const d=t[i-1][1]-t[i][1];if(d>0){b+=d;n++}}return n?b/(n*dt):0});
+  /* each hoof sweeps back while it is down: a body carried at that sweep's speed leaves the hooves where they stand (only the
+     frames near the hoof's lowest count, so the late part of the swing, still moving back as it lifts, does not slow it) */
+  const per=tr.map(t=>{const lo=Math.min(...t.map(q=>q[0])),ct=lo+.03*C.len/k;let b=0,n=0;
+    for(let i=1;i<t.length;i++){const d=t[i-1][1]-t[i][1];if(d>0&&t[i][0]<ct&&t[i-1][0]<ct){b+=d;n++}}return n?b/(n*dt):0});
   mx.stopAllAction();mx.uncacheRoot(src);const s=per.length?per.reduce((x,y)=>x+y,0)/per.length:0;return s>.05?s:1}
 function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp,src),clips=g.animations||[],C=MODELS[sp];
-  for(const key of["walk","run","gwalk"])if(C[key+"V"]==null&&C.clips[key])C[key+"V"]=mdSpeed(T3,src,clips,C,key);
+  for(const key of["walk","run","gwalk"])if(C[key+"V"]==null&&C.clips[key])C[key+"V"]=mdSpeed(T3,src,clips,C,key,fit.k);
   const mats=new Set();src.traverse(o=>{if(o.isMesh){[].concat(o.material).forEach(x=>mats.add(x))}});mats.forEach(mdMat);
   MD.ready[sp]={fit,src,clips,mats,tex:[...mats].flatMap(x=>[x.map,x.normalMap,x.roughnessMap,x.metalnessMap].filter(Boolean))};
   /* the mirror cull sizes each animal from its proxy's bounds in body metres: the model is fitted to the procedural size */
@@ -104,9 +108,26 @@ function mdAttach(sp,m,g){const T3=m.THREE,src=g.scene||g.scenes[0],fit=mdFit(sp
     a.m.visible=a.mp.visible=false;W.remove(a.m);W.remove(a.mp);
     const hind=(C.feet||[]).slice(0,C.hind||0).map(n=>inner.getObjectByName(n)).filter(Boolean);
     a.md={G,L,inner,base:inner.position.clone(),off:new V3(),hind,c0:null,head:C.head&&inner.getObjectByName(C.head),
-      lv:-1,r:{mx,acts,cur:null,fd:null,C},C,fit,ph:rnd()*10};a.m=G;a.mp=L.p;W.add(G);onSer(G);
+      lv:-1,r:{mx,acts,cur:null,fd:null,C},C,fit,ph:rnd()*10,via:null};a.m=G;a.mp=L.p;W.add(G);onSer(G);
+    if(sp==="elephant"&&a.mother)inner.traverse(o=>{if(o.isSkinnedMesh)mdNoTusks(T3,o)});
+    a.md.rig=mdRig(a.md);
     mdLv(a,2);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
   animalLod(true);mdUpdate(0)}
+/* a calf has no tusks yet: the cow's are left out of its index. A tusk is the skin's islands (pieces joined by triangles: the
+   UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well past it; any
+   triangle touching one goes. The geometry is the calf's own, sharing every attribute with the cow's */
+function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,I=g.index,hi=o.skeleton.bones.findIndex(b=>b.name==="DEF-head");
+  if(hi<0||!SI||!SW||!I)return;const n=P.count,par=new Int32Array(n),inb=new Uint8Array(n),isl=new Map();
+  const f=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i};for(let i=0;i<n;i++)par[i]=i;
+  for(let t=0;t<I.count;t+=3){const a=f(I.getX(t)),b=f(I.getX(t+1)),c=f(I.getX(t+2));par[b]=a;par[f(c)]=a}
+  for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);let w=0;
+    for(let k=0;k<4;k++)if(SI.getComponent(i,k)===hi)w+=SW.getComponent(i,k);
+    inb[i]=w>.5&&y<2.4&&z>2.4&&(x<-.24||x>.31)?1:0;const r=f(i);let c=isl.get(r);if(!c)isl.set(r,c=[0,0,-9]);c[0]++;c[1]+=inb[i];c[2]=Math.max(c[2],z)}
+  const tusk=i=>{if(inb[i])return true;const c=isl.get(f(i));return c[1]>c[0]*.6||c[1]>0&&c[2]>2.75},keep=[];
+  for(let t=0;t<I.count;t+=3){const a=I.getX(t),b=I.getX(t+1),c=I.getX(t+2);if(!tusk(a)&&!tusk(b)&&!tusk(c))keep.push(a,b,c)}
+  if(keep.length===I.count)return;
+  const g2=new T3.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);
+  g2.setIndex(keep);g2.boundingSphere=g.boundingSphere;g2.boundingBox=g.boundingBox;o.geometry=g2}
 /* the head camera's target for a model-drawn animal, in island metres: the head bone and the muzzle ahead of it */
 QX.mdHead=i=>{const a=AG[i],D=a&&a.md;if(!D||!D.head)return null;D.G.updateMatrixWorld(true);
   const H=W.worldToLocal(new V3().setFromMatrixPosition(D.head.matrixWorld)),tp=D.fit.tip?W.worldToLocal(D.fit.tip.clone().applyMatrix4(D.head.matrixWorld)):H.clone();
@@ -134,6 +155,7 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
   if(k==="roar"&&C.roar)return["roar",1];
   if((k==="rest"||k==="roll")&&C.lie&&a.down>.5)return["lie",1];
+  if(k==="drink"&&C.lie&&!a.path&&A.spot&&Math.abs(wrapA(a.yaw-A.spot.yaw))<.35)return["lie",1];
   if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
@@ -142,9 +164,16 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
 /* where the hind hooves stand, in the animal's own frame (metres before its scale) */
 function mdHind(D,out){out.set(0,0,0);D.G.updateMatrixWorld(true);for(const f of D.hind)out.add(D.G.worldToLocal(_mdA.setFromMatrixPosition(f.matrixWorld)));return out.multiplyScalar(1/D.hind.length)}
 const _mdA=new V3(),_mdB=new V3();
+/* a lion lies down and gets up by way of the sit, forequarters first, over about 1.3 s; D.via holds the sit meanwhile */
+function mdVia(D,key,dt){const prev=D.r.cur,V=D.via;
+  if(V){V.t+=dt;if(V.t<V.T)return["sit",V.T];D.via=null;return[key,V.up?.6:.7]}
+  if(prev&&prev!=="sit"&&(prev==="lie")!==(key==="lie")&&D.C.clips.sit){const up=prev==="lie";D.via={t:0,T:up?.7:.6,up};return["sit",up?.7:.6]}
+  return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:.45]}
 function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
-  const[key,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
-  mdPlay(D.r,key,key===prev?0:.45);const n=D.r.acts[D.C.clips[key]];if(n)n.timeScale+=(ts-n.timeScale)*Math.min(1,dt*3);
+  const[key0,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
+  const[key,fade]=D.C.clips.lie?mdVia(D,key0,dt):[key0,key0===prev?0:.45];
+  if(D.rig)mdUnbend(D.rig);
+  mdPlay(D.r,key,fade);const n=D.r.acts[D.C.clips[key]];if(n)n.timeScale+=(ts-n.timeScale)*Math.min(1,dt*3);
   /* the ground speed of the clip at the pace it plays: where that pace is clamped it differs from the body's, and steering
      draws the body toward it a little (MODELS couple) */
   const V=D.C[key+"V"];D.vc=V&&a.v>.12*a.s?ts*V*D.fit.k*a.s:null;
@@ -155,9 +184,10 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   if(D.c0){if(!D.r.fd||a.v>.12*a.s)D.c0=null;else{mdHind(D,_mdB);D.off.x+=(D.c0.x-_mdB.x);D.off.z+=(D.c0.z-_mdB.z)}}
   else if(D.off.x||D.off.z){if(a.v>.12*a.s)D.off.multiplyScalar(Math.exp(-dt*2.5));if(D.off.lengthSq()<1e-6)D.off.set(0,0,0)}
   D.inner.position.set(D.base.x+D.off.x,D.base.y,D.base.z+D.off.z);
-  /* the body sits on the ground under its feet and leans with the slope fore and aft (no foot IK on the model) */
+  /* the body sits on the ground under its feet and leans with the slope fore and aft; then the feet are planted (56f-feet.js) */
   const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gH(a.x+fx*L*.5,a.z+fz*L*.5),gB=gH(a.x-fx*L*.5,a.z-fz*L*.5);
-  D.G.position.set(a.x,Math.min(gF,gB,gH(a.x,a.z))+.01,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s)}}
+  D.G.position.set(a.x,Math.min(gF,gB,gH(a.x,a.z))+.01,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
+  mdPlant(a,D,dt)}}
 /* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
 function mdRelease(){for(const sp in MD.ready){const R=MD.ready[sp];for(const t of R.tex)t.dispose()}
   for(const a of AG)if(a.md)a.md.G.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null}})}

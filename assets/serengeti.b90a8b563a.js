@@ -202,7 +202,11 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float bare=smoothstep(.6,.76,dfbm(vWp.xz*.23+5.));
       /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
       float far=smoothstep(8.,16.,distance(vWp,uCam));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(thB,thT,mix(.3+.5*th,.12,far))*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far));
+      /* kept a shade under the tufts so the floor never shows through as spots, but varied as a sward is: drifts of paler
+         straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
+      float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
+      vec3 fc=mix(thB,thT,.08+.12*smoothstep(.45,.78,pz))*mix(vec3(.84,1.12,.86),vec3(1.16,.97,.76),smoothstep(.3,.72,pz2))*(.76+.3*dn2(vWp.xz*2.6+.4));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.3+.5*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -824,6 +828,18 @@ function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r(
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
 for(const[x,z,h]of TERMITE)termite(x,z,h);
+/* deadwood under the acacias: limbs the elephants broke or the wind brought down, lying in the grass, bleached grey,
+   a fork or two still on them */
+(function deadwood(){const r=lcg(733);
+  for(const t of TREES){if(t.k!=="acacia")continue;const n=t.r>4?2:1;
+    for(let i=0;i<n;i++){let x,z,ok=false;for(let k=0;k<12&&!ok;k++){const a=r()*TAU,d=t.r*(.35+.6*r());x=t.x+Math.cos(a)*d;z=t.z+Math.sin(a)*d;
+        ok=inIsland(x,z,2.5)&&pondD(x,z)>1.4&&!TREE_EXCL.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er+.6)}
+      if(!ok)continue;
+      const yaw=r()*TAU,L=1.6+1.8*r(),r0=.07+.05*r(),col=barkC(.4+.04*r(),.36,.31),pts=[];
+      for(let k=0;k<=6;k++){const u=k/6,px=x+Math.cos(yaw)*L*(u-.5)+Math.sin(u*3+i)*.08,pz=z+Math.sin(yaw)*L*(u-.5);pts.push(new V3(px,gH(px,pz)+mix(r0,r0*.4,u)*.7,pz))}
+      branch(pts,r0,r0*.3,col,5);
+      for(let j=0;j<2;j++){const p=pts[2+j*2],a2=yaw+(r()<.5?1:-1)*(.5+.5*r()),l2=.35+.5*r(),e=new V3(p.x+Math.cos(a2)*l2,0,p.z+Math.sin(a2)*l2);
+        e.y=gH(e.x,e.z)+.03+.12*r();branch([p,new V3(mix(p.x,e.x,.5),mix(p.y,e.y,.5)+.03,mix(p.z,e.z,.5)),e],r0*.45,r0*.15,col,4)}}}})();
 /* fine roots spilling over the lip and down the cliff face, laid on the wall itself (its vertices, pushed out a little) */
 (function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=MOB?62:84,n=MOB?70:170;
   for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*4),pts=[],rad=[];
@@ -1000,7 +1016,7 @@ let POND_MESH=null,POND_RT=null;
       .replace("#include <opaque_fragment>",`
         vec3 vd=normalize(vViewPosition);float fres=.03+.97*pow(1.-clamp(dot(normal,vd),0.,1.),5.);
         fres=mix(.26,1.,fres);
-        vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
+        vec2 ru=vRU.xy/vRU.w+normal.xz*${MOB?".035":".024"};
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
         /* the phone's small mirror carries the sun disc over many pixels: cap it so the glint does not flood the pond */
         rc=min(rc,vec3(${MOB?"1.35":"4."}))*${MOB?".86":"1."};
@@ -1012,7 +1028,9 @@ let POND_MESH=null,POND_RT=null;
   if(!RTc)return;
   /* the mirror: rendered from the camera reflected in the water plane, with the near plane tilted onto the water
      (an oblique projection) so nothing below the surface leaks into it */
-  const sc=MOB?.32:.5,rt=new RTc(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0),{type:bloom.renderTargetsHorizontal[0].texture.type});
+  /* desktop near full size so a bird or a muzzle reads in it, but never exactly the canvas's: at that size the shared sky's
+     clouds drop out of the mirror */
+  const sc=MOB?.32:.9,rt=new RTc(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0),{type:bloom.renderTargetsHorizontal[0].texture.type});
   rt.texture.generateMipmaps=false;poU.uRef.value=rt.texture;POND_RT=rt;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();
@@ -2366,6 +2384,50 @@ BUILD.push(async()=>{
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
 
+/* ---------------- dust: puffs kicked up behind an animal going faster than a walk ----------------
+   A ring of soft sprites drawn by the main camera only: each puff is let go at the ground behind the hind feet, drifts back
+   and up, swells and thins out over a few seconds and leans downwind. None on the rock or in the water; the rains and wet
+   ground lay it, the dry season raises more. */
+const DUST={n:MOB?160:320,i:0,acc:new Map(),U:{uT:{value:0},uPx:{value:300},uCol:{value:new C3(.6,.5,.38)},uFogC:{value:new C3()},uFn:{value:1e4},uFf:{value:2e4},
+  uWd:{value:new V3()}},t:0};
+(function buildDust(){const N=DUST.n,g=new T.BG();
+  g.setAttribute("position",new T.BA(new Float32Array(N*3),3));
+  g.setAttribute("aB",new T.BA(new Float32Array(N*4).fill(-99),4));g.setAttribute("aV",new T.BA(new Float32Array(N*4),4));
+  const m=new T.SM({uniforms:DUST.U,transparent:true,depthWrite:false,
+    vertexShader:`uniform float uT,uPx,uFn,uFf;uniform vec3 uWd;attribute vec4 aB,aV;varying float vA,vFg;varying vec2 vR;
+      void main(){float L=aB.w,age=uT-aV.w,u=age/L;vec3 p=position;
+        if(u<0.||u>1.){gl_Position=vec4(2,2,2,1);gl_PointSize=0.;return;}
+        float e=(1.-exp(-age*1.8))/1.8;p+=aB.xyz*e+vec3(0,.22*age,0)+uWd*age;
+        vec4 mv=modelViewMatrix*vec4(p,1.);float sz=aV.x*(.35+.95*sqrt(u));
+        vA=aV.y*smoothstep(0.,.12,u)*(1.-u)*(1.-u);vR=aV.zw;vFg=smoothstep(uFn,uFf,-mv.z);
+        gl_Position=projectionMatrix*mv;gl_PointSize=min(sz*uPx/-mv.z,256.);if(gl_PointSize<1.)vA*=gl_PointSize;}`,
+    fragmentShader:`uniform vec3 uCol,uFogC;varying float vA,vFg;varying vec2 vR;
+      void main(){vec2 c=gl_PointCoord-.5;float r=length(c)*2.;
+        /* a lumpy edge: a few lobes turned by the puff's own seed */
+        float a=atan(c.y,c.x)+vR.x*6.283,lb=.82+.12*sin(a*3.+vR.y*9.)+.06*sin(a*5.-vR.x*7.);
+        float al=vA*pow(1.-smoothstep(.15*lb,lb,r),1.6);if(al<.004)discard;
+        gl_FragColor=vec4(mix(uCol*(.9+.2*c.y),uFogC,vFg),al);}`});
+  m.customProgramCacheKey=()=>"serDust";
+  const pts=new T.Points(g,m);pts.frustumCulled=false;pts.renderOrder=6;pts.userData.L5=1;W.add(pts);DUST.pts=pts})();
+function dustPuff(x,y,z,vx,vz,sz,al){const D=DUST,g=D.pts.geometry,i=D.i++%D.n,P=g.attributes.position,B=g.attributes.aB,V=g.attributes.aV;
+  P.setXYZ(i,x,y,z);B.setXYZW(i,vx+(rnd()-.5)*.25,.12+.25*rnd(),vz+(rnd()-.5)*.25,2.2+1.8*rnd());V.setXYZW(i,sz*(.7+.6*rnd()),al,rnd(),D.t);
+  P.needsUpdate=B.needsUpdate=V.needsUpdate=true}
+UPD.push((dt,t)=>{const D=DUST,U=D.U;D.t+=dt;U.uT.value=D.t;
+  const dry=(1-cl(WX.wet*1.6+WX.rain*2,0,1))*(1.15-.55*SEA.gE);
+  if(dt>0&&dry>.05)for(const a of AG){if(!a.mp.visible||a.v<.5)continue;const sp=a.sp,k=ss(sp.walk*1.5,sp.trot*1.1,a.v);if(k<=0)continue;
+    let c=(D.acc.get(a)||0)+dt*k*dry*(9+12*a.r)*(MOB?.6:1);
+    while(c>=1){c-=1;const f=Math.sin(a.yaw),h=Math.cos(a.yaw),bk=a.r*(.4+.5*rnd()),sd=(rnd()-.5)*a.r*1.1,x=a.x-f*bk+h*sd,z=a.z-h*bk-f*sd;
+      if(rkH(x,z)>-90||pondD(x,z)<1)continue;
+      dustPuff(x,gS(x,z)+.08*a.s,z,-f*a.v*.35,-h*a.v*.35,(.6+.9*a.r)*(.7+.5*k),.22+.26*k)}
+    D.acc.set(a,c)}
+  U.uWd.value.set(WIND.x,0,WIND.z).multiplyScalar(.25+.5*cl(WIND.d,0,1.2));
+  const sc=W.matrixWorld.getMaxScaleOnAxis(),H=Cn?Cn.domElement.height:720;U.uPx.value=De.projectionMatrix.elements[5]*H/2*sc;
+  /* the red-brown of the soil, lit by the day; a low sun warms it, the night all but puts it out */
+  const lf=(.3+.7*cl((LK.day||0)+.7*((LK.sunrise||0)+(LK.sunset||0)),0,1))*(1-.3*WX.ovc)*(1-.85*(LK.night||0)),wm=(LK.sunrise||0)+(LK.sunset||0);
+  U.uCol.value.setRGB(.56*lf*(1+.18*wm),.45*lf,.33*lf*(1-.15*wm));
+  if(Jt.fog){U.uFogC.value.copy(Jt.fog.color);U.uFn.value=Jt.fog.near;U.uFf.value=Jt.fog.far}});
+QX.DUST=DUST;
+
 /* ---------------- birds in the air and butterflies over the flowers ----------------
    Vultures ride thermals in wide circles above the island and now and then glide down to a baobab or acacia branch, sit,
    and beat back up; lilac-breasted rollers sit on the acacia crowns and hop from tree to tree in short flapping arcs.
@@ -2474,9 +2536,10 @@ const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(
   U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
     uNear:{value:0},uNpx:{value:6},uPx:{value:600},uC:{value:new V3()},uCv:{value:new V3()},uSd:{value:new V3(1,0,0)},
     uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4},uMir:{value:0},
-    uTr:{value:[0,1,2,3].map(()=>new T.V4(0,-99,0,.01))}}};
+    uTr:{value:[0,1,2,3].map(()=>new T.V4(0,-99,0,.01))},
+    uEc:{value:Array.from({length:16},()=>new T.V4(0,-99,0,0))},uEr:{value:Array.from({length:16},()=>new T.V4(.01,.01,.01,0))}}};
 const MUR_GL=GLSL_NOISE+`
-uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf,uMir;uniform vec3 uC,uCv,uSd;uniform vec4 uTr[4];
+uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf,uMir;uniform vec3 uC,uCv,uSd;uniform vec4 uTr[4],uEc[16],uEr[16];
 attribute vec4 aPr,aFl,aRn;
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 /* the flock's shape at time t for the bird whose slot in the unit ball is p0 */
@@ -2490,11 +2553,12 @@ vec3 mShape(vec3 p0,float g,float t){
   q.xz=r2(t*.07+1.1*sin(t*.029))*q.xz;
   return q*uR+uSd*(g-.5)*2.*uSpl;}
 vec3 fP(float t){return uC+uCv*(t-uT)+mShape(aFl.xyz,aFl.w,t)+vec3(sin(t*1.3+aRn.z*31.),.6*sin(t*1.7+aRn.z*17.),sin(t*1.1+aRn.z*23.))*.08;}
-/* the acacias' leaf crowns as flat ellipsoids (centre x, y, z and radius): a bird in the air is put back on the surface
-   of any it has flown into, letting go only in the last stretch to its own perch */
+/* the acacias' leaf crowns as flat ellipsoids (centre x, y, z and radius), for the way in under a crown (side) */
 vec3 crR(vec4 c){return vec3(c.w*1.05,.8,c.w*.95);}
+/* the leaves themselves as two or three ellipsoids per crown, fitted to its cards, and the baobab's crown and bottle:
+   a bird in the air is put back on the surface of any it has flown into, letting go only in the last stretch to its perch */
 vec3 avoid(vec3 p,vec3 P){float w=smoothstep(.35,1.6,distance(p,P));
-  for(int i=0;i<4;i++){vec4 c=uTr[i];vec3 r=crR(c),o=c.xyz,q=(p-o)/r;float d=length(q);
+  for(int i=0;i<16;i++){vec3 r=uEr[i].xyz,o=uEc[i].xyz,q=(p-o)/r;float d=length(q);
     if(d<1.)p=mix(p,o+r*q/max(d,1e-3),w);}
   return p;}
 /* how a bird reaches its perch: on top of a crown, straight down to it; beneath one, round the rim: out over the edge
@@ -2587,9 +2651,27 @@ function leafTop(x,z){const G=LTG;if(!G.h){G.h=new Float32Array(G.nx*G.nz).fill(
   /* the cell and its neighbours, since a card the bird's body overhangs would cover it as well */
   const ci=Math.round((x-G.x0)/G.d),cj=Math.round((z-G.z0)/G.d);let m=-1e9;
   for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++)if(i>=0&&j>=0&&i<G.nx&&j<G.nz)m=Math.max(m,G.h[j*G.nx+i]);return m}
+/* each tree's leaf cards (shrubs left out) split by k-means into two or three clumps, each an axis-aligned ellipsoid
+   reaching its cards' corners; the baobab also gets its bottle trunk */
+function murCrowns(){const P=LEAF.P,L=LEAF.L,tr=TREES.map(t=>({t,c:[]}));
+  for(let v=0;v+3<P.length/3;v+=4){if(L[v*4+3]>1.5)continue;let cx=0,cy=0,cz=0;for(let k=0;k<4;k++){cx+=P[(v+k)*3]/4;cy+=P[(v+k)*3+1]/4;cz+=P[(v+k)*3+2]/4}
+    const bk=L[v*4+3]>.5?"baobab":"acacia";let b=null,bd=1e9;for(const T0 of tr){if(T0.t.k!==bk)continue;const d=Math.hypot(cx-T0.t.x,cz-T0.t.z)/T0.t.r;if(d<bd){bd=d;b=T0}}if(b&&bd<2)b.c.push(v)}
+  const E=[];
+  for(const T0 of tr){const V=T0.c;if(!V.length)continue;const K=T0.t.k==="baobab"||T0.t.r>=4?3:2,ctr=V.map(v=>[0,1,2].map(a=>(P[v*3+a]+P[(v+1)*3+a]+P[(v+2)*3+a]+P[(v+3)*3+a])/4));
+    const sorted=ctr.map((c,i)=>i).sort((a,b)=>Math.atan2(ctr[a][2]-T0.t.z,ctr[a][0]-T0.t.x)-Math.atan2(ctr[b][2]-T0.t.z,ctr[b][0]-T0.t.x));
+    const m=Array.from({length:K},(_,k)=>ctr[sorted[Math.floor((k+.5)/K*sorted.length)]].slice());
+    const as=new Int32Array(ctr.length);
+    for(let it=0;it<12;it++){for(let i=0;i<ctr.length;i++){let bk=0,bd=1e9;for(let k=0;k<K;k++){const d=(ctr[i][0]-m[k][0])**2+((ctr[i][1]-m[k][1])*2)**2+(ctr[i][2]-m[k][2])**2;if(d<bd){bd=d;bk=k}}as[i]=bk}
+      for(let k=0;k<K;k++){let n=0,s0=[0,0,0];for(let i=0;i<ctr.length;i++)if(as[i]===k){n++;for(let a=0;a<3;a++)s0[a]+=ctr[i][a]}if(n)m[k]=s0.map(x=>x/n)}}
+    for(let k=0;k<K;k++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let n=0;
+      for(let i=0;i<ctr.length;i++)if(as[i]===k){n++;const v=V[i];for(let q=0;q<4;q++)for(let a=0;a<3;a++){const x=P[(v+q)*3+a];lo[a]=Math.min(lo[a],x);hi[a]=Math.max(hi[a],x)}}
+      if(n<3)continue;E.push([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,Math.max(.4,(hi[0]-lo[0])/2+.15),Math.max(.35,(hi[1]-lo[1])/2+.12),Math.max(.4,(hi[2]-lo[2])/2+.15)])}
+    if(T0.t.k==="baobab"){const t=T0.t,y0=gH(t.x,t.z),top=t.h*.58;E.push([t.x,y0-.4+top*.5,t.z,t.r*.4*1.2+.2,top*.5+.3,t.r*.4*1.2+.2])}}
+  MU.E=E;E.slice(0,16).forEach((e,i)=>{MU.U.uEc.value[i].set(e[0],e[1],e[2],0);MU.U.uEr.value[i].set(e[3],e[4],e[5],0)})}
 function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   const tw=TWIGS.filter(s=>s.t.h>=4.2&&!s.crown),cr=TWIGS.filter(s=>s.t.h>=4.2&&s.crown);if(!tw.length)return;
   cr.forEach((c,i)=>{if(i<4)MU.U.uTr.value[i].set(c.t.x,c.top-.45,c.t.z,c.R)});
+  murCrowns();
   const wl=tw.map(s=>{let l=0;for(let i=1;i<s.p.length;i++)l+=s.p[i].distanceTo(s.p[i-1]);return l*s.w}),tot=wl.reduce((a,b)=>a+b,0);
   /* perches: spread along the branches by length, the dead sprigs above the crown taking more, each bird on top of its twig */
   const per=[];for(let i=0;i<N;i++){

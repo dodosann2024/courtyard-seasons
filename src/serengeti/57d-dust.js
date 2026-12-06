@@ -28,7 +28,7 @@ function dustPuff(x,y,z,vx,vz,sz,al){const D=DUST,g=D.pts.geometry,i=D.i++%D.n,P
   P.setXYZ(i,x,y,z);B.setXYZW(i,vx+(rnd()-.5)*.25,.12+.25*rnd(),vz+(rnd()-.5)*.25,2.2+1.8*rnd());V.setXYZW(i,sz*(.7+.6*rnd()),al,rnd(),D.t);
   P.needsUpdate=B.needsUpdate=V.needsUpdate=true}
 const dustDry=()=>(1-cl(WX.wet*1.6+WX.rain*2,0,1))*(1.15-.55*SEA.gE);
-const feetOn=a=>a.md&&a.md.rig&&a.md.rig.feet.length&&a.md.lv<=1&&a.md.rig.w>.5;
+const feetOn=a=>a.md?a.md.rig&&a.md.rig.feet.length&&a.md.lv<=1&&a.md.rig.w>.5:true;
 function hoofDown(a,x,z){if(!a.mp.visible)return;
   hoofPrint(a,x,z);
   if(pondD(x,z)<WET_M){if(gS(x,z)<POND.wy+.03&&a.v>.05&&rnd()<.7)ripple(x,z,.3+.25*Math.min(1,a.v/2));wetLegs(a,x,z);return}

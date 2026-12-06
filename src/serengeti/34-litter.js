@@ -1,7 +1,7 @@
 /* ---------------- what lies on the ground: litter, dung, bones, and the shade at the foot of things ----------------
    Fallen leaves and pods: small cards in a painted atlas (the umbrella thorn's coiled pods, sprays of its dry leaflets, the
    broad leaves the shrubs drop, broken thorny twigs), thick under the crowns and the shrubs, a few blown out over the grass.
-   Dung: elephants' heaps of fibrous boli, zebras' clumps of kidney-shaped balls, wildebeests' flattened pats, fresh and dark
+   Dung: elephants' heaps of fibrous boli, zebras' clumps of kidney-shaped balls, buffaloes' broad flattened pats, fresh and dark
    or old and bleached, along the trails and round the water. A wildebeest the lions killed a season ago, picked clean and
    bleaching, and odd bones carried off and dropped about the plain. Under every trunk, boulder, mound, shrub and fallen limb
    a soft contact shadow where the sky's light cannot reach the soil. */

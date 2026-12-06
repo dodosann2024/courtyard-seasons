@@ -33,6 +33,9 @@ export const SHOTS = {
   shaftdawn: {cam: [-1.4, 1.4, -8.1, 6, 3.2, -14.5], tod: "sunrise", solo: [99]},
   // deadwood and termite mound in the woodland
   wood: {cam: [-6, 4.5, 3, -13, 0, -4], solo: [99], tod: "day"},
+  // the big umbrella thorn and the baobab from close by: bark, leaf cards against the sky
+  acacia: {cam: [-7.5, 2.2, 3.5, -14, 4.2, -1.2], solo: [99], tod: "day"},
+  baobab: {cam: [5.5, 3, -4.5, 12.6, 5.5, -10.8], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
   // the blue hour: the sun gone, the sunset blend half way to night
   blue: {cam: null, tod: "sunset", hour: 19.55},

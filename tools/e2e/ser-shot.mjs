@@ -111,6 +111,9 @@ export const SHOTS = {
   // the grazers and the elephant: made to stand with the head up, framed from the front three-quarters of where it points
   zebhead: {hq: [3, 1.5, .62, .18], an0: 3, act: "stand", solo: [3], tod: "sunset"},
   bufhead: {hq: [6, 1.9, .62, .2], an0: 6, act: "stand", solo: [6], tod: "sunset"},
+  bufh34: {hq: [6, 2.2, 1.05, .12], an0: 6, act: "stand", solo: [6], tod: "day"},
+  bufneck: {hq: [6, 1.7, 1.65, .25], an0: 6, act: "stand", solo: [6], tod: "day"},
+  bufleg: {an: [6, 2.2, .7, 1.4, .45], act: "stand", solo: [6], tod: "day"},
   girhead: {hq: [2, 2.6, .62, .3], an0: 2, act: "stand", solo: [2], tod: "sunset"},
   // dusk portraits (the low sun and the grade at their warmest) and the grazing stances
   girdusk: {an: [2, 13, 4, .8, 3], solo: [2], tod: "sunset", hour: 18.6},

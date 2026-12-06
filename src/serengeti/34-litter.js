@@ -134,7 +134,7 @@ const BONES=[];
       for(let j=0;j<NR-1;j++)for(let k=0;k<NA;k++){const a=o+j*NA+k,b=o+j*NA+(k+1)%NA;H.I.push(a,b,a+NA,b,b+NA,a+NA)}
       const ci=H.P.length/3;H.P.push(bx,gH(bx,bz)+.012,bz);const cc=sC(.012,.009,.006);H.C.push(cc.r,cc.g,cc.b);
       for(let k=0;k<NA;k++)H.I.push(ci,o+(k+1)%NA,o+k)}
-    {const o=S.P.length/3,NU=MOB?12:18,NV=MOB?8:12;for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const u=.18+i/(NU-1)*.95,v=(j/(NV-1)-.5)*1.05*(.5+.6*(i/(NU-1))),[x,z]=W(u,v);
+    {const o=S.P.length/3,NU=MOB?12:16,NV=MOB?8:10;for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const u=.18+i/(NU-1)*.95,v=(j/(NV-1)-.5)*1.05*(.5+.6*(i/(NU-1))),[x,z]=W(u,v);
         /* a heap of thrown spoil is lumpy, not a dome: shovelfuls slumped one over another, and a crumbly skirt where it ran down */
         const e=Math.max(0,1-Math.hypot((u-.55)/.5,v/.5)),lp=fbm2(x*14+bx,z*14,2)-.5,ck=fbm2(x*34+bz,z*34-bx,2)-.5,
           h=(.14*Math.pow(e,.7)*(.75+.5*fbm2(x*6,z*6,2))+.06*lp*e+.022*ck*Math.min(1,e*3))*(i&&j&&i<NU-1&&j<NV-1?1:0)-.02;
@@ -142,7 +142,7 @@ const BONES=[];
         S.P.push(x,gH(x,z)+h,z);const cc=sC(.3,.2,.13).lerp(sC(.42,.31,.2),ss(.05,.14,h)).multiplyScalar(.8+.35*fbm2(x*9,z*9,2)+.25*lp+.3*ck);S.C.push(cc.r,cc.g,cc.b)}
       for(let j=0;j<NV-1;j++)for(let i=0;i<NU-1;i++){const a=o+j*NU+i;S.I.push(a,a+NU,a+1,a+1,a+NU,a+NU+1)}}
     /* clods rolled off the heap, the bigger ones bedded half into it */
-    for(let i=0;i<(MOB?8:16);i++){const big=i<4,[x,z]=big?W(.35+.4*r(),(r()-.5)*.5):W(.3+r(),(r()-.5)*1.3),sz=big?.035+.025*r():.016+.03*r()*r(),g=lump(i+bx,5,3,.4),M=new T.M4();
+    for(let i=0;i<(MOB?8:12);i++){const big=i<4,[x,z]=big?W(.35+.4*r(),(r()-.5)*.5):W(.3+r(),(r()-.5)*1.3),sz=big?.035+.025*r():.016+.03*r()*r(),g=lump(i+bx,5,3,.4),M=new T.M4();
       M.compose(_v.set(x,gH(x,z)+(big?dugH(x,z,bx,bz,c,s)+sz*.1:sz*.3),z),qE((r()-.5)*.6,r()*TAU,(r()-.5)*.6),_v2.set(sz,sz*(.6+.25*r()),sz*(.9+.4*r())));
       accAdd(S,g,M,()=>{const cc=sC(.34,.23,.14).lerp(sC(.43,.32,.21),r()*.6).multiplyScalar(.75+.35*r());return[cc.r,cc.g,cc.b]})}}
   const ms=new T.Mesh(geoFrom(S.P,null,S.C,S.I),spM);ms.castShadow=ms.receiveShadow=true;ms.userData.L5=1;W.add(ms);

@@ -24,7 +24,7 @@ Rig.prototype.e=function(bn,c,r,o){o=o||{};const C=new V3(...c),R=new V3(...r),f
   const m=Math.max(R.x,R.y,R.z)+(o.n||0);this._p(bn,d,[C.x-m,C.y-m,C.z-m,C.x+m,C.y+m,C.z+m],o);return this};
 Rig.prototype._p=function(bn,d0,bb,o){const n=o.n||0,nf=o.nf||6,sd=this.prims.length*7.3;
   const d=n?(x,y,z)=>d0(x,y,z)+n*(fbm3(x*nf+sd,y*nf,z*nf,3)-.5)*2:d0;
-  this.prims.push({b:this.by[bn],d,bb,k:o.k==null?.06:o.k,tag:o.tag||0,rg:o.rg||0,w:o.w||1,sub:!!o.sub})};
+  this.prims.push({b:this.by[bn],d,bb,k:o.k==null?.06:o.k,tag:o.tag||0,rg:o.rg||0,w:o.w||1,sub:!!o.sub,lod:o.lod||0})};
 /* hair: n strands rooted on the meshed surface near the points at(r) gives (rest metres), leaving along dir(p,n,r), each a
    tapered ribbon that droops under its own weight. Only the near body carries them. o: {n, at, dir, len:[a,b], w, seg,
    droop, lift (how far the root direction leans to the skin normal), tag, rg, root, tip (colour factors), cv} */
@@ -36,7 +36,8 @@ Rig.prototype.tube=function(bn,a,b,ra,rb,o){this.tubes.push({b:this.by[bn],a:new
 /* opt.dil fattens the whole body by that much; opt.lo halves the rings of the rigid tubes (the coarse stand-in that draws
    the shadow and the reflection: it is left unfattened, since the full body takes its shadow and must not sit inside it) */
 function buildBody(R,cell,colF,opt){opt=opt||{};
-  const P=R.prims;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
+  /* lod 1: only on the near body; lod 2: only on the coarser stand-ins */
+  const keep=q=>!(q.lod===1&&opt.crs)&&!(q.lod===2&&!opt.crs),P=R.prims.filter(keep);let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;
   for(const p of P){x0=Math.min(x0,p.bb[0]);y0=Math.min(y0,p.bb[1]);z0=Math.min(z0,p.bb[2]);x1=Math.max(x1,p.bb[3]);y1=Math.max(y1,p.bb[4]);z1=Math.max(z1,p.bb[5])}
   const pad=cell*2+.08;x0-=pad;y0-=pad;z0-=pad;x1+=pad;y1+=pad;z1+=pad;
   const nx=Math.ceil((x1-x0)/cell)+1,ny=Math.ceil((y1-y0)/cell)+1,nz=Math.ceil((z1-z0)/cell)+1,sxy=nx*ny;
@@ -88,7 +89,7 @@ function buildBody(R,cell,colF,opt){opt=opt||{};
     out.C.push(c[0]*ao,c[1]*ao,c[2]*ao);out.RG.push(pr.rg);out.TG.push(pr.tag)}
   out.RP=out.P.slice();
   if(opt.hair&&R.hairs)R.hairs.forEach((H,hi)=>hairInto(R,H,out,colF,sF,wAt,cell,lcg(hi*7919+R.prims.length*131+17)));
-  for(const tb of R.tubes)tubeInto(R,tb,out,colF,opt.lo);
+  for(const tb of R.tubes)if(keep(tb.o))tubeInto(R,tb,out,colF,opt.lo);
   for(let i=out.RP.length;i<out.P.length;i++)out.RP.push(out.P[i]);
   const g=geoFrom(out.P,out.N,out.C,out.I,{aSI:{a:out.SI,n:4},aSW:{a:out.SW,n:4},aRP:{a:out.RP,n:3},aRG:{a:out.RG,n:1},aTG:{a:out.TG,n:1}});
   return g}
@@ -157,7 +158,20 @@ const PAT_GLSL={
 4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);
   float rc=min(abs(dn3(p*26.+3.)-.5),abs(dn3(p*55.)-.5)*1.3);diffuseColor.rgb*=.88+.12*smoothstep(.0,.07,rc);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.86),smoothstep(.45,.7,dn3(p*1.7))*.5);}`,
-5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`};
+5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`,
+/* buffalo hide: sparse hair lying back along the body and down the legs over grey skin, worn bare in places; wallow mud on
+   the legs, belly and rump, dried pale and cracked into plates where it is thick */
+3:`{vec3 p=vRP;float rg=vRG,px=length(fwidth(p));bSk=(vTG<.5||(vTG>6.5&&vTG<7.5)||vTG>11.5)?1.:0.;
+  if(bSk>.5){float hs=dn3(bHq(p,rg));diffuseColor.rgb*=mix(1.,.78+.44*hs,fd(px,.012));
+    float wr=smoothstep(.5,.8,dn3(p*vec3(3.5,4.,2.6)+3.)+.18*(dn3(p*14.)-.5))*(rg>.5&&rg<1.5?.4:1.);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.5,1.46,1.42)+vec3(.003),wr*.5);diffuseColor.rgb*=.88+.24*dn3(p*vec3(40.,30.,40.)+8.);
+    float lg=rg>.5&&rg<1.5?1.:0.,bd=rg<.5?1.:0.;
+    float mz=lg*smoothstep(.66,.3,p.y)+bd*smoothstep(.95,.72,p.y)*.9+bd*step(p.z,-.2)*smoothstep(.6,.78,dn3(p*vec3(2.2,2.6,2.2)+7.));
+    mz=clamp(mz*smoothstep(.3,.6,dn3(p*vec3(5.,7.,5.)+1.)+.35*mz),0.,1.);
+    bMv=bVo(p*17.+vec3(dn3(p*7.),dn3(p*7.+5.),dn3(p*7.+9.))*1.6);bMv.x=mix(.5,bMv.x,smoothstep(.25,.5,dn3(p*6.+4.)));float tk=smoothstep(.55,.9,mz)*smoothstep(.35,.6,dn3(p*4.+2.));float pl=mix(.85,smoothstep(0.,.1,bMv.x),tk)*fd(px,.03)+(1.-fd(px,.03))*.85;
+    vec3 mc=mix(vec3(.028,.02,.013),vec3(.07,.05,.032),smoothstep(.2,.8,mz)*(.55+.45*dn3(p*30.)))*(.88+.24*bMv.y);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mc*mix(.55,1.,pl)*(.85+.3*dn3(p*vec3(12.,40.,12.))),mz*.85);bMud=mz;bTk=tk;}
+  if(vTG>2.5&&vTG<3.5){float bs=smoothstep(.3,.16,abs(p.x))*smoothstep(1.16,1.24,p.y),rv=abs(dn3(p*22.)-.5);diffuseColor.rgb*=mix(1.,.55+.6*smoothstep(.02,.16,rv)*(.8+.4*dn3(p*vec3(40.,60.,40.))),bs);}}`};
 /* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
    short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
 const BUMP_GLSL={
@@ -169,28 +183,46 @@ const BUMP_GLSL={
   float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
   float ck=-smoothstep(.06,0.,abs(dn3(p*26.+3.)-.5))*.0016*fd(px,.035)-smoothstep(.06,0.,abs(dn3(p*55.)-.5))*.0007*fd(px,.016);
   float h=cr*(vTG>6.5&&vTG<7.5?.4:1.)+ck;`,
-5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
+5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`,
+/* folds of thick skin ringing the neck and creasing the dewlap, wrinkles at the knees, hocks and pasterns, a crazed pebbly
+   hide, the hair's grain; the mud stands proud in plates; the boss is rugged as bark */
+3:`float h=0.,rg=vRG;
+  if(bSk>.5){float nk=rg>2.5&&rg<3.5?1.:rg<.5?smoothstep(.45,.75,p.z)*smoothstep(1.25,1.,p.y):0.;
+    float ph=dot(p.yz,vec2(.35,.94))*44.+dn3(p*6.)*3.5,fm=smoothstep(.28,.62,dn3(p*vec3(9.,4.,9.)+2.));
+    h-=exp(-pow(sin(ph)*1.8,2.))*.0045*fd(px,.14)*nk*fm;
+    float dw=smoothstep(.95,.8,p.y)*smoothstep(.55,.75,p.z)*step(abs(p.x),.2);h-=exp(-pow(sin(p.x*70.+dn3(p*8.)*3.)*2.2,2.))*.0022*fd(px,.09)*dw*(rg>2.5&&rg<3.5||rg<.5?1.:0.);
+    float lg=rg>.5&&rg<1.5?1.:0.,jt=exp(-pow((p.y-.38)/.08,2.))+exp(-pow((p.y-.13)/.05,2.))*.8+exp(-pow((p.y-.72)/.07,2.))*.6;
+    h-=exp(-pow(sin(p.y*60.+dn3(p*9.)*3.)*2.2,2.))*.0022*fd(px,.1)*lg*jt;
+    float sk=(dn3(p*45.+3.)-.5)*.0007*fd(px,.025)+(dn3(p*90.)-.5)*.0007*fd(px,.012)+(dn3(bHq(p,rg))-.5)*.0007*fd(px,.01);
+    h=h*(1.-bMud*.7)+sk*(1.-bMud)+bMud*(bTk*(smoothstep(0.,.15,bMv.x)*.0022-.0011)+(dn3(p*80.)-.5)*.0012+(dn3(p*28.)-.5)*.0012)*fd(px,.04)+(dn3(p*9.)-.5)*.0012*fd(px,.1);}
+  if(vTG>2.5&&vTG<3.5){float bs=smoothstep(.34,.18,abs(p.x))*smoothstep(1.16,1.24,p.y);h+=((dn3(p*vec3(40.,60.,40.))-.5)*.006+(abs(dn3(p*22.)-.5)-.25)*.012+(dn3(p*110.)-.5)*.0015)*bs*fd(px,.03);
+    h+=(dn3(vec3(p.x*30.,p.y*30.,p.z*30.)*vec3(1.,3.,1.))-.5)*.0012*(1.-bs)*fd(px,.02);}`};
+/* the buffalo's helpers: which tags are hide, the hair's grain per region, and cells for the cracked mud */
+const BUF_HDR="\nfloat bMud=0.,bTk=0.;vec2 bMv=vec2(.5);float bSk=0.;"+
+  "vec3 bHq(vec3 p,float rg){return rg>.5&&rg<1.5?vec3(p.x*190.,p.y*30.,p.z*190.):rg>1.5&&rg<2.5?vec3(p.x*170.,p.y*150.,p.z*60.):vec3(p.x*170.,p.y*120.,p.z*30.);}"+
+  "vec2 bVo(vec3 p){vec3 i=floor(p),f=fract(p);float d1=9.,d2=9.,id=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),c=i+g;"+
+  "float d=length(g+vec3(dh3(c),dh3(c+17.1),dh3(c+31.7))-f);if(d<d1){d2=d1;d1=d;id=dh3(c+5.3);}else if(d<d2)d2=d;}return vec2(d2-d1,id);}";
 function skinMat(pat,U,zP){
   const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
   /* fur takes a soft sheen at the silhouette; eyes, noses, horns and hooves are glossier than the coat */
-  const RIM=pat===4?.05:pat===5?.1:.16;
+  const RIM=pat===4?.05:pat===5||pat===3?.1:.16;
   m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};sh.uniforms.uWl=U.uWl;sh.uniforms.uWm=U.uWm;
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP,vWw;varying float vRG;flat varying float vTG;")
       .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
       .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;vTG=aTG;vWw=(modelMatrix*vec4(transformed,1.)).xyz;");
     sh.fragmentShader=softShadow(sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP,vWw;varying float vRG;flat varying float vTG;uniform vec3 uZ;uniform vec4 uWl,uWm;float wWet=0.;"+GLSL_NOISE+
-        "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}")
+        "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}"+(pat===3?BUF_HDR:""))
       .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
         "\n{float wL=uWl.x*smoothstep(-uWl.w,uWl.w,uWl.y-vWw.y),wM=uWl.z*(1.-smoothstep(uWm.w*.45,uWm.w,distance(vWw,uWm.xyz)));wWet=clamp(max(wL,wM),0.,1.);"+
         "diffuseColor.rgb*=mix(vec3(1.),wL>wM?vec3(.4,.36,.31):vec3(.58,.56,.56),wWet);}"+
         (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
         "\nif(vTG>1.5&&vTG<2.5)h+=(dn3(p*vec3(300.,12.,300.))-.5)*.0012*fd(px,.006);"+
-        (pat===0?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*.25+p.y)*120.;h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/120.);}":"")+
+        (pat===0||pat===3?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*.25+p.y)*120.;h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/120.)"+(pat===3?"*smoothstep(.2,.3,abs(p.x))":"")+";}":"")+
         "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
         "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
-        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;roughnessFactor=mix(roughnessFactor,.16,wWet);")
+        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;"+(pat===3?"roughnessFactor=vTG>3.5&&vTG<4.5?.45:vTG>2.5&&vTG<3.5?mix(.5,.78,smoothstep(.34,.18,abs(vRP.x))):mix(roughnessFactor,1.,bMud);":"")+"roughnessFactor=mix(roughnessFactor,.16,wWet);")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
         "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+

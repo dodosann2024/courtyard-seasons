@@ -36,6 +36,11 @@ export const SHOTS = {
   // the big umbrella thorn and the baobab from close by: bark, leaf cards against the sky
   acacia: {cam: [-7.5, 2.2, 3.5, -14, 4.2, -1.2], solo: [99], tod: "day"},
   baobab: {cam: [5.5, 3, -4.5, 12.6, 5.5, -10.8], solo: [99], tod: "day"},
+  // the ground: the trampled north bank after the herds have drunk, a game trail down to it, bare soil and pebbles, red-oat grass
+  shore: {cam: [-1.2, 1.5, -.6, 1.6, 0, 2.4], herd: 40, tod: "day"},
+  trail: {cam: [3.6, 2.2, -7.5, 1.8, 0, -1], solo: [99], tod: "day"},
+  soil: {cam: [-4.4, .8, -2.6, -5.2, 0, -1.2], solo: [99], tod: "day"},
+  seed: {cam: [-2, 1.5, -13.5, -.5, .9, -18], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
   // the blue hour: the sun gone, the sunset blend half way to night
   blue: {cam: null, tod: "sunset", hour: 19.55},
@@ -175,6 +180,7 @@ for (const n of names) {
       for (let n = 0; n < 300 && !(b.act && b.act.k === "flee" && b.v > 1.5); n++) Q.step(1, 1 / 30)}
     if (s.then) {const i = s.an ? s.an[0] : s.an0, a = Q.AG[i];for (let n = 0; n < 40 && a.down < .97; n++) Q.step(15, 1 / 30);
       Q.step(60, 1 / 30);Q.act(i, s.then[0]);Q.step(Math.round(s.then[1] * 30), 1 / 30);Q.freeze(true)}
+    if (s.herd) {for (let i = 0; i < 11; i++) {Q.act(i, "drink");const a = Q.AG[i];a.thr = 1;if (a.act) a.act.dur = 90}Q.step(Math.round(s.herd * 30), 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     // soaked to a given height (the waterhole's wet look), then dried for s.dry seconds
     if (s.wet != null && Q.wet) {Q.wet(s.an ? s.an[0] : s.an0, s.wet);if (s.dry) Q.step(Math.round(s.dry * 30), 1 / 30)}

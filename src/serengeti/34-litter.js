@@ -108,21 +108,44 @@ const BONES=[];
   const g=geoFrom(A.P,null,A.C,A.I),ms=new T.Mesh(g,lyM);ms.castShadow=ms.receiveShadow=true;ms.userData.L5=1;W.add(ms)})();
 /* burrows: the mouth sloping down into the dark under a lip of trodden earth, and the fan of loose red soil thrown out
    in front of it, with clods rolled off the heap. The terrain under the heap is tinted by the dug-soil mask */
-(function burrows(){const r=lcg(6262),A=acc(),H=acc();
+(function burrows(){const r=lcg(6262),S=acc(),H=acc();
+  /* the crown of the heap again, for bedding the big clods into it */
+  const dugH=(x,z,bx,bz,c,s)=>{const dx=x-bx,dz=z-bz,u=dx*c+dz*s,v=-dx*s+dz*c,e=Math.max(0,1-Math.hypot((u-.55)/.5,v/.5));return .14*Math.pow(e,.7)*(.75+.5*fbm2(x*6,z*6,2))-.02};
+  /* loose spoil: crumbs and clods with dark gaps between them, a few pale pebbles of subsoil, all drawn per pixel */
+  const spM=new T.MSM({vertexColors:true,roughness:1,metalness:0});
+  spM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSp;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSp=position;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vSp;"+GLSL_NOISE+FD_GLSL+"vec2 spV(vec3 p){vec3 i=floor(p),f=fract(p);float d1=9.,d2=9.,id=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),c=i+g;"+
+        "float d=length(g+vec3(dh3(c),dh3(c+17.1),dh3(c+31.7))-f);if(d<d1){d2=d1;d1=d;id=dh3(c+5.3);}else if(d<d2)d2=d;}return vec2(d2-d1,id);}"+
+        /* clods a few centimetres across, rounded, with dark gaps between them; crumbs on them; the odd pale pebble */
+        "float spH(vec3 p,float px,vec2 v){float g=dn3(p*150.+3.);return smoothstep(0.,.4,v.x)*.0022*fd(px,.035)+(dn3(p*60.+7.)-.5)*.0016*fd(px,.016)+(g-.5)*.001*fd(px,.006);}")
+      .replace("#include <color_fragment>",`#include <color_fragment>
+      vec3 spq=vSp+vec3(dn3(vSp*13.),dn3(vSp*13.+9.),dn3(vSp*13.+4.))*.05;vec2 spa=spV(spq*20.),spb=spV(spq*42.+3.);vec2 spv=mix(spa,spb,smoothstep(.4,.6,dn3(vSp*4.3+2.)));
+      spv.x=mix(.4,spv.x,smoothstep(.3,.55,dn3(vSp*11.+6.)));
+      {vec3 p=vSp;float px=length(fwidth(p)),g=dn3(p*150.+3.),pb=step(.95,spb.y)*smoothstep(.25,.4,spb.x)*fd(px,.012),f=fd(px,.035);
+       diffuseColor.rgb*=mix(1.,(.68+.32*smoothstep(0.,.16,spv.x))*(.86+.28*spv.y),f)*(.86+.28*g*fd(px,.006)+.14*(1.-fd(px,.006)))*(.9+.2*dn3(p*9.));
+       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.45,1.38,1.3),pb*.8);}`)
+      .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      {vec3 p=vSp;float px=length(fwidth(p)),h=spH(p,px,spv);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;
+       vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}`)};
+  withSoft(spM,"serSpS");
   for(const[bx,bz,yaw]of BURROWS){const c=Math.cos(yaw),s=Math.sin(yaw),W=(u,v)=>[bx+u*c-v*s,bz+u*s+v*c];
     {const o=H.P.length/3,NA=12,NR=4;for(let j=0;j<NR;j++){const t=j/(NR-1);for(let k=0;k<NA;k++){const a=k/NA*TAU,[x,z]=W(Math.cos(a)*.3*(.25+.75*t),Math.sin(a)*.22*(.25+.75*t));
         H.P.push(x,gH(x,z)+(j===NR-1?.008:j===NR-2?.03:.012),z);const v=j<2?.02+.05*t:.3,cc=sC(v*1.2,v*.85,v*.6);H.C.push(cc.r,cc.g,cc.b)}}
       for(let j=0;j<NR-1;j++)for(let k=0;k<NA;k++){const a=o+j*NA+k,b=o+j*NA+(k+1)%NA;H.I.push(a,b,a+NA,b,b+NA,a+NA)}
       const ci=H.P.length/3;H.P.push(bx,gH(bx,bz)+.012,bz);const cc=sC(.012,.009,.006);H.C.push(cc.r,cc.g,cc.b);
       for(let k=0;k<NA;k++)H.I.push(ci,o+(k+1)%NA,o+k)}
-    {const o=A.P.length/3,NU=MOB?9:12,NV=MOB?6:8;for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const u=.18+i/(NU-1)*.95,v=(j/(NV-1)-.5)*1.05*(.5+.6*(i/(NU-1))),[x,z]=W(u,v);
-        const e=Math.max(0,1-Math.hypot((u-.55)/.5,v/.5)),lp=fbm2(x*14+bx,z*14,2)-.5,h=(.14*Math.pow(e,.7)*(.75+.5*fbm2(x*6,z*6,2))+.06*lp*e)*(i&&j&&i<NU-1&&j<NV-1?1:0)-.02;
+    {const o=S.P.length/3,NU=MOB?12:18,NV=MOB?8:12;for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const u=.18+i/(NU-1)*.95,v=(j/(NV-1)-.5)*1.05*(.5+.6*(i/(NU-1))),[x,z]=W(u,v);
+        /* a heap of thrown spoil is lumpy, not a dome: shovelfuls slumped one over another, and a crumbly skirt where it ran down */
+        const e=Math.max(0,1-Math.hypot((u-.55)/.5,v/.5)),lp=fbm2(x*14+bx,z*14,2)-.5,ck=fbm2(x*34+bz,z*34-bx,2)-.5,
+          h=(.14*Math.pow(e,.7)*(.75+.5*fbm2(x*6,z*6,2))+.06*lp*e+.022*ck*Math.min(1,e*3))*(i&&j&&i<NU-1&&j<NV-1?1:0)-.02;
         /* fresh spoil is the darker, damper subsoil; the crown of the heap has dried paler */
-        A.P.push(x,gH(x,z)+h,z);const cc=sC(.3,.2,.13).lerp(sC(.42,.31,.2),ss(.05,.14,h)).multiplyScalar(.8+.35*fbm2(x*9,z*9,2)+.25*lp);A.C.push(cc.r,cc.g,cc.b)}
-      for(let j=0;j<NV-1;j++)for(let i=0;i<NU-1;i++){const a=o+j*NU+i;A.I.push(a,a+NU,a+1,a+1,a+NU,a+NU+1)}}
-    for(let i=0;i<(MOB?6:11);i++){const[x,z]=W(.3+r(),(r()-.5)*1.3),sz=.018+.035*r()*r(),g=lump(i+bx,5,3,.35),M=new T.M4();
-      M.compose(_v.set(x,gH(x,z)+sz*.3,z),qE(0,r()*TAU,0),_v2.set(sz,sz*.75,sz*1.1));accAdd(A,g,M,()=>{const cc=sC(.34,.23,.14).multiplyScalar(.8+.35*r());return[cc.r,cc.g,cc.b]})}}
-  const ms=new T.Mesh(geoFrom(A.P,null,A.C,A.I),lyM);ms.castShadow=ms.receiveShadow=true;ms.userData.L5=1;W.add(ms);
+        S.P.push(x,gH(x,z)+h,z);const cc=sC(.3,.2,.13).lerp(sC(.42,.31,.2),ss(.05,.14,h)).multiplyScalar(.8+.35*fbm2(x*9,z*9,2)+.25*lp+.3*ck);S.C.push(cc.r,cc.g,cc.b)}
+      for(let j=0;j<NV-1;j++)for(let i=0;i<NU-1;i++){const a=o+j*NU+i;S.I.push(a,a+NU,a+1,a+1,a+NU,a+NU+1)}}
+    /* clods rolled off the heap, the bigger ones bedded half into it */
+    for(let i=0;i<(MOB?8:16);i++){const big=i<4,[x,z]=big?W(.35+.4*r(),(r()-.5)*.5):W(.3+r(),(r()-.5)*1.3),sz=big?.035+.025*r():.016+.03*r()*r(),g=lump(i+bx,5,3,.4),M=new T.M4();
+      M.compose(_v.set(x,gH(x,z)+(big?dugH(x,z,bx,bz,c,s)+sz*.1:sz*.3),z),qE((r()-.5)*.6,r()*TAU,(r()-.5)*.6),_v2.set(sz,sz*(.6+.25*r()),sz*(.9+.4*r())));
+      accAdd(S,g,M,()=>{const cc=sC(.34,.23,.14).lerp(sC(.43,.32,.21),r()*.6).multiplyScalar(.75+.35*r());return[cc.r,cc.g,cc.b]})}}
+  const ms=new T.Mesh(geoFrom(S.P,null,S.C,S.I),spM);ms.castShadow=ms.receiveShadow=true;ms.userData.L5=1;W.add(ms);
   const hm=new T.MSM({vertexColors:true,side:2,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
   const mh=new T.Mesh(geoFrom(H.P,null,H.C,H.I),hm);mh.receiveShadow=true;mh.userData.L5=1;W.add(mh)})();
 /* contact shadows: an ellipse of shade draped on the ground under each thing that stands or lies on it, darkest at its

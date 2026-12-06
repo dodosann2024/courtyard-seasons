@@ -196,7 +196,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
-      float gS=clamp(uGreen*.92+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
+      float gS=clamp(uGreen*.92+.08+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
       vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       float bare=smoothstep(.68,.82,dfbm(vWp.xz*.23+5.));
@@ -610,7 +610,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
-      float g=clamp(uG+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
+      float g=clamp(uG+.1+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);

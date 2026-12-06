@@ -216,7 +216,7 @@ function rkH(x,z){const{x0,z0,d,nx,nz,a}=RK,fx=(x-x0)/d,fz=(z-z0)/d;if(fx<0||fz<
 /* what an animal stands on: the ground, or the rock where a boulder top rises above it */
 const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
 (function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
-  const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown)=>{const sm=!under&&Math.max(rx,rz)<1.05,g=new T.Sphere(1,MOB?(sm?16:22):(sm?20:30),MOB?(sm?10:14):(sm?13:20));const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
+  const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown)=>{const sm=!under&&Math.max(rx,rz)<1.05,g=under?new T.Sphere(1,MOB?12:16,MOB?8:10):new T.Sphere(1,MOB?(sm?16:22):(sm?20:30),MOB?(sm?10:14):(sm?13:20));const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
       _v.multiplyScalar(1+.42*n+.1*n2);if(!under&&_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(under&&_v.y>.4)_v.y=.4+(_v.y-.4)*.3;
       /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off in sheets */
@@ -244,17 +244,29 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
   const im=new T.IM(geo,grM,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.9,1.7));M.compose(_v.set(x,gH(x,z)-.05,z),q,s);im.setMatrixAt(i,M);im.setColorAt(i,_c1.setRGB(.95,.2,rnd()))});
   im.receiveShadow=true;im.userData.L5=1;W.add(im)})();
-/* stones and pebbles: on the kopje's skirts, round the water and wherever the ground lies bare */
-(function pebbles(){const g=new T.Sphere(1,6,4),P=g.attributes.position,r=lcg(919);
-  for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.7,_v.y*1.7,_v.z*1.7,2)-.5;_v.multiplyScalar(1+.45*n);if(_v.y<-.2)_v.y=-.2+(_v.y+.2)*.3;P.setXYZ(i,_v.x,_v.y*.62,_v.z)}
-  g.deleteAttribute("uv");const gg=g;gg.computeVertexNormals();gg.setAttribute("color",new T.BA(new Float32Array(P.count*3).fill(.2),3));
-  const pts=[];for(let i=0;i<6000&&pts.length<(MOB?220:540);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
-    const kp=kopF(x,z),pd=pondD(x,z),bare=ss(.58,.74,fbm2(x*.23+5,z*.23+5,4));const w=Math.max(.5*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,.06);
-    if(r()>w)continue;pts.push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
-  const im=new T.IM(gg,rockM,pts.length),M=new T.M4(),q=new Q4(),sc=new V3();
-  pts.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.5));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));M.compose(_v.set(x,gH(x,z)+s0*.05,z),q,sc);im.setMatrixAt(i,M);
-    const v=rr(.75,1.25);im.setColorAt(i,_c1.setRGB(v*rr(.95,1.08),v,v*rr(.9,1)))});
-  im.receiveShadow=true;W.add(im)})();
+/* stones and pebbles: on the kopje's skirts, round the water, along the trails and wherever the ground lies bare. Four
+   stones, each only the part above the soil (half buried, so no triangles go underground): a water-worn cobble, an angular
+   granite chip split along a joint, a flat slab, and a long knobbly one. Their feet are darkened where the soil and the
+   damp meet them */
+(function pebbles(){const r=lcg(919),V=[];
+  for(let k=0;k<4;k++){const g=new T.Sphere(1,8,3,0,TAU,0,Math.PI*.6),P=g.attributes.position,jn=new V3(Math.cos(k*2.1),.55,Math.sin(k*2.1)).normalize();
+    for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.6+k*5,_v.y*1.6,_v.z*1.6,2)-.5;
+      if(k===0)_v.multiplyScalar(1+.18*n);
+      else if(k===1){_v.multiplyScalar(1+.35*n);const e=_v.dot(jn)-.45;if(e>0)_v.addScaledVector(jn,-e*.85);_v.x*=1.1}
+      else if(k===2){_v.multiplyScalar(1+.25*n);_v.y*=.45;_v.x*=1.25}
+      else{_v.multiplyScalar(1+.3*n+.12*Math.sin(_v.x*5));_v.x*=1.6;_v.z*=.8}
+      if(_v.y<.06){_v.y=Math.min(_v.y,.02)-.08}P.setXYZ(i,_v.x,_v.y*(k===2?1:.8),_v.z)}
+    g.deleteAttribute("uv");g.computeVertexNormals();const C=new Float32Array(P.count*3);
+    for(let i=0;i<P.count;i++){const y=P.getY(i),c=.2*(.5+.5*ss(-.05,.4,y));C[i*3]=c*1.02;C[i*3+1]=c;C[i*3+2]=c*.96}
+    g.setAttribute("color",new T.BA(C,3));V.push(g)}
+  const pts=[[],[],[],[]];for(let i=0;i<7000&&pts.reduce((s,a)=>s+a.length,0)<(MOB?200:480);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
+    const kp=kopF(x,z),pd=pondD(x,z),bare=ss(.58,.74,fbm2(x*.23+5,z*.23+5,4)),tr=GM.at(x,z,0);
+    const w=Math.max(.5*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,tr*.35,.06);
+    if(r()>w)continue;const v=kp>.08?(r()<.6?1:r()<.5?2:0):pd<1.5?(r()<.6?0:3):Math.floor(r()*4);pts[v].push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
+  pts.forEach((L,v)=>{const im=new T.IM(V[v],rockM,L.length),M=new T.M4(),q=new Q4(),sc=new V3();
+    L.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.3));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));
+      M.compose(_v.set(x,gH(x,z)-s0*.04,z),q,sc);im.setMatrixAt(i,M);const c=rr(.75,1.25);im.setColorAt(i,_c1.setRGB(c*rr(1.02,1.14),c*.97,c*rr(.8,.92)))});
+    im.receiveShadow=true;W.add(im)})})();
 /* bulrushes standing in the shallows: a stiff stem, a brown cigar of a seed head, a few flag leaves */
 (function bulrushes(){const P=[],C=[],B=[],I=[],st=sC(.3,.36,.16),hd=sC(.2,.12,.07),lf=sC(.36,.42,.2);
   const quad=(x0,y0,x1,y1,w,c,b0,b1,dz)=>{const o=P.length/3;P.push(x0-w,y0,0,x0+w,y0,0,x1-w*.3,y1,dz||0,x1+w*.3,y1,dz||0);for(let k=0;k<4;k++)C.push(c.r,c.g,c.b);B.push(b0,b0,b1,b1);I.push(o,o+1,o+3,o,o+3,o+2)};

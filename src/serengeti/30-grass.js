@@ -45,7 +45,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
-      float g=clamp(uG+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
+      float g=clamp(uG+.1+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);

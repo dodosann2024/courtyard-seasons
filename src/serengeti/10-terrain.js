@@ -89,7 +89,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
-      float gS=clamp(uGreen*.92+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
+      float gS=clamp(uGreen*.92+.08+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
       vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       float bare=smoothstep(.68,.82,dfbm(vWp.xz*.23+5.));

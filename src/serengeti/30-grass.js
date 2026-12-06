@@ -5,7 +5,7 @@
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
-  uCam:{value:new V3(0,30,60)},uFd:{value:new T.V2(60,100)}};
+  uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
 uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
 attribute vec2 aB;varying vec2 vB;varying vec3 vIC;

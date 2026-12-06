@@ -97,7 +97,7 @@ let IBA=null;
     const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(11,15.5,z),1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
     if(kp>.3&&R()<.28)return;if(pd<1.6&&R()<.35)return;
     /* the game trails: trodden bare down the middle, the grass either side grazed short and pressed flat */
-    const tr=GM.at(x,z,0);if(R()<tr*.92)return;
+    const tr=GM.at(x,z,0);if(R()<tr*.92||R()<GM.at(x,z,2)*.96)return;
     let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R())*(1-.65*ss(.05,.5,tr));
     if(islandF(x,z)>.97)h*=.75;if(under)h*=.62+.2*R();
     const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);

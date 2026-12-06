@@ -34,7 +34,11 @@ const GM=(()=>{const NX=MOB?320:512,NZ=Math.round(NX*44/54),cv=document.createEl
     a[o]=Math.round(255*trailF(x,z)*(.82+.18*fbm2(x*1.3,z*1.3,2)));
     let lt=0;for(const t of TREES){const d=Math.hypot(x-t.x,z-t.z);lt=Math.max(lt,ss(t.r*1.05,t.r*.25,d)*(t.k==="baobab"?.7:1))}
     for(const[sx,sz,s]of SHRUBS){const d=Math.hypot(x-sx,z-sz);lt=Math.max(lt,.75*ss(s*1.4,s*.3,d))}
-    a[o+1]=Math.round(255*lt*(.7+.3*fbm2(x*.9+4,z*.9,2)));a[o+3]=255}
+    a[o+1]=Math.round(255*lt*(.7+.3*fbm2(x*.9+4,z*.9,2)));
+    /* the bare ring round a termite mound: the clay washed off it smothers the grass, and the termites eat what grows there */
+    let br=0;for(const[mx,mz,h,k]of TERMITE){const d=Math.hypot(x-mx,z-mz)*(1+.18*(fbm2(x*1.7+mx,z*1.7,2)-.5)),R=h*(k===1?1.35:k===2?1.1:.95);br=Math.max(br,ss(R*1.25,R*.55,d))}
+    {const d=Math.hypot(x-CARCASS[0],z-CARCASS[1]);br=Math.max(br,.5*ss(1.3,.5,d))}
+    a[o+2]=Math.round(255*br);a[o+3]=255}
   cx.putImageData(img,0,0);const t=new T.CTex(cv);t.flipY=false;t.needsUpdate=true;terU.uGM.value=t;
   /* the mask as the CPU reads it back (grass, pebbles, prints): bilinear, 0..1 */
   const at=(x,z,c)=>{const fx=cl((x+27)/54*NX-.5,0,NX-1.001),fz=cl((z+22)/44*NZ-.5,0,NZ-1.001),i=fx|0,j=fz|0,tx=fx-i,tz=fz-j,o=(j*NX+i)*4+c;

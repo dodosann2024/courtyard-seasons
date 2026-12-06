@@ -96,7 +96,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
-      vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g;
+      vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g,br=gm.b*(1.-step(.5,vK.z));
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
       float gS=clamp(uGreen*.92+.08+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
@@ -109,7 +109,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
       vec3 fc=mix(thB,thT,.08+.12*smoothstep(.45,.78,pz))*mix(vec3(.84,1.12,.86),vec3(1.16,.97,.76),smoothstep(.3,.72,pz2))*(.76+.3*dn2(vWp.xz*2.6+.4));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr)*(1.-.9*br));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -121,6 +121,8 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       {float g1=dn2(vWp.xz*95.),g2=dn2(vWp.xz*260.+3.),cd=smoothstep(.72,.82,dn2(vWp.xz*24.+7.));
        diffuseColor.rgb*=mix(1.,(1.+(.24*(g1-.5)+.18*(g2-.5))*fd(fw,.01)*(1.-.6*tr))*(1.+.16*cd*fd(fw,.04)*(1.-tr)),tp);
        diffuseColor.rgb*=mix(1.,.78,tr*tp*(1.-.6*vK.y));
+       /* the clay apron washed off a mound: redder, crusted and runnelled */
+       diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,.9,.76)*(.92+.16*smoothstep(.4,.6,dn2(vWp.xz*18.))),br*tp);
        vec2 q=mat2(.8,.6,-.6,.8)*vWp.xz,q2=mat2(.3,-.95,.95,.3)*vWp.xz;
        float st=max(smoothstep(.82,.9,dn2(q*vec2(150.,7.))),smoothstep(.84,.92,dn2(q2*vec2(130.,6.)+5.)))*fd(fw,.012),lf=smoothstep(.75,.85,dn2(vWp.xz*34.+11.))*fd(fw,.03);
        float L=(.2+.8*lt)*(1.-.75*tr)*tp*(1.-.85*vK.y);

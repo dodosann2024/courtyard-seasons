@@ -155,9 +155,8 @@ function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),sp=Math.floo
     const cx=t.x+Math.cos(a)*rad,cz=t.z+Math.sin(a)*rad;if(yy<y0+H*.3)yy=y0+H*.3+.1*r()*s;
     const g=.62+.32*r(),c=sC(tone[0]*g,tone[1]*g,tone[2]*g);
     card(cx,yy,cz,(.45+.35*r())*s,sp===1?(r()-.5)*.4:(r()-.5)*1.2,r()*TAU,[c.r,c.g,c.b],[.5,r()*.95,x+z,2])}}
-/* termite mounds (Macrotermes): a standing one is a fluted, buttressed cone of red clay with a chimney or two leaning off it;
-   an old one, abandoned, slumps into a broad dome with its top fallen in and clods of its walls lying round it; a young one
-   is a knee-high lumpy cone. Round every one an apron of clay washed down by the rains, runnelled, fading into the soil */
+/* the termite mound (Macrotermes): a fluted, buttressed cone of red clay with a chimney or two leaning off it, and round it
+   an apron of clay washed down by the rains, runnelled, fading into the soil */
 function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY;for(let k=0;k<M;k++){const a=k/M*TAU,[rad,y]=prof(u,a),X=x+Math.cos(a)*rad,Z=z+Math.sin(a)*rad,
       n=fbm3(X*1.5,y*1.5,Z*1.5,3)-.5,nx=Math.cos(a),nz=Math.sin(a);
@@ -165,33 +164,16 @@ function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
   return o}
 const clayC=(v,r,g,b)=>{const c=sC(r||.6,g||.43,b||.27);c.multiplyScalar(v);return[c.r,c.g,c.b]};
-function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=(kind===2?14:kind===1?22:20)-(MOB?4:0);
-  let rb;
-  if(kind===0){rb=h*.46;const ph=r()*TAU;
+function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=20-(MOB?4:0);
+  const rb=h*.46;{const ph=r()*TAU;
     moundRing(x,z,y0-.15,MOB?9:11,M,(u,a)=>{const fl=1+.2*Math.pow(Math.abs(Math.sin(a*2.5+ph+u*1.4)),3)*(1-u*.7)+.06*Math.sin(a*7+u*5);
       const rad=(rb*Math.pow(1-u,.85)+h*.05*(1-u*.6))*fl;return[u<1?rad:0,u*h*(1+.04*Math.sin(a*3))+Math.sin(u*2.1)*0]},
       (u,a,n)=>clayC((.74+.34*u)*(.92+.3*n)));
     for(let c=0;c<(h>1.5?2:1);c++){const ca=ph+c*2.4+r()*.6,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.45,bz=z+Math.sin(ca)*rb*.45,lean=.12+.08*r();
       for(let i=0;i<=6;i++){const u=i/6;p2.push(new V3(bx+Math.cos(ca)*lean*u*h,y0+h*(.2+.12*c)+u*h*(.45-.12*c),bz+Math.sin(ca)*lean*u*h));r2.push(mix(h*(.16-.03*c),h*.035,u)*(1+.12*Math.sin(u*11)))}
       tubeAcc(WOOD,p2,r2,MOB?7:9,(i,u)=>clayC(.8+.25*u),true)}}
-  else if(kind===1){rb=h*.95;const cr=.55+.1*r(),ph=r()*TAU;
-    /* the dome rises to the broken rim, then the surface falls back into the hollow where the top caved in */
-    moundRing(x,z,y0-.12,MOB?8:10,M,(u,a)=>{const rim=1+.25*Math.sin(a*2+ph)+.15*Math.sin(a*5+1);
-      if(u<cr){const t=u/cr;return[rb*(1-.62*t*t)*(1+.08*Math.sin(a*3+ph)),h*.62*Math.sin(t*Math.PI/2)*rim]}
-      const t=(u-cr)/(1-cr);return[rb*.38*(1-t*.9),h*.62*rim*(1-.55*t)-h*.08*t]},
-      (u,a,n)=>u<.55?clayC((.72+.3*u)*(.9+.3*n)):clayC(.62+.1*n,.52,.36,.22));
-    /* the stump of its old chimney, and clods of the wall lying where they fell */
-    {const ca=ph+1.3,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.32,bz=z+Math.sin(ca)*rb*.32;
-      for(let i=0;i<=3;i++){const u=i/3;p2.push(new V3(bx,y0+h*.35+u*h*.42,bz));r2.push(mix(h*.17,h*.1,u))}tubeAcc(WOOD,p2,r2,9,(i,u)=>clayC(.78+.2*u),true)}
-    for(let i=0;i<5;i++){const a=ph+r()*TAU,d=rb*(.95+.6*r()),cx=x+Math.cos(a)*d,cz=z+Math.sin(a)*d,sz=h*(.09+.1*r()),g=new T.Sphere(1,6,4),P=g.attributes.position;
-      for(let k=0;k<P.count;k++){_v.fromBufferAttribute(P,k);_v.multiplyScalar(1+.35*(fbm3(_v.x*2+i,_v.y*2,_v.z*2,2)-.5));if(_v.y<-.2)_v.y=-.2;P.setXYZ(k,_v.x*1.2,_v.y*.7,_v.z)}
-      g.deleteAttribute("uv");_q.setFromAxisAngle(_yAx,r()*TAU);_v2.set(sz,sz,sz);const Mx=new T.M4().compose(_v.set(cx,gH(cx,cz)+sz*.05,cz),_q,_v2);
-      accAdd(WOOD,g,Mx,()=>clayC(.8+.2*r()))}}
-  else{rb=h*.85;const ph=r()*TAU;
-    moundRing(x,z,y0-.1,7,M,(u,a)=>{const lobe=1+.25*Math.max(0,Math.cos(a-ph))*(1-u);return[u<1?rb*Math.pow(1-u*u,.6)*lobe*(1+.12*Math.sin(a*3+u*4)):0,h*Math.sin(u*Math.PI/2)*(1+.25*Math.max(0,Math.cos(a-ph+.4))*u)]},
-      (u,a,n)=>clayC((.76+.3*u)*(.9+.3*n),.6,.42,.26))}
   /* the apron: from the mound's foot out to where the washed clay thins into the soil, ribbed by the runnels */
-  {const NA=(kind===2?14:22)-(MOB?4:0),NR=4,R1=rb*(kind===1?2.5:kind===2?2.1:2.2),o=WOOD.P.length/3;
+  {const NA=22-(MOB?4:0),NR=4,R1=rb*2.2,o=WOOD.P.length/3;
     for(let j=0;j<NR;j++){const t=j/(NR-1);for(let k=0;k<NA;k++){const a=k/NA*TAU,rr2=mix(rb*.9,R1,t)*(1+.12*Math.sin(a*3+x)+.08*(fbm2(Math.cos(a)*3+x,Math.sin(a)*3+z,2)-.5)),
         X=x+Math.cos(a)*rr2,Z=z+Math.sin(a)*rr2,run=Math.pow(Math.abs(Math.sin(a*9+fbm2(X,Z,2)*4)),4);
         const y=gH(X,Z)+(h*.085*(1-t)*(1-t)+.015-.012*run*(1-t))*(j<NR-1?1:0)-(j<NR-1?0:.03);WOOD.P.push(X,y,Z);const c=clayC((.8+.12*t)*(1-.12*run),.6,.43,.3);WOOD.C.push(c[0],c[1],c[2])}}

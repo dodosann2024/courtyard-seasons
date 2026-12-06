@@ -10,14 +10,14 @@ const TREES=[
 const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
   /* bushes rooted in the kopje's gaps */
   [17,-2.5,.6],[13.75,-1.5,.6],[18.5,3.5,.5],[11.5,.5,.5],[19.25,.25,.5]];
-/* termite mounds [x,z,height,kind]: 0 a standing mound with its chimneys, 1 an old one slumped and broken open, 2 a young one */
-const TERMITE=[[-4.6,-6.4,2.1,0],[10.4,9.6,1.3,0],[-1.6,-13.6,1.1,1],[-17.6,-12.2,.7,2],[3.4,14.4,.6,2]];
+/* the termite mound [x,z,height,kind]: one tall standing mound with its chimneys (kind 0) */
+const TERMITE=[[-4.6,-6.4,2.1,0]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
 const CARCASS=[.6,-4.7,.7];
 /* last season's fires: [x,z,radius] of the burnt ground, the ash already pricked with green */
 const BURNS=[[-9.2,12.4,2.7],[6.2,-10.2,2.4]];
-/* burrows [x,z,yaw]: an aardvark's dug into the old mound's flank, warthogs' in the open */
-const BURROWS=[[-.5,-12.9,.9],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
+/* burrows [x,z,yaw]: an aardvark's dug into the mound's flank, warthogs' in the open */
+const BURROWS=[[-3.54,-5.41,.75],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
 /* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
    the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
    The low slabs step up to the two broad ledges the lions lie on; the round tors behind and the one perched on top give the

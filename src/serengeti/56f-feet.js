@@ -19,6 +19,7 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
     const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1;let k=1,bd=1e9;
     for(let j=1;j<e;j++){const d=Math.abs(P[0].distanceTo(P[j])-P[j].distanceTo(P[e]));if(d<bd){bd=d;k=j}}
     const lc=G.worldToLocal(P[e].clone());
+    R.hh=Math.min(R.hh||1e9,G.worldToLocal(P[0].clone()).y);
     R.feet.push({A:ch[0],B:ch[k],F,h0:lc.y,side:Math.sign(lc.x)||1,hind:i<(C.hind||0),on:0,lw:0,re:0,L:new V3()})});
   if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk}
   const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
@@ -52,6 +53,10 @@ function _kReach(R,ch,tip,T,w,it,maxA){const n=ch.length;for(let j=0;j<n;j++){_k
     for(let k=j;k<n;k++){_kQ0[k].premultiply(_kq);if(k>j)_kP0[k].sub(P).applyQuaternion(_kq).add(P)}E.sub(P).applyQuaternion(_kq).add(P)}
   _kwq(ch[0].parent,_kpq);for(let j=0;j<n;j++){const b=ch[j];_kq2.copy(j?_kQ0[j-1]:_kpq).invert().multiply(_kQ0[j]);_kSave(R,b);b.quaternion.slerp(_kq2,w)}}
 const _kWi=new T.M4();
+/* the ground under a foot's pad, not its centre point: on the kopje the highest rock within r, so a pad half over an edge
+   rests on the lip instead of sinking into it */
+const gSd=(x,z,r)=>{let g=gS(x,z);if(rkH(x,z)>-90||rkH(x+r,z)>-90||rkH(x-r,z)>-90||rkH(x,z+r)>-90||rkH(x,z-r)>-90)
+  g=Math.max(g,rkH(x+r,z),rkH(x-r,z),rkH(x,z+r),rkH(x,z-r),rkH(x+r*.7,z+r*.7),rkH(x-r*.7,z-r*.7),rkH(x+r*.7,z-r*.7),rkH(x-r*.7,z+r*.7));return g};
 /* the pass for one animal: a.md (D) placed by mdUpdate, its clip already sampled */
 function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2=a.want,G=D.G;
   /* drinking: the head (or trunk) is down at the water and the body faces it */
@@ -62,22 +67,24 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   if(D.lv>1||!R.w&&!R.dk)return;
   /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
   const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
-  G.position.y+=R.m*R.w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
+  /* the body is let down to the lowest foot's ground, but not below the rock it is over (56-models.js) */
+  const y0=G.position.y;G.position.y=Math.max(y0+R.m*R.w,Math.min(y0,D.fl==null?-1e9:D.fl));G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
   /* a held foot may lag its clip by this much before it steps: more at a gallop, whose short stance the clip drags through */
-  const ct=.022*C.len,slip=.16*C.len*s+a.v*.12,yw=a.yaw,lx=Math.cos(yw),lz=-Math.sin(yw);let lo=1e9;
+  const ct=.022*C.len,slip=.2*C.len*s+a.v*.12,yw=a.yaw,lx=Math.cos(yw),lz=-Math.sin(yw),pr=.05*C.len*s;let lo=1e9;
   for(const f of R.feet){_kwp(f.F,_kP);_kL.copy(_kP);G.worldToLocal(_kL);const h0=f.h=_kL.y-f.h0;
     /* stance is the foot near the lowest it gets in this clip (a gallop never sets the hoof as low as the standing pose) */
     const ck=D.r.cur,lk=f.lk||(f.lk={}),lo0=lk[ck]==null?h0:Math.min(lk[ck]+dt*.01,h0),h=h0-(lk[ck]=lo0);
     _kL.y=0;G.localToWorld(_kL).applyMatrix4(_kWi);_kT.copy(_kP).applyMatrix4(_kWi);
-    const g=gS(_kT.x,_kT.z),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,(rkH(_kT.x,_kT.z)>-90?.45:.3)*C.len*s);
+    const g=gSd(_kT.x,_kT.z,pr),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,(rkH(_kT.x,_kT.z)>-90?.6:.3)*C.len*s);
     const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
-    /* stance: held where it landed; a foot let go by the stretch steps back under the hip with a small lift */
+    /* stance: held where it landed; a foot let go by the stretch steps back under the hip: a real step, lifted clear of the
+       ground and eased off and down again (smootherstep), the lift scaled with how far it has to go */
     const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
     if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT)}
-    if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0}
+    if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0;f.rh=cl(Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)/Math.max(.05,slip),.6,1.4)}
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
-    if(f.lw>0){const e=ss(0,1,f.lw),ht=_kT.y-gS(_kT.x,_kT.z);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
-      _kT.y=gS(_kT.x,_kT.z)+ht+(f.re?Math.sin(Math.PI*f.lw)*.035*C.len*s:0)}
+    if(f.lw>0){const u=f.lw,e=f.re?u*u*u*(u*(u*6-15)+10):ss(0,1,u),ht=_kT.y-gSd(_kT.x,_kT.z,pr);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
+      _kT.y=gSd(_kT.x,_kT.z,pr)+ht+(f.re?Math.pow(Math.sin(Math.PI*u),1.5)*.06*f.rh*C.len*s:0)}
     _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
   if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
   if(!R.dk)return;

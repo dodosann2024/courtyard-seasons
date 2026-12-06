@@ -59,6 +59,7 @@ export const SHOTS = {
   burn: {cam: [-6.4, 2.2, 15.6, -9.2, 0, 12.2], solo: [99], tod: "day"},
   burn2: {cam: [8.8, 2.4, -7.2, 6.2, 0, -10.2], solo: [99], tod: "day"},
   burrow: {cam: [-11.5, 1.25, 7.1, -12.5, .05, 5.9], solo: [99], tod: "day"},
+  burrowz: {cam: [-11.75, .62, 6.55, -12.4, .05, 5.8], solo: [99], tod: "day"},
   flowers: {cam: [-2, 1.1, 13.2, -3, .15, 9.6], solo: [99], tod: "day", season: 0},
   flowers2: {cam: [15.6, .8, -1.2, 14.2, .2, -3.6], solo: [99], tod: "day", season: 0},
   mid: {cam: [0, 6, 21, 0, 0, 4], solo: [99], tod: "day"},

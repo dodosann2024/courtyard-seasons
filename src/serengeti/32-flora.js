@@ -79,16 +79,22 @@ barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <co
         float f2=dn3(vec3(c.x*21.,c.y*5.+wp*1.5,c.z*21.)+3.),fo2=mix(.6,1.-pow(abs(2.*f2-1.),1.5),fd(px,.035));
         float f4=dn3(vec3(c.x*48.,c.y*16.,c.z*48.)+9.),fo4=mix(.6,1.-abs(2.*f4-1.),fd(px,.015));
         float f3=dn3(c*130.),f3e=mix(.5,f3,fd(px,.006));
-        float cr=1.-abs(2.*dn3(vec3(c.x*11.,c.y*34.,c.z*11.)+5.)-1.),crs=smoothstep(.88,.97,cr)*smoothstep(.66,.8,dn3(vec3(c.x*7.,c.y*4.,c.z*7.)+13.))*fd(px,.09);
-        float sc=dn3(c*vec3(1.3,.55,1.3)+17.),scar=smoothstep(.76,.79,sc),srim=smoothstep(.72,.76,sc)*(1.-scar);
-        float pe=dn3(c*vec3(9.,5.,9.)+8.)*smoothstep(.66,.84,dn3(c*vec3(1.1,.6,1.1)+21.))+.08*(f4-.5),peel=smoothstep(.62,.645,pe)*(1.-scar),plip=smoothstep(.6,.62,pe)*(1.-peel)*(1.-scar)*fd(px,.04);
+        float cr=1.-abs(2.*dn3(vec3(c.x*9.,c.y*22.+wp*2.+dn3(c*vec3(6.,3.,6.))*2.5,c.z*9.)+5.)-1.),crs=smoothstep(.78,.97,cr)*smoothstep(.67,.88,dn3(vec3(c.x*7.,c.y*4.,c.z*7.)+13.))*fd(px,.09);
+        /* edges are left ragged by fine noise and graded over centimetres, so a scar swells out of the folds and a peel
+           fades from the grey skin through a warmer, thinning margin into the copper under it: no drawn outline */
+        float eg=dn3(vec3(c.x*26.,c.y*9.,c.z*26.)+31.)-.5;
+        float sc=dn3(c*vec3(1.3,.55,1.3)+17.)+.05*eg,scar=smoothstep(.73,.84,sc),srim=smoothstep(.66,.76,sc)*(1.-smoothstep(.76,.86,sc));
+        float pe=dn3(c*vec3(9.,5.,9.)+8.)*smoothstep(.66,.84,dn3(c*vec3(1.1,.6,1.1)+21.))+.08*(f4-.5)+.07*eg,peel=smoothstep(.55,.7,pe)*(1.-scar),plip=smoothstep(.5,.6,pe)*(1.-smoothstep(.6,.7,pe))*(1.-scar);
         vec3 bs=dc0*vec3(.97,.98,1.03)*(.95+.08*dn3(c*vec3(1.,.6,1.)))*(.97+.05*dn3(vec3(c.x*4.,c.y*.6,c.z*4.)+2.));
         bs=mix(bs,bs*vec3(1.05,.99,.92),.4*smoothstep(.45,.7,dn3(c*vec3(.9,.4,.9)+4.)));
-        bs*=mix(.9,1.,fo1)*mix(.9,1.,fo2)*mix(.92,1.,fo4)*(.96+.08*f3e)*(1.-.22*crs);
-        bs=mix(bs,dc0*vec3(1.07,.98,.88)*(.96+.08*f4),peel*.8);bs=mix(bs,bs*1.04+.003,plip*.5);
-        bs=mix(bs,dc0*vec3(.66,.58,.52)*(.82+.3*f3e),scar);bs*=1.+.06*srim;
-        bRg=mix(mix(.8+.1*(f4-.5),.66,peel),.95,scar);
-        bH=(fo1-.5)*.006+(fo2-.6)*.0025+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.001-peel*.0004+plip*.0004+srim*.007-scar*.005+(dn3(c*vec3(30.,12.,30.))-.5)*scar*.004*fd(px,.03);
+        bs*=mix(.9,1.,fo1)*mix(.9,1.,fo2)*mix(.92,1.,fo4)*(.96+.08*f3e)*(1.-.14*crs);
+        float pm=dn3(c*vec3(16.,7.,16.)+40.);
+        bs=mix(bs,bs*vec3(1.03,.95,.86)*(.9+.12*pm),plip*.55);
+        bs=mix(bs,dc0*vec3(1.12,.96,.8)*(.92+.14*pm)*(.96+.08*f4),peel*.9);
+        float sl=dn3(c*vec3(30.,12.,30.)),sk=mix(.5,sl,fd(px,.03));
+        bs=mix(bs,bs*vec3(.93,.9,.88),srim*.5);bs=mix(bs,dc0*vec3(.7,.62,.55)*(.8+.35*sk)*(.9+.2*f3e),scar*.9);
+        bRg=mix(mix(.8+.1*(f4-.5),.68,peel),.95,max(scar,srim*.5));
+        bH=(fo1-.5)*.006*(1.-.5*scar)+(fo2-.6)*.0025*(1.-.4*peel)+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.0006-peel*.0005-plip*.0002+srim*.0022*(.7+.6*sk)-scar*.0015+(sk-.5)*scar*.003;
         diffuseColor.rgb=mix(diffuseColor.rgb,bs,bR);}}`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);

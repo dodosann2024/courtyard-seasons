@@ -47,7 +47,7 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
   if(a.mother){setAct(a,"follow",{dur:9e9});return}
   const opts=[];
   if(k==="lion"){opts.push(["rest",.45+.45*(1-night-dusk*.5)+a.fat],["patrol",.18+.55*(night+dusk)],["drink",a.thr*1.2-.1]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.35]);
-    /* the lionesses hunt as the light goes, the male roars (mostly then too) */
+    /* the lioness hunts as the light goes, the male roars (mostly then too) */
     if(a.male)opts.push(["roar",.12+.35*(night+dusk)]);else opts.push(["hunt",.1+.35*(night+dusk)+.25*a.hun])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.14],["rest",a.fat*.6]);
   else{opts.push([k==="ostrich"||k==="crane"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);if(k==="crane")opts.push(["display",.06])}
@@ -324,8 +324,6 @@ BUILD.push(async()=>{
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
-  /* the pride's second lioness, on the third bed: a little smaller and paler (listed last, so the others keep their places) */
-  mkAgent("lion","lionF",{x:LION_BEDS[2][0],z:LION_BEDS[2][1],yaw:LION_BEDS[2][2],home:H.lion,lie:true,s:.94,tint:[1.06,1,.93]});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

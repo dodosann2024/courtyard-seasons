@@ -75,9 +75,9 @@ export const SHOTS = {
   zebdusk: {an: [3, 5, 1.6, .9, .9], solo: [3, 4, 5], tod: "sunset", hour: 18.6},
   zebgraze: {an: [3, 4.2, 1.3, 1.2, .5], solo: [3], act: "graze", sim: 3, tod: "sunset"},
   girdrink: {an: [2, 10, 3, 1.3, 1.6], solo: [2], act: "drink", sim: 4, tod: "sunset"},
-  // the pride (11 the male, 12 and 16 the lionesses): resting on the kopje, the male's head, his roar, a lioness on patrol and
+  // the pride (11 the male, 12 the lioness): resting on the kopje, the male's head, his roar, a lioness on patrol and
   // on a rush at the herd (go: start the behaviour and shoot it under way, not once it has arrived)
-  pride: {an: [11, 6.5, 2.6, 1.25, .5], solo: [11, 12, 16], tod: "day"},
+  pride: {an: [11, 6.5, 2.6, 1.25, .5], solo: [11, 12], tod: "day"},
   lmhead: {hq: [11, 1.7, .62, .22], an0: 11, act: "stand", solo: [11], tod: "sunset"},
   lmroar: {hq: [11, 1.5, .35, .12], an0: 11, act: "roar", go: 1, sim: 1.7, solo: [11], tod: "sunset"},
   lfwalk: {an: [12, 4.2, 1.3, 1.45, .55], solo: [12], act: "patrol", go: 1, sim: 8, tod: "sunset"},
@@ -90,9 +90,9 @@ export const SHOTS = {
   grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},
   // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting
   // up off her bed (rest until lying, then: [behaviour, seconds]), and each species at the waterhole; the calf beside its mother
-  zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [16, 3], sim: .4, go: 1, tod: "sunset"},
+  zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [12, 3], sim: .4, go: 1, tod: "sunset"},
   // the dust the flight kicks up, from further off and by day
-  dust: {an: [3, 12, 2.4, 2.2, .6], pre: [16, 3], sim: 2.6, go: 1, tod: "day"},
+  dust: {an: [3, 12, 2.4, 2.2, .6], pre: [12, 3], sim: 2.6, go: 1, tod: "day"},
   lgetup0: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 0], tod: "sunset"},
   lgetup1: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", .5], tod: "sunset"},
   lgetup2: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1], tod: "sunset"},

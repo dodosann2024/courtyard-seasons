@@ -23,6 +23,11 @@ export const SHOTS = {
   top: {cam: [0.5, 66, 6, 0, 0, 0], tod: "day"},
   under: {cam: [-30, -16, 30, 0, -4, 0], tod: "sunset"},
   pond: {cam: [-4, 3.2, 15, 2, 0, 4], tod: "sunset"},
+  // the mirror by day, the herd on the far bank in it
+  // the pond view by day: the herd on the far bank and its reflection
+  pondday: {cam: [-4, 3.2, 15, 2, 0, 4], tod: "day"},
+  // deadwood and termite mound in the woodland
+  wood: {cam: [-6, 4.5, 3, -13, 0, -4], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
   // the blue hour: the sun gone, the sunset blend half way to night
   blue: {cam: null, tod: "sunset", hour: 19.55},
@@ -81,6 +86,8 @@ export const SHOTS = {
   // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting
   // up off her bed (rest until lying, then: [behaviour, seconds]), and each species at the waterhole; the calf beside its mother
   zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [16, 3], sim: .4, go: 1, tod: "sunset"},
+  // the dust the flight kicks up, from further off and by day
+  dust: {an: [3, 12, 2.4, 2.2, .6], pre: [16, 3], sim: 2.6, go: 1, tod: "day"},
   lgetup0: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 0], tod: "sunset"},
   lgetup1: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", .5], tod: "sunset"},
   lgetup2: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1], tod: "sunset"},

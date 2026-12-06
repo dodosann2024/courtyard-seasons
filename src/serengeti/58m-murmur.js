@@ -11,9 +11,10 @@ const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(
   r:lcg(424242),pts:null,im:null,aRn:null,per:null,
   U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
     uNear:{value:0},uNpx:{value:6},uPx:{value:600},uC:{value:new V3()},uCv:{value:new V3()},uSd:{value:new V3(1,0,0)},
-    uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4}}};
+    uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4},uMir:{value:0},
+    uTr:{value:[0,1,2,3].map(()=>new T.V4(0,-99,0,.01))}}};
 const MUR_GL=GLSL_NOISE+`
-uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf;uniform vec3 uC,uCv,uSd;
+uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf,uMir;uniform vec3 uC,uCv,uSd;uniform vec4 uTr[4];
 attribute vec4 aPr,aFl,aRn;
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 /* the flock's shape at time t for the bird whose slot in the unit ball is p0 */
@@ -27,24 +28,41 @@ vec3 mShape(vec3 p0,float g,float t){
   q.xz=r2(t*.07+1.1*sin(t*.029))*q.xz;
   return q*uR+uSd*(g-.5)*2.*uSpl;}
 vec3 fP(float t){return uC+uCv*(t-uT)+mShape(aFl.xyz,aFl.w,t)+vec3(sin(t*1.3+aRn.z*31.),.6*sin(t*1.7+aRn.z*17.),sin(t*1.1+aRn.z*23.))*.08;}
+/* the acacias' leaf crowns as flat ellipsoids (centre x, y, z and radius): a bird in the air is put back on the surface
+   of any it has flown into, letting go only in the last stretch to its own perch */
+vec3 crR(vec4 c){return vec3(c.w*1.05,.8,c.w*.95);}
+vec3 avoid(vec3 p,vec3 P){float w=smoothstep(.35,1.6,distance(p,P));
+  for(int i=0;i<4;i++){vec4 c=uTr[i];vec3 r=crR(c),o=c.xyz,q=(p-o)/r;float d=length(q);
+    if(d<1.)p=mix(p,o+r*q/max(d,1e-3),w);}
+  return p;}
+/* how a bird reaches its perch: on top of a crown, straight down to it; beneath one, round the rim: out over the edge
+   above the leaves (a), down outside it (b), then in under the crown (a cubic from the flock slot F) */
+bool side(vec3 P,out vec3 a,out vec3 b){
+  for(int i=0;i<4;i++){vec4 c=uTr[i];vec2 d=P.xz-c.xz;vec3 r=crR(c);
+    if(dot(d/r.xz,d/r.xz)<1.&&P.y<c.y+.35){vec2 o=normalize(d+vec2(1e-3));float L=c.w*1.05-length(d)+1.4;
+      b=P+vec3(o.x,0,o.y)*L+vec3(0,.2,0);a=vec3(b.x,c.y+1.6,b.z);return true;}}
+  return false;}
+vec3 bz3(vec3 p0,vec3 p1,vec3 p2,vec3 p3,float e){vec3 a=mix(p0,p1,e),b=mix(p1,p2,e),c=mix(p2,p3,e);return mix(mix(a,b,e),mix(b,c,e),e);}
 /* perched, on the way up (k), with the flock, or on the way down (l): a curved path between the branch and the flock slot */
 vec3 birdP(float t,out float k,out float l){vec3 P=aPr.xyz;
   k=clamp((t-uTo-aRn.x*uSpr)/uDur,0.,1.);l=clamp((t-uTl-aRn.y*uSpr)/uDur,0.,1.);
   if(k<=0.)return P;
-  vec3 F=fP(t);
-  if(l>0.){float e=l*l*(3.-2.*l);vec3 m=P+vec3(0,1.6,0)+(F-P)*.35;return mix(mix(F,m,e),mix(m,P,e),e);}
-  float e=k*k*(3.-2.*k);vec3 m=P+vec3(0,1.2,0)+(F-P)*.2;return mix(mix(P,m,e),mix(m,F,e),e);}
+  vec3 F=fP(t),A,B;bool sd=side(P,A,B);
+  if(l>0.){float e=l*l*(3.-2.*l);if(sd)return avoid(bz3(F,A,B,P,e),P);
+    vec3 m=P+vec3(0,1.6,0)+(F-P)*.35;return avoid(mix(mix(F,m,e),mix(m,P,e),e),P);}
+  float e=k*k*(3.-2.*k);if(sd)return avoid(bz3(P,B,A,F,e),P);
+  vec3 m=P+vec3(0,1.2,0)+(F-P)*.2;return avoid(mix(mix(P,m,e),mix(m,F,e),e),P);}
 float flapK(float k,float l){float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   float gl=step(-.3,sin(uT*.9+aRn.z*17.));float hard=max(1.-k,l);return a*mix(mix(.15,.9,gl),1.,hard);}
 `;
 const MUR_V_PT=MUR_GL+`
 varying float vF,vS,vA,vFg;
-void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mv=modelViewMatrix*vec4(p,1.);float sz=uPx/-mv.z;
+void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mv=modelViewMatrix*vec4(p,1.);float sz=uPx/-mv.z*(uMir>0.?uMir:1.);
   float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   vF=a>.5?flapK(k,l)*sin(uT*aRn.w+aRn.z*6.283):-2.;
   vS=max(sz*1.1,1.5);vA=min(1.,sz*1.1/1.5);vFg=smoothstep(uFn,uFf,-mv.z);
   gl_Position=projectionMatrix*mv;gl_PointSize=min(vS,64.);
-  if(fract(aRn.z*91.7)>uVis||(uNear>.5&&sz>=uNpx)){gl_Position=vec4(2,2,2,1);gl_PointSize=0.;}}`;
+  if(fract(aRn.z*91.7)>uVis||(uNear>.5&&uMir<=0.&&sz>=uNpx)){gl_Position=vec4(2,2,2,1);gl_PointSize=0.;}}`;
 const MUR_F_PT=`uniform vec3 uCol,uFogC;varying float vF,vS,vA,vFg;
 float sg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
 void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
@@ -96,14 +114,27 @@ function murGeo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);
     I.push(a,b,c,b,d,c,c,d,e)}
   return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
 
+/* the highest leaf card over each 25 cm cell of the woodland, so a bird on the crown sits on the leaves and not under them */
+const LTG={x0:-27,z0:-23,d:.25,nx:168,nz:168,h:null};
+function leafTop(x,z){const G=LTG;if(!G.h){G.h=new Float32Array(G.nx*G.nz).fill(-1e9);const P=LEAF.P;
+    for(let i=0;i+11<P.length;i+=12){const ax=P[i],ay=P[i+1],az=P[i+2],ux=P[i+3]-ax,uy=P[i+4]-ay,uz=P[i+5]-az,vx=P[i+9]-ax,vy=P[i+10]-ay,vz=P[i+11]-az,dt=ux*vz-uz*vx;
+      if(Math.abs(dt)<1e-4)continue;const xs=[ax,ax+ux,ax+vx,ax+ux+vx],zs=[az,az+uz,az+vz,az+uz+vz];
+      const i0=Math.max(0,Math.floor((Math.min(...xs)-G.x0)/G.d)),i1=Math.min(G.nx-1,Math.ceil((Math.max(...xs)-G.x0)/G.d)),j0=Math.max(0,Math.floor((Math.min(...zs)-G.z0)/G.d)),j1=Math.min(G.nz-1,Math.ceil((Math.max(...zs)-G.z0)/G.d));
+      for(let jj=j0;jj<=j1;jj++)for(let ii=i0;ii<=i1;ii++){const px=G.x0+ii*G.d-ax,pz=G.z0+jj*G.d-az,a=(px*vz-pz*vx)/dt,b=(ux*pz-uz*px)/dt;
+        if(a>=0&&a<=1&&b>=0&&b<=1){const k=jj*G.nx+ii;G.h[k]=Math.max(G.h[k],ay+a*uy+b*vy)}}}}
+  /* the cell and its neighbours, since a card the bird's body overhangs would cover it as well */
+  const ci=Math.round((x-G.x0)/G.d),cj=Math.round((z-G.z0)/G.d);let m=-1e9;
+  for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++)if(i>=0&&j>=0&&i<G.nx&&j<G.nz)m=Math.max(m,G.h[j*G.nx+i]);return m}
 function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   const tw=TWIGS.filter(s=>s.t.h>=4.2&&!s.crown),cr=TWIGS.filter(s=>s.t.h>=4.2&&s.crown);if(!tw.length)return;
+  cr.forEach((c,i)=>{if(i<4)MU.U.uTr.value[i].set(c.t.x,c.top-.45,c.t.z,c.R)});
   const wl=tw.map(s=>{let l=0;for(let i=1;i<s.p.length;i++)l+=s.p[i].distanceTo(s.p[i-1]);return l*s.w}),tot=wl.reduce((a,b)=>a+b,0);
   /* perches: spread along the branches by length, the dead sprigs above the crown taking more, each bird on top of its twig */
   const per=[];for(let i=0;i<N;i++){
     /* some on the leafy top of the crown itself */
     if(cr.length&&R()<.4){const c=cr[Math.floor(R()*cr.length)],t=c.t,a=R()*TAU,u=Math.sqrt(R())*.85;
-      per.push([t.x+Math.cos(a)*c.R*u,c.top-.12-.5*u*u+.08+.06*R(),t.z+Math.sin(a)*c.R*u*.9,R()*TAU]);continue}
+      const x=t.x+Math.cos(a)*c.R*u,z=t.z+Math.sin(a)*c.R*u*.9,h=leafTop(x,z);if(h<c.top-1.5){i--;continue}
+      per.push([x,h+.03,z,R()*TAU]);continue}
     let u=R()*tot,j=0;while(j<tw.length-1&&u>wl[j]){u-=wl[j];j++}
     const s=tw[j],e=rq(s.w>1?.5:.2,1)*(s.p.length-1),k=Math.min(s.p.length-2,Math.floor(e)),f=e-k,a=s.p[k],b=s.p[k+1];
     const rad=mix(s.r0,s.r1,e/(s.p.length-1));per.push([mix(a.x,b.x,f),mix(a.y,b.y,f)+rad+.022,mix(a.z,b.z,f),Math.atan2(b.x-a.x,b.z-a.z)+(R()<.5?1:-1)*Math.PI/2+(R()-.5)*.6])}
@@ -122,7 +153,10 @@ function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   const g=new T.BG();g.setAttribute("position",new T.BA(new Float32Array(N*3),3));
   const A={aPr:new T.BA(aPr,4),aFl:new T.BA(aFl,4),aRn:new T.BA(aRn,4)};for(const k in A)g.setAttribute(k,A[k]);
   const pm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_PT,fragmentShader:MUR_F_PT,transparent:true,depthWrite:false});
-  const pts=new T.Points(g,pm);pts.frustumCulled=false;pts.userData.L5=1;
+  const pts=new T.Points(g,pm);pts.frustumCulled=false;pts.userData.refl=1;
+  /* the sprites go into the pond's mirror too, where no meshed bird stands in for the near ones; uMir is the mirror's
+     resolution against the screen's, so a bird covers as much of the water as it would of the sky */
+  pts.onBeforeRender=(r,sc,cam)=>{const t=r.getRenderTarget();MU.U.uMir.value=cam===De||!t?0:t.width/Math.max(1,r.domElement.width)};
   const mg=murGeo(),B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)};for(const k in B)mg.setAttribute(k,B[k]);
   const mm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
   const im=new T.IM(mg,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;

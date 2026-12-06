@@ -90,6 +90,8 @@ export const SHOTS = {
   girdrink2: {an: [2, 8, 2.2, 1.45, 1.3], solo: [2], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
   eledrink2: {an: [0, 6.5, 2, 1.3, 1.2], solo: [0, 1], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
   calf: {hq: [1, 2.6, -.5, .35], an0: 1, act: "follow", solo: [1], tod: "sunset"},
+  calfm: {hq: [1, 1.2, -1.1, .05], an0: 1, act: "follow", solo: [1], tod: "day"},
+  calfm2: {hq: [1, 1.2, 1.1, .05], an0: 1, act: "follow", solo: [1], tod: "day"},
   // the quelea flock (mur: [phase, seconds on]; mc: the eye relative to the flock's centre): sitting in the acacias, going up,
   // wheeling over the plain, a dusk silhouette from the grass, and the far view of the cloud
   qperch: {cam: [-8.2, 8.7, .6, -12, 7.7, -2.6], mur: ["perch", 0], tod: "day"},
@@ -99,6 +101,9 @@ export const SHOTS = {
   qdusk: {mur: ["mur", 22], mc: [-6, -10, 26], tod: "sunset", hour: 18.55},
   qfar: {mur: ["mur", 9], tod: "sunset"},
   qland: {cam: [-1, 6, 12, -12, 8, -2], mur: ["land", 2.6], tod: "sunset"},
+  qland2: {cam: [-1, 6, 12, -12, 8, -2], mur: ["land", 2.9], tod: "day"},
+  qpond: {cam: [1.2, 2.5, 12, 1.2, -.1, 5.5], mur: ["mur", 6], mset: [-5, 7, -5], tod: "sunset", solo: [0]},
+  qpondx: {cam: [1.2, 2.5, 12, 1.2, -.1, 5.5], mur: ["mur", 6], mset: [-5, 7, -5], tod: "sunset", solo: [0], nopts: 1},
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
@@ -150,6 +155,9 @@ for (const n of names) {
       Q.step(60, 1 / 30);Q.act(i, s.then[0]);Q.step(Math.round(s.then[1] * 30), 1 / 30);Q.freeze(true)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     if (s.mur) {Q.mur(s.mur[0]);Q.step(Math.round(s.mur[1] * 30), 1 / 30)}
+    // the flock held over a given spot (the pond, for its reflection)
+    if (s.mset) for (let i = 0; i < 90; i++) {Q.MU.C.set(...s.mset);Q.MU.Cv.set(0, 0, 0);Q.step(1, 1 / 30)}
+    if (Q.MU && Q.MU.pts) Q.MU.pts.visible = !s.nopts;
     // the orbit target sits inside the island: close views aim at the ground between the pond and the herd instead, as the
     // ocean's aim at its galleon, from the same fraction of the orbit distance
     if (s.rel) {const c = window.__cam0, [k, az, el] = s.rel, t = Q.toW(0, Q.gH(0, 1) + 1.2, 1), d = c.p.distanceTo(c.t) * k, a0 = Math.atan2(c.p.x - t.x, c.p.z - t.z) + az;

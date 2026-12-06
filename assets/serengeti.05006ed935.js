@@ -186,21 +186,23 @@ let TER=null;
   const Ic=[];for(let ia=0;ia<NA;ia+=2){const ib=(ia+2)%NA;for(let k=0;k<J.length-1;k++){const a=ia*NJ+J[k],b=ib*NJ+J[k],a1=ia*NJ+J[k+1],b1=ib*NJ+J[k+1];Ic.push(a,b,a1,b,b1,a1)}}
   const gc=new T.BG();for(const k in g.attributes)gc.setAttribute(k,g.attributes[k]);gc.setIndex(Ic);gc.computeBoundingSphere();
   TER={g,gc,NA,NJ}})();
-const terU={uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet}};
+const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
-      float gS=clamp(uGreen*.75+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
+      float gS=clamp(uGreen*.92+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
       vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       float bare=smoothstep(.6,.76,dfbm(vWp.xz*.23+5.));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(thB,thT,.3+.5*th)*vec3(1.1,.97,.82),vK.x*(1.-bare)*(1.-vK.y)*(.55+.2*n));
+      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
+      float far=smoothstep(8.,16.,distance(vWp,uCam));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(thB,thT,mix(.3+.5*th,.12,far))*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -564,7 +566,7 @@ UPD.push(dt=>{seasonUpdate(dt);windUpdate(dt)});
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
-  uCam:{value:new V3(0,30,60)},uFd:{value:new T.V2(60,100)}};
+  uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
 uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
 attribute vec2 aB;varying vec2 vB;varying vec3 vIC;
@@ -1819,9 +1821,10 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
     a.md.rig=mdRig(a.md);
     mdLv(a,2);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
   animalLod(true);mdUpdate(0)}
-/* a calf has no tusks yet: the cow's are left out of its index. A tusk is the skin's islands (pieces joined by triangles: the
-   UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well past it; any
-   triangle touching one goes. The geometry is the calf's own, sharing every attribute with the cow's */
+/* a calf has only the stubs of its tusks yet, the tushes just through the lip. A tusk is the skin's islands (pieces joined by
+   triangles: the UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well
+   past it (the islands only partly in that zone are lip, and the tusk's root). Each side's tusk is pressed back along its own axis, base to tip, to a few centimetres: no triangle goes, so the lip
+   it grows from stays closed. The geometry is the calf's own, sharing every attribute but the positions with the cow's */
 function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,I=g.index,hi=o.skeleton.bones.findIndex(b=>b.name==="DEF-head");
   if(hi<0||!SI||!SW||!I)return;const n=P.count,par=new Int32Array(n),inb=new Uint8Array(n),isl=new Map();
   const f=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i};for(let i=0;i<n;i++)par[i]=i;
@@ -1829,11 +1832,18 @@ function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attribu
   for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);let w=0;
     for(let k=0;k<4;k++)if(SI.getComponent(i,k)===hi)w+=SW.getComponent(i,k);
     inb[i]=w>.5&&y<2.4&&z>2.4&&(x<-.24||x>.31)?1:0;const r=f(i);let c=isl.get(r);if(!c)isl.set(r,c=[0,0,-9]);c[0]++;c[1]+=inb[i];c[2]=Math.max(c[2],z)}
-  const tusk=i=>{if(inb[i])return true;const c=isl.get(f(i));return c[1]>c[0]*.6||c[1]>0&&c[2]>2.75},keep=[];
-  for(let t=0;t<I.count;t+=3){const a=I.getX(t),b=I.getX(t+1),c=I.getX(t+2);if(!tusk(a)&&!tusk(b)&&!tusk(c))keep.push(a,b,c)}
-  if(keep.length===I.count)return;
-  const g2=new T3.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);
-  g2.setIndex(keep);g2.boundingSphere=g.boundingSphere;g2.boundingBox=g.boundingBox;o.geometry=g2}
+  const tusk=i=>{const c=isl.get(f(i));return c[1]>c[0]*.6||c[1]>0&&c[2]>2.75};
+  const P2=P.clone(),v=new T3.Vector3(),SH=.1;let moved=0;
+  for(const sd of[-1,1]){const ids=[];for(let i=0;i<n;i++)if(tusk(i)&&Math.sign(P.getX(i)-.035)===sd)ids.push(i);if(ids.length<8)continue;
+    /* the base: the back end of the tusk where it leaves the lip; the axis: from there to the tip, the vertex furthest ahead */
+    let z0=1e9,tp=ids[0];for(const i of ids){z0=Math.min(z0,P.getZ(i));if(P.getZ(i)>P.getZ(tp))tp=i}
+    const B=new T3.Vector3();let nb=0;for(const i of ids)if(P.getZ(i)<z0+.06){B.x+=P.getX(i);B.y+=P.getY(i);B.z+=P.getZ(i);nb++}B.divideScalar(nb);
+    const ax=new T3.Vector3(P.getX(tp),P.getY(tp),P.getZ(tp)).sub(B),L=ax.length();if(L<.05)continue;ax.divideScalar(L);
+    for(const i of ids){v.set(P.getX(i),P.getY(i),P.getZ(i));const t=v.clone().sub(B).dot(ax);if(t<=0)continue;
+      v.addScaledVector(ax,-t*(1-SH));P2.setXYZ(i,v.x,v.y,v.z);moved++}}
+  if(!moved)return;
+  const g2=new T3.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,k==="position"?P2:g.attributes[k]);
+  g2.setIndex(I);g2.boundingSphere=g.boundingSphere;g2.boundingBox=g.boundingBox;o.geometry=g2}
 /* the head camera's target for a model-drawn animal, in island metres: the head bone and the muzzle ahead of it */
 QX.mdHead=i=>{const a=AG[i],D=a&&a.md;if(!D||!D.head)return null;D.G.updateMatrixWorld(true);
   const H=W.worldToLocal(new V3().setFromMatrixPosition(D.head.matrixWorld)),tp=D.fit.tip?W.worldToLocal(D.fit.tip.clone().applyMatrix4(D.head.matrixWorld)):H.clone();
@@ -1893,7 +1903,10 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   /* the body sits on the ground under its feet and leans with the slope fore and aft; then the feet are planted (56f-feet.js) */
   const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gS(a.x+fx*L*.5,a.z+fz*L*.5),gB=gS(a.x-fx*L*.5,a.z-fz*L*.5);
   /* up or down a ledge of the kopje the body follows the rock over a few frames, as a bound, not in one step */
-  const gC=gS(a.x,a.z),gy=(rkH(a.x,a.z)>-90?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC))+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);
+  /* half on a ledge, the belly is kept over the highest rock along the body (the legs reach down to the lower ground) */
+  const gC=gS(a.x,a.z),rk=rkH(a.x,a.z)>-90||rkH(a.x+fx*L*.5,a.z+fz*L*.5)>-90||rkH(a.x-fx*L*.5,a.z-fz*L*.5)>-90;let fl=-1e9;
+  if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
+  const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
   mdPlant(a,D,dt)}
   mdBlobs()}
@@ -1946,6 +1959,7 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
     const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1;let k=1,bd=1e9;
     for(let j=1;j<e;j++){const d=Math.abs(P[0].distanceTo(P[j])-P[j].distanceTo(P[e]));if(d<bd){bd=d;k=j}}
     const lc=G.worldToLocal(P[e].clone());
+    R.hh=Math.min(R.hh||1e9,G.worldToLocal(P[0].clone()).y);
     R.feet.push({A:ch[0],B:ch[k],F,h0:lc.y,side:Math.sign(lc.x)||1,hind:i<(C.hind||0),on:0,lw:0,re:0,L:new V3()})});
   if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk}
   const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
@@ -1979,6 +1993,10 @@ function _kReach(R,ch,tip,T,w,it,maxA){const n=ch.length;for(let j=0;j<n;j++){_k
     for(let k=j;k<n;k++){_kQ0[k].premultiply(_kq);if(k>j)_kP0[k].sub(P).applyQuaternion(_kq).add(P)}E.sub(P).applyQuaternion(_kq).add(P)}
   _kwq(ch[0].parent,_kpq);for(let j=0;j<n;j++){const b=ch[j];_kq2.copy(j?_kQ0[j-1]:_kpq).invert().multiply(_kQ0[j]);_kSave(R,b);b.quaternion.slerp(_kq2,w)}}
 const _kWi=new T.M4();
+/* the ground under a foot's pad, not its centre point: on the kopje the highest rock within r, so a pad half over an edge
+   rests on the lip instead of sinking into it */
+const gSd=(x,z,r)=>{let g=gS(x,z);if(rkH(x,z)>-90||rkH(x+r,z)>-90||rkH(x-r,z)>-90||rkH(x,z+r)>-90||rkH(x,z-r)>-90)
+  g=Math.max(g,rkH(x+r,z),rkH(x-r,z),rkH(x,z+r),rkH(x,z-r),rkH(x+r*.7,z+r*.7),rkH(x-r*.7,z-r*.7),rkH(x+r*.7,z-r*.7),rkH(x-r*.7,z+r*.7));return g};
 /* the pass for one animal: a.md (D) placed by mdUpdate, its clip already sampled */
 function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2=a.want,G=D.G;
   /* drinking: the head (or trunk) is down at the water and the body faces it */
@@ -1989,22 +2007,24 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   if(D.lv>1||!R.w&&!R.dk)return;
   /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
   const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
-  G.position.y+=R.m*R.w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
+  /* the body is let down to the lowest foot's ground, but not below the rock it is over (56-models.js) */
+  const y0=G.position.y;G.position.y=Math.max(y0+R.m*R.w,Math.min(y0,D.fl==null?-1e9:D.fl));G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
   /* a held foot may lag its clip by this much before it steps: more at a gallop, whose short stance the clip drags through */
-  const ct=.022*C.len,slip=.16*C.len*s+a.v*.12,yw=a.yaw,lx=Math.cos(yw),lz=-Math.sin(yw);let lo=1e9;
+  const ct=.022*C.len,slip=.2*C.len*s+a.v*.12,yw=a.yaw,lx=Math.cos(yw),lz=-Math.sin(yw),pr=.05*C.len*s;let lo=1e9;
   for(const f of R.feet){_kwp(f.F,_kP);_kL.copy(_kP);G.worldToLocal(_kL);const h0=f.h=_kL.y-f.h0;
     /* stance is the foot near the lowest it gets in this clip (a gallop never sets the hoof as low as the standing pose) */
     const ck=D.r.cur,lk=f.lk||(f.lk={}),lo0=lk[ck]==null?h0:Math.min(lk[ck]+dt*.01,h0),h=h0-(lk[ck]=lo0);
     _kL.y=0;G.localToWorld(_kL).applyMatrix4(_kWi);_kT.copy(_kP).applyMatrix4(_kWi);
-    const g=gS(_kT.x,_kT.z),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,(rkH(_kT.x,_kT.z)>-90?.45:.3)*C.len*s);
+    const g=gSd(_kT.x,_kT.z,pr),d=g-_kL.y;lo=Math.min(lo,d+R.m*R.w);_kT.y+=Math.min(d,(rkH(_kT.x,_kT.z)>-90?.6:.3)*C.len*s);
     const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
-    /* stance: held where it landed; a foot let go by the stretch steps back under the hip with a small lift */
+    /* stance: held where it landed; a foot let go by the stretch steps back under the hip: a real step, lifted clear of the
+       ground and eased off and down again (smootherstep), the lift scaled with how far it has to go */
     const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
     if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT)}
-    if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0}
+    if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0;f.rh=cl(Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)/Math.max(.05,slip),.6,1.4)}
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
-    if(f.lw>0){const e=ss(0,1,f.lw),ht=_kT.y-gS(_kT.x,_kT.z);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
-      _kT.y=gS(_kT.x,_kT.z)+ht+(f.re?Math.sin(Math.PI*f.lw)*.035*C.len*s:0)}
+    if(f.lw>0){const u=f.lw,e=f.re?u*u*u*(u*(u*6-15)+10):ss(0,1,u),ht=_kT.y-gSd(_kT.x,_kT.z,pr);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
+      _kT.y=gSd(_kT.x,_kT.z,pr)+ht+(f.re?Math.pow(Math.sin(Math.PI*u),1.5)*.06*f.rh*C.len*s:0)}
     _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
   if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
   if(!R.dk)return;
@@ -2453,9 +2473,10 @@ const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(
   r:lcg(424242),pts:null,im:null,aRn:null,per:null,
   U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
     uNear:{value:0},uNpx:{value:6},uPx:{value:600},uC:{value:new V3()},uCv:{value:new V3()},uSd:{value:new V3(1,0,0)},
-    uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4}}};
+    uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4},uMir:{value:0},
+    uTr:{value:[0,1,2,3].map(()=>new T.V4(0,-99,0,.01))}}};
 const MUR_GL=GLSL_NOISE+`
-uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf;uniform vec3 uC,uCv,uSd;
+uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf,uMir;uniform vec3 uC,uCv,uSd;uniform vec4 uTr[4];
 attribute vec4 aPr,aFl,aRn;
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 /* the flock's shape at time t for the bird whose slot in the unit ball is p0 */
@@ -2469,24 +2490,41 @@ vec3 mShape(vec3 p0,float g,float t){
   q.xz=r2(t*.07+1.1*sin(t*.029))*q.xz;
   return q*uR+uSd*(g-.5)*2.*uSpl;}
 vec3 fP(float t){return uC+uCv*(t-uT)+mShape(aFl.xyz,aFl.w,t)+vec3(sin(t*1.3+aRn.z*31.),.6*sin(t*1.7+aRn.z*17.),sin(t*1.1+aRn.z*23.))*.08;}
+/* the acacias' leaf crowns as flat ellipsoids (centre x, y, z and radius): a bird in the air is put back on the surface
+   of any it has flown into, letting go only in the last stretch to its own perch */
+vec3 crR(vec4 c){return vec3(c.w*1.05,.8,c.w*.95);}
+vec3 avoid(vec3 p,vec3 P){float w=smoothstep(.35,1.6,distance(p,P));
+  for(int i=0;i<4;i++){vec4 c=uTr[i];vec3 r=crR(c),o=c.xyz,q=(p-o)/r;float d=length(q);
+    if(d<1.)p=mix(p,o+r*q/max(d,1e-3),w);}
+  return p;}
+/* how a bird reaches its perch: on top of a crown, straight down to it; beneath one, round the rim: out over the edge
+   above the leaves (a), down outside it (b), then in under the crown (a cubic from the flock slot F) */
+bool side(vec3 P,out vec3 a,out vec3 b){
+  for(int i=0;i<4;i++){vec4 c=uTr[i];vec2 d=P.xz-c.xz;vec3 r=crR(c);
+    if(dot(d/r.xz,d/r.xz)<1.&&P.y<c.y+.35){vec2 o=normalize(d+vec2(1e-3));float L=c.w*1.05-length(d)+1.4;
+      b=P+vec3(o.x,0,o.y)*L+vec3(0,.2,0);a=vec3(b.x,c.y+1.6,b.z);return true;}}
+  return false;}
+vec3 bz3(vec3 p0,vec3 p1,vec3 p2,vec3 p3,float e){vec3 a=mix(p0,p1,e),b=mix(p1,p2,e),c=mix(p2,p3,e);return mix(mix(a,b,e),mix(b,c,e),e);}
 /* perched, on the way up (k), with the flock, or on the way down (l): a curved path between the branch and the flock slot */
 vec3 birdP(float t,out float k,out float l){vec3 P=aPr.xyz;
   k=clamp((t-uTo-aRn.x*uSpr)/uDur,0.,1.);l=clamp((t-uTl-aRn.y*uSpr)/uDur,0.,1.);
   if(k<=0.)return P;
-  vec3 F=fP(t);
-  if(l>0.){float e=l*l*(3.-2.*l);vec3 m=P+vec3(0,1.6,0)+(F-P)*.35;return mix(mix(F,m,e),mix(m,P,e),e);}
-  float e=k*k*(3.-2.*k);vec3 m=P+vec3(0,1.2,0)+(F-P)*.2;return mix(mix(P,m,e),mix(m,F,e),e);}
+  vec3 F=fP(t),A,B;bool sd=side(P,A,B);
+  if(l>0.){float e=l*l*(3.-2.*l);if(sd)return avoid(bz3(F,A,B,P,e),P);
+    vec3 m=P+vec3(0,1.6,0)+(F-P)*.35;return avoid(mix(mix(F,m,e),mix(m,P,e),e),P);}
+  float e=k*k*(3.-2.*k);if(sd)return avoid(bz3(P,B,A,F,e),P);
+  vec3 m=P+vec3(0,1.2,0)+(F-P)*.2;return avoid(mix(mix(P,m,e),mix(m,F,e),e),P);}
 float flapK(float k,float l){float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   float gl=step(-.3,sin(uT*.9+aRn.z*17.));float hard=max(1.-k,l);return a*mix(mix(.15,.9,gl),1.,hard);}
 `;
 const MUR_V_PT=MUR_GL+`
 varying float vF,vS,vA,vFg;
-void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mv=modelViewMatrix*vec4(p,1.);float sz=uPx/-mv.z;
+void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mv=modelViewMatrix*vec4(p,1.);float sz=uPx/-mv.z*(uMir>0.?uMir:1.);
   float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   vF=a>.5?flapK(k,l)*sin(uT*aRn.w+aRn.z*6.283):-2.;
   vS=max(sz*1.1,1.5);vA=min(1.,sz*1.1/1.5);vFg=smoothstep(uFn,uFf,-mv.z);
   gl_Position=projectionMatrix*mv;gl_PointSize=min(vS,64.);
-  if(fract(aRn.z*91.7)>uVis||(uNear>.5&&sz>=uNpx)){gl_Position=vec4(2,2,2,1);gl_PointSize=0.;}}`;
+  if(fract(aRn.z*91.7)>uVis||(uNear>.5&&uMir<=0.&&sz>=uNpx)){gl_Position=vec4(2,2,2,1);gl_PointSize=0.;}}`;
 const MUR_F_PT=`uniform vec3 uCol,uFogC;varying float vF,vS,vA,vFg;
 float sg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
 void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
@@ -2538,14 +2576,27 @@ function murGeo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);
     I.push(a,b,c,b,d,c,c,d,e)}
   return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
 
+/* the highest leaf card over each 25 cm cell of the woodland, so a bird on the crown sits on the leaves and not under them */
+const LTG={x0:-27,z0:-23,d:.25,nx:168,nz:168,h:null};
+function leafTop(x,z){const G=LTG;if(!G.h){G.h=new Float32Array(G.nx*G.nz).fill(-1e9);const P=LEAF.P;
+    for(let i=0;i+11<P.length;i+=12){const ax=P[i],ay=P[i+1],az=P[i+2],ux=P[i+3]-ax,uy=P[i+4]-ay,uz=P[i+5]-az,vx=P[i+9]-ax,vy=P[i+10]-ay,vz=P[i+11]-az,dt=ux*vz-uz*vx;
+      if(Math.abs(dt)<1e-4)continue;const xs=[ax,ax+ux,ax+vx,ax+ux+vx],zs=[az,az+uz,az+vz,az+uz+vz];
+      const i0=Math.max(0,Math.floor((Math.min(...xs)-G.x0)/G.d)),i1=Math.min(G.nx-1,Math.ceil((Math.max(...xs)-G.x0)/G.d)),j0=Math.max(0,Math.floor((Math.min(...zs)-G.z0)/G.d)),j1=Math.min(G.nz-1,Math.ceil((Math.max(...zs)-G.z0)/G.d));
+      for(let jj=j0;jj<=j1;jj++)for(let ii=i0;ii<=i1;ii++){const px=G.x0+ii*G.d-ax,pz=G.z0+jj*G.d-az,a=(px*vz-pz*vx)/dt,b=(ux*pz-uz*px)/dt;
+        if(a>=0&&a<=1&&b>=0&&b<=1){const k=jj*G.nx+ii;G.h[k]=Math.max(G.h[k],ay+a*uy+b*vy)}}}}
+  /* the cell and its neighbours, since a card the bird's body overhangs would cover it as well */
+  const ci=Math.round((x-G.x0)/G.d),cj=Math.round((z-G.z0)/G.d);let m=-1e9;
+  for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++)if(i>=0&&j>=0&&i<G.nx&&j<G.nz)m=Math.max(m,G.h[j*G.nx+i]);return m}
 function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   const tw=TWIGS.filter(s=>s.t.h>=4.2&&!s.crown),cr=TWIGS.filter(s=>s.t.h>=4.2&&s.crown);if(!tw.length)return;
+  cr.forEach((c,i)=>{if(i<4)MU.U.uTr.value[i].set(c.t.x,c.top-.45,c.t.z,c.R)});
   const wl=tw.map(s=>{let l=0;for(let i=1;i<s.p.length;i++)l+=s.p[i].distanceTo(s.p[i-1]);return l*s.w}),tot=wl.reduce((a,b)=>a+b,0);
   /* perches: spread along the branches by length, the dead sprigs above the crown taking more, each bird on top of its twig */
   const per=[];for(let i=0;i<N;i++){
     /* some on the leafy top of the crown itself */
     if(cr.length&&R()<.4){const c=cr[Math.floor(R()*cr.length)],t=c.t,a=R()*TAU,u=Math.sqrt(R())*.85;
-      per.push([t.x+Math.cos(a)*c.R*u,c.top-.12-.5*u*u+.08+.06*R(),t.z+Math.sin(a)*c.R*u*.9,R()*TAU]);continue}
+      const x=t.x+Math.cos(a)*c.R*u,z=t.z+Math.sin(a)*c.R*u*.9,h=leafTop(x,z);if(h<c.top-1.5){i--;continue}
+      per.push([x,h+.03,z,R()*TAU]);continue}
     let u=R()*tot,j=0;while(j<tw.length-1&&u>wl[j]){u-=wl[j];j++}
     const s=tw[j],e=rq(s.w>1?.5:.2,1)*(s.p.length-1),k=Math.min(s.p.length-2,Math.floor(e)),f=e-k,a=s.p[k],b=s.p[k+1];
     const rad=mix(s.r0,s.r1,e/(s.p.length-1));per.push([mix(a.x,b.x,f),mix(a.y,b.y,f)+rad+.022,mix(a.z,b.z,f),Math.atan2(b.x-a.x,b.z-a.z)+(R()<.5?1:-1)*Math.PI/2+(R()-.5)*.6])}
@@ -2564,7 +2615,10 @@ function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   const g=new T.BG();g.setAttribute("position",new T.BA(new Float32Array(N*3),3));
   const A={aPr:new T.BA(aPr,4),aFl:new T.BA(aFl,4),aRn:new T.BA(aRn,4)};for(const k in A)g.setAttribute(k,A[k]);
   const pm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_PT,fragmentShader:MUR_F_PT,transparent:true,depthWrite:false});
-  const pts=new T.Points(g,pm);pts.frustumCulled=false;pts.userData.L5=1;
+  const pts=new T.Points(g,pm);pts.frustumCulled=false;pts.userData.refl=1;
+  /* the sprites go into the pond's mirror too, where no meshed bird stands in for the near ones; uMir is the mirror's
+     resolution against the screen's, so a bird covers as much of the water as it would of the sky */
+  pts.onBeforeRender=(r,sc,cam)=>{const t=r.getRenderTarget();MU.U.uMir.value=cam===De||!t?0:t.width/Math.max(1,r.domElement.width)};
   const mg=murGeo(),B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)};for(const k in B)mg.setAttribute(k,B[k]);
   const mm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
   const im=new T.IM(mg,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;

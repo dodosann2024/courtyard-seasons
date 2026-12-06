@@ -36,6 +36,9 @@ export const SHOTS = {
   // the big umbrella thorn and the baobab from close by: bark, leaf cards against the sky
   acacia: {cam: [-7.5, 2.2, 3.5, -14, 4.2, -1.2], solo: [99], tod: "day"},
   baobab: {cam: [5.5, 3, -4.5, 12.6, 5.5, -10.8], solo: [99], tod: "day"},
+  baotrunk: {cam: [8.4, 2.2, -6.6, 12.6, 2.6, -10.8], solo: [99], tod: "day"},
+  baobark: {cam: [10.1, 1.7, -8.4, 12.6, 1.9, -10.8], solo: [99], tod: "day"},
+  baobarkz: {cam: [10.6, 1.5, -9.0, 12.4, 1.5, -10.6], solo: [99], tod: "day"},
   // the ground: the trampled north bank after the herds have drunk, a game trail down to it, bare soil and pebbles, red-oat grass
   shore: {cam: [-1.2, 1.5, -.6, 1.6, 0, 2.4], herd: 40, tod: "day"},
   trail: {cam: [3.6, 2.2, -7.5, 1.8, 0, -1], solo: [99], tod: "day"},

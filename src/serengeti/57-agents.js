@@ -90,8 +90,14 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   if(a.act&&a.act.k==="follow"&&a.mother){const M=a.mother,mf=fwd(M,_b0),rx=mf.z,rz=-mf.x;tx=M.x-mf.x*1.4*M.s+rx*1.8*M.s;tz=M.z-mf.z*1.4*M.s+rz*1.8*M.s;
     const d=Math.hypot(tx-a.x,tz-a.z);spd=d<.4?0:Math.min(sp.trot*.7,M.v*1.05+d*.6);if(d<.4)tx=null}
   let dx=0,dz=0;if(tx!=null){dx=tx-a.x;dz=tz-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l}
-  /* the others: keep a body's width apart */
-  for(const o of AG){if(o===a||o===a.mother||o.mother===a)continue;const ox=a.x-o.x,oz=a.z-o.z,d=Math.hypot(ox,oz),m=a.r+o.r+.5;if(d<m&&d>1e-3){const k=(m-d)/m;dx+=ox/d*k*1.6;dz+=oz/d*k*1.6;if(tx==null)spd=Math.max(spd,.25)}}
+  /* the others: keep a body's width apart, herd-mates a little more (measured between the bodies, not their centres), and on
+     the way somewhere, pass wide of whoever stands or walks across the line ahead */
+  const fa=fwd(a,_b3);
+  for(const o of AG){if(o===a)continue;const fam=o===a.mother||o.mother===a,c=capGap(a,o);
+    const m=(fam?.15:o.k===a.k?.55:.4)+(a.act&&a.act.k==="flee"?0:.1);
+    if(c.g<m){const k=(m-c.g)/m*(fam?.6:1.6);dx+=c.nx*k;dz+=c.nz*k;if(tx==null&&!fam)spd=Math.max(spd,.25)}
+    if(tx!=null&&!fam&&c.g<3.5){const rx=o.x-a.x,rz=o.z-a.z,ah=rx*fa.x+rz*fa.z;if(ah>0){const lat=rx*fa.z-rz*fa.x,wd=capR(a)+capR(o)+.35;
+      if(Math.abs(lat)<wd){const sd=lat>0?-1:1,k=(1-c.g/3.5)*(1-Math.abs(lat)/wd)*.9;dx+=fa.z*sd*k;dz+=-fa.x*sd*k}}}}
   let yd=a.yaw;
   /* standing at its spot, a crowding neighbour shuffles it aside rather than turning it away from what it faces */
   if(tx==null&&a.fy!=null){yd=a.fy;if(dx||dz){const nx=a.x+dx*.35*dt,nz=a.z+dz*.35*dt;if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}}dx=dz=0;spd=0}
@@ -106,6 +112,29 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
     if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}
     else{let ok=false;for(const da of[.5,-.5,1,-1]){const ya=a.yaw+da,mx=a.x+Math.sin(ya)*a.v*dt,mz=a.z+Math.cos(ya)*a.v*dt;if(clear(mx,mz,a.lion)>=a.r*.8){a.x=mx;a.z=mz;a.yaw=wrapA(a.yaw+da*dt*2);ok=true;break}}
       if(!ok){a.v*=.3;a.stuck+=dt;if(a.stuck>2&&a.path){const g=a.path[a.path.length-1];goTo(a,g[0],g[1],a.spd,a.fy);if(!a.path)a.act&&(a.act.t=a.act.dur+1)}}}}}
+/* ---------- bodies never pass through each other ----------
+   Each body is a capsule along its spine, from behind the hips to in front of the shoulders, as wide as its stance; after
+   the steering, any two that overlap are pushed apart along the gap, the lighter one the more (an elephant shoulders a
+   zebra aside, not the other way round), and never into a tree or boulder. */
+const capR=a=>a.M.legs[0].toe.x*a.s*1.9;
+function capSeg(a,o){const M=a.M,s=a.s,f=Math.sin(a.yaw),h=Math.cos(a.yaw),z0=(M.hipP.z-capR(a)*.4/s)*s,z1=(M.shP.z+.3*(M.shP.z-M.hipP.z))*s;
+  o[0]=a.x+f*z0;o[1]=a.z+h*z0;o[2]=a.x+f*z1;o[3]=a.z+h*z1;return o}
+const _sA=[0,0,0,0],_sB=[0,0,0,0],_cg={g:0,nx:0,nz:0};
+/* the closest points of two segments in the ground plane, and the gap between the capsules round them (normal from o to a) */
+function capGap(a,o){const A=capSeg(a,_sA),B=capSeg(o,_sB),ux=A[2]-A[0],uz=A[3]-A[1],vx=B[2]-B[0],vz=B[3]-B[1],wx=A[0]-B[0],wz=A[1]-B[1];
+  const aa=ux*ux+uz*uz,b=ux*vx+uz*vz,c=vx*vx+vz*vz,d=ux*wx+uz*wz,e=vx*wx+vz*wz,D=aa*c-b*b;
+  let sN=D>1e-6?cl((b*e-c*d)/D,0,1):0,tN=c>1e-6?cl((b*sN+e)/c,0,1):0;sN=aa>1e-6?cl((b*tN-d)/aa,0,1):0;
+  let nx=wx+ux*sN-vx*tN,nz=wz+uz*sN-vz*tN,L=Math.hypot(nx,nz);
+  if(L<1e-4){nx=a.x-o.x;nz=a.z-o.z;L=Math.hypot(nx,nz);if(L<1e-4){nx=1;nz=0;L=1}}
+  _cg.g=L-capR(a)-capR(o);_cg.nx=nx/L;_cg.nz=nz/L;return _cg}
+const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:1);
+function separate(){for(let it=0;it<3;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
+  for(let j=i+1;j<AG.length;j++){const o=AG[j],dx=a.x-o.x,dz=a.z-o.z,R=a.r+o.r+3;if(dx*dx+dz*dz>R*R)continue;
+    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=mo/(ma+mo),ko=1-ka;
+    const ax=a.x+nx*need*ka,az=a.z+nz*need*ka,ox=o.x-nx*need*ko,oz=o.z-nz*need*ko,aOk=clear(ax,az,a.lion)>=a.r*.5,oOk=clear(ox,oz,o.lion)>=o.r*.5;
+    if(aOk&&oOk){a.x=ax;a.z=az;o.x=ox;o.z=oz}
+    else if(aOk){const k=need;const x=a.x+nx*k,z=a.z+nz*k;if(clear(x,z,a.lion)>=a.r*.5){a.x=x;a.z=z}}
+    else if(oOk){const k=need;const x=o.x-nx*k,z=o.z-nz*k;if(clear(x,z,o.lion)>=o.r*.5){o.x=x;o.z=z}}}}}
 /* ---------- the pose ---------- */
 function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   _qy.setFromAxisAngle(_yAx,a.yaw);
@@ -283,7 +312,8 @@ function animalLod(snap){_cl.copy(De.position);W.worldToLocal(_cl);
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false);
-  for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
+  for(const a of AG)steer(a,dt);separate();
+  for(const a of AG){perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
   mdUpdate(dt);grassPush()}
 UPD.push(animalsUpdate);
 /* the pond's mirror: an animal is drawn into it only if some point of it, seen in the water from the eye E (island metres),

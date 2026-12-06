@@ -127,6 +127,8 @@ export const SHOTS = {
   pridedusk: {an: [13, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
   // the kopje as a whole by day with the pride on it, and the sward close up and across the plain
   kopje: {cam: [6.5, 4.2, 10.5, 15.2, .9, 1.8], tod: "day"},
+  kopwide: {cam: [5, 9, 15, 14.5, 0, 1.5], solo: [99], tod: "day"},
+  koptop: {cam: [14.9, 19, 8.5, 14.9, 0, 1.8], solo: [99], tod: "day"},
   grass: {cam: [-7, 1.5, 13, -5, .2, 2], solo: [-1], tod: "day"},
   grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},
   // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting

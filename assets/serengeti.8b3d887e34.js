@@ -120,12 +120,12 @@ const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.ata
 /* the kopje: a pile of granite boulders on the right (15-layout.js) the lions lie on. kopF is its skirt: the low swell the pile
    sits in and the coarse grus weathered off it, thinning the grass toward the rock */
 const KOP={x:14.9,z:2.0};
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.9,3.1)+.6*G2(x,z,17.6,-.8,2,1.8));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,2.65,2.1)+.6*G2(x,z,16.74,.1,1.36,1.22));
 function groundRaw(x,z){
   let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,6,5);
-  h+=.28*G2(x,z,KOP.x+.6,KOP.z-.4,5.5,4.4);
+  h+=.24*G2(x,z,KOP.x+.4,KOP.z-.27,3.75,3);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
@@ -291,7 +291,7 @@ const TREES=[
   {k:"baobab",x:12.6,z:-10.8,h:9.6,r:5.2,s:21}];
 const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
   /* bushes rooted in the kopje's gaps */
-  [17,-2.5,.6],[13.75,-1.5,.6],[18.5,3.5,.5],[11.5,.5,.5],[19.25,.25,.5]];
+  [16.33,-1.06,.54],[14.12,-.38,.54],[17.35,3.02,.45],[12.59,.98,.45],[17.86,.81,.45]];
 /* the termite mound [x,z,height,kind]: one tall standing mound with its chimneys (kind 0) */
 const TERMITE=[[-4.6,-6.4,2.1,0]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
@@ -305,16 +305,16 @@ const BURROWS=[[-3.54,-5.41,.75],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]]
    The low slabs step up to the two broad ledges the lions lie on; the round tors behind and the one perched on top give the
    outline. The last two are lone boulders out on the plain. */
 const NKOP=13;
-const BOULD=[[14.5,1.1,2.4,1.05,1.85,.35,.42],[16.6,3.5,1.85,.85,1.55,1.5,.4],[12.6,3.7,1.5,.6,1.25,2.3,.35],[11.3,2.0,.8,.42,.7,.6,.3],
-  [17.4,-.2,1.9,1.75,1.6,.9],[15.3,-1.3,1.4,1.2,1.2,2.6],[18.9,1.9,1.4,1.35,1.3,.4],[12.8,-.3,1.0,.8,.95,1.9],
-  [14.9,5.2,.85,.5,.75,2.8,.35],[18.2,4.9,.9,.75,.8,1.],[18.6,-2.3,.95,.85,.9,2.],[16.3,-.6,.9,.85,.85,1.2,0,1.55],[10.6,-1.6,.55,.4,.5,1.7],
+const BOULD=[[14.63,1.39,1.82,.86,1.41,.35,.42],[16.06,3.02,1.41,.7,1.18,1.5,.4],[13.34,3.16,1.14,.49,.95,2.3,.35],[12.45,2,.61,.34,.53,.6,.3],
+  [16.6,.5,1.44,1.43,1.22,.9],[15.17,-.24,1.06,.98,.91,2.6],[17.62,1.93,1.06,1.11,.99,.4],[13.47,.44,.76,.66,.72,1.9],
+  [14.9,4.18,.65,.41,.57,2.8,.35],[17.14,3.97,.68,.61,.61,1],[17.42,-.92,.72,.7,.68,2],[15.85,.23,.68,.7,.65,1.2,0,1.27],[11.98,-.45,.42,.33,.38,1.7],
   [-20.6,-8.6,.7,.5,.6,.4],[6.4,-16.2,.6,.4,.5,2.2]];
 /* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
 const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
 /* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
-const LION_BEDS=[[14.6,1.1,-1.2],[16.7,3.5,-1.05],[12.7,3.7,-1.4]];
+const LION_BEDS=[[14.7,1.39,-1.2],[16.12,3.02,-1.05],[13.4,3.16,-1.4]];
 
 /* ---------------- the ground's own wear: game trails, leaf litter ----------------
    The game trails are the paths the herds have beaten from where they graze to the water: a strip of bare, packed soil a
@@ -2647,7 +2647,7 @@ const SPP={
   ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75}};
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
-const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],lion:[14.4,3,3]};
+const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],lion:[14.6,2.7,2.2]};
 /* each body is meshed four times, all sharing bones and skin weights: at its own cell, with its hair, for close views, at 2.3x (a fifth of
    the triangles) further out, at 3x for the default overview; and at 3.8x, with coarser leg tubes, as the stand-in the shadow
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level

@@ -13,12 +13,12 @@ const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.ata
 /* the kopje: a pile of granite boulders on the right (15-layout.js) the lions lie on. kopF is its skirt: the low swell the pile
    sits in and the coarse grus weathered off it, thinning the grass toward the rock */
 const KOP={x:14.9,z:2.0};
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.9,3.1)+.6*G2(x,z,17.6,-.8,2,1.8));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,2.65,2.1)+.6*G2(x,z,16.74,.1,1.36,1.22));
 function groundRaw(x,z){
   let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,6,5);
-  h+=.28*G2(x,z,KOP.x+.6,KOP.z-.4,5.5,4.4);
+  h+=.24*G2(x,z,KOP.x+.4,KOP.z-.27,3.75,3);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);

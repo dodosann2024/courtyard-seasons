@@ -12,9 +12,10 @@ const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(
   U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
     uNear:{value:0},uNpx:{value:6},uPx:{value:600},uC:{value:new V3()},uCv:{value:new V3()},uSd:{value:new V3(1,0,0)},
     uCol:{value:new T.Color(.15,.12,.1)},uFogC:{value:new T.Color()},uFn:{value:1e4},uFf:{value:2e4},uMir:{value:0},
-    uTr:{value:[0,1,2,3].map(()=>new T.V4(0,-99,0,.01))}}};
+    uTr:{value:[0,1,2,3].map(()=>new T.V4(0,-99,0,.01))},
+    uEc:{value:Array.from({length:16},()=>new T.V4(0,-99,0,0))},uEr:{value:Array.from({length:16},()=>new T.V4(.01,.01,.01,0))}}};
 const MUR_GL=GLSL_NOISE+`
-uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf,uMir;uniform vec3 uC,uCv,uSd;uniform vec4 uTr[4];
+uniform float uT,uR,uSpl,uTo,uTl,uSpr,uDur,uVis,uNear,uNpx,uPx,uFn,uFf,uMir;uniform vec3 uC,uCv,uSd;uniform vec4 uTr[4],uEc[16],uEr[16];
 attribute vec4 aPr,aFl,aRn;
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 /* the flock's shape at time t for the bird whose slot in the unit ball is p0 */
@@ -28,11 +29,12 @@ vec3 mShape(vec3 p0,float g,float t){
   q.xz=r2(t*.07+1.1*sin(t*.029))*q.xz;
   return q*uR+uSd*(g-.5)*2.*uSpl;}
 vec3 fP(float t){return uC+uCv*(t-uT)+mShape(aFl.xyz,aFl.w,t)+vec3(sin(t*1.3+aRn.z*31.),.6*sin(t*1.7+aRn.z*17.),sin(t*1.1+aRn.z*23.))*.08;}
-/* the acacias' leaf crowns as flat ellipsoids (centre x, y, z and radius): a bird in the air is put back on the surface
-   of any it has flown into, letting go only in the last stretch to its own perch */
+/* the acacias' leaf crowns as flat ellipsoids (centre x, y, z and radius), for the way in under a crown (side) */
 vec3 crR(vec4 c){return vec3(c.w*1.05,.8,c.w*.95);}
+/* the leaves themselves as two or three ellipsoids per crown, fitted to its cards, and the baobab's crown and bottle:
+   a bird in the air is put back on the surface of any it has flown into, letting go only in the last stretch to its perch */
 vec3 avoid(vec3 p,vec3 P){float w=smoothstep(.35,1.6,distance(p,P));
-  for(int i=0;i<4;i++){vec4 c=uTr[i];vec3 r=crR(c),o=c.xyz,q=(p-o)/r;float d=length(q);
+  for(int i=0;i<16;i++){vec3 r=uEr[i].xyz,o=uEc[i].xyz,q=(p-o)/r;float d=length(q);
     if(d<1.)p=mix(p,o+r*q/max(d,1e-3),w);}
   return p;}
 /* how a bird reaches its perch: on top of a crown, straight down to it; beneath one, round the rim: out over the edge
@@ -125,9 +127,27 @@ function leafTop(x,z){const G=LTG;if(!G.h){G.h=new Float32Array(G.nx*G.nz).fill(
   /* the cell and its neighbours, since a card the bird's body overhangs would cover it as well */
   const ci=Math.round((x-G.x0)/G.d),cj=Math.round((z-G.z0)/G.d);let m=-1e9;
   for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++)if(i>=0&&j>=0&&i<G.nx&&j<G.nz)m=Math.max(m,G.h[j*G.nx+i]);return m}
+/* each tree's leaf cards (shrubs left out) split by k-means into two or three clumps, each an axis-aligned ellipsoid
+   reaching its cards' corners; the baobab also gets its bottle trunk */
+function murCrowns(){const P=LEAF.P,L=LEAF.L,tr=TREES.map(t=>({t,c:[]}));
+  for(let v=0;v+3<P.length/3;v+=4){if(L[v*4+3]>1.5)continue;let cx=0,cy=0,cz=0;for(let k=0;k<4;k++){cx+=P[(v+k)*3]/4;cy+=P[(v+k)*3+1]/4;cz+=P[(v+k)*3+2]/4}
+    const bk=L[v*4+3]>.5?"baobab":"acacia";let b=null,bd=1e9;for(const T0 of tr){if(T0.t.k!==bk)continue;const d=Math.hypot(cx-T0.t.x,cz-T0.t.z)/T0.t.r;if(d<bd){bd=d;b=T0}}if(b&&bd<2)b.c.push(v)}
+  const E=[];
+  for(const T0 of tr){const V=T0.c;if(!V.length)continue;const K=T0.t.k==="baobab"||T0.t.r>=4?3:2,ctr=V.map(v=>[0,1,2].map(a=>(P[v*3+a]+P[(v+1)*3+a]+P[(v+2)*3+a]+P[(v+3)*3+a])/4));
+    const sorted=ctr.map((c,i)=>i).sort((a,b)=>Math.atan2(ctr[a][2]-T0.t.z,ctr[a][0]-T0.t.x)-Math.atan2(ctr[b][2]-T0.t.z,ctr[b][0]-T0.t.x));
+    const m=Array.from({length:K},(_,k)=>ctr[sorted[Math.floor((k+.5)/K*sorted.length)]].slice());
+    const as=new Int32Array(ctr.length);
+    for(let it=0;it<12;it++){for(let i=0;i<ctr.length;i++){let bk=0,bd=1e9;for(let k=0;k<K;k++){const d=(ctr[i][0]-m[k][0])**2+((ctr[i][1]-m[k][1])*2)**2+(ctr[i][2]-m[k][2])**2;if(d<bd){bd=d;bk=k}}as[i]=bk}
+      for(let k=0;k<K;k++){let n=0,s0=[0,0,0];for(let i=0;i<ctr.length;i++)if(as[i]===k){n++;for(let a=0;a<3;a++)s0[a]+=ctr[i][a]}if(n)m[k]=s0.map(x=>x/n)}}
+    for(let k=0;k<K;k++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let n=0;
+      for(let i=0;i<ctr.length;i++)if(as[i]===k){n++;const v=V[i];for(let q=0;q<4;q++)for(let a=0;a<3;a++){const x=P[(v+q)*3+a];lo[a]=Math.min(lo[a],x);hi[a]=Math.max(hi[a],x)}}
+      if(n<3)continue;E.push([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,Math.max(.4,(hi[0]-lo[0])/2+.15),Math.max(.35,(hi[1]-lo[1])/2+.12),Math.max(.4,(hi[2]-lo[2])/2+.15)])}
+    if(T0.t.k==="baobab"){const t=T0.t,y0=gH(t.x,t.z),top=t.h*.58;E.push([t.x,y0-.4+top*.5,t.z,t.r*.4*1.2+.2,top*.5+.3,t.r*.4*1.2+.2])}}
+  MU.E=E;E.slice(0,16).forEach((e,i)=>{MU.U.uEc.value[i].set(e[0],e[1],e[2],0);MU.U.uEr.value[i].set(e[3],e[4],e[5],0)})}
 function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   const tw=TWIGS.filter(s=>s.t.h>=4.2&&!s.crown),cr=TWIGS.filter(s=>s.t.h>=4.2&&s.crown);if(!tw.length)return;
   cr.forEach((c,i)=>{if(i<4)MU.U.uTr.value[i].set(c.t.x,c.top-.45,c.t.z,c.R)});
+  murCrowns();
   const wl=tw.map(s=>{let l=0;for(let i=1;i<s.p.length;i++)l+=s.p[i].distanceTo(s.p[i-1]);return l*s.w}),tot=wl.reduce((a,b)=>a+b,0);
   /* perches: spread along the branches by length, the dead sprigs above the crown taking more, each bird on top of its twig */
   const per=[];for(let i=0;i<N;i++){

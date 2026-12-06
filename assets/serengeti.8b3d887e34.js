@@ -120,12 +120,12 @@ const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.ata
 /* the kopje: a pile of granite boulders on the right (15-layout.js) the lions lie on. kopF is its skirt: the low swell the pile
    sits in and the coarse grus weathered off it, thinning the grass toward the rock */
 const KOP={x:14.9,z:2.0};
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.9,3.1)+.6*G2(x,z,17.6,-.8,2,1.8));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,2.65,2.1)+.6*G2(x,z,16.74,.1,1.36,1.22));
 function groundRaw(x,z){
   let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,6,5);
-  h+=.28*G2(x,z,KOP.x+.6,KOP.z-.4,5.5,4.4);
+  h+=.24*G2(x,z,KOP.x+.4,KOP.z-.27,3.75,3);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
@@ -291,30 +291,30 @@ const TREES=[
   {k:"baobab",x:12.6,z:-10.8,h:9.6,r:5.2,s:21}];
 const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
   /* bushes rooted in the kopje's gaps */
-  [17,-2.5,.6],[13.75,-1.5,.6],[18.5,3.5,.5],[11.5,.5,.5],[19.25,.25,.5]];
-/* termite mounds [x,z,height,kind]: 0 a standing mound with its chimneys, 1 an old one slumped and broken open, 2 a young one */
-const TERMITE=[[-4.6,-6.4,2.1,0],[10.4,9.6,1.3,0],[-1.6,-13.6,1.1,1],[-17.6,-12.2,.7,2],[3.4,14.4,.6,2]];
+  [16.33,-1.06,.54],[14.12,-.38,.54],[17.35,3.02,.45],[12.59,.98,.45],[17.86,.81,.45]];
+/* the termite mound [x,z,height,kind]: one tall standing mound with its chimneys (kind 0) */
+const TERMITE=[[-4.6,-6.4,2.1,0]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
 const CARCASS=[.6,-4.7,.7];
 /* last season's fires: [x,z,radius] of the burnt ground, the ash already pricked with green */
 const BURNS=[[-9.2,12.4,2.7],[6.2,-10.2,2.4]];
-/* burrows [x,z,yaw]: an aardvark's dug into the old mound's flank, warthogs' in the open */
-const BURROWS=[[-.5,-12.9,.9],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
+/* burrows [x,z,yaw]: an aardvark's dug into the mound's flank, warthogs' in the open */
+const BURROWS=[[-3.54,-5.41,.75],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
 /* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
    the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
    The low slabs step up to the two broad ledges the lions lie on; the round tors behind and the one perched on top give the
    outline. The last two are lone boulders out on the plain. */
 const NKOP=13;
-const BOULD=[[14.5,1.1,2.4,1.05,1.85,.35,.42],[16.6,3.5,1.85,.85,1.55,1.5,.4],[12.6,3.7,1.5,.6,1.25,2.3,.35],[11.3,2.0,.8,.42,.7,.6,.3],
-  [17.4,-.2,1.9,1.75,1.6,.9],[15.3,-1.3,1.4,1.2,1.2,2.6],[18.9,1.9,1.4,1.35,1.3,.4],[12.8,-.3,1.0,.8,.95,1.9],
-  [14.9,5.2,.85,.5,.75,2.8,.35],[18.2,4.9,.9,.75,.8,1.],[18.6,-2.3,.95,.85,.9,2.],[16.3,-.6,.9,.85,.85,1.2,0,1.55],[10.6,-1.6,.55,.4,.5,1.7],
+const BOULD=[[14.63,1.39,1.82,.86,1.41,.35,.42],[16.06,3.02,1.41,.7,1.18,1.5,.4],[13.34,3.16,1.14,.49,.95,2.3,.35],[12.45,2,.61,.34,.53,.6,.3],
+  [16.6,.5,1.44,1.43,1.22,.9],[15.17,-.24,1.06,.98,.91,2.6],[17.62,1.93,1.06,1.11,.99,.4],[13.47,.44,.76,.66,.72,1.9],
+  [14.9,4.18,.65,.41,.57,2.8,.35],[17.14,3.97,.68,.61,.61,1],[17.42,-.92,.72,.7,.68,2],[15.85,.23,.68,.7,.65,1.2,0,1.27],[11.98,-.45,.42,.33,.38,1.7],
   [-20.6,-8.6,.7,.5,.6,.4],[6.4,-16.2,.6,.4,.5,2.2]];
 /* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
 const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
 /* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
-const LION_BEDS=[[14.6,1.1,-1.2],[16.7,3.5,-1.05],[12.7,3.7,-1.4]];
+const LION_BEDS=[[14.7,1.39,-1.2],[16.12,3.02,-1.05],[13.4,3.16,-1.4]];
 
 /* ---------------- the ground's own wear: game trails, leaf litter ----------------
    The game trails are the paths the herds have beaten from where they graze to the water: a strip of bare, packed soil a
@@ -902,9 +902,10 @@ const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),sid
   fragmentShader:`#include <packing>
     uniform sampler2D map;varying vec2 vUv;varying float vKeep;void main(){if(vKeep<0.||texture2D(map,vUv).a<.45)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`});
 const barkM=new T.MSM({vertexColors:true,roughness:1,metalness:0});
+const BAO=(()=>{const t=TREES.find(t=>t.k==="baobab"),y0=gH(t.x,t.z),f=v=>v.toFixed(3);return{x:f(t.x),z:f(t.z),y0:f(y0),ty:f(y0-.4+t.h*.58)}})();
 /* the umbrella thorn's bark: grey-brown, split into deep dark fissures between corky plates, the plates' edges paler and
    patched with grey lichen, a rusty under-bark showing in the cracks. The baobab's (told apart by its paler colour, so its wood is kept bright in the baked shade below): smooth,
-   grey-copper and satin-dull, wrinkled in horizontal folds like skin, streaked down by the rains. The termite clay (redder)
+   grey-copper and satin-dull (the baobab itself gets its own finer bark below). The termite clay (redder)
    is lumpy and runnelled. All of it fully matte: wood and clay have no sheen */
 barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
@@ -923,12 +924,36 @@ barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <co
       /* the clay: a crust of pellets the termites laid, pocked where they bored, runnelled by the rain, dusty */
       float tg=dn3(p*45.),tpk=smoothstep(.8,.87,dn3(p*6.5+2.))*fd(px,.05),trn=dn3(vec3(p.x*13.,p.y*1.1,p.z*13.));
       tc*=(.86+.28*tg*fd(px,.015))*(1.-.45*tpk)*(.88+.2*trn);tc=mix(tc,vec3(dot(tc,vec3(.36,.4,.24))),.06);
-      diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);`)
+      vec3 dc0=diffuseColor.rgb;diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);
+      /* the baobab itself, found by where it stands: satin grey-bronze bark in fine vertical folds (laid out on a cylinder
+         round the trunk's axis, so they run up it), darker in their hollows; short broken skin creases across them; old
+         scars with a raised lip; patches where the grey skin has peeled to the smoother coppery bark under it; rain streaks */
+      float bR=0.,bRg=1.,bH=0.;
+      {vec3 q=p-vec3(${BAO.x},0.,${BAO.z});float dh=length(q.xz);
+       float tw=smoothstep(${BAO.ty}+.5,${BAO.ty}-.2,p.y)*smoothstep(3.4,2.8,dh)*step(${BAO.y0}-1.5,p.y),bw=step(${BAO.ty}-.7,p.y)*smoothstep(8.5,7.5,dh);
+       bR=max(tw,bw)*smoothstep(.05,.08,dc0.r)*(1.-tm);
+       if(bR>0.){vec3 c=mix(p,vec3(q.x/max(dh,.01)*2.3,p.y,q.z/max(dh,.01)*2.3),tw);
+        float wp=dn3(c*vec3(1.4,.6,1.4));
+        float f1=dn3(vec3(c.x*7.,c.y*1.6+wp*1.2,c.z*7.)),fo1=mix(.5,smoothstep(.2,.8,f1),fd(px,.1));
+        float f2=dn3(vec3(c.x*21.,c.y*5.+wp*1.5,c.z*21.)+3.),fo2=mix(.6,1.-pow(abs(2.*f2-1.),1.5),fd(px,.035));
+        float f4=dn3(vec3(c.x*48.,c.y*16.,c.z*48.)+9.),fo4=mix(.6,1.-abs(2.*f4-1.),fd(px,.015));
+        float f3=dn3(c*130.),f3e=mix(.5,f3,fd(px,.006));
+        float cr=1.-abs(2.*dn3(vec3(c.x*11.,c.y*34.,c.z*11.)+5.)-1.),crs=smoothstep(.88,.97,cr)*smoothstep(.66,.8,dn3(vec3(c.x*7.,c.y*4.,c.z*7.)+13.))*fd(px,.09);
+        float sc=dn3(c*vec3(1.3,.55,1.3)+17.),scar=smoothstep(.76,.79,sc),srim=smoothstep(.72,.76,sc)*(1.-scar);
+        float pe=dn3(c*vec3(9.,5.,9.)+8.)*smoothstep(.66,.84,dn3(c*vec3(1.1,.6,1.1)+21.))+.08*(f4-.5),peel=smoothstep(.62,.645,pe)*(1.-scar),plip=smoothstep(.6,.62,pe)*(1.-peel)*(1.-scar)*fd(px,.04);
+        vec3 bs=dc0*vec3(.97,.98,1.03)*(.95+.08*dn3(c*vec3(1.,.6,1.)))*(.97+.05*dn3(vec3(c.x*4.,c.y*.6,c.z*4.)+2.));
+        bs=mix(bs,bs*vec3(1.05,.99,.92),.4*smoothstep(.45,.7,dn3(c*vec3(.9,.4,.9)+4.)));
+        bs*=mix(.9,1.,fo1)*mix(.9,1.,fo2)*mix(.92,1.,fo4)*(.96+.08*f3e)*(1.-.22*crs);
+        bs=mix(bs,dc0*vec3(1.07,.98,.88)*(.96+.08*f4),peel*.8);bs=mix(bs,bs*1.04+.003,plip*.5);
+        bs=mix(bs,dc0*vec3(.66,.58,.52)*(.82+.3*f3e),scar);bs*=1.+.06*srim;
+        bRg=mix(mix(.8+.1*(f4-.5),.66,peel),.95,scar);
+        bH=(fo1-.5)*.006+(fo2-.6)*.0025+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.001-peel*.0004+plip*.0004+srim*.007-scar*.005+(dn3(c*vec3(30.,12.,30.))-.5)*scar*.004*fd(px,.03);
+        diffuseColor.rgb=mix(diffuseColor.rgb,bs,bR);}}`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
        float hb=-wr*.004+(str-.5)*.006*fd(px,.05)+(dn3(p*vec3(5.,16.,5.))-.5)*.004*fd(px,.04);
-       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);${DBUMP}}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=1.;")};
+       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);${DBUMP}}`)
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,bRg,bR);")};
 withSoft(barkM,"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[],N:[]},BROWSE=[],PERCH=[],TWIGS=[];
 /* the crown the next cards belong to (centre, radius across, half height): each card is lit as a patch of that crown's
@@ -979,12 +1004,14 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
       branch(pts,.024,.007,colL,4);TWIGS.push({p:pts,r0:.024,r1:.007,t,w:1.1})}}
     TWIGS.push({crown:1,t,top,R,w:0})
   for(const p of tips){if(r()<.5)continue;const g=.72+.32*r(),c=sC(.78*g,.85*g,.52*g);card(p.x+(r()-.5)*.6,Math.min(p.y+.12,top-.1),p.z+(r()-.5)*.6,1+.5*r(),(r()-.5)*.5,r()*TAU,[c.r,c.g,c.b],[.8,r()*.85,t.s,0])}}
-function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=16,M=26,o=WOOD.P.length/3;
+/* the baobab's bottle is fine enough in rings and segments to stay round up close; its broad flutes are baked darker in
+   their hollows, where less sky reaches, and the fine folds, creases, scars and peeling are left to the bark shader */
+function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=MOB?24:40,M=MOB?40:72,o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY,y=y0-.4+top*u;
     let rad=rb*(1.08-.1*ss(0,.25,u)+.12*Math.sin(u*Math.PI*.9)-.48*ss(.62,1,u));
-    for(let k=0;k<M;k++){const a=k/M*TAU,fl=1+.07*Math.sin(a*9+u*2.2)+.05*Math.sin(a*4+1.3)+.06*(fbm2(a*2.1,u*5,3)-.5);
+    for(let k=0;k<M;k++){const a=k/M*TAU,fw=.07*Math.sin(a*9+u*2.2)+.05*Math.sin(a*4+1.3),fl=1+fw+.04*(fbm2(a*2.1,u*4,3)-.5);
       const rr3=rad*fl*(1+.12*ss(.3,0,u));WOOD.P.push(t.x+Math.cos(a)*rr3,y,t.z+Math.sin(a)*rr3);
-      const c=sC(.52+.06*Math.sin(a*9),.44+.05*Math.sin(a*9),.4);c.multiplyScalar(.85+.25*fbm2(a*3,u*9,2));WOOD.C.push(c.r,c.g,c.b)}}
+      const c=sC(.52+.03*Math.sin(a*9),.45+.025*Math.sin(a*9),.41);c.multiplyScalar((.93+.12*fbm2(a*3,u*4,2))*(.8+.2*ss(-.1,.08,fw)));WOOD.C.push(c.r,c.g,c.b)}}
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
   const ty=y0-.4+top,trad=rb*.62,col=barkC(.5,.43,.39);Object.assign(CROWN,{x:t.x,y:ty+2.2,z:t.z,rx:4.5,ry:2});
   {const c0=WOOD.P.length/3;WOOD.P.push(t.x,ty+.1,t.z);WOOD.C.push(col[0],col[1],col[2]);for(let k=0;k<M;k++)WOOD.I.push(o+NY*M+k,c0,o+NY*M+(k+1)%M)}
@@ -1014,9 +1041,8 @@ function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),sp=Math.floo
     const cx=t.x+Math.cos(a)*rad,cz=t.z+Math.sin(a)*rad;if(yy<y0+H*.3)yy=y0+H*.3+.1*r()*s;
     const g=.62+.32*r(),c=sC(tone[0]*g,tone[1]*g,tone[2]*g);
     card(cx,yy,cz,(.45+.35*r())*s,sp===1?(r()-.5)*.4:(r()-.5)*1.2,r()*TAU,[c.r,c.g,c.b],[.5,r()*.95,x+z,2])}}
-/* termite mounds (Macrotermes): a standing one is a fluted, buttressed cone of red clay with a chimney or two leaning off it;
-   an old one, abandoned, slumps into a broad dome with its top fallen in and clods of its walls lying round it; a young one
-   is a knee-high lumpy cone. Round every one an apron of clay washed down by the rains, runnelled, fading into the soil */
+/* the termite mound (Macrotermes): a fluted, buttressed cone of red clay with a chimney or two leaning off it, and round it
+   an apron of clay washed down by the rains, runnelled, fading into the soil */
 function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY;for(let k=0;k<M;k++){const a=k/M*TAU,[rad,y]=prof(u,a),X=x+Math.cos(a)*rad,Z=z+Math.sin(a)*rad,
       n=fbm3(X*1.5,y*1.5,Z*1.5,3)-.5,nx=Math.cos(a),nz=Math.sin(a);
@@ -1024,33 +1050,16 @@ function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
   return o}
 const clayC=(v,r,g,b)=>{const c=sC(r||.6,g||.43,b||.27);c.multiplyScalar(v);return[c.r,c.g,c.b]};
-function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=(kind===2?14:kind===1?22:20)-(MOB?4:0);
-  let rb;
-  if(kind===0){rb=h*.46;const ph=r()*TAU;
+function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=20-(MOB?4:0);
+  const rb=h*.46;{const ph=r()*TAU;
     moundRing(x,z,y0-.15,MOB?9:11,M,(u,a)=>{const fl=1+.2*Math.pow(Math.abs(Math.sin(a*2.5+ph+u*1.4)),3)*(1-u*.7)+.06*Math.sin(a*7+u*5);
       const rad=(rb*Math.pow(1-u,.85)+h*.05*(1-u*.6))*fl;return[u<1?rad:0,u*h*(1+.04*Math.sin(a*3))+Math.sin(u*2.1)*0]},
       (u,a,n)=>clayC((.74+.34*u)*(.92+.3*n)));
     for(let c=0;c<(h>1.5?2:1);c++){const ca=ph+c*2.4+r()*.6,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.45,bz=z+Math.sin(ca)*rb*.45,lean=.12+.08*r();
       for(let i=0;i<=6;i++){const u=i/6;p2.push(new V3(bx+Math.cos(ca)*lean*u*h,y0+h*(.2+.12*c)+u*h*(.45-.12*c),bz+Math.sin(ca)*lean*u*h));r2.push(mix(h*(.16-.03*c),h*.035,u)*(1+.12*Math.sin(u*11)))}
       tubeAcc(WOOD,p2,r2,MOB?7:9,(i,u)=>clayC(.8+.25*u),true)}}
-  else if(kind===1){rb=h*.95;const cr=.55+.1*r(),ph=r()*TAU;
-    /* the dome rises to the broken rim, then the surface falls back into the hollow where the top caved in */
-    moundRing(x,z,y0-.12,MOB?8:10,M,(u,a)=>{const rim=1+.25*Math.sin(a*2+ph)+.15*Math.sin(a*5+1);
-      if(u<cr){const t=u/cr;return[rb*(1-.62*t*t)*(1+.08*Math.sin(a*3+ph)),h*.62*Math.sin(t*Math.PI/2)*rim]}
-      const t=(u-cr)/(1-cr);return[rb*.38*(1-t*.9),h*.62*rim*(1-.55*t)-h*.08*t]},
-      (u,a,n)=>u<.55?clayC((.72+.3*u)*(.9+.3*n)):clayC(.62+.1*n,.52,.36,.22));
-    /* the stump of its old chimney, and clods of the wall lying where they fell */
-    {const ca=ph+1.3,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.32,bz=z+Math.sin(ca)*rb*.32;
-      for(let i=0;i<=3;i++){const u=i/3;p2.push(new V3(bx,y0+h*.35+u*h*.42,bz));r2.push(mix(h*.17,h*.1,u))}tubeAcc(WOOD,p2,r2,9,(i,u)=>clayC(.78+.2*u),true)}
-    for(let i=0;i<5;i++){const a=ph+r()*TAU,d=rb*(.95+.6*r()),cx=x+Math.cos(a)*d,cz=z+Math.sin(a)*d,sz=h*(.09+.1*r()),g=new T.Sphere(1,6,4),P=g.attributes.position;
-      for(let k=0;k<P.count;k++){_v.fromBufferAttribute(P,k);_v.multiplyScalar(1+.35*(fbm3(_v.x*2+i,_v.y*2,_v.z*2,2)-.5));if(_v.y<-.2)_v.y=-.2;P.setXYZ(k,_v.x*1.2,_v.y*.7,_v.z)}
-      g.deleteAttribute("uv");_q.setFromAxisAngle(_yAx,r()*TAU);_v2.set(sz,sz,sz);const Mx=new T.M4().compose(_v.set(cx,gH(cx,cz)+sz*.05,cz),_q,_v2);
-      accAdd(WOOD,g,Mx,()=>clayC(.8+.2*r()))}}
-  else{rb=h*.85;const ph=r()*TAU;
-    moundRing(x,z,y0-.1,7,M,(u,a)=>{const lobe=1+.25*Math.max(0,Math.cos(a-ph))*(1-u);return[u<1?rb*Math.pow(1-u*u,.6)*lobe*(1+.12*Math.sin(a*3+u*4)):0,h*Math.sin(u*Math.PI/2)*(1+.25*Math.max(0,Math.cos(a-ph+.4))*u)]},
-      (u,a,n)=>clayC((.76+.3*u)*(.9+.3*n),.6,.42,.26))}
   /* the apron: from the mound's foot out to where the washed clay thins into the soil, ribbed by the runnels */
-  {const NA=(kind===2?14:22)-(MOB?4:0),NR=4,R1=rb*(kind===1?2.5:kind===2?2.1:2.2),o=WOOD.P.length/3;
+  {const NA=22-(MOB?4:0),NR=4,R1=rb*2.2,o=WOOD.P.length/3;
     for(let j=0;j<NR;j++){const t=j/(NR-1);for(let k=0;k<NA;k++){const a=k/NA*TAU,rr2=mix(rb*.9,R1,t)*(1+.12*Math.sin(a*3+x)+.08*(fbm2(Math.cos(a)*3+x,Math.sin(a)*3+z,2)-.5)),
         X=x+Math.cos(a)*rr2,Z=z+Math.sin(a)*rr2,run=Math.pow(Math.abs(Math.sin(a*9+fbm2(X,Z,2)*4)),4);
         const y=gH(X,Z)+(h*.085*(1-t)*(1-t)+.015-.012*run*(1-t))*(j<NR-1?1:0)-(j<NR-1?0:.03);WOOD.P.push(X,y,Z);const c=clayC((.8+.12*t)*(1-.12*run),.6,.43,.3);WOOD.C.push(c[0],c[1],c[2])}}
@@ -1293,9 +1302,9 @@ UPD.push((dt,t)=>{trU.uT.value=t;trU.uWD.value.set(WIND.x,WIND.z);trU.uWS.value=
       c.copy(soil).lerp(soilD,fbm2(x*.5,z*.5,3));const w=1-ss(-.2,1.6,pd);c.lerp(mud,w);c.multiplyScalar(1-.12*cl(-rel*6,0,1)*e);Cc.push(c.r,c.g,c.b);K.push(1,w,0)}}
   for(let ia=0;ia<NA;ia++){const ib=(ia+1)%NA;for(let j=0;j<NR-1;j++){const a=ia*NR+j,b=ib*NR+j;I.push(a,a+1,b,b,a+1,b+1)}}
   const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}}),ms=new T.Mesh(g,terM);ms.receiveShadow=true;ms.userData.L5=1;W.add(ms)})();
-/* kinds: 0 a horse's (zebra) hoof, 1 a cloven hoof (gnu, impala, giraffe), 2 an elephant's pad, 3 a lion's paw, 4 the ostrich's
-   two toes, 5 a crane's three; the size of each species' fore foot, in metres */
-const HP_K={zebra:0,gnu:1,impala:1,giraffe:1,elephant:2,lion:3,ostrich:4,crane:5},HP_SZ={zebra:.15,gnu:.14,impala:.08,giraffe:.26,elephant:.5,lion:.16,ostrich:.24,crane:.15};
+/* kinds: 0 a horse's (zebra) hoof, 1 a cloven hoof (buffalo, giraffe), 2 an elephant's pad, 3 a lion's paw, 4 the ostrich's
+   two toes; the size of each species' fore foot, in metres */
+const HP_K={zebra:0,buffalo:1,giraffe:1,elephant:2,lion:3,ostrich:4},HP_SZ={zebra:.15,buffalo:.19,giraffe:.26,elephant:.5,lion:.16,ostrich:.24};
 const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
   const U={uE:{value:0},uLd:{value:new V3(0,1,0)}};
   const m=new T.SM({transparent:true,depthWrite:false,side:2,blending:5,blendSrc:208,blendDst:202,blendSrcAlpha:200,blendDstAlpha:201,
@@ -1321,11 +1330,9 @@ const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
           for(int i=0;i<4;i++){float a=(float(i)-1.5)*.42;vec2 d=p-vec2(sin(a)*.8,cos(a)*.82);h-=.5*exp(-dot(d,d)*55.);}return h*.9;}
         if(k<3.5){float pd=el(p,vec2(0.,-.3),vec2(.48,.36));float h=cup(pd)*.9;
           for(int i=0;i<4;i++){float a=(float(i)-1.5)*.5;vec2 c=vec2(sin(a)*.52,.28+cos(a)*.3);h=min(h,cup(el(p,c,vec2(.17,.21))));}return h;}
-        if(k<4.5){vec2 a=vec2(-.05,-.8),e=vec2(.1,1.6);float t=clamp(dot(p-a,e)/dot(e,e),0.,1.),q1=length(p-a-e*t)/(.3-.1*t);
+        {vec2 a=vec2(-.05,-.8),e=vec2(.1,1.6);float t=clamp(dot(p-a,e)/dot(e,e),0.,1.),q1=length(p-a-e*t)/(.3-.1*t);
           vec2 c=vec2(.25,-.45),f=vec2(.25,.75);float u=clamp(dot(p-c,f)/dot(f,f),0.,1.),q2=length(p-c-f*u)/(.18-.05*u);
-          return min(cup(q1),cup(q2))-.6*exp(-dot(p-vec2(.07,.88),p-vec2(.07,.88))*80.);}
-        float h=0.;for(int i=0;i<4;i++){float a=i==3?3.1416:(float(i)-1.)*.6;vec2 d=vec2(sin(a),cos(a));float L=i==3?.35:.85;
-          float t=clamp(dot(p,d),0.,L);float r=length(p-d*t)/.085;h=min(h,-smoothstep(1.,.4,r));}return h;}
+          return min(cup(q1),cup(q2))-.6*exp(-dot(p-vec2(.07,.88),p-vec2(.07,.88))*80.);}}
       void main(){float k=floor(vK.x+.001),age=uE-vK.y,a=clamp(vK.z,0.,1.)*exp(-max(age,0.)/70.);if(a<.01)discard;
         vec2 p=vQ;float e=.02,h0=hgt(p,k),hx=hgt(p+vec2(e,0.),k),hz=hgt(p+vec2(0.,e),k);
         float s=.42*a;vec3 n=normalize(vec3(-(hx-h0)/e*s,1.,-(hz-h0)/e*s)),L=normalize(vec3(dot(uLd,vAx),max(uLd.y,.05),dot(uLd,vAz)));
@@ -1357,7 +1364,7 @@ QX.HP=HP;
 /* ---------------- what lies on the ground: litter, dung, bones, and the shade at the foot of things ----------------
    Fallen leaves and pods: small cards in a painted atlas (the umbrella thorn's coiled pods, sprays of its dry leaflets, the
    broad leaves the shrubs drop, broken thorny twigs), thick under the crowns and the shrubs, a few blown out over the grass.
-   Dung: elephants' heaps of fibrous boli, zebras' clumps of kidney-shaped balls, wildebeests' flattened pats, fresh and dark
+   Dung: elephants' heaps of fibrous boli, zebras' clumps of kidney-shaped balls, buffaloes' broad flattened pats, fresh and dark
    or old and bleached, along the trails and round the water. A wildebeest the lions killed a season ago, picked clean and
    bleaching, and odd bones carried off and dropped about the plain. Under every trunk, boulder, mound, shrub and fallen limb
    a soft contact shadow where the sky's light cannot reach the soil. */
@@ -1782,7 +1789,7 @@ function tubeInto(R,tb,out,colF,lo){const m=lo?Math.max(5,Math.ceil((tb.o.m||9)/
   for(let k=0;k<m;k++)out.I.push(o+n*m+k,o+n*m+(k+1)%m,ci)}
 
 /* the skinned material: a standard (or, on phones, Lambert) surface whose vertices are moved by up to four bones;
-   pat picks the per-pixel coat: 0 plain fur, 1 zebra, 2 giraffe, 3 wildebeest brindle, 4 elephant skin, 5 feathers */
+   pat picks the per-pixel coat: 0 plain fur, 1 zebra, 2 giraffe, 4 elephant skin, 5 feathers */
 const PAT_GLSL={
 0:``,
 1:`{float rg=vRG,ph;vec3 p=vRP;float w=dn3(p*3.1)*.5;
@@ -1806,7 +1813,6 @@ const PAT_GLSL={
     float jg=(dn3(p*sc*5.3)-.5)*.11+(dn3(p*sc*13.)-.5)*.05,b=smoothstep(.07+jg,.13+jg,d2-d1);
     vec3 pc=mix(vec3(.16,.065,.022),vec3(.33,.15,.05),dh3(cid))*(1.-.25*dh3(cid+5.))*mix(.8,1.12,smoothstep(.12,.4,d2-d1));
     diffuseColor.rgb=mix(diffuseColor.rgb,pc*(diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*1.4,b);}}`,
-3:`{vec3 p=vRP;if(vRG<.5||(vRG>2.5&&vRG<3.5)){float s=smoothstep(.55,.95,sin((p.z*13.+dn3(p*4.)*1.2)*3.))*smoothstep(uZ.x,uZ.x+.4,p.z);diffuseColor.rgb*=1.-.42*s;}}`,
 4:`{vec3 p=vRP;float w=sin(p.y*(vRG>.5&&vRG<1.5?55.:vRG>5.5?70.:28.)+dn3(p*5.)*4.);diffuseColor.rgb*=.9+.1*smoothstep(-.6,.6,w)+.06*(dn3(p*14.)-.5);
   float rc=min(abs(dn3(p*26.+3.)-.5),abs(dn3(p*55.)-.5)*1.3);diffuseColor.rgb*=.88+.12*smoothstep(.0,.07,rc);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.86),smoothstep(.45,.7,dn3(p*1.7))*.5);}`,
@@ -1818,7 +1824,6 @@ const BUMP_GLSL={
   else h=(dn3(p*vec3(120.,120.,22.))-.5)*.0011*fd(px,.01)+(dn3(p*9.)-.5)*.0012*fd(px,.1);`,
 1:`float h=(dn3(p*vec3(110.,110.,20.))-.5)*.0012*fd(px,.01);`,
 2:`float h=(dn3(p*vec3(100.,100.,20.))-.5)*.0012*fd(px,.01);`,
-3:`float h=(dn3(p*vec3(90.,30.,90.))-.5)*.002*fd(px,.012);`,
 4:`float fq=vRG>.5&&vRG<1.5?24.:vRG>5.5?34.:11.,ph=p.y*fq+dn3(p*4.)*3.;
   float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
   float ck=-smoothstep(.06,0.,abs(dn3(p*26.+3.)-.5))*.0016*fd(px,.035)-smoothstep(.06,0.,abs(dn3(p*55.)-.5))*.0007*fd(px,.016);
@@ -1828,21 +1833,23 @@ function skinMat(pat,U,zP){
   const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
   /* fur takes a soft sheen at the silhouette; eyes, noses, horns and hooves are glossier than the coat */
   const RIM=pat===4?.05:pat===5?.1:.16;
-  m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP;varying float vRG;flat varying float vTG;")
+  m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};sh.uniforms.uWl=U.uWl;sh.uniforms.uWm=U.uWm;
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP,vWw;varying float vRG;flat varying float vTG;")
       .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;vTG=aTG;");
-    sh.fragmentShader=softShadow(sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP;varying float vRG;flat varying float vTG;uniform vec3 uZ;"+GLSL_NOISE+
+      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;vTG=aTG;vWw=(modelMatrix*vec4(transformed,1.)).xyz;");
+    sh.fragmentShader=softShadow(sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP,vWw;varying float vRG;flat varying float vTG;uniform vec3 uZ;uniform vec4 uWl,uWm;float wWet=0.;"+GLSL_NOISE+
         "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}")
       .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
+        "\n{float wL=uWl.x*smoothstep(-uWl.w,uWl.w,uWl.y-vWw.y),wM=uWl.z*(1.-smoothstep(uWm.w*.45,uWm.w,distance(vWw,uWm.xyz)));wWet=clamp(max(wL,wM),0.,1.);"+
+        "diffuseColor.rgb*=mix(vec3(1.),wL>wM?vec3(.4,.36,.31):vec3(.58,.56,.56),wWet);}"+
         (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
         "\nif(vTG>1.5&&vTG<2.5)h+=(dn3(p*vec3(300.,12.,300.))-.5)*.0012*fd(px,.006);"+
-        (pat===0||pat===3?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*"+(pat===3?".9":".25")+"+p.y)*"+(pat===3?"95.":"120.")+";h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/"+(pat===3?"95.":"120.")+");}":"")+
+        (pat===0?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*.25+p.y)*120.;h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/120.);}":"")+
         "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
         "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
-        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;")
+        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;roughnessFactor=mix(roughnessFactor,.16,wWet);")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
         "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+
@@ -1862,7 +1869,7 @@ function skinDepth(U){return new T.SM({uniforms:{uB:U.uB},
 /* ---------------- pose: forward kinematics with rest-relative rotations, two-bone legs, FABRIK chains ---------------- */
 const _a1=new V3(),_a2=new V3(),_a3=new V3(),_a4=new V3(),_qa=new Q4(),_qb=new Q4(),_m4=new T.M4(),_sV=new V3();
 function Pose(R,s){this.R=R;this.s=s;const n=R.B.length;this.H=[];this.Q=[];for(let i=0;i<n;i++){this.H.push(new V3());this.Q.push(new Q4())}
-  this.U={uB:{value:Array.from({length:NB},()=>new T.M4())}}}
+  this.U={uB:{value:Array.from({length:NB},()=>new T.M4())},uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)}}}
 /* where bone i's head sits given its parent's pose */
 Pose.prototype.fp=function(i){const b=this.R.B[i],p=b.p;if(p<0)return this.H[i];
   return this.H[i].copy(b.h).sub(this.R.B[p].h).multiplyScalar(this.s).applyQuaternion(this.Q[p]).add(this.H[p])};
@@ -1903,7 +1910,7 @@ function qLook(f,u,f0,o){const z=_a1.copy(f).normalize(),x=_a2.crossVectors(u,z)
 
 /* ---------------- animals II: the species — skeletons, soft bodies and coats (metres, rest pose, +z forward, +x the left side) ----------------
    Proportions are taken from field measurements of the East-African forms: Loxodonta africana (female ~2.6 m at the shoulder),
-   Masai giraffe (~5 m to the horns), plains zebra, blue wildebeest, impala, lion, common ostrich and grey crowned crane. */
+   Masai giraffe (~5 m to the horns), plains zebra, African (Cape) buffalo, lion and common ostrich. */
 const TG={fur:0,eye:1,hoof:2,horn:3,nose:4,mane:5,tuft:6,ear:7,plume:8,crown:9,red:10,beak:11,skin:12};
 const SIDES=[1,-1];
 /* a quadruped skeleton from joint lists: legs f/h are [top, middle, ankle, toe] as [y,z]; neck and tail are point lists */
@@ -2030,68 +2037,62 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
   for(const s of SIDES){R.e("head",[.07*s,1.625,1.04],[.032,.018,.04],{k:.02,rg:2});R.e("head",[.075*s,1.48,1.06],[.035,.07,.075],{k:.03,rg:2})}
   const col=(p,n,tag)=>{let c;if(tag===TG.eye||tag===TG.hoof||tag===TG.tuft)c=sC(.03,.028,.026);else if(tag===TG.nose){c=sC(.08,.07,.065);if(p.z>1.34&&Math.abs(Math.abs(p.x)-.03)<.014)c=sC(.02,.018,.016)}else c=sC(.9,.88,.82);return cA(c)};
   return{R,meta,col,pat:1,cell:MOB?.04:.026,zP:new V3(-.32,1.12,.84)}};
-/* ----- blue wildebeest ----- */
-SPECIES.gnu=()=>{const{R,meta}=quadRig({hip:[.98,-.5],sh:[1.18,.5],fw:.16,hw:.14,
-  fl:[[1.1,.52],[.75,.42],[.4,.5],[0,.53]],hl:[[.96,-.5],[.68,-.35],[.42,-.6],[0,-.53]],
-  neck:[[1.25,.6],[1.4,.82],[1.48,.96]],snout:[1.07,1.33],mouth:[1.05,1.31],ear:[[.1,1.54,.97],[.2,1.52,.92]],
-  tail:[[1.0,-.78],[.8,-.86],[.58,-.88],[.42,-.88]]});
-  R.e("pel",[0,.98,-.44],[.23,.26,.28],{k:.08}).e("pel",[0,1.0,-.04],[.25,.31,.52],{k:.1}).e("sp",[0,1.12,.38],[.27,.4,.36],{k:.1})
-   .e("sp",[0,1.4,.42],[.15,.12,.3],{k:.1});
-  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.22,.14,u0),mix(.22,.14,u1),{k:.07,rg:3});
-    R.c(b.n,[0,b.h.y+mix(.2,.12,u0),b.h.z-.05],[0,b.t.y+mix(.2,.12,u1),b.t.z-.04],.04,.03,{k:.03,rg:4,tag:TG.mane,n:.015,nf:22});
-    R.c(b.n,[0,b.h.y-mix(.18,.11,u0),b.h.z+.02],[0,b.t.y-mix(.2,.14,u1),b.t.z+.04],.04,.05,{k:.04,rg:4,tag:TG.mane,n:.03,nf:18})}
-  /* the skull: a broad brow under the horn boss, a long face that is flat in front and straight-sided (two cones side by
-     side, not one tube), narrowing a little at the cheeks before the wide square muzzle */
-  R.e("head",[0,1.47,1.0],[.115,.09,.095],{k:.05,rg:2}).e("head",[0,1.535,.975],[.13,.045,.06],{k:.03,rg:2,tag:TG.horn});
-  for(const s of SIDES)R.c("head",[.036*s,1.44,1.03],[.03*s,1.18,1.28],.06,.046,{k:.05,rg:2});
-  R.c("head",[0,1.45,1.06],[0,1.18,1.32],.04,.045,{k:.04,rg:2,f:[0,0,1]}).e("head",[0,1.14,1.31],[.078,.06,.066],{k:.04,rg:2,tag:TG.nose});
-  for(const s of SIDES){R.e("head",[.095*s,1.415,1.045],[.019,.019,.021],{k:.004,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.16*s,1.5,.95],[.075,.026,.038],{k:.015,rg:2,f:[s,-.35,-.3],tag:TG.ear});
-    /* the horns leave the boss sideways, dip a little, then sweep up and hook back in, like a cow's */
-    const H=[[.06,1.54,.985],[.15,1.53,.98],[.22,1.53,.985],[.26,1.6,.99],[.25,1.69,.97],[.21,1.74,.94]];
-    for(let k=0;k<H.length-1;k++)R.tube("head",[H[k][0]*s,H[k][1],H[k][2]],[H[k+1][0]*s,H[k+1][1],H[k+1][2]],mix(.036,.008,k/5),mix(.036,.008,(k+1)/5),{tag:TG.horn,rg:5,m:8,n:2})}
-  for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.025,{k:.02,rg:5,tag:TG.tuft})}
-  R.e("tl1",[0,.6,-.88],[.06,.24,.06],{k:.02,tag:TG.tuft,rg:5,n:.02,nf:18});
-  /* a black mane that falls to either side, the long throat beard, and the horse-like tail */
-  R.hair("nk1",{n:560,at:r=>polyAt([[0,1.44,.53],[0,1.56,.78],[0,1.61,.93]],r,[.018,.01,.01]),dir:(p,n,r)=>[(r()<.5?-1:1)*.6,.55,-.35],len:[.07,.13],w:.012,droop:.5,lift:.25,tag:TG.mane,rg:4,root:.8,tip:1.1,cv:.15})
-   .hair("nk1",{n:520,at:r=>polyAt([[0,1.08,.6],[0,1.24,.84],[0,1.33,.99]],r,[.03,.012,.012]),dir:()=>[0,-1,.12],len:[.1,.22],w:.012,droop:.6,lift:.15,tag:TG.mane,rg:4,root:.8,tip:1.15,cv:.15})
-   .hair("tl1",{n:220,at:r=>polyAt([[0,.96,-.81],[0,.62,-.88]],r,[.02,.01,.02]),dir:()=>[0,-1,-.15],len:[.2,.36],w:.008,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1.05,cv:.15});
-  legPrims(R,meta,{fr:[.11,.07,.04,.034,.05],hr:[.13,.07,.04,.033,.06],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.035,c.t.z+.015],[.04,.04,.05],{k:.008,tag:TG.hoof,rg:5})});
-  bulk(R,meta,[["sp",true,[.21,1.1,.42],[.08,.22,.14]],["u",true,[.16,.86,.42],[.055,.09,.08]],["pel",false,[.17,.92,-.46],[.07,.17,.16]],["l",false,[.14,.6,-.42],[.04,.07,.055]]]);
-  /* the long Roman-nosed face: a broad square muzzle, flared nostrils, brows over the eyes and heavy cheeks */
-  R.e("head",[0,1.15,1.32],[.088,.058,.07],{k:.04,rg:2,f:[0,-.8,.6]});
-  for(const s of SIDES){R.e("head",[.092*s,1.437,1.04],[.033,.018,.042],{k:.02,rg:2});R.e("head",[.062*s,1.29,1.11],[.03,.055,.06],{k:.03,rg:2});
-    R.e("head",[.056*s,1.135,1.34],[.018,.014,.018],{k:.012,rg:2,sub:true})}
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.2,.18,.16).lerp(sC(.38,.35,.31),ss(.12,.24,Math.abs(p.x)));
-    else if(tag===TG.mane||tag===TG.tuft)c=sC(.1,.095,.09);
-    /* slate with a blue cast, a dark face and dark socks: the herd has to read as grey, not black, once the sun is low */
-    /* a cool blue-grey, so the warm low sun turns it slate rather than tan */
-    else{c=sC(.29,.315,.37);c.lerp(sC(.36,.37,.4),ss(.85,.7,p.y)*ss(.2,-.4,n.y)*.5);if(rg===2)c=sC(.12,.115,.12).lerp(sC(.24,.23,.24),Math.max(ss(1.3,1.45,p.y)*.5,Math.abs(n.x)*ss(1.2,1.35,p.y)*.45));
-      if(rg===1)c.lerp(sC(.2,.19,.17),ss(.55,.2,p.y));
-      if(rg===2&&p.y<1.18&&p.z>1.28){c.multiplyScalar(.7);if(Math.abs(Math.abs(p.x)-.056)<.018&&p.y<1.12)c=sC(.03,.028,.026)}}return cA(c)};
-  return{R,meta,col,pat:3,cell:MOB?.04:.026,zP:new V3(.05,0,0)}};
-/* ----- impala ----- */
-SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.105,hw:.095,
-  fl:[[.72,.38],[.5,.31],[.27,.36],[0,.37]],hl:[[.74,-.38],[.52,-.25],[.3,-.46],[0,-.4]],
-  neck:[[.85,.44],[1.0,.57],[1.12,.66]],snout:[.98,.92],mouth:[.97,.9],ear:[[.05,1.18,.66],[.13,1.27,.63]],
-  tail:[[.8,-.56],[.68,-.62],[.58,-.63]]});
-  R.e("pel",[0,.78,-.32],[.15,.18,.2],{k:.06}).e("pel",[0,.75,0],[.16,.19,.38],{k:.07}).e("sp",[0,.77,.25],[.15,.2,.19],{k:.07});
-  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.11,.065,u0),mix(.11,.065,u1),{k:.05,rg:3})}
-  R.c("head",[0,1.11,.68],[0,.985,.89],.068,.046,{k:.03,rg:2}).e("head",[0,1.08,.7],[.06,.062,.07],{k:.03,rg:2}).e("head",[0,.97,.905],[.04,.036,.042],{k:.015,rg:5,tag:TG.nose})
-   .e("head",[0,1.06,.77],[.045,.05,.06],{k:.03,rg:2});
-  for(const s of SIDES){R.e("head",[.05*s,1.1,.74],[.014,.014,.015],{k:.003,tag:TG.eye,rg:5});
-    R.e("e"+(s>0?"L":"R"),[.105*s,1.235,.645],[.07,.036,.017],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
-    if(male){const pts=[[.035,1.17,.69],[.08,1.32,.63],[.12,1.45,.6],[.1,1.56,.64],[.07,1.62,.68]];for(let k=0;k<4;k++)R.tube("head",[pts[k][0]*s,pts[k][1],pts[k][2]],[pts[k+1][0]*s,pts[k+1][1],pts[k+1][2]],mix(.022,.006,k/4),mix(.022,.006,(k+1)/4),{tag:TG.horn,rg:5,m:6,n:2})}}
-  for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.03,{k:.015,rg:5,tag:TG.tuft})}
-  bulk(R,meta,[["sp",true,[.12,.76,.28],[.045,.13,.08]],["pel",false,[.115,.74,-.34],[.05,.13,.12]],["l",false,[.095,.44,-.33],[.03,.05,.04]]],.04);
-  legPrims(R,meta,{fr:[.07,.045,.022,.018,.035],hr:[.095,.045,.022,.018,.045],tube:[0,1],hoof:(R,c,g)=>{R.e(c.n,[c.t.x,.02,c.t.z+.01],[.022,.022,.03],{k:.005,tag:TG.hoof,rg:5});if(!g.front)R.e(c.n,[c.h.x,c.h.y-.05,c.h.z-.015],[.022,.035,.022],{k:.01,tag:TG.tuft,rg:5,n:.006,nf:40})}});
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.14,.12,.1);else if(tag===TG.tuft)c=sC(.05,.04,.035);
-    else if(tag===TG.nose){c=sC(.1,.08,.07);if(p.z>.925&&Math.abs(Math.abs(p.x)-.017)<.008)c=sC(.02,.018,.016)}
-    else{const yy=p.y-(rg===1?0:.0);c=sC(.5,.32,.2);c.lerp(sC(.66,.5,.36),ss(.82,.66,yy)*(rg===0?1:.6));c.lerp(sC(.92,.9,.86),ss(.62,.55,yy)*(rg===0||rg===3?1:0));
-      if(rg===0&&p.z<-.42&&Math.abs(Math.abs(p.x)-.06)<.02&&p.y>.6)c.lerp(sC(.05,.04,.04),.8);
-      if(rg===2&&p.y<1.02&&n.y<-.2)c.lerp(sC(.9,.88,.84),.7);if(tag===TG.ear)c.lerp(sC(.85,.8,.75),ss(0,.5,-n.y))}
+/* ----- African (Cape) buffalo: a heavy, deep-chested bovid on short thick legs, the head carried low on a short neck. The
+   bull's horns meet in a fused boss across the forehead, sweep out and down past the eyes, then hook up and in at the tips;
+   a cow's are slighter and her two bosses stay apart; a calf has only buds. Ears hang under the horns, fringed with hair.
+   The coat is sparse, slate-black on the old bulls, browner on cows and red-brown on calves, the legs and belly caked with
+   dried wallow mud. kind: "bull", "cow" or "calf" (built full size, shown scaled down) ----- */
+SPECIES.buffalo=(kind)=>{const B=kind==="bull",CF=kind==="calf";
+  const{R,meta}=quadRig({hip:[1.06,-.74],sh:[1.12,.66],fw:.21,hw:.19,
+  fl:[[1.08,.66],[.7,.58],[.36,.66],[0,.69]],hl:[[1.06,-.74],[.72,-.54],[.4,-.9],[0,-.8]],
+  neck:[[1.0,.7],[1.1,.9],[1.15,1.05],[1.15,1.18]],snout:[.8,1.55],mouth:[.78,1.53],ear:[[.13,1.052,1.131],[.32,.967,1.101]],
+  tail:[[1.2,-.92],[.95,-.98],[.7,-1.0],[.5,-1.0]]});
+  const nr=B?1.12:1;
+  R.e("pel",[0,1.1,-.62],[.28,.3,.32],{k:.1}).e("pel",[0,1.02,-.06],[.34,.37,.6],{k:.12}).e("sp",[0,1.06,.44],[.37,.45,.42],{k:.12})
+   .e("sp",[0,1.33,.36],[.21,B?.17:.13,.42],{k:.1}).e("sp",[0,.8,.6],[.18,.2,.18],{k:.08})
+   /* a level back from withers to rump and a deep, full belly: no waist between fore- and hindquarters */
+   .e("pel",[0,1.2,-.3],[.3,.2,.5],{k:.14}).e("pel",[0,.86,-.02],[.3,.2,.52],{k:.14});
+  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/3,u1=(i+1)/3;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.3,.22,u0)*nr,mix(.3,.22,u1)*nr,{k:.08,rg:3})}
+  /* the dewlap under the throat */
+  R.c("nk0",[0,.84,.7],[0,.9,.96],.13*nr,.09,{k:.07,rg:3});
+  /* the skull, laid out along the head (u from the poll toward the muzzle, v toward the brow and nose bridge): a broad
+     brow, a short deep face as wide as the brow, heavy cheeks, the square wet muzzle and the chin under it */
+  const hp=(x,u,v)=>[x,1.15-.686*u+.727*v,1.18+.727*u+.686*v];
+  R.e("head",hp(0,.07,-.02),[.16,.14,.14],{k:.06,rg:2});
+  for(const s of SIDES){R.c("head",hp(.055*s,.1,0),hp(.05*s,.42,-.02),.115,.095,{k:.06,rg:2});R.e("head",hp(.11*s,.2,-.08),[.065,.1,.1],{k:.05,rg:2})}
+  R.c("head",hp(0,.12,-.09),hp(0,.4,-.11),.09,.08,{k:.05,rg:2});
+  R.e("head",hp(0,.45,-.04),[.13,.1,.1],{k:.05,rg:2}).e("head",hp(0,.42,-.13),[.085,.06,.08],{k:.04,rg:2}).e("head",hp(0,.5,0),[.11,.075,.06],{k:.03,rg:2,tag:TG.nose});
+  for(const s of SIDES){R.e("head",hp(.16*s,.16,.05),[.025,.025,.027],{k:.004,tag:TG.eye,rg:5});
+    R.e("head",hp(.14*s,.13,.08),[.045,.025,.05],{k:.02,rg:2});
+    /* the drooping ear under the horn, its edge ragged with hair */
+    R.e("e"+(s>0?"L":"R"),[.27*s,1.0,1.1],[.12,.045,.07],{k:.015,rg:2,f:[s,-.6,-.2],tag:TG.ear,n:.008,nf:24})}
+  if(CF){for(const s of SIDES)R.e("head",hp(.09*s,0,.12),[.035,.035,.035],{k:.01,tag:TG.horn,rg:5})}
+  else{/* the boss: one shield right across the bull's forehead; on a cow two, with a parting of hair between; the horns
+       leave it sideways, sweep out and down below the eyes, then hook up and in */
+    if(B)R.e("head",hp(0,.01,.12),[.25,.08,.13],{k:.03,tag:TG.horn,rg:5});
+    for(const s of SIDES){if(B)R.e("head",hp(.13*s,.02,.12),[.12,.09,.13],{k:.03,tag:TG.horn,rg:5});else R.e("head",hp(.09*s,.02,.11),[.08,.05,.09],{k:.02,tag:TG.horn,rg:5});
+      const H=B?[[.2,1.24,1.2],[.31,1.21,1.2],[.4,1.14,1.21],[.47,1.06,1.22],[.53,1.02,1.2],[.57,1.04,1.14],[.58,1.11,1.07],[.55,1.18,1.03]]
+        :[[.14,1.22,1.2],[.23,1.2,1.2],[.31,1.14,1.2],[.37,1.08,1.19],[.41,1.06,1.15],[.43,1.1,1.09],[.41,1.16,1.05]],n=H.length-1,r0=B?.085:.05;
+      for(let k=0;k<n;k++)R.tube("head",[H[k][0]*s,H[k][1],H[k][2]],[H[k+1][0]*s,H[k+1][1],H[k+1][2]],mix(r0,.012,k/n),mix(r0,.012,(k+1)/n),{tag:TG.horn,rg:5,m:10,n:2})}}
+  for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.042,.02,i/3),mix(.042,.02,(i+1)/3),{k:.02,rg:5})}
+  R.e("tl2",[0,.54,-1.0],[.04,.13,.04],{k:.015,tag:TG.tuft,rg:5,n:.012,nf:20});
+  R.hair("tl2",{n:110,at:r=>polyAt([[0,.74,-1.0],[0,.52,-1.0]],r,[.02,.01,.02]),dir:()=>[0,-1,-.1],len:[.1,.2],w:.008,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1,cv:.15});
+  legPrims(R,meta,{fr:[.17,.11,.065,.056,.07],hr:[.2,.11,.064,.054,.08],tube:[0,1],hoof:(R,c)=>R.e(c.n,[c.t.x,.045,c.t.z+.02],[.068,.05,.078],{k:.01,tag:TG.hoof,rg:5})});
+  bulk(R,meta,[["sp",true,[.27,1.0,.5],[.1,.26,.18]],["u",true,[.2,.8,.62],[.075,.12,.1]],["pel",false,[.25,1.0,-.66],[.1,.24,.22]],["l",false,[.18,.66,-.62],[.06,.1,.08]]],.08);
+  const coat=CF?sC(.34,.2,.11):B?sC(.15,.145,.14):sC(.19,.165,.145),mud=sC(.24,.18,.13),dust=sC(.3,.25,.19);
+  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.03,.025,.02);else if(tag===TG.hoof)c=sC(.06,.055,.05);else if(tag===TG.tuft)c=sC(.03,.028,.026);
+    else if(tag===TG.horn)c=sC(.2,.19,.17).lerp(sC(.07,.065,.06),ss(.2,.5,Math.abs(p.x))*.8+ss(1.15,1.25,p.y)*ss(.4,.5,Math.abs(p.x))*.2);
+    else if(tag===TG.nose){c=sC(.05,.046,.044);if(Math.abs(Math.abs(p.x)-.05)<.022&&n.z>.3)c=sC(.012,.011,.01)}
+    /* sparse hair, the hide showing through grey where the sun and the oxpeckers have worn it, darker under the belly */
+    else{c=coat.clone();c.lerp(sC(.27,.255,.24),ss(1.15,1.45,p.y)*ss(-.1,.6,n.y)*.45*(CF?0:1));c.multiplyScalar(.82+.18*ss(.6,1.1,p.y));
+      /* wallow mud: caked on the legs to the knees and over the belly, patchy higher up the flanks and rump */
+      const pn=.5+.5*Math.sin(p.x*9.1+p.y*13.7+p.z*3.3)*Math.sin(p.z*7.9-p.y*5.1+p.x*2.2);
+      if(rg===1)c.lerp(mud,ss(.6,.18,p.y)*(.45+.4*pn));
+      c.lerp(dust,ss(-.3,-.8,n.y)*ss(1.0,.75,p.y)*.45);
+      if(rg===0&&p.y<1.05&&p.z<-.2)c.lerp(mud,ss(.55,.8,pn)*.35);
+      if(tag===TG.ear)c.lerp(sC(.36,.31,.26),ss(.1,.6,-n.x*Math.sign(p.x))*.55)}
     return cA(c)};
-  return{R,meta,col,pat:0,cell:MOB?.026:.017,zP:new V3()}};
+  return{R,meta,col,pat:0,cell:(MOB?.046:.03)*(CF?1.5:1),zP:new V3()}};
 /* ----- lion ----- */
 SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.56],sh:[.88*sY,.44],fw:.15,hw:.13,
   fl:[[.86*sY,.46],[.55*sY,.34],[.17,.45],[0,.56]],hl:[[.84*sY,-.56],[.56*sY,-.36],[.25,-.68],[0,-.6]],
@@ -2161,23 +2162,6 @@ SPECIES.ostrich=(male)=>{const{R,meta}=birdRig({hip:[1.12,-.06],w:.13,leg:[[1.12
     else c=male?sC(.07,.065,.06):sC(.38,.33,.28);
     if(tag===TG.plume&&male&&p.y>1.34&&Math.abs(p.x)<.3)c.lerp(sC(.07,.065,.06),.5);return cA(c)};
   return{R,meta,col,pat:5,cell:MOB?.032:.02,zP:new V3()}};
-SPECIES.crane=()=>{const{R,meta}=birdRig({hip:[.62,-.04],w:.055,leg:[[.62,-.04],[.54,.06],[.3,-.05],[0,.03]],
-  neck:[[.74,.12],[.83,.15],[.92,.14],[.99,.16]],snout:[.985,.28],wing:[[.12,.72,.04],[.15,.64,-.2]],tail:[[.66,-.24],[.6,-.34]]});
-  R.e("pel",[0,.68,-.04],[.13,.13,.24],{k:.05,f:[0,.25,1],n:.008,nf:20}).e("sp",[0,.72,.08],[.1,.1,.12],{k:.05});
-  R.e("tl0",[0,.64,-.28],[.1,.05,.12],{k:.03,rg:5,tag:TG.plume,n:.01,nf:20});
-  for(const s of SIDES)R.e("w"+(s>0?"L":"R"),[.12*s,.69,-.08],[.04,.11,.22],{k:.03,tag:TG.plume,rg:5,n:.008,nf:20});
-  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),i?.03:.055,.028,{k:.025,rg:3})}
-  R.e("head",[0,1.0,.19],[.035,.04,.045],{k:.015,rg:2}).c("head",[0,.995,.22],[0,.985,.28],.014,.005,{k:.008,rg:5,tag:TG.beak})
-   .e("head",[0,1.07,.17],[.045,.04,.04],{k:.012,rg:5,tag:TG.crown,n:.018,nf:60}).e("head",[0,.965,.21],[.012,.02,.012],{k:.006,rg:5,tag:TG.red});
-  for(const s of SIDES)R.e("head",[.026*s,1.005,.205],[.008,.008,.008],{k:.002,tag:TG.eye,rg:5});
-  for(const g of meta.legs){const B=R.B,l=B[g.l],c=B[g.c];R.c(l.n,l.h.toArray(),l.t.toArray(),.03,.012,{k:.02,rg:1,tag:TG.skin});
-    R.tube(c.n,c.h.toArray(),c.t.toArray(),.011,.009,{m:6,n:3,rg:1,tag:TG.skin});R.e(c.n,[c.t.x,.008,c.t.z+.03],[.015,.008,.04],{k:.006,rg:1,tag:TG.skin})}
-  const col=(p,n,tag)=>{let c;if(tag===TG.eye)c=sC(.85,.85,.8);else if(tag===TG.beak||tag===TG.skin)c=sC(.06,.06,.06);
-    else if(tag===TG.crown)c=sC(.85,.68,.3);else if(tag===TG.red)c=sC(.75,.1,.08);
-    else if(tag===TG.plume){c=sC(.42,.43,.45);if(p.y>.7)c=sC(.92,.9,.86);if(p.z<-.18)c=sC(.42,.22,.12)}
-    else{c=sC(.45,.46,.48);if(p.y>.98&&p.z>.16)c=sC(.04,.04,.04);if(p.y>.97&&p.y<1.03&&Math.abs(p.x)>.018&&p.z<.21)c=sC(.95,.95,.93);if(p.y<.95&&p.y>.75)c.lerp(sC(.6,.61,.63),.5)}
-    return cA(c)};
-  return{R,meta,col,pat:5,cell:MOB?.016:.011,zP:new V3()}};
 /* ----- birds that fly: body, head, two-part wings, tail ----- */
 function flyRig(o){const R=new Rig();R.bone("bd",null,[0,0,-.1*o.L],[0,0,.25*o.L]);R.bone("head","bd",[0,o.L*.02,o.L*.3],[0,o.L*.01,o.L*.45]);
   for(const s of SIDES){const n=s>0?"L":"R";R.bone("w"+n+"1","bd",[o.L*.08*s,o.L*.04,0],[o.S*.25*s,o.L*.04,-o.L*.02]);R.bone("w"+n+"2","w"+n+"1",[o.S*.25*s,o.L*.04,-o.L*.02],[o.S*.5*s,o.L*.04,-o.L*.1])}
@@ -2658,14 +2642,12 @@ const SPP={
   elephant:{r:1.35,walk:.8,trot:1.9,stW:1.9,stT:2.6,duty:.7,turn:.55,lift:.26,bob:.03,lie:0,alertD:0,gr:2.1,reach:2.0},
   giraffe:{r:.8,walk:1,trot:2.6,stW:2.7,stT:3.6,duty:.65,turn:.9,lift:.3,bob:.02,lie:0,alertD:12,gr:1.9,reach:2.2,pace:1},
   zebra:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.95,reach:1.15},
-  gnu:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.92,reach:1.12},
-  impala:{r:.42,walk:.95,trot:3.4,stW:1.05,stT:1.9,duty:.62,turn:2.2,lift:.1,bob:.018,lie:.36,alertD:16,gr:.68,reach:.82},
+  buffalo:{r:.78,walk:.9,trot:2.5,stW:1.4,stT:2.2,duty:.66,turn:1.1,lift:.13,bob:.02,lie:.58,alertD:12,gr:1.05,reach:1.1},
   lion:{r:.55,walk:.9,trot:2.3,chase:4,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95},
-  ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75},
-  crane:{r:.28,walk:.45,trot:1.4,stW:.5,stT:.8,duty:.6,turn:2,lift:.07,bob:.012,biped:1,lie:0,alertD:10,gr:.3,reach:.4}};
+  ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75}};
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
-const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
+const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],lion:[14.6,2.7,2.2]};
 /* each body is meshed four times, all sharing bones and skin weights: at its own cell, with its hair, for close views, at 2.3x (a fifth of
    the triangles) further out, at 3x for the default overview; and at 3.8x, with coarser leg tubes, as the stand-in the shadow
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
@@ -2674,7 +2656,7 @@ const GEOL={},GEOF={},GEOP={};
 function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col);
   GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1})}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
-  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
+  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));if(o.tint)m.material.color.setRGB(...o.tint);m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
   const mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp);
   const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
   const a={k,geo,D,M:D.meta,P,m,mp,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
@@ -2699,7 +2681,7 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
     /* the lioness hunts as the light goes, the male roars (mostly then too) */
     if(a.male)opts.push(["roar",.12+.35*(night+dusk)]);else opts.push(["hunt",.1+.35*(night+dusk)+.25*a.hun])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.14],["rest",a.fat*.6]);
-  else{opts.push([k==="ostrich"||k==="crane"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);if(k==="crane")opts.push(["display",.06])}
+  else opts.push([k==="ostrich"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);
   const cx=H[0],cz=H[1];if(Math.hypot(a.x-cx,a.z-cz)>H[2]*1.6)opts.push(["home",.9]);
   let best=null,bs=-1;for(const[o,u]of opts){const v=u*(.85+.3*rnd())+(a.act&&a.act.k===o?-.15:0);if(v>bs){bs=v;best=o}}
   startAct(a,best)}
@@ -2711,8 +2693,9 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
-  /* a short rush at the nearest grazer within reach; it runs (its flight is its own), and the lioness gives up and watches */
-  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(!/zebra|gnu|impala/.test(o.k))continue;const d=Math.hypot(o.x-a.x,o.z-a.z);if(d<bd){bd=d;P=o}}
+  /* a short rush at the nearest zebra or buffalo calf within reach (a lone lioness leaves grown buffalo alone), the calf
+     counted nearer than it is; it runs (its flight is its own), and the lioness gives up and watches */
+  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(o.k!=="zebra"&&!(o.k==="buffalo"&&o.mother))continue;const d=Math.hypot(o.x-a.x,o.z-a.z)*(o.mother?.8:1);if(d<bd){bd=d;P=o}}
     if(!P){setAct(a,"stand",{dur:rr(3,6)});return}setAct(a,"hunt",{dur:rr(5,8),prey:P,rt:0})}
   else if(k==="patrol"){setAct(a,"patrol",{dur:rr(40,70),wp:0,pts:[[11.2,-.6],[13.2,7.6],[8.4,4.4],rnd()<.5?[7.6,1.6]:[17.6,7.2],[17.8,-1]]});}
   else if(k==="browse"){const mine=AG.filter(o=>o!==a&&o.act&&o.act.leaf).map(o=>o.act.leaf);let L=null;
@@ -2727,7 +2710,9 @@ function think(a,dt){const sp=a.sp;
   a.hun=cl(a.hun+dt*.0045,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK())),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
   if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>.25&&!(L.act&&L.act.k==="rest");
     const thr=moving&&d<sp.alertD?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
-    if(L&&moving&&d<sp.alertD*.45&&(!a.act||a.act.k!=="flee")){const dx=a.x-L.x,dz=a.z-L.z,dl=Math.hypot(dx,dz)||1;let tx=a.x+dx/dl*10,tz=a.z+dz/dl*10;[tx,tz]=navSnap(tx,tz,a.r,false);
+    /* buffalo bulls turn and face a lion rather than run; cows and calves bolt only a short way */
+    const bull=a.k==="buffalo"&&a.male;
+    if(L&&moving&&!bull&&d<sp.alertD*.45&&(!a.act||a.act.k!=="flee")){const dx=a.x-L.x,dz=a.z-L.z,dl=Math.hypot(dx,dz)||1,fd=a.k==="buffalo"?6:10;let tx=a.x+dx/dl*fd,tz=a.z+dz/dl*fd;[tx,tz]=navSnap(tx,tz,a.r,false);
       setAct(a,"flee",{dur:8,from:L});a.down=Math.min(a.down,.6);goTo(a,tx,tz,sp.trot);return}
     if(a.alert>.55&&a.act&&!/flee|alert/.test(a.act.k)&&!a.mother){setAct(a,"alert",{dur:rr(3,6),from:L});return}}
   if(!a.act||a.act.t>a.act.dur)decide(a)}
@@ -2764,7 +2749,8 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
 /* ---------- bodies never pass through each other ----------
    Each body is a capsule along its spine, from behind the hips to in front of the shoulders, as wide as its stance; after
    the steering, any two that overlap are pushed apart along the gap, the lighter one the more (an elephant shoulders a
-   zebra aside, not the other way round), and never into a tree or boulder. */
+   zebra aside, not the other way round), and never into a tree or boulder. The later passes split the push evenly, so a
+   light body wedged against others makes the heavy one give way too. */
 const capR=a=>a.M.legs[0].toe.x*a.s*1.9;
 function capSeg(a,o){const M=a.M,s=a.s,f=Math.sin(a.yaw),h=Math.cos(a.yaw),z0=(M.hipP.z-capR(a)*.4/s)*s,z1=(M.shP.z+.3*(M.shP.z-M.hipP.z))*s;
   o[0]=a.x+f*z0;o[1]=a.z+h*z0;o[2]=a.x+f*z1;o[3]=a.z+h*z1;return o}
@@ -2776,10 +2762,10 @@ function capGap(a,o){const A=capSeg(a,_sA),B=capSeg(o,_sB),ux=A[2]-A[0],uz=A[3]-
   let nx=wx+ux*sN-vx*tN,nz=wz+uz*sN-vz*tN,L=Math.hypot(nx,nz);
   if(L<1e-4){nx=a.x-o.x;nz=a.z-o.z;L=Math.hypot(nx,nz);if(L<1e-4){nx=1;nz=0;L=1}}
   _cg.g=L-capR(a)-capR(o);_cg.nx=nx/L;_cg.nz=nz/L;return _cg}
-const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:1);
-function separate(){for(let it=0;it<3;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
+const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:a.k==="buffalo"?1.4:1);
+function separate(){for(let it=0;it<4;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
   for(let j=i+1;j<AG.length;j++){const o=AG[j],dx=a.x-o.x,dz=a.z-o.z,R=a.r+o.r+3;if(dx*dx+dz*dz>R*R)continue;
-    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=mo/(ma+mo),ko=1-ka;
+    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=it<2?mo/(ma+mo):.5,ko=1-ka;
     const ax=a.x+nx*need*ka,az=a.z+nz*need*ka,ox=o.x-nx*need*ko,oz=o.z-nz*need*ko,aOk=clear(ax,az,a.lion)>=a.r*.5,oOk=clear(ox,oz,o.lion)>=o.r*.5;
     if(aOk&&oOk){a.x=ax;a.z=az;o.x=ox;o.z=oz}
     else if(aOk){const k=need;const x=a.x+nx*k,z=a.z+nz*k;if(clear(x,z,a.lion)>=a.r*.5){a.x=x;a.z=z}}
@@ -2830,7 +2816,7 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.b
     if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
       L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
       const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gS(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
-      if(L.u>=1){L.sw=false;L.F.y=gS(L.F.x,L.F.z)}}
+      if(L.u>=1){L.sw=false;L.F.y=gS(L.F.x,L.F.z);if(!a.md)hoofDown(a,L.F.x,L.F.z)}}
     else L.F.y=gS(L.F.x,L.F.z);
     /* the cannon: its rest slope carried by the body; it folds back as the foot swings */
     const cb=a.D.R.B[lg.c];_cdF.copy(cb.dir).applyQuaternion(_qy);
@@ -2908,19 +2894,19 @@ function tailPose(a,dt,t){const P=a.P,M=a.M,n=M.tl.length;const k=a.k,sw=k==="li
   if(M.wings)M.wings.forEach((w,i)=>{const sd=i?-1:1,disp=a.act&&a.act.k==="display"?ss(0,.6,a.act.t)*ss(a.act.dur,a.act.dur-.6,a.act.t):0;
     const fl=(a.v>a.sp.walk*1.4?.35:0)+disp*1.2;_qi.setFromAxisAngle(_zAx,sd*(fl+disp*.25*Math.sin(t*6)));P.loc(w,_qi)})}
 /* ---------- what each behaviour does with the body once it is there ---------- */
-function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!A)return;A.t+=dt;
+function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.M;if(!A)return;A.t+=dt;
   const arrived=!a.path;W2.mode=0;W2.tr=0;W2.fast=false;
   /* idle looking about */
   if((a.lkT=(a.lkT||0)-dt)<0){a.lkT=rr(2,6);a.lkY=rr(-.8,.8)*(a.v>.3?.3:1);a.lkP=rr(-.15,.12)}
   W2.ly+=(a.lkY-W2.ly)*Math.min(1,dt*2);W2.lp+=((a.trD?-.32:a.lkP)-W2.lp)*Math.min(1,dt*2);
   const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gS(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
-  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
+  a.down+=(((A.k==="rest"&&sp.lie&&arrived)||(A.k==="follow"&&sp.lie&&a.mother.down>.8&&a.v<.1)?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
   a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
   a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
-  case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(a.k==="crane"?.35:1):rr(1.5,3.5)}
+  case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9):rr(1.5,3.5)}
       if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
-        else{const peck=a.k==="crane"||a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,a.k==="crane"?.6:.35);W2.M.y+=peck;W2.fast=a.k==="crane"}
+        else{const peck=a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,.35);W2.M.y+=peck}
         a.hun=Math.max(0,a.hun-dt*.035);
         if((A.st=(A.st||0)-dt)<0){A.st=rr(5,10);const[x,z]=randAround(a.x+f.x*.8,a.z+f.z*.8,.8,a.r,a.lion);goTo(a,x,z,sp.walk*.3)}}}
     break;
@@ -2946,9 +2932,10 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   case"alert":case"flee":{const L=A.from;if(L){const ang=wrapA(Math.atan2(L.x-a.x,L.z-a.z)-a.yaw);W2.ly=cl(ang,-1.2,1.2);W2.lp=.18}
       if(A.k==="alert"&&!a.path)a.fy=null;if(A.k==="flee"&&!a.path)A.t=A.dur+1}break;
   case"display":W2.lp=.2*Math.sin(t*5);break;
-  case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
+  case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path&&M.tr){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
         W2.tr=((A.t%6)/6<.5)?1:2;W2.T.set(a.x+sk.x*(sp.reach*s+.4),POND.wy-.05,a.z+sk.z*(sp.reach*s+.4));if(pondD(W2.T.x,W2.T.z)>0)W2.tr=0;a.fy=Mo.yaw}
-      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
+      else if(Mo.act.k==="graze"&&M.tr){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
+      else if(Mo.act.k==="graze"&&!Mo.path&&(A.t%7)<4.5)mouthDown(sp.gr*s,null,.35)}}break}}
 /* the grass round the sixteen animals nearest the camera bends away from them */
 const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
@@ -2981,15 +2968,21 @@ function mirCull(E){
     let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
       if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
     if(!vis){a.mp.visible=false;_mrH.push(a)}}}
+/* the buffalo herd: two bulls, four cows and a calf at its mother's flank, each a little different in size and coat */
+const BUF=[["bufB",1.08,1,[1,1,1]],["bufB",1.03,1,[1.08,1.06,1.04]],["bufF",.97,0,[1,1,1]],["bufF",.93,0,[1.1,1.04,.98]],["bufF",.95,0,[.92,.92,.94]],["bufF",.99,0,[1.05,1,.96]]];
+function mkBuffalo(H){const n=BUF.length,out=[];
+  BUF.forEach(([g,s,m,tint],i)=>{const an=.6+i/n*TAU,d=i&1?2.8:1.6;
+    out.push(mkAgent("buffalo",g,{x:H[0]+Math.cos(an)*d,z:H[1]+Math.sin(an)*d,home:H,s,male:!!m,tint}))});
+  const mom=out[3];mkAgent("buffalo","bufC",{x:mom.x-1.2,z:mom.z+.6,s:.5,mother:mom,home:H});return out}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
-  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],
-    ["impalaM",()=>SPECIES.impala(true)],["impalaF",()=>SPECIES.impala(false)],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
-    ["ostrichM",()=>SPECIES.ostrich(true)],["crane",()=>SPECIES.crane()]];
+  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo("bull")],
+    ["bufF",()=>SPECIES.buffalo("cow")],["bufC",()=>SPECIES.buffalo("calf")],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
+    ["ostrichM",()=>SPECIES.ostrich(true)]];
   for(const[k,f]of list){mkGeo(k,f());await yieldT()}
   const H=HOME;
-  /* a cow and her calf, one giraffe, small loose groups of zebra and wildebeest apart from each other, a pair of impala:
-     few enough that each reads on its own from the orbit camera */
+  /* a cow and her calf, one giraffe, a small loose group of zebra, and a buffalo herd between the plain and the pond: few
+     enough that each reads on its own from the orbit camera */
   const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele,s:1.04});
   mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele,tint:[1.05,1.03,1.02]});
   mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});
@@ -2998,11 +2991,9 @@ BUILD.push(async()=>{
      so the seeded layout after them is unchanged) */
   const ZT=[[1.03,1,.94],[.93,.94,.95],[1.04,1.03,1.01]];
   ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3).forEach(([x,z],i)=>mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04),tint:ZT[i]}));
-  for(const[x,z]of ring(H.herd[0]+4.5,H.herd[1]-1,3,2.4,1.1))mkAgent("gnu","gnu",{x,z,home:H.herd,s:rr(.95,1.05)});
-  mkAgent("impala","impalaM",{x:H.impala[0]-1.2,z:H.impala[1],home:H.impala,s:1.02,male:true});mkAgent("impala","impalaF",{x:H.impala[0]+1.4,z:H.impala[1]+1.1,home:H.impala,s:.97});
+  mkBuffalo(H.buf);
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
-  mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
@@ -3037,7 +3028,7 @@ function dustPuff(x,y,z,vx,vz,sz,al){const D=DUST,g=D.pts.geometry,i=D.i++%D.n,P
   P.setXYZ(i,x,y,z);B.setXYZW(i,vx+(rnd()-.5)*.25,.12+.25*rnd(),vz+(rnd()-.5)*.25,2.2+1.8*rnd());V.setXYZW(i,sz*(.7+.6*rnd()),al,rnd(),D.t);
   P.needsUpdate=B.needsUpdate=V.needsUpdate=true}
 const dustDry=()=>(1-cl(WX.wet*1.6+WX.rain*2,0,1))*(1.15-.55*SEA.gE);
-const feetOn=a=>a.md&&a.md.rig&&a.md.rig.feet.length&&a.md.lv<=1&&a.md.rig.w>.5;
+const feetOn=a=>a.md?a.md.rig&&a.md.rig.feet.length&&a.md.lv<=1&&a.md.rig.w>.5:true;
 function hoofDown(a,x,z){if(!a.mp.visible)return;
   hoofPrint(a,x,z);
   if(pondD(x,z)<WET_M){if(gS(x,z)<POND.wy+.03&&a.v>.05&&rnd()<.7)ripple(x,z,.3+.25*Math.min(1,a.v/2));wetLegs(a,x,z);return}
@@ -3075,7 +3066,7 @@ function wetLegs(a,x,z){const w=wetInit(a),g=gS(x,z),d=Math.max(0,POND.wy-g),inW
     rel=Math.max(g,POND.wy)+(inW?.05+(a.v>.4?.08:0):.08)*a.s+d*.5-gS(a.x,a.z);
   w.rel=w.leg>.05?Math.max(w.rel,rel):rel;w.leg=1}
 UPD.push(dt=>{const sc=W.matrixWorld.getMaxScaleOnAxis();
-  for(const a of AG){const D=a.md;if(!D)continue;const w=wetInit(a),R=D.rig;
+  for(const a of AG){const D=a.md;if(!D){wetBody(a,dt,sc);continue}const w=wetInit(a),R=D.rig;
     if(R&&R.w>.5){for(const f of R.feet)if(f.on&&pondD(f.L.x,f.L.z)<WET_M)wetLegs(a,f.L.x,f.L.z)}
     else{const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw);for(const k of[.75,-.6]){const x=a.x+fx*a.r*k,z=a.z+fz*a.r*k;if(pondD(x,z)<WET_M)wetLegs(a,x,z)}}
     const tipB=R&&R.tr?R.trTip:D.head;
@@ -3086,6 +3077,17 @@ UPD.push(dt=>{const sc=W.matrixWorld.getMaxScaleOnAxis();
     w.l.set(ss(0,.6,w.leg),_wv.y,ss(0,.6,w.mz),.035*a.s*sc);
     if(tipB&&w.mz>0){if(R.tr)_wv.setFromMatrixPosition(tipB.matrixWorld);else if(D.fit.tip)_wv.copy(D.fit.tip).applyMatrix4(tipB.matrixWorld);else _wv.setFromMatrixPosition(tipB.matrixWorld);
       w.m.set(_wv.x,_wv.y,_wv.z,(R.tr?.5:.13*D.C.len)*a.s*sc)}}});
+/* a procedural body (52-species.js): its planted feet in the water, and its mouth at the waterline while it drinks; the
+   values go straight into its skin's uniforms */
+const _wm=new V3();
+function wetBody(a,dt,sc){const w=wetInit(a),U=a.P.U;
+  if(a.mp.visible){for(const L of a.legs)if(L.init&&!L.sw&&pondD(L.F.x,L.F.z)<WET_M)wetLegs(a,L.F.x,L.F.z);
+    if(a.act&&a.act.k==="drink"&&a.want.mode===1&&a.want.M.y<POND.wy+.05)w.mz=1}
+  if(dt>0){w.leg=Math.max(0,w.leg-dt/w.dr);w.mz=Math.max(0,w.mz-dt/(w.dr*.7));if(w.leg>0)w.rel-=dt*.003*a.s}
+  if(w.leg<=0&&w.mz<=0){U.uWl.value.x=U.uWl.value.z=0;return}
+  _wv.set(a.x,gS(a.x,a.z)+w.rel,a.z).applyMatrix4(W.matrixWorld);
+  U.uWl.value.set(ss(0,.6,w.leg),_wv.y,ss(0,.6,w.mz),.035*a.s*sc);
+  if(w.mz>0){a.P.pt(a.M.head,a.M.mouth,_wm).applyMatrix4(W.matrixWorld);U.uWm.value.set(_wm.x,_wm.y,_wm.z,.2*a.s*sc)}}
 /* debug: soak animal i (legs to h metres above its ground, and its muzzle) */
 QX.wet=(i,h)=>{const a=AG[i],w=wetInit(a);w.leg=w.mz=1;w.rel=h==null?.35*a.s:h};
 
@@ -3570,14 +3572,14 @@ window.__serShow=show;window.__serU=update;
    The savanna reuses the desert's CC0 field recordings (docs/desert-audio.md) for what the two places share: the open-plain
    air and the gusting wind, the rain beds and thunder, crickets in the grass and frogs at the water. The animals' voices are
    made here: an elephant's rumble (a low harmonic stack round 20 Hz), a lion's roar and the grunts after it, a zebra's
-   barking "kwa-ha", wildebeest grunts, a crane's two-note honk and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
+   barking "kwa-ha", a buffalo's low grunting bellow and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
    camera's right axis and dulls with distance; all of it plays through the site's master (volume, tap to start). */
 const SQ={dWnd:"audio/dWnd.ff02237487.mp3",dCalm:"audio/dCalm.89da1bd867.mp3",dRn:"audio/dRn.962d3a4b8e.mp3",dRn2:"audio/dRn2.c4bd152bef.mp3",dTh1:"audio/dTh1.b13785294f.mp3",dTh2:"audio/dTh2.2231810e14.mp3",dTh3:"audio/dTh3.7d73564cb4.mp3",dTh4:"audio/dTh4.ddd885035b.mp3",dTh5:"audio/dTh5.b55b99d3da.mp3",
   dOk1:"audio/dOk1.e1cd0b8449.mp3",dOk2:"audio/dOk2.187122caa9.mp3",dOk3:"audio/dOk3.12a14d4f0e.mp3",dOk4:"audio/dOk4.2e238f8827.mp3",dOc1:"audio/dOc1.31d35bc855.mp3",dOc2:"audio/dOc2.ba99be553d.mp3",dOc3:"audio/dOc3.f21d195427.mp3",
   dFr1:"audio/dFr1.71022fc177.mp3",dFr2:"audio/dFr2.2933177163.mp3",dFr3:"audio/dFr3.ef371c70a6.mp3",dFr4:"audio/dFr4.3b0eb8afa7.mp3",dFr5:"audio/dFr5.f59005cbba.mp3",dFr6:"audio/dFr6.34303a83b9.mp3"};
 /* loop lengths of the recorded beds (each file has 0.5 s of padding either side of its loop) */
 const SL={dWnd:22,dCalm:36,dRn:22,dRn2:17};
-const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),gnu:rr(3,8),crane:rr(15,35),crk:1,frog:2}};
+const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),buf:rr(6,14),crk:1,frog:2}};
 const SXs=()=>window.__sndX||null;
 const sOK=()=>{const x=SXs();return!!(x&&x.on&&x.s&&x.s.state==="running"&&root.visible)};
 const sAmb=()=>{const x=SXs();return!!(x&&x.amb)};
@@ -3618,11 +3620,8 @@ const SYS={
   /* zebra: the barking "kwa-ha": a squealing in-breath, then nasal barks */
   sZeb:R=>{const a=voiced(R,.26,u=>780+380*u,envAD(.3,.6),[[1500,500,1],[2600,600,.5]],.35,19),b=voiced(R,.17,u=>520-170*u,envAD(.12,1.1),[[900,300,1],[1700,500,.5]],.2,23),
     n=a.length+4*(b.length+Math.round(.07*R)),o=new Float32Array(n);o.set(a);let at=a.length;for(let k=0;k<4;k++){const g=1-k*.18;for(let i=0;i<b.length;i++)o[at+i]=b[i]*g;at+=b.length+Math.round(.07*R)}return o},
-  /* wildebeest: a short nasal grunt, the "gnu" */
-  sGnu:R=>voiced(R,.38,u=>95-25*u,envAD(.18,1.2),[[260,110,1],[520,180,.5]],.35,29),
-  /* grey crowned crane: a two-note honk, "o-wahng" */
-  sCrane:R=>{const a=voiced(R,.22,u=>420+60*u,envAD(.2,.6),[[900,300,1],[1800,500,.5]],.15,31),b=voiced(R,.42,u=>560-90*u,envAD(.1,.9),[[1100,350,1],[2200,600,.5]],.15,37),
-    o=new Float32Array(a.length+b.length+Math.round(.05*R));o.set(a);o.set(b,a.length+Math.round(.05*R));return o},
+  /* buffalo: a low, drawn-out grunting bellow, rough in the throat */
+  sBuf:R=>voiced(R,.75,u=>82-22*u,envAD(.2,1.1),[[210,95,1],[460,150,.45],[900,260,.15]],.42,29),
   /* lilac-breasted roller: a harsh "chak" */
   sChak:R=>{const n=Math.round(.11*R),o=new Float32Array(n),rn=slcg(41);let b1=0,b2=0;
     for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o},
@@ -3658,8 +3657,7 @@ function audioUpdate(dt,t){
   if(T.lion<0){T.lion=rr(40,90)*(1.6-nt);const L=AG.filter(o=>o.lion),a=L.length&&pick(L);
     if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25))lionRoarSnd(a,1)}
   if(T.zeb<0){T.zeb=rr(10,30);const Z=AG.filter(o=>o.k==="zebra"),a=Z.length&&(Z.find(o=>o.act&&/alert|flee/.test(o.act.k))||pick(Z));if(a&&nt<.7)sShot("sZeb",.7,near(a),9,rr(.95,1.08))}
-  if(T.gnu<0){T.gnu=rr(3,9);const G=AG.filter(o=>o.k==="gnu"),a=G.length&&pick(G);if(a)sShot("sGnu",.55,near(a),7,rr(.9,1.12))}
-  if(T.crane<0){T.crane=rr(25,60);const C=AG.filter(o=>o.k==="crane");if(C.length&&nt<.6){sShot("sCrane",.6,near(C[0]),9,1);if(C[1])sLater(.7,()=>sShot("sCrane",.5,near(C[1]),9,1.06))}}
+  if(T.buf<0){T.buf=rr(7,18);const G=AG.filter(o=>o.k==="buffalo"),a=G.length&&pick(G);if(a)sShot("sBuf",.6,near(a),8,a.mother?1.7:a.male?rr(.85,.95):rr(.95,1.08))}
   /* rollers call as they fly from tree to tree */
   for(const b of FB)if(b.k==="roller"&&b.mode==="flyto"&&b.u<.1&&!b.called){b.called=1;sShot("sChak",.5,b.pos,6,rr(.95,1.1))}else if(b.mode!=="flyto")b.called=0;
   /* crickets in the grass at dusk and through the night; frogs at the water in the rains and after a shower */

@@ -39,7 +39,7 @@ Licences were read from each model's Sketchfab page / API (`license` field) on 2
 | Open-plain air, gusting wind (`dCalm`, `dWnd`) | The desert's Freesound field recordings, listed in [desert-audio.md](desert-audio.md) | CC0 1.0 |
 | Rain beds, thunder (`dRn`, `dRn2`, `dTh1`–`dTh5`) | As above | CC0 1.0 |
 | Crickets, frogs (`dOk1`–`dOk4`, `dOc1`–`dOc3`, `dFr1`–`dFr6`) | As above | CC0 1.0 |
-| Elephant rumble, lion roar and grunts, zebra bark, wildebeest grunt, crane honk, roller call | Synthesised at runtime in `src/serengeti/92-audio.js` | Original to this project |
+| Elephant rumble, lion roar and grunts, zebra bark, buffalo bellow, roller call | Synthesised at runtime in `src/serengeti/92-audio.js` | Original to this project |
 
 The recorded files are the same bundled `assets/audio/` files the desert plays. The Serengeti only references them by key and does not change them.
 

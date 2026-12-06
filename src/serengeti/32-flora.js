@@ -43,9 +43,10 @@ const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),sid
   fragmentShader:`#include <packing>
     uniform sampler2D map;varying vec2 vUv;varying float vKeep;void main(){if(vKeep<0.||texture2D(map,vUv).a<.45)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`});
 const barkM=new T.MSM({vertexColors:true,roughness:1,metalness:0});
+const BAO=(()=>{const t=TREES.find(t=>t.k==="baobab"),y0=gH(t.x,t.z),f=v=>v.toFixed(3);return{x:f(t.x),z:f(t.z),y0:f(y0),ty:f(y0-.4+t.h*.58)}})();
 /* the umbrella thorn's bark: grey-brown, split into deep dark fissures between corky plates, the plates' edges paler and
    patched with grey lichen, a rusty under-bark showing in the cracks. The baobab's (told apart by its paler colour, so its wood is kept bright in the baked shade below): smooth,
-   grey-copper and satin-dull, wrinkled in horizontal folds like skin, streaked down by the rains. The termite clay (redder)
+   grey-copper and satin-dull (the baobab itself gets its own finer bark below). The termite clay (redder)
    is lumpy and runnelled. All of it fully matte: wood and clay have no sheen */
 barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
@@ -64,12 +65,36 @@ barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <co
       /* the clay: a crust of pellets the termites laid, pocked where they bored, runnelled by the rain, dusty */
       float tg=dn3(p*45.),tpk=smoothstep(.8,.87,dn3(p*6.5+2.))*fd(px,.05),trn=dn3(vec3(p.x*13.,p.y*1.1,p.z*13.));
       tc*=(.86+.28*tg*fd(px,.015))*(1.-.45*tpk)*(.88+.2*trn);tc=mix(tc,vec3(dot(tc,vec3(.36,.4,.24))),.06);
-      diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);`)
+      vec3 dc0=diffuseColor.rgb;diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);
+      /* the baobab itself, found by where it stands: satin grey-bronze bark in fine vertical folds (laid out on a cylinder
+         round the trunk's axis, so they run up it), darker in their hollows; short broken skin creases across them; old
+         scars with a raised lip; patches where the grey skin has peeled to the smoother coppery bark under it; rain streaks */
+      float bR=0.,bRg=1.,bH=0.;
+      {vec3 q=p-vec3(${BAO.x},0.,${BAO.z});float dh=length(q.xz);
+       float tw=smoothstep(${BAO.ty}+.5,${BAO.ty}-.2,p.y)*smoothstep(3.4,2.8,dh)*step(${BAO.y0}-1.5,p.y),bw=step(${BAO.ty}-.7,p.y)*smoothstep(8.5,7.5,dh);
+       bR=max(tw,bw)*smoothstep(.05,.08,dc0.r)*(1.-tm);
+       if(bR>0.){vec3 c=mix(p,vec3(q.x/max(dh,.01)*2.3,p.y,q.z/max(dh,.01)*2.3),tw);
+        float wp=dn3(c*vec3(1.4,.6,1.4));
+        float f1=dn3(vec3(c.x*7.,c.y*1.6+wp*1.2,c.z*7.)),fo1=mix(.5,smoothstep(.2,.8,f1),fd(px,.1));
+        float f2=dn3(vec3(c.x*21.,c.y*5.+wp*1.5,c.z*21.)+3.),fo2=mix(.6,1.-pow(abs(2.*f2-1.),1.5),fd(px,.035));
+        float f4=dn3(vec3(c.x*48.,c.y*16.,c.z*48.)+9.),fo4=mix(.6,1.-abs(2.*f4-1.),fd(px,.015));
+        float f3=dn3(c*130.),f3e=mix(.5,f3,fd(px,.006));
+        float cr=1.-abs(2.*dn3(vec3(c.x*11.,c.y*34.,c.z*11.)+5.)-1.),crs=smoothstep(.88,.97,cr)*smoothstep(.66,.8,dn3(vec3(c.x*7.,c.y*4.,c.z*7.)+13.))*fd(px,.09);
+        float sc=dn3(c*vec3(1.3,.55,1.3)+17.),scar=smoothstep(.76,.79,sc),srim=smoothstep(.72,.76,sc)*(1.-scar);
+        float pe=dn3(c*vec3(9.,5.,9.)+8.)*smoothstep(.66,.84,dn3(c*vec3(1.1,.6,1.1)+21.))+.08*(f4-.5),peel=smoothstep(.62,.645,pe)*(1.-scar),plip=smoothstep(.6,.62,pe)*(1.-peel)*(1.-scar)*fd(px,.04);
+        vec3 bs=dc0*vec3(.97,.98,1.03)*(.95+.08*dn3(c*vec3(1.,.6,1.)))*(.97+.05*dn3(vec3(c.x*4.,c.y*.6,c.z*4.)+2.));
+        bs=mix(bs,bs*vec3(1.05,.99,.92),.4*smoothstep(.45,.7,dn3(c*vec3(.9,.4,.9)+4.)));
+        bs*=mix(.9,1.,fo1)*mix(.9,1.,fo2)*mix(.92,1.,fo4)*(.96+.08*f3e)*(1.-.22*crs);
+        bs=mix(bs,dc0*vec3(1.07,.98,.88)*(.96+.08*f4),peel*.8);bs=mix(bs,bs*1.04+.003,plip*.5);
+        bs=mix(bs,dc0*vec3(.66,.58,.52)*(.82+.3*f3e),scar);bs*=1.+.06*srim;
+        bRg=mix(mix(.8+.1*(f4-.5),.66,peel),.95,scar);
+        bH=(fo1-.5)*.006+(fo2-.6)*.0025+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.001-peel*.0004+plip*.0004+srim*.007-scar*.005+(dn3(c*vec3(30.,12.,30.))-.5)*scar*.004*fd(px,.03);
+        diffuseColor.rgb=mix(diffuseColor.rgb,bs,bR);}}`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
        float hb=-wr*.004+(str-.5)*.006*fd(px,.05)+(dn3(p*vec3(5.,16.,5.))-.5)*.004*fd(px,.04);
-       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);${DBUMP}}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=1.;")};
+       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);${DBUMP}}`)
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,bRg,bR);")};
 withSoft(barkM,"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[],N:[]},BROWSE=[],PERCH=[],TWIGS=[];
 /* the crown the next cards belong to (centre, radius across, half height): each card is lit as a patch of that crown's
@@ -120,12 +145,14 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
       branch(pts,.024,.007,colL,4);TWIGS.push({p:pts,r0:.024,r1:.007,t,w:1.1})}}
     TWIGS.push({crown:1,t,top,R,w:0})
   for(const p of tips){if(r()<.5)continue;const g=.72+.32*r(),c=sC(.78*g,.85*g,.52*g);card(p.x+(r()-.5)*.6,Math.min(p.y+.12,top-.1),p.z+(r()-.5)*.6,1+.5*r(),(r()-.5)*.5,r()*TAU,[c.r,c.g,c.b],[.8,r()*.85,t.s,0])}}
-function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=16,M=26,o=WOOD.P.length/3;
+/* the baobab's bottle is fine enough in rings and segments to stay round up close; its broad flutes are baked darker in
+   their hollows, where less sky reaches, and the fine folds, creases, scars and peeling are left to the bark shader */
+function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=MOB?24:40,M=MOB?40:72,o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY,y=y0-.4+top*u;
     let rad=rb*(1.08-.1*ss(0,.25,u)+.12*Math.sin(u*Math.PI*.9)-.48*ss(.62,1,u));
-    for(let k=0;k<M;k++){const a=k/M*TAU,fl=1+.07*Math.sin(a*9+u*2.2)+.05*Math.sin(a*4+1.3)+.06*(fbm2(a*2.1,u*5,3)-.5);
+    for(let k=0;k<M;k++){const a=k/M*TAU,fw=.07*Math.sin(a*9+u*2.2)+.05*Math.sin(a*4+1.3),fl=1+fw+.04*(fbm2(a*2.1,u*4,3)-.5);
       const rr3=rad*fl*(1+.12*ss(.3,0,u));WOOD.P.push(t.x+Math.cos(a)*rr3,y,t.z+Math.sin(a)*rr3);
-      const c=sC(.52+.06*Math.sin(a*9),.44+.05*Math.sin(a*9),.4);c.multiplyScalar(.85+.25*fbm2(a*3,u*9,2));WOOD.C.push(c.r,c.g,c.b)}}
+      const c=sC(.52+.03*Math.sin(a*9),.45+.025*Math.sin(a*9),.41);c.multiplyScalar((.93+.12*fbm2(a*3,u*4,2))*(.8+.2*ss(-.1,.08,fw)));WOOD.C.push(c.r,c.g,c.b)}}
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
   const ty=y0-.4+top,trad=rb*.62,col=barkC(.5,.43,.39);Object.assign(CROWN,{x:t.x,y:ty+2.2,z:t.z,rx:4.5,ry:2});
   {const c0=WOOD.P.length/3;WOOD.P.push(t.x,ty+.1,t.z);WOOD.C.push(col[0],col[1],col[2]);for(let k=0;k<M;k++)WOOD.I.push(o+NY*M+k,c0,o+NY*M+(k+1)%M)}
@@ -155,9 +182,8 @@ function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),sp=Math.floo
     const cx=t.x+Math.cos(a)*rad,cz=t.z+Math.sin(a)*rad;if(yy<y0+H*.3)yy=y0+H*.3+.1*r()*s;
     const g=.62+.32*r(),c=sC(tone[0]*g,tone[1]*g,tone[2]*g);
     card(cx,yy,cz,(.45+.35*r())*s,sp===1?(r()-.5)*.4:(r()-.5)*1.2,r()*TAU,[c.r,c.g,c.b],[.5,r()*.95,x+z,2])}}
-/* termite mounds (Macrotermes): a standing one is a fluted, buttressed cone of red clay with a chimney or two leaning off it;
-   an old one, abandoned, slumps into a broad dome with its top fallen in and clods of its walls lying round it; a young one
-   is a knee-high lumpy cone. Round every one an apron of clay washed down by the rains, runnelled, fading into the soil */
+/* the termite mound (Macrotermes): a fluted, buttressed cone of red clay with a chimney or two leaning off it, and round it
+   an apron of clay washed down by the rains, runnelled, fading into the soil */
 function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY;for(let k=0;k<M;k++){const a=k/M*TAU,[rad,y]=prof(u,a),X=x+Math.cos(a)*rad,Z=z+Math.sin(a)*rad,
       n=fbm3(X*1.5,y*1.5,Z*1.5,3)-.5,nx=Math.cos(a),nz=Math.sin(a);
@@ -165,33 +191,16 @@ function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
   return o}
 const clayC=(v,r,g,b)=>{const c=sC(r||.6,g||.43,b||.27);c.multiplyScalar(v);return[c.r,c.g,c.b]};
-function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=(kind===2?14:kind===1?22:20)-(MOB?4:0);
-  let rb;
-  if(kind===0){rb=h*.46;const ph=r()*TAU;
+function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=20-(MOB?4:0);
+  const rb=h*.46;{const ph=r()*TAU;
     moundRing(x,z,y0-.15,MOB?9:11,M,(u,a)=>{const fl=1+.2*Math.pow(Math.abs(Math.sin(a*2.5+ph+u*1.4)),3)*(1-u*.7)+.06*Math.sin(a*7+u*5);
       const rad=(rb*Math.pow(1-u,.85)+h*.05*(1-u*.6))*fl;return[u<1?rad:0,u*h*(1+.04*Math.sin(a*3))+Math.sin(u*2.1)*0]},
       (u,a,n)=>clayC((.74+.34*u)*(.92+.3*n)));
     for(let c=0;c<(h>1.5?2:1);c++){const ca=ph+c*2.4+r()*.6,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.45,bz=z+Math.sin(ca)*rb*.45,lean=.12+.08*r();
       for(let i=0;i<=6;i++){const u=i/6;p2.push(new V3(bx+Math.cos(ca)*lean*u*h,y0+h*(.2+.12*c)+u*h*(.45-.12*c),bz+Math.sin(ca)*lean*u*h));r2.push(mix(h*(.16-.03*c),h*.035,u)*(1+.12*Math.sin(u*11)))}
       tubeAcc(WOOD,p2,r2,MOB?7:9,(i,u)=>clayC(.8+.25*u),true)}}
-  else if(kind===1){rb=h*.95;const cr=.55+.1*r(),ph=r()*TAU;
-    /* the dome rises to the broken rim, then the surface falls back into the hollow where the top caved in */
-    moundRing(x,z,y0-.12,MOB?8:10,M,(u,a)=>{const rim=1+.25*Math.sin(a*2+ph)+.15*Math.sin(a*5+1);
-      if(u<cr){const t=u/cr;return[rb*(1-.62*t*t)*(1+.08*Math.sin(a*3+ph)),h*.62*Math.sin(t*Math.PI/2)*rim]}
-      const t=(u-cr)/(1-cr);return[rb*.38*(1-t*.9),h*.62*rim*(1-.55*t)-h*.08*t]},
-      (u,a,n)=>u<.55?clayC((.72+.3*u)*(.9+.3*n)):clayC(.62+.1*n,.52,.36,.22));
-    /* the stump of its old chimney, and clods of the wall lying where they fell */
-    {const ca=ph+1.3,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.32,bz=z+Math.sin(ca)*rb*.32;
-      for(let i=0;i<=3;i++){const u=i/3;p2.push(new V3(bx,y0+h*.35+u*h*.42,bz));r2.push(mix(h*.17,h*.1,u))}tubeAcc(WOOD,p2,r2,9,(i,u)=>clayC(.78+.2*u),true)}
-    for(let i=0;i<5;i++){const a=ph+r()*TAU,d=rb*(.95+.6*r()),cx=x+Math.cos(a)*d,cz=z+Math.sin(a)*d,sz=h*(.09+.1*r()),g=new T.Sphere(1,6,4),P=g.attributes.position;
-      for(let k=0;k<P.count;k++){_v.fromBufferAttribute(P,k);_v.multiplyScalar(1+.35*(fbm3(_v.x*2+i,_v.y*2,_v.z*2,2)-.5));if(_v.y<-.2)_v.y=-.2;P.setXYZ(k,_v.x*1.2,_v.y*.7,_v.z)}
-      g.deleteAttribute("uv");_q.setFromAxisAngle(_yAx,r()*TAU);_v2.set(sz,sz,sz);const Mx=new T.M4().compose(_v.set(cx,gH(cx,cz)+sz*.05,cz),_q,_v2);
-      accAdd(WOOD,g,Mx,()=>clayC(.8+.2*r()))}}
-  else{rb=h*.85;const ph=r()*TAU;
-    moundRing(x,z,y0-.1,7,M,(u,a)=>{const lobe=1+.25*Math.max(0,Math.cos(a-ph))*(1-u);return[u<1?rb*Math.pow(1-u*u,.6)*lobe*(1+.12*Math.sin(a*3+u*4)):0,h*Math.sin(u*Math.PI/2)*(1+.25*Math.max(0,Math.cos(a-ph+.4))*u)]},
-      (u,a,n)=>clayC((.76+.3*u)*(.9+.3*n),.6,.42,.26))}
   /* the apron: from the mound's foot out to where the washed clay thins into the soil, ribbed by the runnels */
-  {const NA=(kind===2?14:22)-(MOB?4:0),NR=4,R1=rb*(kind===1?2.5:kind===2?2.1:2.2),o=WOOD.P.length/3;
+  {const NA=22-(MOB?4:0),NR=4,R1=rb*2.2,o=WOOD.P.length/3;
     for(let j=0;j<NR;j++){const t=j/(NR-1);for(let k=0;k<NA;k++){const a=k/NA*TAU,rr2=mix(rb*.9,R1,t)*(1+.12*Math.sin(a*3+x)+.08*(fbm2(Math.cos(a)*3+x,Math.sin(a)*3+z,2)-.5)),
         X=x+Math.cos(a)*rr2,Z=z+Math.sin(a)*rr2,run=Math.pow(Math.abs(Math.sin(a*9+fbm2(X,Z,2)*4)),4);
         const y=gH(X,Z)+(h*.085*(1-t)*(1-t)+.015-.012*run*(1-t))*(j<NR-1?1:0)-(j<NR-1?0:.03);WOOD.P.push(X,y,Z);const c=clayC((.8+.12*t)*(1-.12*run),.6,.43,.3);WOOD.C.push(c[0],c[1],c[2])}}

@@ -9,14 +9,12 @@ const SPP={
   elephant:{r:1.35,walk:.8,trot:1.9,stW:1.9,stT:2.6,duty:.7,turn:.55,lift:.26,bob:.03,lie:0,alertD:0,gr:2.1,reach:2.0},
   giraffe:{r:.8,walk:1,trot:2.6,stW:2.7,stT:3.6,duty:.65,turn:.9,lift:.3,bob:.02,lie:0,alertD:12,gr:1.9,reach:2.2,pace:1},
   zebra:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.95,reach:1.15},
-  gnu:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.92,reach:1.12},
-  impala:{r:.42,walk:.95,trot:3.4,stW:1.05,stT:1.9,duty:.62,turn:2.2,lift:.1,bob:.018,lie:.36,alertD:16,gr:.68,reach:.82},
+  buffalo:{r:.78,walk:.9,trot:2.5,stW:1.4,stT:2.2,duty:.66,turn:1.1,lift:.13,bob:.02,lie:.58,alertD:12,gr:1.05,reach:1.1},
   lion:{r:.55,walk:.9,trot:2.3,chase:4,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95},
-  ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75},
-  crane:{r:.28,walk:.45,trot:1.4,stW:.5,stT:.8,duty:.6,turn:2,lift:.07,bob:.012,biped:1,lie:0,alertD:10,gr:.3,reach:.4}};
+  ostrich:{r:.42,walk:1,trot:2.8,stW:1.3,stT:2.3,duty:.6,turn:1.8,lift:.14,bob:.03,biped:1,lie:0,alertD:15,gr:.62,reach:.75}};
 const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],bi:[0,.5]};
 const GEO={},SPD={},AG=[];
-const HOME={herd:[2,-5,7],impala:[-6,-3,6],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],crane:[7,8,3],lion:[14.4,3,3]};
+const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,-9,5],lion:[14.6,2.7,2.2]};
 /* each body is meshed four times, all sharing bones and skin weights: at its own cell, with its hair, for close views, at 2.3x (a fifth of
    the triangles) further out, at 3x for the default overview; and at 3.8x, with coarser leg tubes, as the stand-in the shadow
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
@@ -25,7 +23,7 @@ const GEOL={},GEOF={},GEOP={};
 function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col);
   GEOF[key]=buildBody(def.R,def.cell*3,def.col);GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1})}
 function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
-  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
+  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));if(o.tint)m.material.color.setRGB(...o.tint);m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
   const mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp);
   const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
   const a={k,geo,D,M:D.meta,P,m,mp,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
@@ -50,7 +48,7 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
     /* the lioness hunts as the light goes, the male roars (mostly then too) */
     if(a.male)opts.push(["roar",.12+.35*(night+dusk)]);else opts.push(["hunt",.1+.35*(night+dusk)+.25*a.hun])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.14],["rest",a.fat*.6]);
-  else{opts.push([k==="ostrich"||k==="crane"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);if(k==="crane")opts.push(["display",.06])}
+  else opts.push([k==="ostrich"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);
   const cx=H[0],cz=H[1];if(Math.hypot(a.x-cx,a.z-cz)>H[2]*1.6)opts.push(["home",.9]);
   let best=null,bs=-1;for(const[o,u]of opts){const v=u*(.85+.3*rnd())+(a.act&&a.act.k===o?-.15:0);if(v>bs){bs=v;best=o}}
   startAct(a,best)}
@@ -62,8 +60,9 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
-  /* a short rush at the nearest grazer within reach; it runs (its flight is its own), and the lioness gives up and watches */
-  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(!/zebra|gnu|impala/.test(o.k))continue;const d=Math.hypot(o.x-a.x,o.z-a.z);if(d<bd){bd=d;P=o}}
+  /* a short rush at the nearest zebra or buffalo calf within reach (a lone lioness leaves grown buffalo alone), the calf
+     counted nearer than it is; it runs (its flight is its own), and the lioness gives up and watches */
+  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(o.k!=="zebra"&&!(o.k==="buffalo"&&o.mother))continue;const d=Math.hypot(o.x-a.x,o.z-a.z)*(o.mother?.8:1);if(d<bd){bd=d;P=o}}
     if(!P){setAct(a,"stand",{dur:rr(3,6)});return}setAct(a,"hunt",{dur:rr(5,8),prey:P,rt:0})}
   else if(k==="patrol"){setAct(a,"patrol",{dur:rr(40,70),wp:0,pts:[[11.2,-.6],[13.2,7.6],[8.4,4.4],rnd()<.5?[7.6,1.6]:[17.6,7.2],[17.8,-1]]});}
   else if(k==="browse"){const mine=AG.filter(o=>o!==a&&o.act&&o.act.leaf).map(o=>o.act.leaf);let L=null;
@@ -78,7 +77,9 @@ function think(a,dt){const sp=a.sp;
   a.hun=cl(a.hun+dt*.0045,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK())),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
   if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>.25&&!(L.act&&L.act.k==="rest");
     const thr=moving&&d<sp.alertD?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
-    if(L&&moving&&d<sp.alertD*.45&&(!a.act||a.act.k!=="flee")){const dx=a.x-L.x,dz=a.z-L.z,dl=Math.hypot(dx,dz)||1;let tx=a.x+dx/dl*10,tz=a.z+dz/dl*10;[tx,tz]=navSnap(tx,tz,a.r,false);
+    /* buffalo bulls turn and face a lion rather than run; cows and calves bolt only a short way */
+    const bull=a.k==="buffalo"&&a.male;
+    if(L&&moving&&!bull&&d<sp.alertD*.45&&(!a.act||a.act.k!=="flee")){const dx=a.x-L.x,dz=a.z-L.z,dl=Math.hypot(dx,dz)||1,fd=a.k==="buffalo"?6:10;let tx=a.x+dx/dl*fd,tz=a.z+dz/dl*fd;[tx,tz]=navSnap(tx,tz,a.r,false);
       setAct(a,"flee",{dur:8,from:L});a.down=Math.min(a.down,.6);goTo(a,tx,tz,sp.trot);return}
     if(a.alert>.55&&a.act&&!/flee|alert/.test(a.act.k)&&!a.mother){setAct(a,"alert",{dur:rr(3,6),from:L});return}}
   if(!a.act||a.act.t>a.act.dur)decide(a)}
@@ -115,7 +116,8 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
 /* ---------- bodies never pass through each other ----------
    Each body is a capsule along its spine, from behind the hips to in front of the shoulders, as wide as its stance; after
    the steering, any two that overlap are pushed apart along the gap, the lighter one the more (an elephant shoulders a
-   zebra aside, not the other way round), and never into a tree or boulder. */
+   zebra aside, not the other way round), and never into a tree or boulder. The later passes split the push evenly, so a
+   light body wedged against others makes the heavy one give way too. */
 const capR=a=>a.M.legs[0].toe.x*a.s*1.9;
 function capSeg(a,o){const M=a.M,s=a.s,f=Math.sin(a.yaw),h=Math.cos(a.yaw),z0=(M.hipP.z-capR(a)*.4/s)*s,z1=(M.shP.z+.3*(M.shP.z-M.hipP.z))*s;
   o[0]=a.x+f*z0;o[1]=a.z+h*z0;o[2]=a.x+f*z1;o[3]=a.z+h*z1;return o}
@@ -127,10 +129,10 @@ function capGap(a,o){const A=capSeg(a,_sA),B=capSeg(o,_sB),ux=A[2]-A[0],uz=A[3]-
   let nx=wx+ux*sN-vx*tN,nz=wz+uz*sN-vz*tN,L=Math.hypot(nx,nz);
   if(L<1e-4){nx=a.x-o.x;nz=a.z-o.z;L=Math.hypot(nx,nz);if(L<1e-4){nx=1;nz=0;L=1}}
   _cg.g=L-capR(a)-capR(o);_cg.nx=nx/L;_cg.nz=nz/L;return _cg}
-const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:1);
-function separate(){for(let it=0;it<3;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
+const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:a.k==="buffalo"?1.4:1);
+function separate(){for(let it=0;it<4;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
   for(let j=i+1;j<AG.length;j++){const o=AG[j],dx=a.x-o.x,dz=a.z-o.z,R=a.r+o.r+3;if(dx*dx+dz*dz>R*R)continue;
-    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=mo/(ma+mo),ko=1-ka;
+    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=it<2?mo/(ma+mo):.5,ko=1-ka;
     const ax=a.x+nx*need*ka,az=a.z+nz*need*ka,ox=o.x-nx*need*ko,oz=o.z-nz*need*ko,aOk=clear(ax,az,a.lion)>=a.r*.5,oOk=clear(ox,oz,o.lion)>=o.r*.5;
     if(aOk&&oOk){a.x=ax;a.z=az;o.x=ox;o.z=oz}
     else if(aOk){const k=need;const x=a.x+nx*k,z=a.z+nz*k;if(clear(x,z,a.lion)>=a.r*.5){a.x=x;a.z=z}}
@@ -181,7 +183,7 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.b
     if(L.sw){L.u+=dt/L.dur;const rem=Math.max(0,1-L.u)*L.dur,lead=moving?rem+duty*per*.5:0;
       L.B.set(nx+vel.x*lead,0,nz+vel.z*lead);
       const u=Math.min(1,L.u),e=u*u*(3-2*u);L.F.lerpVectors(L.A,L.B,e);L.F.y=gS(L.F.x,L.F.z)+sp.lift*s*Math.sin(Math.PI*u)*(moving?Math.min(1.2,.6+a.v/sp.walk*.4):.6);
-      if(L.u>=1){L.sw=false;L.F.y=gS(L.F.x,L.F.z)}}
+      if(L.u>=1){L.sw=false;L.F.y=gS(L.F.x,L.F.z);if(!a.md)hoofDown(a,L.F.x,L.F.z)}}
     else L.F.y=gS(L.F.x,L.F.z);
     /* the cannon: its rest slope carried by the body; it folds back as the foot swings */
     const cb=a.D.R.B[lg.c];_cdF.copy(cb.dir).applyQuaternion(_qy);
@@ -259,19 +261,19 @@ function tailPose(a,dt,t){const P=a.P,M=a.M,n=M.tl.length;const k=a.k,sw=k==="li
   if(M.wings)M.wings.forEach((w,i)=>{const sd=i?-1:1,disp=a.act&&a.act.k==="display"?ss(0,.6,a.act.t)*ss(a.act.dur,a.act.dur-.6,a.act.t):0;
     const fl=(a.v>a.sp.walk*1.4?.35:0)+disp*1.2;_qi.setFromAxisAngle(_zAx,sd*(fl+disp*.25*Math.sin(t*6)));P.loc(w,_qi)})}
 /* ---------- what each behaviour does with the body once it is there ---------- */
-function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!A)return;A.t+=dt;
+function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.M;if(!A)return;A.t+=dt;
   const arrived=!a.path;W2.mode=0;W2.tr=0;W2.fast=false;
   /* idle looking about */
   if((a.lkT=(a.lkT||0)-dt)<0){a.lkT=rr(2,6);a.lkY=rr(-.8,.8)*(a.v>.3?.3:1);a.lkP=rr(-.15,.12)}
   W2.ly+=(a.lkY-W2.ly)*Math.min(1,dt*2);W2.lp+=((a.trD?-.32:a.lkP)-W2.lp)*Math.min(1,dt*2);
   const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gS(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
-  a.down+=((A.k==="rest"&&sp.lie&&arrived?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
+  a.down+=(((A.k==="rest"&&sp.lie&&arrived)||(A.k==="follow"&&sp.lie&&a.mother.down>.8&&a.v<.1)?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
   a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
   a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
-  case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(a.k==="crane"?.35:1):rr(1.5,3.5)}
+  case"graze":case"forage":if(arrived){A.pt-=dt;if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9):rr(1.5,3.5)}
       if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
-        else{const peck=a.k==="crane"||a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,a.k==="crane"?.6:.35);W2.M.y+=peck;W2.fast=a.k==="crane"}
+        else{const peck=a.k==="ostrich"?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,.35);W2.M.y+=peck}
         a.hun=Math.max(0,a.hun-dt*.035);
         if((A.st=(A.st||0)-dt)<0){A.st=rr(5,10);const[x,z]=randAround(a.x+f.x*.8,a.z+f.z*.8,.8,a.r,a.lion);goTo(a,x,z,sp.walk*.3)}}}
     break;
@@ -297,9 +299,10 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0);if(!
   case"alert":case"flee":{const L=A.from;if(L){const ang=wrapA(Math.atan2(L.x-a.x,L.z-a.z)-a.yaw);W2.ly=cl(ang,-1.2,1.2);W2.lp=.18}
       if(A.k==="alert"&&!a.path)a.fy=null;if(A.k==="flee"&&!a.path)A.t=A.dur+1}break;
   case"display":W2.lp=.2*Math.sin(t*5);break;
-  case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
+  case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path&&M.tr){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
         W2.tr=((A.t%6)/6<.5)?1:2;W2.T.set(a.x+sk.x*(sp.reach*s+.4),POND.wy-.05,a.z+sk.z*(sp.reach*s+.4));if(pondD(W2.T.x,W2.T.z)>0)W2.tr=0;a.fy=Mo.yaw}
-      else if(Mo.act.k==="graze"){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}}}break}}
+      else if(Mo.act.k==="graze"&&M.tr){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
+      else if(Mo.act.k==="graze"&&!Mo.path&&(A.t%7)<4.5)mouthDown(sp.gr*s,null,.35)}}break}}
 /* the grass round the sixteen animals nearest the camera bends away from them */
 const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
@@ -332,15 +335,21 @@ function mirCull(E){
     let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
       if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
     if(!vis){a.mp.visible=false;_mrH.push(a)}}}
+/* the buffalo herd: two bulls, four cows and a calf at its mother's flank, each a little different in size and coat */
+const BUF=[["bufB",1.08,1,[1,1,1]],["bufB",1.03,1,[1.08,1.06,1.04]],["bufF",.97,0,[1,1,1]],["bufF",.93,0,[1.1,1.04,.98]],["bufF",.95,0,[.92,.92,.94]],["bufF",.99,0,[1.05,1,.96]]];
+function mkBuffalo(H){const n=BUF.length,out=[];
+  BUF.forEach(([g,s,m,tint],i)=>{const an=.6+i/n*TAU,d=i&1?2.8:1.6;
+    out.push(mkAgent("buffalo",g,{x:H[0]+Math.cos(an)*d,z:H[1]+Math.sin(an)*d,home:H,s,male:!!m,tint}))});
+  const mom=out[3];mkAgent("buffalo","bufC",{x:mom.x-1.2,z:mom.z+.6,s:.5,mother:mom,home:H});return out}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
-  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["gnu",()=>SPECIES.gnu()],
-    ["impalaM",()=>SPECIES.impala(true)],["impalaF",()=>SPECIES.impala(false)],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
-    ["ostrichM",()=>SPECIES.ostrich(true)],["crane",()=>SPECIES.crane()]];
+  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo("bull")],
+    ["bufF",()=>SPECIES.buffalo("cow")],["bufC",()=>SPECIES.buffalo("calf")],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
+    ["ostrichM",()=>SPECIES.ostrich(true)]];
   for(const[k,f]of list){mkGeo(k,f());await yieldT()}
   const H=HOME;
-  /* a cow and her calf, one giraffe, small loose groups of zebra and wildebeest apart from each other, a pair of impala:
-     few enough that each reads on its own from the orbit camera */
+  /* a cow and her calf, one giraffe, a small loose group of zebra, and a buffalo herd between the plain and the pond: few
+     enough that each reads on its own from the orbit camera */
   const mom=mkAgent("elephant","elephant",{x:-5,z:2.5,home:H.ele,s:1.04});
   mkAgent("elephant","elephant",{x:-3.6,z:4.6,s:.44,mother:mom,home:H.ele,tint:[1.05,1.03,1.02]});
   mkAgent("giraffe","giraffe",{x:-11,z:-6,home:H.gir});
@@ -349,11 +358,9 @@ BUILD.push(async()=>{
      so the seeded layout after them is unchanged) */
   const ZT=[[1.03,1,.94],[.93,.94,.95],[1.04,1.03,1.01]];
   ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3).forEach(([x,z],i)=>mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04),tint:ZT[i]}));
-  for(const[x,z]of ring(H.herd[0]+4.5,H.herd[1]-1,3,2.4,1.1))mkAgent("gnu","gnu",{x,z,home:H.herd,s:rr(.95,1.05)});
-  mkAgent("impala","impalaM",{x:H.impala[0]-1.2,z:H.impala[1],home:H.impala,s:1.02,male:true});mkAgent("impala","impalaF",{x:H.impala[0]+1.4,z:H.impala[1]+1.1,home:H.impala,s:.97});
+  mkBuffalo(H.buf);
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
-  mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

@@ -36,15 +36,17 @@ export const SHOTS = {
   // the big umbrella thorn and the baobab from close by: bark, leaf cards against the sky
   acacia: {cam: [-7.5, 2.2, 3.5, -14, 4.2, -1.2], solo: [99], tod: "day"},
   baobab: {cam: [5.5, 3, -4.5, 12.6, 5.5, -10.8], solo: [99], tod: "day"},
+  baotrunk: {cam: [8.4, 2.2, -6.6, 12.6, 2.6, -10.8], solo: [99], tod: "day"},
+  baobark: {cam: [10.1, 1.7, -8.4, 12.6, 1.9, -10.8], solo: [99], tod: "day"},
+  baobarkz: {cam: [10.6, 1.5, -9.0, 12.4, 1.5, -10.6], solo: [99], tod: "day"},
   // the ground: the trampled north bank after the herds have drunk, a game trail down to it, bare soil and pebbles, red-oat grass
   shore: {cam: [-1.2, 1.5, -.6, 1.6, 0, 2.4], herd: 40, tod: "day"},
   trail: {cam: [3.6, 2.2, -7.5, 1.8, 0, -1], solo: [99], tod: "day"},
   soil: {cam: [-4.4, .8, -2.6, -5.2, 0, -1.2], solo: [99], tod: "day"},
   seed: {cam: [-2, 1.5, -13.5, -.5, .9, -18], solo: [99], tod: "day"},
-  // what lies on the ground: the termite mounds, the old kill, the litter under an acacia, a shrub, the sedges and cattails, a trunk's foot
+  // what lies on the ground: the termite mound, the old kill, the litter under an acacia, a shrub, the sedges and cattails, a trunk's foot
   mound: {cam: [-1.4, 2, -3.4, -4.6, .9, -6.4], solo: [99], tod: "day"},
-  moundold: {cam: [1.2, 1.7, -11.4, -1.6, .35, -13.6], solo: [99], tod: "day"},
-  moundsm: {cam: [-15.6, 1.2, -10.6, -17.6, .2, -12.2], solo: [99], tod: "day"},
+  moundz: {cam: [-2.9, 1.3, -5.0, -4.6, 1.1, -6.4], solo: [99], tod: "day"},
   carcass: {cam: [-.9, 1.7, -3.1, .6, .05, -4.75], solo: [99], tod: "day"},
   litter: {cam: [-11.6, 1.4, .6, -13.6, 0, -1.4], solo: [99], tod: "day"},
   shrub: {cam: [-8.3, 1.5, -1.4, -10.5, .45, -3.2], solo: [99], tod: "day"},
@@ -78,12 +80,23 @@ export const SHOTS = {
   gir: {an: [2, 13, 4, .8, 3], solo: [2], tod: "sunset"},
   girbrowse: {an: [2, 11, 4.5, 1.5, 3.8], solo: [2], act: "browse", sim: 3, tod: "sunset"},
   zeb: {an: [3, 5, 1.6, .9, .9], solo: [3, 4, 5], tod: "sunset"},
-  gnu: {an: [6, 5, 1.6, .9, .9], solo: [6, 7, 8], tod: "sunset"},
-  imp: {an: [9, 3.6, 1.2, .9, .6], solo: [9, 10], tod: "sunset"},
-  lion: {an: [11, 4.5, 1.6, 1.2, .5], solo: [11, 12], tod: "sunset"},
-  lioness: {an: [12, 4, 1.4, 1, .5], solo: [12], tod: "sunset"},
-  ost: {an: [13, 6, 2, .9, 1.3], solo: [13], tod: "sunset"},
-  crane: {an: [14, 2.6, 1, .9, .6], solo: [14, 15], tod: "sunset"},
+  // the buffalo (6, 7 the bulls, 8-11 the cows, 12 the calf at cow 9's flank): the herd wide, a bull close, cow and calf
+  buf: {an: [6, 5.2, 1.7, .9, .9], solo: [6, 7, 8, 9, 10, 11, 12], tod: "sunset"},
+  bufwide: {an: [8, 13, 4, .6, .8], tod: "day"},
+  bufside: {an: [6, 5.5, 1.1, 1.57, .8], act: "stand", solo: [6], tod: "day"},
+  bufcowside: {an: [9, 5, 1.0, 1.57, .7], act: "stand", solo: [9, 12], tod: "day"},
+  bufbull: {an: [6, 4.6, 1.5, 1.1, .95], hy: 1, act: "stand", solo: [6], tod: "day"},
+  bufcow: {an: [9, 5, 1.4, 1.2, .7], solo: [9, 12], act: "graze", sim: 4, tod: "day"},
+  bufwalk: {an: [7, 5.5, 1.5, 1.57, .8], solo: [7], act: "wander", go: 1, sim: 2.5, tod: "day"},
+  bufgraze: {an: [8, 4.6, 1.3, 1.3, .5], solo: [8], act: "graze", sim: 3, tod: "day"},
+  bufdrink: {an: [10, 4.6, 1.4, 1.45, .45], solo: [10], act: "drink", sim: 1.2, pond: 1, tod: "day"},
+  bufwet: {an: [10, 4.4, 1.2, 1.5, .4], solo: [10], act: "drink", sim: 1.2, wet: .5, tod: "day"},
+  // the whole herd at the waterhole (multi: behaviours to start, then sim), and from the far view
+  bufpond: {cam: [5.5, 3.4, 13.5, 2.6, .3, 4.6], multi: [[6, "drink"], [7, "drink"], [8, "drink"], [9, "drink"], [10, "graze"], [11, "drink"]], sim: 25, tod: "day"},
+  bufrest: {an: [11, 6, 2, 1, .4], solo: [6, 7, 8, 9, 10, 11, 12], multi: [[6, "rest"], [7, "rest"], [8, "rest"], [9, "rest"], [10, "rest"], [11, "rest"]], sim: 12, tod: "sunset"},
+  lion: {an: [13, 4.5, 1.6, 1.2, .5], solo: [13, 14], tod: "sunset"},
+  lioness: {an: [14, 4, 1.4, 1, .5], solo: [14], tod: "sunset"},
+  ost: {an: [15, 6, 2, .9, 1.3], solo: [15], tod: "sunset"},
   // fb: [flying-bird index, distance, height above it, angle]
   roller: {fb: [2, 1.3, -.2, 1.2], tod: "day"},
   vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
@@ -92,41 +105,44 @@ export const SHOTS = {
   // head portraits: ear set, eyes, brow and the joins between head and neck
   // hd: [animal index, distance, height above the head, angle from its heading], aimed at the head bone itself
   elehead: {hq: [0, 4.6, -.62, .5], an0: 0, act: "stand", solo: [0], tod: "sunset"},
-  lionhead: {hd: [11, 1.2, .1, .7], solo: [11], tod: "sunset"},
-  lionesshead: {hd: [12, 1.1, .1, .7], solo: [12], tod: "sunset"},
+  lionhead: {hd: [13, 1.2, .1, .7], solo: [13], tod: "sunset"},
+  lionesshead: {hd: [14, 1.1, .1, .7], solo: [14], tod: "sunset"},
   // the grazers and the elephant: made to stand with the head up, framed from the front three-quarters of where it points
   zebhead: {hq: [3, 1.5, .62, .18], an0: 3, act: "stand", solo: [3], tod: "sunset"},
-  gnuhead: {hq: [6, 1.5, .62, .18], an0: 6, act: "stand", solo: [6], tod: "sunset"},
+  bufhead: {hq: [6, 1.9, .62, .2], an0: 6, act: "stand", solo: [6], tod: "sunset"},
   girhead: {hq: [2, 2.6, .62, .3], an0: 2, act: "stand", solo: [2], tod: "sunset"},
   // dusk portraits (the low sun and the grade at their warmest) and the grazing stances
   girdusk: {an: [2, 13, 4, .8, 3], solo: [2], tod: "sunset", hour: 18.6},
   zebdusk: {an: [3, 5, 1.6, .9, .9], solo: [3, 4, 5], tod: "sunset", hour: 18.6},
   zebgraze: {an: [3, 4.2, 1.3, 1.2, .5], solo: [3], act: "graze", sim: 3, tod: "sunset"},
   girdrink: {an: [2, 10, 3, 1.3, 1.6], solo: [2], act: "drink", sim: 4, tod: "sunset"},
-  // the pride (11 the male, 12 the lioness): resting on the kopje, the male's head, his roar, a lioness on patrol and
+  // the pride (13 the male, 14 the lioness): resting on the kopje, the male's head, his roar, a lioness on patrol and
   // on a rush at the herd (go: start the behaviour and shoot it under way, not once it has arrived)
-  pride: {an: [11, 6.5, 2.6, 1.25, .5], solo: [11, 12], tod: "day"},
-  lmhead: {hq: [11, 1.7, .62, .22], an0: 11, act: "stand", solo: [11], tod: "sunset"},
-  lmroar: {hq: [11, 1.5, .35, .12], an0: 11, act: "roar", go: 1, sim: 1.7, solo: [11], tod: "sunset"},
-  lfwalk: {an: [12, 4.2, 1.3, 1.45, .55], solo: [12], act: "patrol", go: 1, sim: 8, tod: "sunset"},
-  lfhunt: {an: [12, 8, 2.2, 1.6, .6], act: "hunt", go: 1, sim: 5, tod: "sunset"},
-  lfsit: {an: [12, 4, 1.3, 1, .6], solo: [12], act: "alert", go: 1, sim: 1.5, tod: "sunset"},
-  pridedusk: {an: [11, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
+  pride: {an: [13, 6.5, 2.6, 1.25, .5], solo: [13, 14], tod: "day"},
+  lmhead: {hq: [13, 1.7, .62, .22], an0: 13, act: "stand", solo: [13], tod: "sunset"},
+  lmroar: {hq: [13, 1.5, .35, .12], an0: 13, act: "roar", go: 1, sim: 1.7, solo: [13], tod: "sunset"},
+  lfwalk: {an: [14, 4.2, 1.3, 1.45, .55], solo: [14], act: "patrol", go: 1, sim: 8, tod: "sunset"},
+  lfhunt: {an: [14, 8, 2.2, 1.6, .6], act: "hunt", go: 1, sim: 5, tod: "sunset"},
+  lfsit: {an: [14, 4, 1.3, 1, .6], solo: [14], act: "alert", go: 1, sim: 1.5, tod: "sunset"},
+  pridedusk: {an: [13, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
   // the kopje as a whole by day with the pride on it, and the sward close up and across the plain
   kopje: {cam: [6.5, 4.2, 10.5, 15.2, .9, 1.8], tod: "day"},
+  kopwide: {cam: [5, 9, 15, 14.5, 0, 1.5], solo: [99], tod: "day"},
+  koptop: {cam: [14.9, 19, 8.5, 14.9, 0, 1.8], solo: [99], tod: "day"},
   grass: {cam: [-7, 1.5, 13, -5, .2, 2], solo: [-1], tod: "day"},
   grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},
   // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting
   // up off her bed (rest until lying, then: [behaviour, seconds]), and each species at the waterhole; the calf beside its mother
-  zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [12, 3], sim: .4, go: 1, tod: "sunset"},
+  zebflee: {an: [3, 6, 1.5, 1.57, .5], pre: [14, 3], sim: .4, go: 1, tod: "sunset"},
   // the dust the flight kicks up, from further off and by day
-  dust: {an: [3, 12, 2.4, 2.2, .6], pre: [12, 3], sim: 2.6, go: 1, tod: "day"},
-  lgetup0: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 0], tod: "sunset"},
-  lgetup1: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", .5], tod: "sunset"},
-  lgetup2: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1], tod: "sunset"},
-  lgetup3: {an: [12, 3.6, 1, 1.45, .45], solo: [12], act: "rest", then: ["hunt", 1.5], tod: "sunset"},
+  dust: {an: [3, 12, 2.4, 2.2, .6], pre: [14, 3], sim: 2.6, go: 1, tod: "day"},
+  lgetup0: {an: [14, 3.6, 1, 1.45, .45], solo: [14], act: "rest", then: ["hunt", 0], tod: "sunset"},
+  lgetup1: {an: [14, 3.6, 1, 1.45, .45], solo: [14], act: "rest", then: ["hunt", .5], tod: "sunset"},
+  lgetup2: {an: [14, 3.6, 1, 1.45, .45], solo: [14], act: "rest", then: ["hunt", 1], tod: "sunset"},
+  lgetup3: {an: [14, 3.6, 1, 1.45, .45], solo: [14], act: "rest", then: ["hunt", 1.5], tod: "sunset"},
+  bufflee: {an: [12, 7, 1.8, 1.57, .5], pre: [14, 12], sim: .6, go: 1, tod: "sunset"},
   zebdrink: {an: [3, 4.2, 1.3, 1.57, .4], solo: [3], act: "drink", sim: 1.2, tod: "sunset"},
-  liondrink: {an: [12, 3.4, 1.6, 1.1, .25], solo: [12], act: "drink", sim: 1.2, tod: "sunset"},
+  liondrink: {an: [14, 3.4, 1.6, 1.1, .25], solo: [14], act: "drink", sim: 1.2, tod: "sunset"},
   girdrink2: {an: [2, 8, 2.2, 1.45, 1.3], solo: [2], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
   eledrink2: {an: [0, 6.5, 2, 1.3, 1.2], solo: [0, 1], act: "drink", sim: 1.2, pond: 1, tod: "sunset"},
   // wet from the waterhole by day: a zebra's muzzle and hooves, the elephant's trunk and feet
@@ -152,8 +168,8 @@ export const SHOTS = {
 };
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
-const POR = {ele: [0, 9.5, 2.3, 1.7, 4.2, -.75], gir: [2, 11, 3.4, 2.9, -1.8], zeb: [3, 4.4, 1.35, .95, 1.4], gnu: [6, 4.4, 1.35, .95, 1.4],
-  imp: [9, 3.4, 1.05, .7, 1], lion: [11, 4, 1.05, .7, 1.1], lioness: [12, 3.6, 1, .65, 1], ost: [13, 5.4, 1.9, 1.3, .7], crane: [14, 2.6, .95, .65, .45]};
+const POR = {ele: [0, 9.5, 2.3, 1.7, 4.2, -.75], gir: [2, 11, 3.4, 2.9, -1.8], zeb: [3, 4.4, 1.35, .95, 1.4], buf: [6, 5, 1.5, 1, 1.7],
+  bufcow: [9, 4.6, 1.4, .9, 1.6], lion: [13, 4, 1.05, .7, 1.1], lioness: [14, 3.6, 1, .65, 1], ost: [15, 5.4, 1.9, 1.3, .7]};
 for (const [k, [i, d, h, th, hd, ang = .75]] of Object.entries(POR)) {
   SHOTS["q_" + k] = {an: [i, d, h * 1.15, ang, th], hy: 1, act: "stand", solo: [i], tod: "day"};
   SHOTS["h_" + k] = {hq: [i, Math.abs(hd), Math.sign(hd) * .62, Math.abs(hd) * .12], an0: i, act: "stand", solo: [i], tod: "day"};
@@ -200,7 +216,8 @@ for (const n of names) {
       for (let n = 0; n < 300 && !(b.act && b.act.k === "flee" && b.v > 1.5); n++) Q.step(1, 1 / 30)}
     if (s.then) {const i = s.an ? s.an[0] : s.an0, a = Q.AG[i];for (let n = 0; n < 40 && a.down < .97; n++) Q.step(15, 1 / 30);
       Q.step(60, 1 / 30);Q.act(i, s.then[0]);Q.step(Math.round(s.then[1] * 30), 1 / 30);Q.freeze(true)}
-    if (s.herd) {for (let i = 0; i < 11; i++) {Q.act(i, "drink");const a = Q.AG[i];a.thr = 1;if (a.act) a.act.dur = 90}Q.step(Math.round(s.herd * 30), 1 / 30)}
+    if (s.multi) for (const [i, k] of s.multi) {Q.act(i, k);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
+    if (s.herd) {for (let i = 0; i < 13; i++) {Q.act(i, "drink");const a = Q.AG[i];a.thr = 1;if (a.act) a.act.dur = 90}Q.step(Math.round(s.herd * 30), 1 / 30)}
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     // soaked to a given height (the waterhole's wet look), then dried for s.dry seconds
     if (s.wet != null && Q.wet) {Q.wet(s.an ? s.an[0] : s.an0, s.wet);if (s.dry) Q.step(Math.round(s.dry * 30), 1 / 30)}

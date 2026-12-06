@@ -6,7 +6,7 @@
 const NAV={x0:-26,z0:-21,d:.5,nx:105,nz:85};
 NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
-  const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h,k])=>[x,z,h*(k===1?.8:.55)]),[CARCASS[0],CARCASS[1],.7],
+  const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h,k])=>[x,z,h*(k===1?.8:.55)]),[CARCASS[0],CARCASS[1],.7],...BURROWS.map(([x,z])=>[x,z,.5]),...PLAINROCK.filter(r=>r[2]>.2).map(([x,z,s])=>[x,z,s*1.3]),
     ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
   /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
   const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz||!RK.fp[fj*RK.nx+fi])return 0;

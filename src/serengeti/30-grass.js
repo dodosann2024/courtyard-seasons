@@ -97,8 +97,8 @@ let IBA=null;
     const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(11,15.5,z),1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
     if(kp>.3&&R()<.28)return;if(pd<1.6&&R()<.35)return;
     /* the game trails: trodden bare down the middle, the grass either side grazed short and pressed flat */
-    const tr=GM.at(x,z,0);if(R()<tr*.92||R()<GM.at(x,z,2)*.96)return;
-    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R())*(1-.65*ss(.05,.5,tr));
+    const tr=GM.at(x,z,0),bp=GM2.at(x,z,0),bn=GM2.at(x,z,1);if(R()<tr*.92||R()<GM.at(x,z,2)*.96||R()<bp*.72||R()<bn*.97||R()<GM2.at(x,z,2)*.98)return;
+    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R())*(1-.65*ss(.05,.5,tr))*(1-.45*bp)*(1-.7*bn);
     if(islandF(x,z)>.97)h*=.75;if(under)h*=.62+.2*R();
     const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);
     L.push([x,gH(x,z)-.02,z,R()*TAU,h,R(),patch>.55?R():R()*.3,R()+(under?2:0)]);if(!under&&h>.86&&patch>.55&&tr<.05)GRASS.tall.push([x,z,h])};
@@ -138,30 +138,37 @@ let IBA=null;
   for(let i=0;i<n;i++){const[x,z,h]=T2[Math.floor(i/n*T2.length+r()*T2.length/n)%T2.length];q.setFromAxisAngle(_yAx,r()*TAU);sc.setScalar(h*(.95+.3*r()));
     M.compose(_v.set(x,gH(x,z)-.02,z),q,sc);im.setMatrixAt(i,M);const v=.85+.3*r();im.setColorAt(i,_c1.setRGB(v,v*(.9+.15*r()),v))}
   im.receiveShadow=true;im.userData.L5=1;W.add(im);GRASS.seed=im})();
-/* wildflowers of the rains: little star heads on thin stems, out in the short rains, gone in the dry season */
+/* wildflowers of the rains: daisy-like heads on a thin stem with a leaf, seven cupped petals round a domed centre (golden in
+   the white and violet ones, dark in the yellow and orange), out in the short rains, gone in the dry season */
 const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
-(function buildFlowers(){const petals=5;
-  /* stem as a thin quad, head as a fan */
-  const pos=[-.004,0,0,.004,0,0,-.003,.22,0,.003,.22,0],bb=[0,0,0,0,.9,0,.9,0],ix=[0,1,2,1,3,2];
-  const c0=pos.length/3;pos.push(0,.225,0);bb.push(1,1);
-  for(let i=0;i<petals*2;i++){const a=i/(petals*2)*TAU,r=i&1?.012:.04;pos.push(Math.cos(a)*r,.225+(i&1?.004:0),Math.sin(a)*r);bb.push(1,1)}
-  for(let i=0;i<petals*2;i++)ix.push(c0,c0+1+i,c0+1+(i+1)%(petals*2));
-  const fg=geoFrom(pos,null,null,ix,{aB:{a:bb,n:2}});
+(function buildFlowers(){const NP=7,H=.3;
+  const pos=[-.004,0,0,.004,0,0,-.003,H,0,.003,H,0],bb=[0,0,0,0,.9,0,.9,0],al=[0,0,1,1],ix=[0,1,2,1,3,2];
+  {const o=pos.length/3;pos.push(0,.08,0,.004,.09,.004,.07,.15,.03,.06,.17,-.005);bb.push(.1,0,.1,0,.4,0,.4,0);al.push(0,0,1,1);ix.push(o,o+1,o+2,o,o+2,o+3)}
+  const c0=pos.length/3;pos.push(0,H+.012,0);bb.push(1,.5);al.push(0);
+  for(let i=0;i<6;i++){const a=i/6*TAU;pos.push(Math.cos(a)*.014,H+.004,Math.sin(a)*.014);bb.push(1,.5);al.push(1)}
+  for(let i=0;i<6;i++)ix.push(c0,c0+1+(i+1)%6,c0+1+i);
+  for(let i=0;i<NP;i++){const a=i/NP*TAU,ca=Math.cos(a),sa=Math.sin(a),w=.011,o=pos.length/3;
+    pos.push(ca*.012-sa*w*.6,H+.002,sa*.012+ca*w*.6,ca*.012+sa*w*.6,H+.002,sa*.012-ca*w*.6,ca*.062-sa*w,H+.014,sa*.062+ca*w,ca*.062+sa*w,H+.014,sa*.062-ca*w);
+    bb.push(1,1,1,1,1,1,1,1);al.push(0,0,1,1);ix.push(o,o+1,o+3,o,o+3,o+2)}
+  const fg=geoFrom(pos,null,null,ix,{aB:{a:bb,n:2},aP:{a:al,n:1}});
   const pts=[],cols=[sC(.98,.86,.2),sC(.97,.95,.9),sC(.62,.38,.82),sC(.95,.55,.18),sC(.9,.3,.35)];
-  for(let i=0;i<(MOB?500:1400);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,1.2)||pondD(x,z)<.6||kopF(x,z)>.4)continue;
+  for(let i=0;i<(MOB?220:650)*2.8;i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,1.2)||pondD(x,z)<.6||kopF(x,z)>.4||GM2.at(x,z,1)>.5)continue;
     if(fbm2(x*.25+2,z*.25+7,2)<.48)continue;pts.push([x,z])}
   const m=new T.LAM({color:0xffffff,side:2});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,flU);
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uFl,uT,uWS;uniform vec2 uWD;attribute vec2 aB;varying vec2 vB;")
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uFl,uT,uWS;uniform vec2 uWD;attribute vec2 aB;attribute float aP;varying vec2 vB;varying float vP;")
       .replace("#include <begin_vertex>",`#include <begin_vertex>
-        vB=aB;vec3 ip=instanceMatrix[3].xyz;float sel=fract(sin(dot(ip.xz,vec2(12.9,78.2)))*43758.5);
+        vB=aB;vP=aP;vec3 ip=instanceMatrix[3].xyz;float sel=fract(sin(dot(ip.xz,vec2(12.9,78.2)))*43758.5);
         float on=smoothstep(sel-.08,sel+.02,uFl);transformed*=on;
         float b=aB.x*(.05+.12*uWS)*(1.+sin(uT*2.+ip.x));transformed.x+=uWD.x*b*on;transformed.z+=uWD.y*b*on;`);
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vB;")
-      .replace("#include <color_fragment>","#include <color_fragment>\nif(vB.y<.5)diffuseColor.rgb=vec3(.05,.12,.02);")};
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vB;varying float vP;")
+      .replace("#include <color_fragment>",`#include <color_fragment>
+        if(vB.y<.25)diffuseColor.rgb=vec3(.05,.12,.02)*(.8+.4*vP);
+        else if(vB.y<.75){vec3 pc=diffuseColor.rgb;diffuseColor.rgb=(pc.b>.35?vec3(.85,.55,.06):vec3(.16,.07,.025))*(.7+.5*vP);}
+        else diffuseColor.rgb*=.62+.45*vP;`)};
   m.customProgramCacheKey=()=>"serFlower";
   const im=new T.IM(fg,m,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
-  pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.7,1.5));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
+  pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.75,1.25));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
 /* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
    cards beyond (with a metre of slack so a chunk does not flicker between two) */

@@ -199,14 +199,14 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float gS=clamp(uGreen*.92+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
       vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
-      float bare=smoothstep(.6,.76,dfbm(vWp.xz*.23+5.));
+      float bare=smoothstep(.68,.82,dfbm(vWp.xz*.23+5.));
       /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
       float far=smoothstep(8.,16.,distance(vWp,uCam));
       /* kept a shade under the tufts so the floor never shows through as spots, but varied as a sward is: drifts of paler
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
       vec3 fc=mix(thB,thT,.08+.12*smoothstep(.45,.78,pz))*mix(vec3(.84,1.12,.86),vec3(1.16,.97,.76),smoothstep(.3,.72,pz2))*(.76+.3*dn2(vWp.xz*2.6+.4));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.3+.5*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -594,10 +594,11 @@ const GR_BEND=`
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
   transformed+=transpose(IR)*off/s2;transformed*=fo;`;
-/* far tufts are three crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
-   camera the field reads denser than the blades it stands in for */
+/* far tufts are two crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
+   camera the field reads denser than the blades it stands in for. The clump is full: a skirt of short blades packed along
+   the foot (no floor shows through it), the tall ones over it, darker toward the back so it has depth */
 const bladeTex=(()=>{const W=256,H=256,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),r=lcg(31);x.clearRect(0,0,W,H);
-  for(let b=0;b<54;b++){const bx=W*(.04+.92*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
+  for(let b=0;b<150;b++){const sk=b<70,bx=W*(.02+.96*r()),h=H*(sk?.16+.3*r():.42+.56*r()),ln=(r()-.5)*W*(sk?.2:.32),w=(sk?2.6:2.6)+(sk?2.4:2.8)*r(),v=Math.floor((sk?115:140)+(sk?70:115)*r());
     const g=x.createLinearGradient(0,H,0,H-h);g.addColorStop(0,`rgba(${v*.78|0},${v*.78|0},${v*.78|0},1)`);g.addColorStop(.5,`rgba(${v*.88|0},${v*.88|0},${v*.88|0},1)`);g.addColorStop(1,`rgba(${v},${v},${v},1)`);
     x.fillStyle=g;x.beginPath();x.moveTo(bx-w,H);x.quadraticCurveTo(bx-w*.6+ln*.35,H-h*.55,bx+ln,H-h);x.quadraticCurveTo(bx+w*.6+ln*.35,H-h*.55,bx+w,H);x.fill()}
   const t=new T.CTex(c);t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
@@ -637,14 +638,14 @@ function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
     for(let i=0;i<seg-1;i++){const a0=o+i*2;I.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}
     const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
-/* three crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
-function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.37,dz=Math.sin(a)*.37,o=P.length/3;
-    P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.33,0,q*.33,1,q*.33,1,q*.33);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
+/* two crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
+function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<2;q++){const a=q/2*Math.PI+.3,dx=Math.cos(a)*.46,dz=Math.sin(a)*.46,o=P.length/3;
+    P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.5,0,q*.5,1,q*.5,1,q*.5);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
 const GRASS={chunks:[],n:0};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.5:.34,geo=tuftGeo(MOB?6:9,MOB?3:4,11,1.25);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
   /* one tuft near (gx,gz), drawing on R; under: the short sward between the stands, lifted by 2 in colour z (GR_BEND) */
   const tuft=(gx,gz,R,under)=>{
     const x=gx+(R()-.5)*sp*.95,z=gz+(R()-.5)*sp*.95;
@@ -711,50 +712,78 @@ UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.s
    cards (canvas-painted leaflet sprays) that sway with the wind and thin out as the dry season goes on; their shadows thin
    with them. */
 const trU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uLf:{value:1},uLfB:{value:1},uLfS:{value:1},uG:{value:.5},uSunV:grU.uSunV,uSunC:grU.uSunC,uNt:grU.uNt};
-const leafTex=(()=>{const N=256,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d"),r=lcg(77);
-  x.clearRect(0,0,N,N);
-  for(let s=0;s<22;s++){const cx=N*(.15+.7*r()),cy=N*(.15+.7*r()),a=r()*TAU,L=N*(.18+.2*r());
-    x.strokeStyle="rgba(110,86,60,.9)";x.lineWidth=1.2;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L);x.stroke();
-    for(let k=0;k<26;k++){const t=k/26,px=cx+Math.cos(a)*L*t,py=cy+Math.sin(a)*L*t;
-      for(const sd of[-1,1]){const aa=a+sd*(1.1+.3*r()),l=4+7*r();const g=Math.floor(160+60*r()),rr2=Math.floor(120+50*r()),b=Math.floor(60+40*r());
-        x.fillStyle=`rgba(${rr2},${g},${b},.95)`;x.beginPath();x.ellipse(px+Math.cos(aa)*l*.6,py+Math.sin(aa)*l*.6,l*.55,1.6+r(),aa,0,TAU);x.fill()}}}
+/* the umbrella thorn's foliage: bipinnate sprays of tiny leaflets along a twig, each pinna a pair of rows of ellipses, in
+   olive, yellow and blue-grey greens; the ones deeper in a spray darker, a few thorns and twigs showing between them */
+const leafTex=(()=>{const N=MOB?256:512,k=N/256,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d"),r=lcg(77);
+  x.clearRect(0,0,N,N);const tones=[[132,168,64],[156,180,74],[116,156,84],[172,178,88]];
+  for(let s=0;s<42;s++){const cx=N*(.12+.76*r()),cy=N*(.12+.76*r()),a=r()*TAU,L=N*(.16+.2*r()),tn=tones[Math.floor(r()*tones.length)],dk=.82+.34*r();
+    x.strokeStyle="rgba(84,62,44,.95)";x.lineWidth=1.1*k;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L);x.stroke();
+    if(r()<.5){const t=r(),px=cx+Math.cos(a)*L*t,py=cy+Math.sin(a)*L*t,ta=a+(r()<.5?1:-1)*1.2;x.strokeStyle="rgba(225,215,190,.9)";x.lineWidth=.8*k;
+      x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(ta)*5*k,py+Math.sin(ta)*5*k);x.stroke()}
+    const np=6+Math.floor(r()*5);
+    for(let q=0;q<np;q++){const t=(q+.5)/np,px=cx+Math.cos(a)*L*t,py=cy+Math.sin(a)*L*t;
+      for(const sd of[-1,1]){const pa=a+sd*(.9+.4*r()),pl=(7+9*r())*k*(1-.35*t),sh=dk*(.8+.35*r())*(1-.25*(1-t));
+        for(let m=0;m<9;m++){const u=(m+.5)/9,qx=px+Math.cos(pa)*pl*u,qy=py+Math.sin(pa)*pl*u;
+          for(const s2 of[-1,1]){const la=pa+s2*1.25,ll=(2.1+1.6*r())*k*(1-.4*u);const v=sh*(.85+.3*r());
+            x.fillStyle=`rgba(${Math.min(255,tn[0]*v)|0},${Math.min(255,tn[1]*v)|0},${Math.min(255,tn[2]*v)|0},.97)`;
+            x.beginPath();x.ellipse(qx+Math.cos(la)*ll*.55,qy+Math.sin(la)*ll*.55,ll*.6,1.1*k+.5*k*r(),la,0,TAU);x.fill()}}}}}
   const t=new T.CTex(c);t.colorSpace="srgb";t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
-const LEAF_VS=`uniform float uT,uWS,uLf,uLfB,uLfS;uniform vec2 uWD;attribute vec4 aL;varying float vKeep;`;
-const LEAF_BV=`{float lf=aL.w<.5?uLf:aL.w<1.5?uLfB:uLfS;vKeep=lf-aL.y;
+const LEAF_VS=`uniform float uT,uWS,uLf,uLfB,uLfS;uniform vec2 uWD;attribute vec4 aL;varying float vKeep;varying float vAo;`;
+const LEAF_BV=`{float lf=aL.w<.5?uLf:aL.w<1.5?uLfB:uLfS;vKeep=lf-aL.y;vAo=aL.x;
   float s=aL.x*(.03+.16*uWS);float ph=uT*(1.1+.9*uWS)+aL.z;
   transformed.x+=uWD.x*s*(1.+sin(ph))+sin(ph*2.3+position.y)*s*.35;transformed.z+=uWD.y*s*(1.+sin(ph))+cos(ph*1.9+position.x)*s*.35;
   transformed.y+=sin(ph*1.7+position.z)*s*.25;}`;
 const leafM=new T.LAM({map:leafTex,alphaTest:.45,side:2,vertexColors:true});
 leafM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,trU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+LEAF_VS).replace("#include <begin_vertex>","#include <begin_vertex>\n"+LEAF_BV)
-    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.7));");
+
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);")
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-      {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),4.);totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*.9+.08)*(1.-uNt);}`)
-    .replace("#include <common>","#include <common>\nuniform float uG,uNt;uniform vec3 uSunV,uSunC;varying float vKeep;")
+      {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),3.),nl=dot(normal,uSunV);
+       /* light through the leaves: seen against the sun, the crown's sunward skin glows yellow-green, its inside stays dark */
+       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.12,.62)*uSunC*bk*(.35+.9*vAo)*(.55+.45*smoothstep(-.4,.4,-nl))*(1.-uNt)+diffuseColor.rgb*(.06+.06*vAo)*(1.-uNt);}`)
+    .replace("#include <common>","#include <common>\nuniform float uG,uNt;uniform vec3 uSunV,uSunC;varying float vKeep;varying float vAo;")
     .replace("#include <map_fragment>","if(vKeep<0.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.25,.95,.45),vec3(1.),uG);")};
 withSoft(leafM,"serLeafS");
 const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),side:2,
   vertexShader:`${LEAF_VS}varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${LEAF_BV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
   fragmentShader:`#include <packing>
     uniform sampler2D map;varying vec2 vUv;varying float vKeep;void main(){if(vKeep<0.||texture2D(map,vUv).a<.45)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}`});
-const barkM=new T.MSM({vertexColors:true,roughness:.93,metalness:0});
-/* bark split into long fissures and plates; the termite clay (told apart by its redder colour) is lumpy and runnelled */
+const barkM=new T.MSM({vertexColors:true,roughness:1,metalness:0});
+/* the umbrella thorn's bark: grey-brown, split into deep dark fissures between corky plates, the plates' edges paler and
+   patched with grey lichen, a rusty under-bark showing in the cracks. The baobab's (told apart by its paler colour, so its wood is kept bright in the baked shade below): smooth,
+   grey-copper and satin-dull, wrinkled in horizontal folds like skin, streaked down by the rains. The termite clay (redder)
+   is lumpy and runnelled. All of it fully matte: wood and clay have no sheen */
 barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
-      vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(.1,.18,vColor.r-vColor.g);
-      float fi=dn3(vec3(p.x*13.,p.y*1.4,p.z*13.)),pl=dn3(p*vec3(5.,1.,5.));
+      vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(.1,.18,vColor.r-vColor.g),bb=smoothstep(.16,.185,vColor.r)*(1.-tm);
+      float fi=dn3(vec3(p.x*11.,p.y*1.3,p.z*11.)),fi2=dn3(vec3(p.x*27.,p.y*3.,p.z*27.)),pl=dn3(p*vec3(5.,1.,5.)),pe=dn3(p*vec3(9.,2.2,9.));
       float tr=dn3(p*4.5),ru=dn3(vec3(p.x*16.,p.y*2.5,p.z*16.));
-      diffuseColor.rgb*=mix((.78+.4*pl)*(1.-.55*smoothstep(.36,.22,fi)*fd(px,.06)),(.82+.32*tr)*(.9+.2*ru),tm);`)
+      float crk=smoothstep(.38,.22,fi)*fd(px,.06),crk2=smoothstep(.34,.2,fi2)*fd(px,.025),lch=smoothstep(.62,.7,dn3(p*3.8+4.)+.25*(fi2-.5))*fd(px,.3);
+      vec3 ac=diffuseColor.rgb*(.72+.55*pl)*(1.+.25*smoothstep(.55,.8,pe));
+      ac=mix(ac,vec3(.075,.08,.066)*(.8+.4*fi2),lch*.5);
+      ac=mix(ac,mix(vec3(.05,.035,.03),vec3(.3,.15,.08),.35*smoothstep(.3,.36,fi)),max(crk*.85,crk2*.5));
+      float wr=smoothstep(.36,.5,abs(fract(p.y*3.4+dn3(p*vec3(1.6,.6,1.6))*2.4)-.5))*smoothstep(.45,.7,dn3(p*vec3(2.,4.,2.)))*fd(px,.08),str=dn3(vec3(p.x*7.,p.y*.45,p.z*7.));
+      vec3 bc=diffuseColor.rgb*vec3(.92,.97,1.04)*(.86+.26*dn3(p*vec3(1.2,.5,1.2)))*(.84+.3*str)*(1.-.12*wr)*mix(vec3(1.),vec3(1.08,.97,.9),smoothstep(.5,.75,dn3(p*.7+2.)));
+      bc=mix(bc,vec3(.2,.2,.19),.3*smoothstep(.62,.76,dn3(p*1.3+7.)));
+      vec3 tc=diffuseColor.rgb*(.82+.32*tr)*(.9+.2*ru);
+      diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      {float h=mix(-smoothstep(.4,.2,fi)*.014*fd(px,.06)+(pl-.5)*.01*fd(px,.15)+(dn3(p*40.)-.5)*.002*fd(px,.02),
-        (tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03),tm);${DBUMP}}`)};
+      {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
+       float hb=-wr*.004+(str-.5)*.006*fd(px,.05)+(dn3(p*vec3(5.,16.,5.))-.5)*.004*fd(px,.04);
+       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03),tm);${DBUMP}}`)
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=1.;")};
 withSoft(barkM,"serBarkS");
-const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[]},BROWSE=[],PERCH=[],TWIGS=[];
+const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[],N:[]},BROWSE=[],PERCH=[],TWIGS=[];
+/* the crown the next cards belong to (centre, radius across, half height): each card is lit as a patch of that crown's
+   skin, its normal pointing out from the centre, and shaded the deeper inside it sits and the more it faces the ground */
+const CROWN={x:0,y:0,z:0,rx:1,ry:1},_crR=lcg(4242);
 function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st2=Math.sin(tilt);
-  const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct;
-  for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(col[0],col[1],col[2]);LEAF.L.push(...lw)}
+  const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct,C=CROWN;
+  let nx=(cx-C.x)/C.rx,ny=(cy-C.y)/C.ry,nz=(cz-C.z)/C.rx;const dd=Math.hypot(nx,ny,nz)||1;nx/=dd;ny=ny/dd+1.1;nz/=dd;const nl=Math.hypot(nx,ny,nz);nx/=nl;ny/=nl;nz/=nl;
+  const ao=(.7+.3*ss(.25,1,dd))*(.84+.16*ss(.2,.9,ny)),h=_crR()-.5,l=.88+.24*_crR(),cc=[col[0]*ao*l*(1+.16*h),col[1]*ao*l,col[2]*ao*l*(1-.22*h)];
+  for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(cc[0],cc[1],cc[2]);LEAF.L.push(...lw);LEAF.N.push(nx,ny,nz)}
   LEAF.I.push(o,o+1,o+2,o,o+2,o+3)}
 const barkC=(r,g,b)=>{const c=sC(r,g,b);return[c.r,c.g,c.b]};
 function branch(pts,r0,r1,col,m){const rad=pts.map((_,i)=>mix(r0,r1,i/(pts.length-1)));tubeAcc(WOOD,pts,rad,m||7,()=>col,true)}
@@ -775,7 +804,7 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
       for(let k=0;k<3;k++){const a3=a2+(r()-.5)*1.8,l3=.6+r()*1.1,e3=new V3(e2.x+Math.cos(a3)*l3,e2.y+.15+r()*.5,e2.z+Math.sin(a3)*l3);
         const tw=[e2,new V3(mix(e2.x,e3.x,.5),mix(e2.y,e3.y,.6)+.05,mix(e2.z,e3.z,.5)),e3];branch(tw,tr*.1,.012,colL,5);tips.push(e3);TWIGS.push({p:tw,r0:tr*.1,r1:.012,t,w:1})}}}
   /* the canopy: flat tiers over the branch tips, the top tier widest, a thinner one below, lower toward the rim */
-  const nc=Math.round(R*R*(MOB?5.5:8.5)),top=y0+h;
+  const nc=Math.round(R*R*(MOB?7:12)),top=y0+h;Object.assign(CROWN,{x:t.x,y:top-.55,z:t.z,rx:R,ry:.75});
   for(let i=0;i<nc;i++){const a=r()*TAU,u=Math.sqrt(r()),rad=R*u*(.92+.12*Math.sin(a*3+t.s)),tier=r()<.28?1:0;
     const x=t.x+Math.cos(a)*rad,z=t.z+Math.sin(a)*rad*.9,y=top-.12-.5*u*u-tier*(.75+.3*r())+(r()-.5)*.22;
     const g=.72+.32*r(),c=sC(.8*g,.86*g,.55*g);card(x,y,z,1.1+.6*r(),(r()-.5)*.55,r()*TAU,[c.r,c.g,c.b],[.35+.65*u,r()*.85,t.s+a,0]);
@@ -797,7 +826,7 @@ function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*
       const rr3=rad*fl*(1+.12*ss(.3,0,u));WOOD.P.push(t.x+Math.cos(a)*rr3,y,t.z+Math.sin(a)*rr3);
       const c=sC(.52+.06*Math.sin(a*9),.44+.05*Math.sin(a*9),.4);c.multiplyScalar(.85+.25*fbm2(a*3,u*9,2));WOOD.C.push(c.r,c.g,c.b)}}
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
-  const ty=y0-.4+top,trad=rb*.62,col=barkC(.5,.43,.39);
+  const ty=y0-.4+top,trad=rb*.62,col=barkC(.5,.43,.39);Object.assign(CROWN,{x:t.x,y:ty+2.2,z:t.z,rx:4.5,ry:2});
   {const c0=WOOD.P.length/3;WOOD.P.push(t.x,ty+.1,t.z);WOOD.C.push(col[0],col[1],col[2]);for(let k=0;k<M;k++)WOOD.I.push(o+NY*M+k,c0,o+NY*M+(k+1)%M)}
   const nb=7;
   for(let i=0;i<nb;i++){const a=i/nb*TAU+r()*.5,st0=new V3(t.x+Math.cos(a)*trad*.6,ty-.3,t.z+Math.sin(a)*trad*.6),L=2.4+1.6*r();
@@ -806,7 +835,7 @@ function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*
     for(let j=0;j<3;j++){const a2=a+(r()-.5)*1.6,l2=1+1.2*r(),e2=new V3(e.x+Math.cos(a2)*l2,e.y+.4+.9*r(),e.z+Math.sin(a2)*l2);
       branch(bez(e,new V3(mix(e.x,e2.x,.5),e2.y,mix(e.z,e2.z,.5)),e2,3,.2,r),.14,.04,col,6);if(j===0)PERCH.push({x:e2.x,y:e2.y+.05,z:e2.z,t});
       for(let k=0;k<(MOB?5:8);k++){const g=.8+.3*r(),cc=sC(.62*g,.8*g,.42*g);card(e2.x+(r()-.5)*1.6,e2.y+(r()-.3)*.8,e2.z+(r()-.5)*1.6,1+.5*r(),(r()-.5)*.9,r()*TAU,[cc.r,cc.g,cc.b],[.6,r()*.9,a,1])}}}}
-function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),col=barkC(.22,.18,.14);
+function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),col=barkC(.22,.18,.14);Object.assign(CROWN,{x,y:y0+s*.55,z,rx:s*1.05,ry:s*.75});
   for(let i=0;i<4;i++){const a=r()*TAU,e=new V3(x+Math.cos(a)*s*.6,y0+s*(.6+.4*r()),z+Math.sin(a)*s*.6);branch([new V3(x,y0-.1,z),new V3(mix(x,e.x,.4),mix(y0,e.y,.5),mix(z,e.z,.4)),e],.04*s,.01,col,4)}
   const n=Math.round(s*s*(MOB?18:28));
   for(let i=0;i<n;i++){const a=r()*TAU,u=Math.sqrt(r()),rad=s*(.25+.85*u),yy=y0+s*(.25+.75*Math.sqrt(1-u*u*.8))+(r()-.5)*.3*s;
@@ -846,9 +875,12 @@ for(const[x,z,h]of TERMITE)termite(x,z,h);
     for(let k=0;k<=L;k++){const v=ia*TER.NJ+NT-1+k;_v.fromBufferAttribute(P,v);_v2.fromBufferAttribute(Nn,v);
       _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.25+.4*r();pts.push(_v.clone());rad.push(mix(.035,.008,k/L))}
     tubeAcc(WOOD,pts,rad,3,()=>barkC(.19,.14,.1),true)}})();
+/* the wood darkens where little sky reaches it: the foot of a trunk in the grass, and the limbs inside an acacia's crown */
+{const P=WOOD.P,C=WOOD.C;for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(!inIsland(x,z,0))continue;const g=gH(x,z);if(y<g-1)continue;
+  let ao=.6+.4*ss(-.05,.8,y-g);for(const t of TREES){const d=Math.hypot(x-t.x,z-t.z);if(d>=t.r)continue;if(t.k==="baobab")ao=Math.max(ao,.9);else if(y>g+t.h*.55)ao*=.72+.28*ss(.4,1,d/t.r)}
+  C[i*3]*=ao;C[i*3+1]*=ao;C[i*3+2]*=ao}}
 const woodMesh=new T.Mesh(geoFrom(WOOD.P,null,WOOD.C,WOOD.I),barkM);woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
-const leafG=geoFrom(LEAF.P,null,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:4}});
-{const N=leafG.attributes.normal;for(let i=0;i<N.count;i++)N.setXYZ(i,N.getX(i)*.3,Math.abs(N.getY(i))*.7+.3,N.getZ(i)*.3);}
+const leafG=geoFrom(LEAF.P,LEAF.N,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:4}});
 const leafMesh=new T.Mesh(leafG,leafM);leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.customDepthMaterial=leafDepthM;leafMesh.userData.refl=1;W.add(leafMesh);
 /* granite: boulders worn round, split and lichened; a few more stick out of the underside */
 const rockM=new T.MSM({vertexColors:true,roughness:.86,metalness:0});
@@ -1751,7 +1783,7 @@ const MODELS={
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],
     feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]}},
-  /* the lions: lie (sphinx, breathing) for rest, sit for watching, roar for the male; the lionesses share one model */
+  /* the lions: lie (sphinx, breathing) for rest, sit for watching, roar for the male */
   lionM:{file:"ser_lion_male",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.8,couple:.25,
     legs:["tripo0_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Left_Limb_0","tripo1_Right_Limb_0"],
     feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3"},
@@ -1834,7 +1866,7 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
   src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
-    /* a second animal of the same model (the lionesses) may carry its own coat tint */
+    /* a second animal of the same model (the elephant calf) may carry its own coat tint */
     if(a.tint)inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
     const L={e:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
       if(o.name==="PROXY"){o.userData.L6=1;o.castShadow=o.receiveShadow=true;L.p=o;return}
@@ -1893,7 +1925,8 @@ function mdW(r){const f=r.fd;if(!f)return;const e=ss(0,1,f.u);
   if(f.u>=1){for(const k in f.to)if(!f.to[k])r.acts[k].stop();r.fd=null}}
 /* what the clip should be, from the behaviour: walking pace matched to the ground speed so the feet don't slide */
 function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*a.s;
-  if(a.v>.12*a.s){const run=a.v>sp.walk*1.35&&C.run;
+  /* into the run above 1.35 times the walk, back out below 1.2, so a pace on the line does not flicker between them */
+  if(a.v>.12*a.s){const run=a.v>sp.walk*(D.r.cur==="run"?1.2:1.35)&&C.run;
     if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
     /* the gallop covers ground faster than any flight here: it is held at half pace at least, slipping some, not floating */
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
@@ -1904,7 +1937,7 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
   if((k==="graze"||k==="forage"||k==="browse"||k==="drink")&&C.graze)return["graze",1];
-  return["idle",1]}
+  return["idle",D.gt?D.gt.f*.25+.75:1]}
 /* where the hind hooves stand, in the animal's own frame (metres before its scale) */
 function mdHind(D,out){out.set(0,0,0);D.G.updateMatrixWorld(true);for(const f of D.hind)out.add(D.G.worldToLocal(_mdA.setFromMatrixPosition(f.matrixWorld)));return out.multiplyScalar(1/D.hind.length)}
 const _mdA=new V3(),_mdB=new V3();
@@ -1936,7 +1969,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdPlant(a,D,dt)}
+  mdGaitBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt)}
   mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
@@ -2062,6 +2095,39 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   if(R.nk&&D.fit.tip&&W2.mode===1){_kN.copy(W2.M).applyMatrix4(W.matrixWorld);
     _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),3,.35)}}
 
+/* ---------------- animals VII: the body language round the clips ----------------
+   The clips walk, run and stand on the spot, the same loop for every animal of a species. Round them, for each model nearer
+   than its far level: standing, the weight shifts slowly from leg to leg (the body rolls and sways a little over feet the
+   planting pass keeps on the ground), the head looks about, now and then tosses, and turns toward a lion it is wary of;
+   walking, the body leans into a turn and the head leads it, the neck taking the bend. Each animal idles at its own pace,
+   so a herd standing together does not breathe in step. Bones are bent after the mixer and the feet, and put back with them. */
+const _gq=new Q4(),_gp=new Q4(),_gw=new Q4(),_gA=new V3(),_gU=new V3(0,1,0);
+function gaitInit(a,D){return D.gt||(D.gt={look:0,lt:rr(1,4),tgt:0,toss:0,tt:rr(6,16),roll:0,sw:rnd()*TAU,lead:0,f:rr(.75,1.25)})}
+/* before the feet: the body's lean (into a turn) and its weight shift (standing), so the planted feet stay where they are */
+function mdGaitBody(a,D,dt){const g=gaitInit(a,D),idle=D.r.cur==="idle"&&!a.path&&a.v<.12*a.s;
+  g.sw+=dt*(.35+.15*g.f);const ws=idle?Math.sin(g.sw)*.022+Math.sin(g.sw*.37+1.3)*.012:0;
+  const bank=-cl(a.w*a.v*.07,-.11,.11);g.roll+=(bank+ws-g.roll)*Math.min(1,dt*3);
+  D.G.rotation.z+=g.roll;if(idle){const sx=Math.sin(g.sw)*.012*D.C.len*a.s;D.G.position.x+=Math.cos(a.yaw)*sx;D.G.position.z-=Math.sin(a.yaw)*sx}}
+/* after the feet: the neck turned about the vertical through each of its joints, a share of the angle per bone, and the toss
+   as a nod about the body's own side axis */
+function mdGaitHead(a,D,dt){const g=gaitInit(a,D),R=D.rig;if(!R||!R.nk||R.dk>.02||D.lv>1)return;
+  const A=a.act,k=A&&A.k,cur=D.r.cur,idle=cur==="idle"&&!a.path,walk=cur==="walk"||cur==="gwalk"||cur==="run";
+  if(cur==="lie"||cur==="sit"&&!(k==="alert")||cur==="graze"||cur==="browse"||cur==="roar"||D.via){g.look+=(0-g.look)*Math.min(1,dt*3);g.lead=0;g.toss=0}
+  else{
+    if(idle&&(g.lt-=dt)<0){g.lt=rr(2.5,7)/g.f;g.tgt=rnd()<.3?0:rr(-.75,.75)}
+    if(walk)g.tgt=0;
+    /* wary of a lion: the head turned toward it, as far as the neck goes */
+    if(k==="alert"&&A.from){const d=wrapA(Math.atan2(A.from.x-a.x,A.from.z-a.z)-a.yaw);g.tgt=cl(d,-1.1,1.1)}
+    g.look+=(g.tgt-g.look)*Math.min(1,dt*(k==="alert"?2.4:1.1));
+    g.lead+=(cl(a.w*.45,-.5,.5)*(walk?1:0)-g.lead)*Math.min(1,dt*3);
+    if(idle&&(g.tt-=dt)<0){g.tt=rr(7,18);g.toss=1}g.toss=Math.max(0,g.toss-dt*1.4)}
+  const yaw=g.look+g.lead,nod=g.toss>0?Math.sin((1-g.toss)*Math.PI*2)*.16*g.toss:0;if(Math.abs(yaw)<1e-3&&!nod)return;
+  const ch=R.nk,n=ch.length;_gA.set(Math.cos(a.yaw),0,-Math.sin(a.yaw)).transformDirection(W.matrixWorld);_gU.set(0,1,0).transformDirection(W.matrixWorld);
+  for(let i=0;i<n;i++){const b=ch[i],sh=(i+1)/(n*(n+1)/2);
+    _gq.setFromAxisAngle(_gU,yaw*sh);if(nod&&i>=n-2)_gq.multiply(_gw.setFromAxisAngle(_gA,nod*.5));
+    b.parent.updateMatrixWorld(true);_kwq(b.parent,_gp);_kwq(b,_gw);_kSave(R,b);
+    b.quaternion.copy(_gp.invert()).multiply(_gq.multiply(_gw));b.updateMatrixWorld(true)}}
+
 /* ---------------- animals IV: bodies in motion, and what moves them ----------------
    Each animal carries hunger, thirst, fatigue and alertness that rise and fall with what it does. Every half second it
    scores what it could do next (graze, drink, rest, browse, wander, patrol…) by those needs, the hour and its herd, and
@@ -2111,7 +2177,7 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
   if(a.mother){setAct(a,"follow",{dur:9e9});return}
   const opts=[];
   if(k==="lion"){opts.push(["rest",.45+.45*(1-night-dusk*.5)+a.fat],["patrol",.18+.55*(night+dusk)],["drink",a.thr*1.2-.1]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.35]);
-    /* the lionesses hunt as the light goes, the male roars (mostly then too) */
+    /* the lioness hunts as the light goes, the male roars (mostly then too) */
     if(a.male)opts.push(["roar",.12+.35*(night+dusk)]);else opts.push(["hunt",.1+.35*(night+dusk)+.25*a.hun])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.14],["rest",a.fat*.6]);
   else{opts.push([k==="ostrich"||k==="crane"?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.12],["rest",a.fat*.85+(sp.lie?night*.45:0)]);if(k==="crane")opts.push(["display",.06])}
@@ -2154,8 +2220,14 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   if(a.act&&a.act.k==="follow"&&a.mother){const M=a.mother,mf=fwd(M,_b0),rx=mf.z,rz=-mf.x;tx=M.x-mf.x*1.4*M.s+rx*1.8*M.s;tz=M.z-mf.z*1.4*M.s+rz*1.8*M.s;
     const d=Math.hypot(tx-a.x,tz-a.z);spd=d<.4?0:Math.min(sp.trot*.7,M.v*1.05+d*.6);if(d<.4)tx=null}
   let dx=0,dz=0;if(tx!=null){dx=tx-a.x;dz=tz-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l}
-  /* the others: keep a body's width apart */
-  for(const o of AG){if(o===a||o===a.mother||o.mother===a)continue;const ox=a.x-o.x,oz=a.z-o.z,d=Math.hypot(ox,oz),m=a.r+o.r+.5;if(d<m&&d>1e-3){const k=(m-d)/m;dx+=ox/d*k*1.6;dz+=oz/d*k*1.6;if(tx==null)spd=Math.max(spd,.25)}}
+  /* the others: keep a body's width apart, herd-mates a little more (measured between the bodies, not their centres), and on
+     the way somewhere, pass wide of whoever stands or walks across the line ahead */
+  const fa=fwd(a,_b3);
+  for(const o of AG){if(o===a)continue;const fam=o===a.mother||o.mother===a,c=capGap(a,o);
+    const m=(fam?.15:o.k===a.k?.55:.4)+(a.act&&a.act.k==="flee"?0:.1);
+    if(c.g<m){const k=(m-c.g)/m*(fam?.6:1.6);dx+=c.nx*k;dz+=c.nz*k;if(tx==null&&!fam)spd=Math.max(spd,.25)}
+    if(tx!=null&&!fam&&c.g<3.5){const rx=o.x-a.x,rz=o.z-a.z,ah=rx*fa.x+rz*fa.z;if(ah>0){const lat=rx*fa.z-rz*fa.x,wd=capR(a)+capR(o)+.35;
+      if(Math.abs(lat)<wd){const sd=lat>0?-1:1,k=(1-c.g/3.5)*(1-Math.abs(lat)/wd)*.9;dx+=fa.z*sd*k;dz+=-fa.x*sd*k}}}}
   let yd=a.yaw;
   /* standing at its spot, a crowding neighbour shuffles it aside rather than turning it away from what it faces */
   if(tx==null&&a.fy!=null){yd=a.fy;if(dx||dz){const nx=a.x+dx*.35*dt,nz=a.z+dz*.35*dt;if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}}dx=dz=0;spd=0}
@@ -2170,6 +2242,29 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
     if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz}
     else{let ok=false;for(const da of[.5,-.5,1,-1]){const ya=a.yaw+da,mx=a.x+Math.sin(ya)*a.v*dt,mz=a.z+Math.cos(ya)*a.v*dt;if(clear(mx,mz,a.lion)>=a.r*.8){a.x=mx;a.z=mz;a.yaw=wrapA(a.yaw+da*dt*2);ok=true;break}}
       if(!ok){a.v*=.3;a.stuck+=dt;if(a.stuck>2&&a.path){const g=a.path[a.path.length-1];goTo(a,g[0],g[1],a.spd,a.fy);if(!a.path)a.act&&(a.act.t=a.act.dur+1)}}}}}
+/* ---------- bodies never pass through each other ----------
+   Each body is a capsule along its spine, from behind the hips to in front of the shoulders, as wide as its stance; after
+   the steering, any two that overlap are pushed apart along the gap, the lighter one the more (an elephant shoulders a
+   zebra aside, not the other way round), and never into a tree or boulder. */
+const capR=a=>a.M.legs[0].toe.x*a.s*1.9;
+function capSeg(a,o){const M=a.M,s=a.s,f=Math.sin(a.yaw),h=Math.cos(a.yaw),z0=(M.hipP.z-capR(a)*.4/s)*s,z1=(M.shP.z+.3*(M.shP.z-M.hipP.z))*s;
+  o[0]=a.x+f*z0;o[1]=a.z+h*z0;o[2]=a.x+f*z1;o[3]=a.z+h*z1;return o}
+const _sA=[0,0,0,0],_sB=[0,0,0,0],_cg={g:0,nx:0,nz:0};
+/* the closest points of two segments in the ground plane, and the gap between the capsules round them (normal from o to a) */
+function capGap(a,o){const A=capSeg(a,_sA),B=capSeg(o,_sB),ux=A[2]-A[0],uz=A[3]-A[1],vx=B[2]-B[0],vz=B[3]-B[1],wx=A[0]-B[0],wz=A[1]-B[1];
+  const aa=ux*ux+uz*uz,b=ux*vx+uz*vz,c=vx*vx+vz*vz,d=ux*wx+uz*wz,e=vx*wx+vz*wz,D=aa*c-b*b;
+  let sN=D>1e-6?cl((b*e-c*d)/D,0,1):0,tN=c>1e-6?cl((b*sN+e)/c,0,1):0;sN=aa>1e-6?cl((b*tN-d)/aa,0,1):0;
+  let nx=wx+ux*sN-vx*tN,nz=wz+uz*sN-vz*tN,L=Math.hypot(nx,nz);
+  if(L<1e-4){nx=a.x-o.x;nz=a.z-o.z;L=Math.hypot(nx,nz);if(L<1e-4){nx=1;nz=0;L=1}}
+  _cg.g=L-capR(a)-capR(o);_cg.nx=nx/L;_cg.nz=nz/L;return _cg}
+const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:1);
+function separate(){for(let it=0;it<3;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
+  for(let j=i+1;j<AG.length;j++){const o=AG[j],dx=a.x-o.x,dz=a.z-o.z,R=a.r+o.r+3;if(dx*dx+dz*dz>R*R)continue;
+    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=mo/(ma+mo),ko=1-ka;
+    const ax=a.x+nx*need*ka,az=a.z+nz*need*ka,ox=o.x-nx*need*ko,oz=o.z-nz*need*ko,aOk=clear(ax,az,a.lion)>=a.r*.5,oOk=clear(ox,oz,o.lion)>=o.r*.5;
+    if(aOk&&oOk){a.x=ax;a.z=az;o.x=ox;o.z=oz}
+    else if(aOk){const k=need;const x=a.x+nx*k,z=a.z+nz*k;if(clear(x,z,a.lion)>=a.r*.5){a.x=x;a.z=z}}
+    else if(oOk){const k=need;const x=o.x-nx*k,z=o.z-nz*k;if(clear(x,z,o.lion)>=o.r*.5){o.x=x;o.z=z}}}}}
 /* ---------- the pose ---------- */
 function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   _qy.setFromAxisAngle(_yAx,a.yaw);
@@ -2347,7 +2442,8 @@ function animalLod(snap){_cl.copy(De.position);W.worldToLocal(_cl);
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false);
-  for(const a of AG){steer(a,dt);perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
+  for(const a of AG)steer(a,dt);separate();
+  for(const a of AG){perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
   mdUpdate(dt);grassPush()}
 UPD.push(animalsUpdate);
 /* the pond's mirror: an animal is drawn into it only if some point of it, seen in the water from the eye E (island metres),
@@ -2388,8 +2484,6 @@ BUILD.push(async()=>{
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
-  /* the pride's second lioness, on the third bed: a little smaller and paler (listed last, so the others keep their places) */
-  mkAgent("lion","lionF",{x:LION_BEDS[2][0],z:LION_BEDS[2][1],yaw:LION_BEDS[2][2],home:H.lion,lie:true,s:.94,tint:[1.06,1,.93]});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
@@ -2817,7 +2911,7 @@ QX.mur=ph=>{if(ph==="perch"){murGo("perch");MU.tm=1e4;return}murGo("take");if(ph
    Dawn mist: sheets draped a little over the ground (two on a desktop), thicker in the hollows and over the pond's basin,
    drifting downwind in slow wisps; looked at across them they read as a layer, from above as a veil. A shade of it is
    left at dusk. Light shafts: at golden hour, faint beams hanging from the crowns along the sunlight, cylindrical
-   billboards added to the light, bright only looking toward the low sun and more so with dust or mist in the air.
+   billboards added to the light, bright only looking toward the low sun and more so with dust or mist in the air, faint from the overview.
    Both are drawn by the main camera only and switched off when they would show nothing. */
 const AIR={U:{uT:{value:0},uCam:{value:new V3()},uSunL:{value:new V3(0,1,0)},uSunC:{value:new C3()},uMc:{value:new C3()},uMist:{value:0},uGold:{value:0},
   uWd:{value:new T.V2(1,0)},uFogC:{value:new C3()},uFn:{value:1e4},uFf:{value:2e4}},mist:[],shafts:null,dust:0,di:0};
@@ -2856,7 +2950,7 @@ BUILD.push(async()=>{const U=AIR.U,d=MOB?2.6:1.7,x0=-28,z0=-24,nx=Math.ceil(56/d
           vec3 P=aR.xyz+ax*L*aC.y,vd=normalize(P-uCam),cx=cross(ax,vd);float cl=length(cx);
           /* seen end on (straight down the beam) the side is any across it */
           vec3 sd=cl>.02?cx/cl:normalize(cross(ax,vec3(0,1,0)));P+=sd*aC.x*aR.w*mix(.7,1.5,aC.y);
-          vC=aC.xyz;vF=pow(max(0.,dot(vd,uSunL)),2.);vec4 mv=modelViewMatrix*vec4(P,1.);vFg=max(smoothstep(uFn,uFf,-mv.z),1.-smoothstep(2.,6.,length(P-uCam)));gl_Position=projectionMatrix*mv;}`,
+          vC=aC.xyz;vF=pow(max(0.,dot(vd,uSunL)),2.);vec4 mv=modelViewMatrix*vec4(P,1.);float dC=length(P-uCam);vFg=max(max(smoothstep(uFn,uFf,-mv.z),1.-smoothstep(2.,6.,dC)),.7*smoothstep(22.,45.,dC));gl_Position=projectionMatrix*mv;}`,
       fragmentShader:`uniform float uT,uGold;uniform vec3 uSunC;varying vec3 vC;varying float vFg,vF;`+GLSL_NOISE+`
         void main(){float u=vC.x,v=vC.y,a=(1.-u*u)*(1.-u*u)*smoothstep(0.,.12,v)*(1.-smoothstep(.45,1.,v));
           a*=.6+.4*dn2(vec2(v*2.5+vC.z*17.,uT*.15+vC.z*9.));a*=uGold*(.2+1.2*vF)*(1.-vFg)*.4;if(a<.002)discard;

@@ -29,10 +29,11 @@ const GR_BEND=`
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
   transformed+=transpose(IR)*off/s2;transformed*=fo;`;
-/* far tufts are three crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
-   camera the field reads denser than the blades it stands in for */
+/* far tufts are two crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
+   camera the field reads denser than the blades it stands in for. The clump is full: a skirt of short blades packed along
+   the foot (no floor shows through it), the tall ones over it, darker toward the back so it has depth */
 const bladeTex=(()=>{const W=256,H=256,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),r=lcg(31);x.clearRect(0,0,W,H);
-  for(let b=0;b<54;b++){const bx=W*(.04+.92*r()),h=H*(.42+.56*r()),ln=(r()-.5)*W*.32,w=3.2+3*r(),v=Math.floor(150+105*r());
+  for(let b=0;b<150;b++){const sk=b<70,bx=W*(.02+.96*r()),h=H*(sk?.16+.3*r():.42+.56*r()),ln=(r()-.5)*W*(sk?.2:.32),w=(sk?2.6:2.6)+(sk?2.4:2.8)*r(),v=Math.floor((sk?115:140)+(sk?70:115)*r());
     const g=x.createLinearGradient(0,H,0,H-h);g.addColorStop(0,`rgba(${v*.78|0},${v*.78|0},${v*.78|0},1)`);g.addColorStop(.5,`rgba(${v*.88|0},${v*.88|0},${v*.88|0},1)`);g.addColorStop(1,`rgba(${v},${v},${v},1)`);
     x.fillStyle=g;x.beginPath();x.moveTo(bx-w,H);x.quadraticCurveTo(bx-w*.6+ln*.35,H-h*.55,bx+ln,H-h);x.quadraticCurveTo(bx+w*.6+ln*.35,H-h*.55,bx+w,H);x.fill()}
   const t=new T.CTex(c);t.anisotropy=MOB?2:4;t.needsUpdate=true;return t})();
@@ -44,7 +45,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
-      float g=clamp(uG+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
+      float g=clamp(uG+.1+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
@@ -72,14 +73,14 @@ function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
     for(let i=0;i<seg-1;i++){const a0=o+i*2;I.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}
     const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
-/* three crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
-function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<3;q++){const a=q/3*Math.PI+.3,dx=Math.cos(a)*.37,dz=Math.sin(a)*.37,o=P.length/3;
-    P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.33,0,q*.33,1,q*.33,1,q*.33);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
+/* two crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
+function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<2;q++){const a=q/2*Math.PI+.3,dx=Math.cos(a)*.46,dz=Math.sin(a)*.46,o=P.length/3;
+    P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.5,0,q*.5,1,q*.5,1,q*.5);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
 const GRASS={chunks:[],n:0};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.5:.34,geo=tuftGeo(MOB?6:9,MOB?3:4,11,1.25);GRASS.geo=[tuftGeo(MOB?8:12,MOB?3:4,17,1.3),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
   /* one tuft near (gx,gz), drawing on R; under: the short sward between the stands, lifted by 2 in colour z (GR_BEND) */
   const tuft=(gx,gz,R,under)=>{
     const x=gx+(R()-.5)*sp*.95,z=gz+(R()-.5)*sp*.95;

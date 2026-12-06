@@ -8,12 +8,12 @@ const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},
   uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
 uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
-attribute vec2 aB;varying vec2 vB;varying vec3 vIC;
+attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS;
 ${GLSL_NOISE}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
   vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
-  float h=aB.x;vB=aB;vIC=instanceColor;
+  float h=aB.x;vB=aB;vIC=instanceColor;vS=aS;
   /* the under-sward (instance colour z lifted by 2) thins out over the far side of whatever the camera looks at: a tuft whose
      colour z is past the share kept at its distance shrinks away (grassLod stops drawing those wholly gone) */
   float ul=step(1.5,vIC.z),fo=1.;vIC.z-=2.*ul;
@@ -41,9 +41,9 @@ const grM=new T.LAM({color:0xffffff,side:2}),grCM=new T.LAM({color:0xffffff,map:
 const grShader=sh=>{Object.assign(sh.uniforms,grU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GR_VS)
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
-    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.8));\n#endif");
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       float g=clamp(uG+.1+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
@@ -52,6 +52,9 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
       #ifdef USE_MAP
       c*=tK*2.1;
+      #else
+      /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
+      {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif
       c*=1.-.3*uWet;
       diffuseColor.rgb=c;`)
@@ -65,19 +68,22 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
        }`)};
 grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");
 /* one tuft: n curved, tapering blades round a small base */
-function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[];wide=wide||1;
+function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[],S=[],X=[];wide=wide||1;
   for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
     for(let i=0;i<seg-1;i++){const a0=o+i*2;I.push(a0,a0+1,a0+2,a0+1,a0+3,a0+2)}
-    const l=o+(seg-1)*2;I.push(l,l+1,l+2)}
-  const g=geoFrom(P,null,null,I,{aB:{a:B,n:2}});return g}
+    const l=o+(seg-1)*2;I.push(l,l+1,l+2);for(let i=0;i<seg;i++)S.push(-1,1);S.push(0);X.push(...Array(seg*2+1).fill([tx,tz]))}
+  const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},aS:{a:S,n:1}});
+  /* each blade is folded along its midrib: its two halves face a little away from each other, so they take the light apart */
+  const N=g.attributes.normal;for(let i=0;i<N.count;i++){const sd=S[i],[tx,tz]=X[i];_v.fromBufferAttribute(N,i);if(_v.y<0)_v.negate();_v.x+=sd*tx*.55;_v.z+=sd*tz*.55;_v.normalize();N.setXYZ(i,_v.x,_v.y,_v.z)}
+  return g}
 /* two crossed cards, one quad each; aB carries the height up the card and a phase, as on the blades */
 function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<2;q++){const a=q/2*Math.PI+.3,dx=Math.cos(a)*.46,dz=Math.sin(a)*.46,o=P.length/3;
     P.push(-dx,0,-dz,dx,0,dz,-dx*1.15,.95,-dz*1.15,dx*1.15,.95,dz*1.15);B.push(0,q*.5,0,q*.5,1,q*.5,1,q*.5);U.push(0,0,1,0,0,1,1,1);I.push(o,o+1,o+3,o,o+3,o+2)}
   const g=geoFrom(P,null,null,I,{aB:{a:B,n:2},uv:{a:U,n:2}});return g}
-const GRASS={chunks:[],n:0};
+const GRASS={chunks:[],n:0,tall:[]};
 let IBA=null;
 (function buildGrass(){
   const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
@@ -90,10 +96,12 @@ let IBA=null;
     /* tall red-oat stands, short grazed lawns at the front and round the water, thinner and shorter on the kopje's grus */
     const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(ss(11,15.5,z),1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
     if(kp>.3&&R()<.28)return;if(pd<1.6&&R()<.35)return;
-    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R());
+    /* the game trails: trodden bare down the middle, the grass either side grazed short and pressed flat */
+    const tr=GM.at(x,z,0);if(R()<tr*.92)return;
+    let h=mix(.42,1.05,ss(.3,.7,patch))*mix(1,.5,lawn)*(.8+.4*R())*(1-.65*ss(.05,.5,tr));
     if(islandF(x,z)>.97)h*=.75;if(under)h*=.62+.2*R();
     const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);
-    L.push([x,gH(x,z)-.02,z,R()*TAU,h,R(),patch>.55?R():R()*.3,R()+(under?2:0)])};
+    L.push([x,gH(x,z)-.02,z,R()*TAU,h,R(),patch>.55?R():R()*.3,R()+(under?2:0)]);if(!under&&h>.86&&patch>.55&&tr<.05)GRASS.tall.push([x,z,h])};
   for(let gz=-21;gz<21;gz+=sp)for(let gx=-26;gx<26;gx+=sp)tuft(gx,gz,rnd,false);
   {const R=lcg(5150);for(let gz=-21+sp/2;gz<21;gz+=sp)for(let gx=-26+sp/2;gx<26;gx+=sp)if(R()<(MOB?.72:.8))tuft(gx,gz,R,true)}
   for(const L of buckets.values()){L.sort((a,b)=>a[7]<2&&b[7]<2?0:a[7]-b[7]);const im=new T.IM(geo,grM,L.length);let cx=0,cz=0;
@@ -104,6 +112,32 @@ let IBA=null;
     im.computeBoundingSphere&&im.computeBoundingSphere();
     if(!im.boundingSphere){}
     im.receiveShadow=true;im.castShadow=false;im.userData.L5=1;W.add(im);GRASS.chunks.push(im);GRASS.n+=L.length}})();
+/* red-oat grass (Themeda triandra) in seed: out of the tallest stands, a few thin culms rise past the leaves and arch over, each
+   hung with loose clusters of spikelets on hair-fine stalks, rust-red and bronze, green-tinged while the rains are fresh */
+(function seedHeads(){const P=[],C=[],B=[],I=[],cs=sC(.6,.55,.36),ch=sC(.46,.27,.14),ch2=sC(.56,.38,.2),r=lcg(1313);
+  const quad=(a,b,w,tp,c0,c1,b0,b1)=>{const o=P.length/3,dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz),tx=l>1e-4?-dz/l*w:w,tz=l>1e-4?dx/l*w:0;
+    P.push(a[0]-tx,a[1],a[2]-tz,a[0]+tx,a[1],a[2]+tz,b[0]-tx*tp,b[1],b[2]-tz*tp,b[0]+tx*tp,b[1],b[2]+tz*tp);
+    for(const c of[c0,c0,c1,c1])C.push(c.r,c.g,c.b);B.push(b0,0,b0,0,b1,0,b1,0);I.push(o,o+1,o+3,o,o+3,o+2)};
+  for(let k=0;k<3;k++){const a=k/3*TAU+r()*.8,H=1.6+.35*r(),lean=.32+.2*r(),dx=Math.cos(a),dz=Math.sin(a),pts=[];
+    for(let i=0;i<=3;i++){const t=i/3,arc=t*t;pts.push([dx*(lean*arc*H+.03*k),H*(t-.3*t*t*t),dz*(lean*arc*H+.03*k),t])}
+    for(let i=0;i<3;i++)quad(pts[i],pts[i+1],.004,.7,cs,cs,pts[i][3],pts[i+1][3]);
+    /* the spikelet clusters: short tapering tufts hung on hair-fine stalks along the outer arch, nodding off it */
+    for(let j=0;j<4;j++){const u=.5+.5*j/3,s0=Math.min(2,Math.floor(u*3)),f=u*3-s0,A=pts[s0],Bp=pts[s0+1],t=u;
+      const hx=A[0]+(Bp[0]-A[0])*f,hy=A[1]+(Bp[1]-A[1])*f,hz=A[2]+(Bp[2]-A[2])*f,ha=a+(j&1?1:-1)*(.6+.5*r()),L=.075+.04*r();
+      quad([hx,hy,hz],[hx+Math.cos(ha)*L*.45,hy-L,hz+Math.sin(ha)*L*.45],.0105,.25,j&1?ch2:ch,ch,t,t)}}
+  const g=geoFrom(P,null,C,I,{aB:{a:B,n:2}});
+  const m=new T.LAM({vertexColors:true,side:2});
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS,uG:grU.uG});
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uT,uWS,uG;uniform vec2 uWD;attribute vec2 aB;")
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+        vec3 ip=instanceMatrix[3].xyz;float b=aB.x*aB.x*(.07+.2*uWS)*(1.1+sin(uT*(1.5+uWS)+ip.x*1.1+ip.z*.7));transformed.x+=uWD.x*b;transformed.z+=uWD.y*b;transformed.y-=b*b*.4;`)
+      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,1.15,.5),.6*smoothstep(.55,.9,uG));")
+      .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.7));")};
+  withSoft(m,"serSeedS");
+  const T2=GRASS.tall,n=Math.min(T2.length,MOB?45:90),im=new T.IM(g,m,n),M=new T.M4(),q=new Q4(),sc=new V3();
+  for(let i=0;i<n;i++){const[x,z,h]=T2[Math.floor(i/n*T2.length+r()*T2.length/n)%T2.length];q.setFromAxisAngle(_yAx,r()*TAU);sc.setScalar(h*(.95+.3*r()));
+    M.compose(_v.set(x,gH(x,z)-.02,z),q,sc);im.setMatrixAt(i,M);const v=.85+.3*r();im.setColorAt(i,_c1.setRGB(v,v*(.9+.15*r()),v))}
+  im.receiveShadow=true;im.userData.L5=1;W.add(im);GRASS.seed=im})();
 /* wildflowers of the rains: little star heads on thin stems, out in the short rains, gone in the dry season */
 const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
 (function buildFlowers(){const petals=5;

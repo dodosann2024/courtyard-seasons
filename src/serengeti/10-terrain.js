@@ -42,9 +42,18 @@ function underY(x,z,rho){let y=-2.6-8.5*Math.pow(Math.max(0,1-rho*rho),.75);
   /* weathered ledges: the depth snaps toward bands, softened so they read as strata, not stairs */
   const b=1.6,q=Math.floor(y/b)*b,f=(y-q)/b;y=q+b*ss(.35,.65,f)*.82+b*f*.18;
   return y}
+/* hoof pits, cell by cell: a cup pressed into the soil with its rim pushed up, about every other cell (p in cells of 14 cm) */
+const TER_PIT=`
+float terPit(vec2 p){vec2 c=floor(p),f=fract(p);float h=0.,dn=.25+.35*dn2(p*.09+4.1);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j)),k=c+g;if(dh2(k+3.7)>dn)continue;
+    float an=dh2(k+2.1)*6.283,ca=cos(an),sa=sin(an);vec2 d=f-g-vec2(dh2(k),dh2(k+17.3))*.7-.15;d=vec2(ca*d.x+sa*d.y,-sa*d.x+ca*d.y)*vec2(1.,1.55);
+    float r=length(d)*(2.6+1.2*dh2(k+9.1));
+    h+=-smoothstep(1.,.3,r)*(.5+.5*dh2(k+5.3))+.18*exp(-(r-1.1)*(r-1.1)*10.)*step(.4,dh2(k+8.8));}
+  return h;}
+`;
 let TER=null;
 (function buildTerrain(){
-  const NA=MOB?200:264,NT=MOB?62:84,NS=14,NU=MOB?24:30,NJ=NT+NS+NU+1;
+  const NA=MOB?200:264,NT=MOB?62:84,NS=14,NU=MOB?18:22,NJ=NT+NS+NU+1;
   const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*3);
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),grus=sC(.58,.47,.36),rockD=sC(.33,.3,.27);
   const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
@@ -79,14 +88,15 @@ let TER=null;
   const Ic=[];for(let ia=0;ia<NA;ia+=2){const ib=(ia+2)%NA;for(let k=0;k<J.length-1;k++){const a=ia*NJ+J[k],b=ib*NJ+J[k],a1=ia*NJ+J[k+1],b1=ib*NJ+J[k+1];Ic.push(a,b,a1,b,b1,a1)}}
   const gc=new T.BG();for(const k in g.attributes)gc.setAttribute(k,g.attributes[k]);gc.setIndex(Ic);gc.computeBoundingSphere();
   TER={g,gc,NA,NJ}})();
-const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet}};
+const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
+      vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g;
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
       float gS=clamp(uGreen*.92+.08+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
@@ -99,13 +109,26 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
       vec3 fc=mix(thB,thT,.08+.12*smoothstep(.45,.78,pz))*mix(vec3(.84,1.12,.86),vec3(1.16,.97,.76),smoothstep(.3,.72,pz2))*(.76+.3*dn2(vWp.xz*2.6+.4));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
       float pb=smoothstep(.7,.8,dn2(vWp.xz*13.))*fd(fw,.08);
       diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.16,.88,.72),vec3(.72,.7,.66),hum*(1.-lat)),tp*.55*max(lat,hum));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.5,.42),tp*pb*.4*(1.-vK.y)*(.3+.6*bare)*vK.x);
+      /* the soil at hoof scale: grains of quartz sand and crumbs of dry clod; flecks of straw and fallen leaves and pods, most
+         under the crowns; packed smooth and darker along the game trails, and trodden into hoof pits on them and on the mud */
+      {float g1=dn2(vWp.xz*95.),g2=dn2(vWp.xz*260.+3.),cd=smoothstep(.72,.82,dn2(vWp.xz*24.+7.));
+       diffuseColor.rgb*=mix(1.,(1.+(.24*(g1-.5)+.18*(g2-.5))*fd(fw,.01)*(1.-.6*tr))*(1.+.16*cd*fd(fw,.04)*(1.-tr)),tp);
+       diffuseColor.rgb*=mix(1.,.78,tr*tp*(1.-.6*vK.y));
+       vec2 q=mat2(.8,.6,-.6,.8)*vWp.xz,q2=mat2(.3,-.95,.95,.3)*vWp.xz;
+       float st=max(smoothstep(.82,.9,dn2(q*vec2(150.,7.))),smoothstep(.84,.92,dn2(q2*vec2(130.,6.)+5.)))*fd(fw,.012),lf=smoothstep(.75,.85,dn2(vWp.xz*34.+11.))*fd(fw,.03);
+       float L=(.2+.8*lt)*(1.-.75*tr)*tp*(1.-.85*vK.y);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.26,.14)*(.8+.4*g1),st*L*.6);
+       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.09,.055,.025),vec3(.24,.15,.06),dn2(vWp.xz*9.)),lf*L*(.25+.6*lt));
+       float pw=tp*max(vK.y*(1.-smoothstep(.12,.55,vWp.y-uWL)),.5*tr);
+       if(pw>.01){float hp=terPit(vWp.xz*7.)*fd(fw,.05);diffuseColor.rgb*=1.+pw*(hp<0.?.32*hp:.1*hp);
+         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45,pw*smoothstep(-.3,-.7,hp)*(1.-smoothstep(.0,.1,vWp.y-uWL)));}}
       /* the cliff and underside: thin beds of sandstone and ash, joints running down them, darker seeps under the ledges */
       float cf=step(.5,vK.z),sy=vWp.y*4.2+dn2(vWp.xz*.35)*2.2,bd=dn2(vec2(sy,.37)),bd2=dn2(vec2(sy*3.1,5.1));
       float ang=atan(vWp.z,vWp.x),jc=ang*38.+dn2(vec2(ang*9.,vWp.y*.3))*1.2,jt=smoothstep(.45,.5,abs(fract(jc)-.5))*step(.8,dn2(vec2(floor(jc),floor(sy*.5))))*fd(length(fwidth(vWp)),.9);
@@ -119,14 +142,17 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       diffuseColor.rgb*=1.-.35*crack;`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       {vec3 p=vWp;float px=length(fwidth(vWp)),h;
-       if(vK.z<.5){float pb=smoothstep(.6,.92,dn2(p.xz*13.));h=(dn2(p.xz*6.)-.5)*.012*fd(px,.16)+pb*pb*.005*fd(px,.08)+(dn2(p.xz*41.)-.5)*.0035*fd(px,.025);h*=(1.-.8*vK.y*(1.-smoothstep(.0,.3,p.y-uWL)))*(.25+.75*vK.x);}
+       if(vK.z<.5){float pb=smoothstep(.6,.92,dn2(p.xz*13.));h=(dn2(p.xz*6.)-.5)*.012*fd(px,.16)+pb*pb*.005*fd(px,.08)+(dn2(p.xz*41.)-.5)*.0035*fd(px,.025);h*=(1.-.8*vK.y*(1.-smoothstep(.0,.3,p.y-uWL)))*(.25+.75*vK.x);
+       float tr=texture2D(uGM,(p.xz+vec2(27.,22.))*vec2(1./54.,1./44.)).r;
+       h+=(dn2(p.xz*95.)-.5)*.0016*fd(px,.01)*(1.-.6*tr)+smoothstep(.72,.82,dn2(p.xz*24.+7.))*.005*fd(px,.04)*(1.-tr)+(dn2(p.xz*11.+2.)-.5)*.008*fd(px,.08)*(.5+tr);
+       float pw=max(vK.y*(1.-smoothstep(.12,.55,p.y-uWL)),.5*tr);if(pw>.01)h+=terPit(p.xz*7.)*.022*pw*fd(px,.05);}
        else{float ang=atan(p.z,p.x),sy=p.y*4.2+dn2(p.xz*.35)*2.2;
          h=(dn2(vec2(sy,.37))-.5)*.07*fd(px,.24)+(dn2(vec2(sy*3.1,5.1))-.5)*.025*fd(px,.08)
           +(dn2(vec2(ang*160.,p.y*2.))-.5)*.012*fd(px,.06);
 }
        vec3 sx=dFdx(-vViewPosition),sy2=dFdy(-vViewPosition),r1=cross(sy2,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;
        vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));")};
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));roughnessFactor=mix(roughnessFactor,1.,tr*.6);")};
 withSoft(terM,"serTerS");
 const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.userData.L5=1;W.add(terMesh);
 const terProxy=new T.Mesh(TER.gc,terM);terProxy.receiveShadow=terProxy.castShadow=true;terProxy.userData.L6=1;W.add(terProxy);

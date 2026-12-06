@@ -51,7 +51,7 @@ let POND_MESH=null,POND_RT=null;
       .replace("#include <opaque_fragment>",`
         vec3 vd=normalize(vViewPosition);float fres=.03+.97*pow(1.-clamp(dot(normal,vd),0.,1.),5.);
         fres=mix(.26,1.,fres);
-        vec2 ru=vRU.xy/vRU.w+normal.xz*.035;
+        vec2 ru=vRU.xy/vRU.w+normal.xz*${MOB?".035":".024"};
         vec3 rc=uHasR>.5?texture2D(uRef,ru).rgb:vec3(.4,.35,.3);
         /* the phone's small mirror carries the sun disc over many pixels: cap it so the glint does not flood the pond */
         rc=min(rc,vec3(${MOB?"1.35":"4."}))*${MOB?".86":"1."};
@@ -63,7 +63,9 @@ let POND_MESH=null,POND_RT=null;
   if(!RTc)return;
   /* the mirror: rendered from the camera reflected in the water plane, with the near plane tilted onto the water
      (an oblique projection) so nothing below the surface leaks into it */
-  const sc=MOB?.32:.5,rt=new RTc(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0),{type:bloom.renderTargetsHorizontal[0].texture.type});
+  /* desktop near full size so a bird or a muzzle reads in it, but never exactly the canvas's: at that size the shared sky's
+     clouds drop out of the mirror */
+  const sc=MOB?.32:.9,rt=new RTc(Math.max(64,innerWidth*sc|0),Math.max(64,innerHeight*sc|0),{type:bloom.renderTargetsHorizontal[0].texture.type});
   rt.texture.generateMipmaps=false;poU.uRef.value=rt.texture;POND_RT=rt;
   const rc=De.clone();rc.layers.mask=1<<LR;
   const nrm=new V3(),wp=new V3(),cp=new V3(),rot=new T.M4(),look=new V3(),tgt=new V3(),view=new V3(),pn=new V3(),pp=new V3(),rinv=new T.M4(),cpl=new T.V4(),q=new T.V4();

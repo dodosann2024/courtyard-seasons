@@ -122,6 +122,18 @@ function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r(
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
 for(const[x,z,h]of TERMITE)termite(x,z,h);
+/* deadwood under the acacias: limbs the elephants broke or the wind brought down, lying in the grass, bleached grey,
+   a fork or two still on them */
+(function deadwood(){const r=lcg(733);
+  for(const t of TREES){if(t.k!=="acacia")continue;const n=t.r>4?2:1;
+    for(let i=0;i<n;i++){let x,z,ok=false;for(let k=0;k<12&&!ok;k++){const a=r()*TAU,d=t.r*(.35+.6*r());x=t.x+Math.cos(a)*d;z=t.z+Math.sin(a)*d;
+        ok=inIsland(x,z,2.5)&&pondD(x,z)>1.4&&!TREE_EXCL.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er+.6)}
+      if(!ok)continue;
+      const yaw=r()*TAU,L=1.6+1.8*r(),r0=.07+.05*r(),col=barkC(.4+.04*r(),.36,.31),pts=[];
+      for(let k=0;k<=6;k++){const u=k/6,px=x+Math.cos(yaw)*L*(u-.5)+Math.sin(u*3+i)*.08,pz=z+Math.sin(yaw)*L*(u-.5);pts.push(new V3(px,gH(px,pz)+mix(r0,r0*.4,u)*.7,pz))}
+      branch(pts,r0,r0*.3,col,5);
+      for(let j=0;j<2;j++){const p=pts[2+j*2],a2=yaw+(r()<.5?1:-1)*(.5+.5*r()),l2=.35+.5*r(),e=new V3(p.x+Math.cos(a2)*l2,0,p.z+Math.sin(a2)*l2);
+        e.y=gH(e.x,e.z)+.03+.12*r();branch([p,new V3(mix(p.x,e.x,.5),mix(p.y,e.y,.5)+.03,mix(p.z,e.z,.5)),e],r0*.45,r0*.15,col,4)}}}})();
 /* fine roots spilling over the lip and down the cliff face, laid on the wall itself (its vertices, pushed out a little) */
 (function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=MOB?62:84,n=MOB?70:170;
   for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*4),pts=[],rad=[];

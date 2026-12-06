@@ -169,7 +169,8 @@ function mdW(r){const f=r.fd;if(!f)return;const e=ss(0,1,f.u);
   if(f.u>=1){for(const k in f.to)if(!f.to[k])r.acts[k].stop();r.fd=null}}
 /* what the clip should be, from the behaviour: walking pace matched to the ground speed so the feet don't slide */
 function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*a.s;
-  if(a.v>.12*a.s){const run=a.v>sp.walk*1.35&&C.run;
+  /* into the run above 1.35 times the walk, back out below 1.2, so a pace on the line does not flicker between them */
+  if(a.v>.12*a.s){const run=a.v>sp.walk*(D.r.cur==="run"?1.2:1.35)&&C.run;
     if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
     /* the gallop covers ground faster than any flight here: it is held at half pace at least, slipping some, not floating */
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
@@ -180,7 +181,7 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
   if((k==="graze"||k==="forage"||k==="browse"||k==="drink")&&C.graze)return["graze",1];
-  return["idle",1]}
+  return["idle",D.gt?D.gt.f*.25+.75:1]}
 /* where the hind hooves stand, in the animal's own frame (metres before its scale) */
 function mdHind(D,out){out.set(0,0,0);D.G.updateMatrixWorld(true);for(const f of D.hind)out.add(D.G.worldToLocal(_mdA.setFromMatrixPosition(f.matrixWorld)));return out.multiplyScalar(1/D.hind.length)}
 const _mdA=new V3(),_mdB=new V3();
@@ -212,7 +213,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdPlant(a,D,dt)}
+  mdGaitBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt)}
   mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */

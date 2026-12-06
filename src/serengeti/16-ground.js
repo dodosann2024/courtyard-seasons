@@ -44,3 +44,18 @@ const GM=(()=>{const NX=MOB?320:512,NZ=Math.round(NX*44/54),cv=document.createEl
   const at=(x,z,c)=>{const fx=cl((x+27)/54*NX-.5,0,NX-1.001),fz=cl((z+22)/44*NZ-.5,0,NZ-1.001),i=fx|0,j=fz|0,tx=fx-i,tz=fz-j,o=(j*NX+i)*4+c;
     return((a[o]*(1-tx)+a[o+4]*tx)*(1-tz)+(a[o+NX*4]*(1-tx)+a[o+NX*4+4]*tx)*tz)/255};
   return{NX,NZ,a,t,at,cv,cx}})();
+/* the second mask: r the plain's bare patches (ragged, warped, a few metres across), g last season's burns, b the soil dug
+   out of the burrows. The grass, the pebbles and the prints read it too, so what the shader shows is where it really is */
+function bareF(x,z){const w=fbm2(x*.09+11,z*.09+3,3)-.5,n=fbm2(x*.21+3.2*w+5,z*.21-2.6*w+5,4)+.12*(fbm2(x*1.4,z*1.4,2)-.5);
+  return ss(.63,.75,n)*(1-ss(2.5,.8,pondD(x,z)))*(1-ss(.1,.4,kopF(x,z)))}
+function burnF(x,z){let b=0;for(const[bx,bz,r]of BURNS){const d=Math.hypot(x-bx,z-bz)*(1+.6*(fbm2(x*.55+bx,z*.55,3)-.5)+.15*(fbm2(x*2.2,z*2.2+bz,2)-.5));b=Math.max(b,ss(r,r*.55,d))}return b}
+function dugF(x,z){let b=0;for(const[bx,bz,yaw]of BURROWS){const c=Math.cos(yaw),s=Math.sin(yaw),dx=x-bx,dz=z-bz,u=dx*c+dz*s,v=-dx*s+dz*c;
+    b=Math.max(b,ss(.95,.35,Math.hypot((u-.55)*.85,v*1.25))*(.75+.5*fbm2(x*3,z*3,2)),ss(.5,.25,Math.hypot(u,v)))}return Math.min(1,b)}
+const GM2=(()=>{const NX=GM.NX,NZ=GM.NZ,cv=document.createElement("canvas");cv.width=NX;cv.height=NZ;
+  const cx=cv.getContext("2d"),img=cx.createImageData(NX,NZ),a=img.data;
+  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=-27+(i+.5)/NX*54,z=-22+(j+.5)/NZ*44,o=(j*NX+i)*4;
+    a[o]=Math.round(255*bareF(x,z));a[o+1]=Math.round(255*burnF(x,z));a[o+2]=Math.round(255*dugF(x,z));a[o+3]=255}
+  cx.putImageData(img,0,0);const t=new T.CTex(cv);t.flipY=false;t.needsUpdate=true;terU.uGM2.value=t;
+  const at=(x,z,c)=>{const fx=cl((x+27)/54*NX-.5,0,NX-1.001),fz=cl((z+22)/44*NZ-.5,0,NZ-1.001),i=fx|0,j=fz|0,tx=fx-i,tz=fz-j,o=(j*NX+i)*4+c;
+    return((a[o]*(1-tx)+a[o+4]*tx)*(1-tz)+(a[o+NX*4]*(1-tx)+a[o+NX*4+4]*tx)*tz)/255};
+  return{a,t,at}})();

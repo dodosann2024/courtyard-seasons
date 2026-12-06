@@ -88,12 +88,12 @@ let TER=null;
   const Ic=[];for(let ia=0;ia<NA;ia+=2){const ib=(ia+2)%NA;for(let k=0;k<J.length-1;k++){const a=ia*NJ+J[k],b=ib*NJ+J[k],a1=ia*NJ+J[k+1],b1=ib*NJ+J[k+1];Ic.push(a,b,a1,b,b1,a1)}}
   const gc=new T.BG();for(const k in g.attributes)gc.setAttribute(k,g.attributes[k]);gc.setIndex(Ic);gc.computeBoundingSphere();
   TER={g,gc,NA,NJ}})();
-const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null}};
+const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null},uGM2:{value:null}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g,br=gm.b*(1.-step(.5,vK.z));
@@ -102,20 +102,20 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float gS=clamp(uGreen*.92+.08+(n-.5)*.3,0.,1.),fw=length(fwidth(vWp.xz));
       vec3 thB=mix(vec3(.13,.08,.025),vec3(.026,.06,.01),gS),thT=mix(vec3(.5,.36,.13),vec3(.1,.19,.03),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
-      float bare=smoothstep(.68,.82,dfbm(vWp.xz*.23+5.));
+      vec4 gm2=texture2D(uGM2,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tq=1.-step(.5,vK.z),bare=gm2.r*tq,brn=gm2.g*tq,dug=gm2.b*tq;
       /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
       float far=smoothstep(8.,16.,distance(vWp,uCam));
       /* kept a shade under the tufts so the floor never shows through as spots, but varied as a sward is: drifts of paler
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
       vec3 fc=mix(thB,thT,.08+.12*smoothstep(.45,.78,pz))*mix(vec3(.84,1.12,.86),vec3(1.16,.97,.76),smoothstep(.3,.72,pz2))*(.76+.3*dn2(vWp.xz*2.6+.4));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr)*(1.-.9*br));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.3*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr)*(1.-.9*br)*(1.-.92*brn)*(1.-dug));
       diffuseColor.rgb*=.86+.28*n2*vK.x+.2*(n-.5);
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
       float pb=smoothstep(.7,.8,dn2(vWp.xz*13.))*fd(fw,.08);
       diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.16,.88,.72),vec3(.72,.7,.66),hum*(1.-lat)),tp*.55*max(lat,hum));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.5,.42),tp*pb*.4*(1.-vK.y)*(.3+.6*bare)*vK.x);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.4,.34,.27),tp*pb*.4*(1.-vK.y)*(.3+.3*bare)*vK.x);
       /* the soil at hoof scale: grains of quartz sand and crumbs of dry clod; flecks of straw and fallen leaves and pods, most
          under the crowns; packed smooth and darker along the game trails, and trodden into hoof pits on them and on the mud */
       {float g1=dn2(vWp.xz*95.),g2=dn2(vWp.xz*260.+3.),cd=smoothstep(.72,.82,dn2(vWp.xz*24.+7.));
@@ -123,6 +123,20 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
        diffuseColor.rgb*=mix(1.,.78,tr*tp*(1.-.6*vK.y));
        /* the clay apron washed off a mound: redder, crusted and runnelled */
        diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,.9,.76)*(.92+.16*smoothstep(.4,.6,dn2(vWp.xz*18.))),br*tp);
+       /* a bare patch: the thatch thins out raggedly into a crust of pale silt, cracked and grained */
+       {float lu=dot(diffuseColor.rgb,vec3(.3,.55,.15));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(lu)*vec3(1.1,1.,.84),.55)*(1.05+.14*(g1-.5))*(1.-.12*smoothstep(.85,.95,dn2(vWp.xz*vec2(31.,4.)+g1))),bare*tp*.7);}
+       /* burnt ground: grey-black ash over the soil, the charred stubble of the tufts, and green shoots coming up through it,
+          thickest toward the middle where the fire passed first */
+       if(brn>.01){float ash=.6*dn2(vWp.xz*2.3+3.)+.4*dn2(vWp.xz*11.+2.*dn2(vWp.xz*1.7)),stb=smoothstep(.7,.85,dn2(vWp.xz*vec2(40.,5.)+ash*3.))*fd(fw,.03);
+         vec3 ac=mix(vec3(.026,.024,.021),vec3(.075,.071,.065),smoothstep(.3,.95,ash))*(.85+.3*g1);
+         ac=mix(ac,diffuseColor.rgb*.55,smoothstep(.8,.4,brn)*.7);
+         ac=mix(ac,vec3(.012,.01,.008),stb*.8);
+         float sh=smoothstep(.6,.78,dn2(vWp.xz*34.+7.))*fd(fw,.04)*smoothstep(.2,.8,brn),sh2=smoothstep(.66,.82,dn2(vWp.xz*13.+1.))*fd(fw,.1);
+         ac=mix(ac,mix(vec3(.035,.075,.012),vec3(.06,.11,.02),g2)*(.8+.4*uGreen),max(sh,sh2*.4*brn)*(.5+.4*uGreen));
+         diffuseColor.rgb=mix(diffuseColor.rgb,ac,smoothstep(0.,.45,brn));}
+       /* soil the burrowers threw out: loose, darker and redder, in clods */
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.22,.13)*(.75+.45*smoothstep(.5,.7,dn2(vWp.xz*16.))),dug*.85);
        vec2 q=mat2(.8,.6,-.6,.8)*vWp.xz,q2=mat2(.3,-.95,.95,.3)*vWp.xz;
        float st=max(smoothstep(.82,.9,dn2(q*vec2(150.,7.))),smoothstep(.84,.92,dn2(q2*vec2(130.,6.)+5.)))*fd(fw,.012),lf=smoothstep(.75,.85,dn2(vWp.xz*34.+11.))*fd(fw,.03);
        float L=(.2+.8*lt)*(1.-.75*tr)*tp*(1.-.85*vK.y);

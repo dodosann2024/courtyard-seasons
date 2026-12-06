@@ -115,9 +115,10 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
     a.md.rig=mdRig(a.md);
     mdLv(a,2);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
   animalLod(true);mdUpdate(0)}
-/* a calf has no tusks yet: the cow's are left out of its index. A tusk is the skin's islands (pieces joined by triangles: the
-   UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well past it; any
-   triangle touching one goes. The geometry is the calf's own, sharing every attribute with the cow's */
+/* a calf has only the stubs of its tusks yet, the tushes just through the lip. A tusk is the skin's islands (pieces joined by
+   triangles: the UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well
+   past it (the islands only partly in that zone are lip, and the tusk's root). Each side's tusk is pressed back along its own axis, base to tip, to a few centimetres: no triangle goes, so the lip
+   it grows from stays closed. The geometry is the calf's own, sharing every attribute but the positions with the cow's */
 function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,I=g.index,hi=o.skeleton.bones.findIndex(b=>b.name==="DEF-head");
   if(hi<0||!SI||!SW||!I)return;const n=P.count,par=new Int32Array(n),inb=new Uint8Array(n),isl=new Map();
   const f=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i};for(let i=0;i<n;i++)par[i]=i;
@@ -125,11 +126,18 @@ function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attribu
   for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);let w=0;
     for(let k=0;k<4;k++)if(SI.getComponent(i,k)===hi)w+=SW.getComponent(i,k);
     inb[i]=w>.5&&y<2.4&&z>2.4&&(x<-.24||x>.31)?1:0;const r=f(i);let c=isl.get(r);if(!c)isl.set(r,c=[0,0,-9]);c[0]++;c[1]+=inb[i];c[2]=Math.max(c[2],z)}
-  const tusk=i=>{if(inb[i])return true;const c=isl.get(f(i));return c[1]>c[0]*.6||c[1]>0&&c[2]>2.75},keep=[];
-  for(let t=0;t<I.count;t+=3){const a=I.getX(t),b=I.getX(t+1),c=I.getX(t+2);if(!tusk(a)&&!tusk(b)&&!tusk(c))keep.push(a,b,c)}
-  if(keep.length===I.count)return;
-  const g2=new T3.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);
-  g2.setIndex(keep);g2.boundingSphere=g.boundingSphere;g2.boundingBox=g.boundingBox;o.geometry=g2}
+  const tusk=i=>{const c=isl.get(f(i));return c[1]>c[0]*.6||c[1]>0&&c[2]>2.75};
+  const P2=P.clone(),v=new T3.Vector3(),SH=.1;let moved=0;
+  for(const sd of[-1,1]){const ids=[];for(let i=0;i<n;i++)if(tusk(i)&&Math.sign(P.getX(i)-.035)===sd)ids.push(i);if(ids.length<8)continue;
+    /* the base: the back end of the tusk where it leaves the lip; the axis: from there to the tip, the vertex furthest ahead */
+    let z0=1e9,tp=ids[0];for(const i of ids){z0=Math.min(z0,P.getZ(i));if(P.getZ(i)>P.getZ(tp))tp=i}
+    const B=new T3.Vector3();let nb=0;for(const i of ids)if(P.getZ(i)<z0+.06){B.x+=P.getX(i);B.y+=P.getY(i);B.z+=P.getZ(i);nb++}B.divideScalar(nb);
+    const ax=new T3.Vector3(P.getX(tp),P.getY(tp),P.getZ(tp)).sub(B),L=ax.length();if(L<.05)continue;ax.divideScalar(L);
+    for(const i of ids){v.set(P.getX(i),P.getY(i),P.getZ(i));const t=v.clone().sub(B).dot(ax);if(t<=0)continue;
+      v.addScaledVector(ax,-t*(1-SH));P2.setXYZ(i,v.x,v.y,v.z);moved++}}
+  if(!moved)return;
+  const g2=new T3.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,k==="position"?P2:g.attributes[k]);
+  g2.setIndex(I);g2.boundingSphere=g.boundingSphere;g2.boundingBox=g.boundingBox;o.geometry=g2}
 /* the head camera's target for a model-drawn animal, in island metres: the head bone and the muzzle ahead of it */
 QX.mdHead=i=>{const a=AG[i],D=a&&a.md;if(!D||!D.head)return null;D.G.updateMatrixWorld(true);
   const H=W.worldToLocal(new V3().setFromMatrixPosition(D.head.matrixWorld)),tp=D.fit.tip?W.worldToLocal(D.fit.tip.clone().applyMatrix4(D.head.matrixWorld)):H.clone();
@@ -189,7 +197,10 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   /* the body sits on the ground under its feet and leans with the slope fore and aft; then the feet are planted (56f-feet.js) */
   const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),L=D.C.len*a.s,gF=gS(a.x+fx*L*.5,a.z+fz*L*.5),gB=gS(a.x-fx*L*.5,a.z-fz*L*.5);
   /* up or down a ledge of the kopje the body follows the rock over a few frames, as a bound, not in one step */
-  const gC=gS(a.x,a.z),gy=(rkH(a.x,a.z)>-90?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC))+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);
+  /* half on a ledge, the belly is kept over the highest rock along the body (the legs reach down to the lower ground) */
+  const gC=gS(a.x,a.z),rk=rkH(a.x,a.z)>-90||rkH(a.x+fx*L*.5,a.z+fz*L*.5)>-90||rkH(a.x-fx*L*.5,a.z-fz*L*.5)>-90;let fl=-1e9;
+  if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
+  const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
   mdPlant(a,D,dt)}
   mdBlobs()}

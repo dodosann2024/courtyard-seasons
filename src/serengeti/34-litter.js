@@ -68,7 +68,7 @@ const lump=(sd,a,b,c)=>{const g=new T.Sphere(1,a||5,b||3),P=g.attributes.positio
       if(K.where==="trail"){const T0=TRL[Math.floor(r()*TRL.length)],p=T0[Math.floor(r()*T0.length)];x=p[0]+(r()-.5)*.8;z=p[1]+(r()-.5)*.8}
       else if(K.where==="pond"){const a=r()*TAU,kk=rr(1.08,1.45);x=POND.x+Math.cos(a)*POND.rx*kk;z=POND.z+Math.sin(a)*POND.rz*kk}
       else{x=rr(-20,18);z=rr(-14,16)}
-      if(!inIsland(x,z,1)||pondD(x,z)<.7||inBould(x,z,.2)||kopF(x,z)>.2||TREE_EXCL.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er+.3))continue;
+      if(!inIsland(x,z,1)||pondD(x,z)<.7||inBould(x,z,.2)||kopF(x,z)>.2||GM2.at(x,z,1)>.15||TREE_EXCL.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er+.3))continue;
       _q.setFromAxisAngle(_yAx,r()*TAU);sc.setScalar(.8+.45*r());M.compose(_v.set(x,gH(x,z)-.01,z),_q,sc);im.setMatrixAt(k,M);
       const old=r(),v=mix(.85,1.35,old);im.setColorAt(k,_c1.setRGB(v,v*mix(1,1.02,old),v*mix(1,1.07,old)));k++}
     im.count=k;im.frustumCulled=false;im.receiveShadow=true;im.castShadow=true;im.userData.L5=1;W.add(im)}})();
@@ -106,6 +106,25 @@ const BONES=[];
     if(r()<.5){const b=a+1.5+r(),q0=new V3(x+.12,gH(x+.12,z+.05)+.02,z+.05),q1=new V3(q0.x+Math.cos(b)*.16,0,q0.z+Math.sin(b)*.16);q1.y=gH(q1.x,q1.z)+.02;
       tube([q0,q1],[.014,.01],4,()=>bone(.8))}}
   const g=geoFrom(A.P,null,A.C,A.I),ms=new T.Mesh(g,lyM);ms.castShadow=ms.receiveShadow=true;ms.userData.L5=1;W.add(ms)})();
+/* burrows: the mouth sloping down into the dark under a lip of trodden earth, and the fan of loose red soil thrown out
+   in front of it, with clods rolled off the heap. The terrain under the heap is tinted by the dug-soil mask */
+(function burrows(){const r=lcg(6262),A=acc(),H=acc();
+  for(const[bx,bz,yaw]of BURROWS){const c=Math.cos(yaw),s=Math.sin(yaw),W=(u,v)=>[bx+u*c-v*s,bz+u*s+v*c];
+    {const o=H.P.length/3,NA=12,NR=4;for(let j=0;j<NR;j++){const t=j/(NR-1);for(let k=0;k<NA;k++){const a=k/NA*TAU,[x,z]=W(Math.cos(a)*.3*(.25+.75*t),Math.sin(a)*.22*(.25+.75*t));
+        H.P.push(x,gH(x,z)+(j===NR-1?.008:j===NR-2?.03:.012),z);const v=j<2?.02+.05*t:.3,cc=sC(v*1.2,v*.85,v*.6);H.C.push(cc.r,cc.g,cc.b)}}
+      for(let j=0;j<NR-1;j++)for(let k=0;k<NA;k++){const a=o+j*NA+k,b=o+j*NA+(k+1)%NA;H.I.push(a,b,a+NA,b,b+NA,a+NA)}
+      const ci=H.P.length/3;H.P.push(bx,gH(bx,bz)+.012,bz);const cc=sC(.012,.009,.006);H.C.push(cc.r,cc.g,cc.b);
+      for(let k=0;k<NA;k++)H.I.push(ci,o+(k+1)%NA,o+k)}
+    {const o=A.P.length/3,NU=MOB?9:12,NV=MOB?6:8;for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const u=.18+i/(NU-1)*.95,v=(j/(NV-1)-.5)*1.05*(.5+.6*(i/(NU-1))),[x,z]=W(u,v);
+        const e=Math.max(0,1-Math.hypot((u-.55)/.5,v/.5)),lp=fbm2(x*14+bx,z*14,2)-.5,h=(.14*Math.pow(e,.7)*(.75+.5*fbm2(x*6,z*6,2))+.06*lp*e)*(i&&j&&i<NU-1&&j<NV-1?1:0)-.02;
+        /* fresh spoil is the darker, damper subsoil; the crown of the heap has dried paler */
+        A.P.push(x,gH(x,z)+h,z);const cc=sC(.3,.2,.13).lerp(sC(.42,.31,.2),ss(.05,.14,h)).multiplyScalar(.8+.35*fbm2(x*9,z*9,2)+.25*lp);A.C.push(cc.r,cc.g,cc.b)}
+      for(let j=0;j<NV-1;j++)for(let i=0;i<NU-1;i++){const a=o+j*NU+i;A.I.push(a,a+NU,a+1,a+1,a+NU,a+NU+1)}}
+    for(let i=0;i<(MOB?6:11);i++){const[x,z]=W(.3+r(),(r()-.5)*1.3),sz=.018+.035*r()*r(),g=lump(i+bx,5,3,.35),M=new T.M4();
+      M.compose(_v.set(x,gH(x,z)+sz*.3,z),qE(0,r()*TAU,0),_v2.set(sz,sz*.75,sz*1.1));accAdd(A,g,M,()=>{const cc=sC(.34,.23,.14).multiplyScalar(.8+.35*r());return[cc.r,cc.g,cc.b]})}}
+  const ms=new T.Mesh(geoFrom(A.P,null,A.C,A.I),lyM);ms.castShadow=ms.receiveShadow=true;ms.userData.L5=1;W.add(ms);
+  const hm=new T.MSM({vertexColors:true,side:2,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  const mh=new T.Mesh(geoFrom(H.P,null,H.C,H.I),hm);mh.receiveShadow=true;mh.userData.L5=1;W.add(mh)})();
 /* contact shadows: an ellipse of shade draped on the ground under each thing that stands or lies on it, darkest at its
    foot. Drawn as a 2x multiply over the terrain, like the prints */
 (function contactAO(){const P=[],Q=[],I=[];
@@ -118,6 +137,7 @@ const BONES=[];
   for(const[x,z,h,k]of TERMITE)add(x,z,h*(k===1?1.6:1.05),h*(k===1?1.5:1),z,.45,4);
   BOULD.forEach(([x,z,rx,ry,rz,yaw],i)=>add(x,z,rx*1.25,rz*1.25,-yaw,i<NKOP?.35:.5,3));
   add(CARCASS[0],CARCASS[1],1,.7,-CARCASS[2],.3,3);
+  for(const[x,z,s0]of PLAINROCK)add(x,z,s0*1.9,s0*1.7,x*5,.45,2);
   for(const[x,z,k]of DEADWOOD)add(x,z,k===0?1.6:1,k===0?.5:.4,x*3,.25,3);
   const g=geoFrom(P,null,null,I,{aQ:{a:Q,n:3}});
   const m=new T.SM({transparent:true,depthWrite:false,blending:5,blendSrc:208,blendDst:202,blendSrcAlpha:200,blendDstAlpha:201,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,

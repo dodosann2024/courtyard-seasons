@@ -14,6 +14,10 @@ const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[
 const TERMITE=[[-4.6,-6.4,2.1,0],[10.4,9.6,1.3,0],[-1.6,-13.6,1.1,1],[-17.6,-12.2,.7,2],[3.4,14.4,.6,2]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
 const CARCASS=[.6,-4.7,.7];
+/* last season's fires: [x,z,radius] of the burnt ground, the ash already pricked with green */
+const BURNS=[[-9.2,12.4,2.7],[6.2,-10.2,2.4]];
+/* burrows [x,z,yaw]: an aardvark's dug into the old mound's flank, warthogs' in the open */
+const BURROWS=[[-.5,-12.9,.9],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
 /* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
    the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
    The low slabs step up to the two broad ledges the lions lie on; the round tors behind and the one perched on top give the
@@ -26,6 +30,6 @@ const BOULD=[[14.5,1.1,2.4,1.05,1.85,.35,.42],[16.6,3.5,1.85,.85,1.55,1.5,.4],[1
 /* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
 const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
-const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
+const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
 /* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
 const LION_BEDS=[[14.6,1.1,-1.2],[16.7,3.5,-1.05],[12.7,3.7,-1.4]];

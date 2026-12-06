@@ -324,16 +324,42 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
       else{_v.multiplyScalar(1+.3*n+.12*Math.sin(_v.x*5));_v.x*=1.6;_v.z*=.8}
       if(_v.y<.06){_v.y=Math.min(_v.y,.02)-.08}P.setXYZ(i,_v.x,_v.y*(k===2?1:.8),_v.z)}
     g.deleteAttribute("uv");g.computeVertexNormals();const C=new Float32Array(P.count*3);
-    for(let i=0;i<P.count;i++){const y=P.getY(i),c=.2*(.5+.5*ss(-.05,.4,y));C[i*3]=c*1.2;C[i*3+1]=c*.96;C[i*3+2]=c*.72}
+    for(let i=0;i<P.count;i++){const y=P.getY(i),c=.15*(.5+.5*ss(-.05,.4,y));C[i*3]=c*1.2;C[i*3+1]=c*.96;C[i*3+2]=c*.72}
     g.setAttribute("color",new T.BA(C,3));V.push(g)}
   const pts=[[],[],[],[]];for(let i=0;i<7000&&pts.reduce((s,a)=>s+a.length,0)<(MOB?200:480);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
-    const kp=kopF(x,z),pd=pondD(x,z),bare=ss(.58,.74,fbm2(x*.23+5,z*.23+5,4)),tr=GM.at(x,z,0);
+    const kp=kopF(x,z),pd=pondD(x,z),bare=GM2.at(x,z,0),tr=GM.at(x,z,0);
     const w=Math.max(.5*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,tr*.35,.06);
     if(r()>w)continue;const v=kp>.08?(r()<.6?1:r()<.5?2:0):pd<1.5?(r()<.6?0:3):Math.floor(r()*4);pts[v].push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
   pts.forEach((L,v)=>{const im=new T.IM(V[v],rockM,L.length),M=new T.M4(),q=new Q4(),sc=new V3();
     L.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.3));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));
       M.compose(_v.set(x,gH(x,z)-s0*.04,z),q,sc);im.setMatrixAt(i,M);const c=rr(.75,1.2),t=r(),w=t<.4?[1.22,.92,.68]:t<.7?[1.18,1.05,.86]:[1.08,.98,.86];im.setColorAt(i,_c1.setRGB(c*w[0],c*w[1],c*w[2]))});
     im.receiveShadow=true;W.add(im)})})();
+/* rocks on the plain, a hand to a knee high, in loose scatters where the granite under the soil comes near the surface:
+   rounded cobbles, blocks split along a joint, flat slabs. Each is only its part above the ground. The bigger ones the
+   animals walk round (55-nav.js) */
+const PLAINROCK=[];
+(function plainRocks(){const r=lcg(3131),V=[];
+  for(let k=0;k<3;k++){const g=new T.Sphere(1,MOB?9:12,MOB?4:5,0,TAU,0,Math.PI*.62),P=g.attributes.position,jn=new V3(Math.cos(k*2.6+1),.5,Math.sin(k*2.6+1)).normalize();
+    for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+k*7,_v.y*1.3,_v.z*1.3,3)-.5,n2=fbm3(_v.x*3.5,_v.y*3.5+k,_v.z*3.5,2)-.5;
+      _v.multiplyScalar(1+.34*n+.08*n2);
+      if(k===1){const e=_v.dot(jn)-.4;if(e>0)_v.addScaledVector(jn,-e*.9);_v.x*=1.15}else if(k===2){_v.y*=.5;_v.x*=1.3}
+      if(_v.y<.06)_v.y=Math.min(_v.y,.02)-.1;P.setXYZ(i,_v.x,_v.y*.85,_v.z)}
+    g.deleteAttribute("uv");g.computeVertexNormals();const C=new Float32Array(P.count*3);
+    /* weathered granite: pinkish grey, darker and earth-stained low down, blotched with grey-green and rust lichen on top */
+    for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),m=fbm3(x*4+k,y*4,z*4,2),c=.085*(.45+.55*ss(-.05,.45,y))*(.8+.45*m),
+        li=ss(.58,.7,fbm3(x*6+9,y*6,z*6+k,2))*ss(.1,.4,y),ru=ss(.66,.74,fbm3(x*9,y*9+3,z*9,2))*ss(.2,.5,y);
+      C[i*3]=c*(1.14-.06*li+.5*ru);C[i*3+1]=c*(1+.08*li+.12*ru);C[i*3+2]=c*(.88-.02*li-.25*ru)}
+    g.setAttribute("color",new T.BA(C,3));V.push(g)}
+  const L=[[],[],[]],N=MOB?28:48,ok=(x,z,m)=>inIsland(x,z,1.5)&&pondD(x,z)>3.5&&kopF(x,z)<.08&&!inBould(x,z,.4)&&GM.at(x,z,0)<.15&&GM.at(x,z,2)<.2&&GM2.at(x,z,2)<.1&&
+    !TREE_EXCL.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er+m)&&!PLAINROCK.some(([px,pz,ps])=>Math.hypot(x-px,z-pz)<ps+m*.5);
+  /* rock shows where the sward has thinned off it, so most scatters lie on the bare patches */
+  for(let c=0;c<500&&PLAINROCK.length<N;c++){const cx=rr(-21,19),cz=rr(-16,16);if(!ok(cx,cz,1)||(GM2.at(cx,cz,0)<.45&&r()<.85))continue;const n=3+Math.floor(r()*5);
+    for(let i=0;i<n&&PLAINROCK.length<N;i++){const a=r()*TAU,d=i?.3+1.1*r():0,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,s0=i?.08+.16*r()*r():.2+.16*r();
+      if(!ok(x,z,.4))continue;PLAINROCK.push([x,z,s0]);L[i?Math.floor(r()*3):r()<.5?0:1].push([x,z,s0])}}
+  L.forEach((Lv,v)=>{const im=new T.IM(V[v],rockM,Lv.length),M=new T.M4(),q=new Q4(),sc=new V3();
+    Lv.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.25));sc.set(s0*rr(.85,1.3),s0*rr(.8,1.1),s0*rr(.85,1.3));
+      M.compose(_v.set(x,gH(x,z)-s0*.05,z),q,sc);im.setMatrixAt(i,M);const c=rr(.85,1.15)*(1-.55*GM2.at(x,z,1)),t=r(),w=t<.5?[1.1,1,.88]:[1.16,.98,.8];im.setColorAt(i,_c1.setRGB(c*w[0],c*w[1],c*w[2]))});
+    im.castShadow=im.receiveShadow=true;W.add(im)})})();
 /* the water's edge: clumps of sedge (Cyperus) on the margin, each a fan of arching keeled leaves round a few stiff culms,
    every culm topped by a starburst of drooping bracts with the brown spikelets in their middle; and in the shallows
    cattails (Typha), tall flat blue-green leaves with a twist in them, standing round one or two stems with the brown cigar

@@ -2,7 +2,7 @@
    Dawn mist: sheets draped a little over the ground (two on a desktop), thicker in the hollows and over the pond's basin,
    drifting downwind in slow wisps; looked at across them they read as a layer, from above as a veil. A shade of it is
    left at dusk. Light shafts: at golden hour, faint beams hanging from the crowns along the sunlight, cylindrical
-   billboards added to the light, bright only looking toward the low sun and more so with dust or mist in the air.
+   billboards added to the light, bright only looking toward the low sun and more so with dust or mist in the air, faint from the overview.
    Both are drawn by the main camera only and switched off when they would show nothing. */
 const AIR={U:{uT:{value:0},uCam:{value:new V3()},uSunL:{value:new V3(0,1,0)},uSunC:{value:new C3()},uMc:{value:new C3()},uMist:{value:0},uGold:{value:0},
   uWd:{value:new T.V2(1,0)},uFogC:{value:new C3()},uFn:{value:1e4},uFf:{value:2e4}},mist:[],shafts:null,dust:0,di:0};
@@ -41,7 +41,7 @@ BUILD.push(async()=>{const U=AIR.U,d=MOB?2.6:1.7,x0=-28,z0=-24,nx=Math.ceil(56/d
           vec3 P=aR.xyz+ax*L*aC.y,vd=normalize(P-uCam),cx=cross(ax,vd);float cl=length(cx);
           /* seen end on (straight down the beam) the side is any across it */
           vec3 sd=cl>.02?cx/cl:normalize(cross(ax,vec3(0,1,0)));P+=sd*aC.x*aR.w*mix(.7,1.5,aC.y);
-          vC=aC.xyz;vF=pow(max(0.,dot(vd,uSunL)),2.);vec4 mv=modelViewMatrix*vec4(P,1.);vFg=max(smoothstep(uFn,uFf,-mv.z),1.-smoothstep(2.,6.,length(P-uCam)));gl_Position=projectionMatrix*mv;}`,
+          vC=aC.xyz;vF=pow(max(0.,dot(vd,uSunL)),2.);vec4 mv=modelViewMatrix*vec4(P,1.);float dC=length(P-uCam);vFg=max(max(smoothstep(uFn,uFf,-mv.z),1.-smoothstep(2.,6.,dC)),.7*smoothstep(22.,45.,dC));gl_Position=projectionMatrix*mv;}`,
       fragmentShader:`uniform float uT,uGold;uniform vec3 uSunC;varying vec3 vC;varying float vFg,vF;`+GLSL_NOISE+`
         void main(){float u=vC.x,v=vC.y,a=(1.-u*u)*(1.-u*u)*smoothstep(0.,.12,v)*(1.-smoothstep(.45,1.,v));
           a*=.6+.4*dn2(vec2(v*2.5+vC.z*17.,uT*.15+vC.z*9.));a*=uGold*(.2+1.2*vF)*(1.-vFg)*.4;if(a<.002)discard;

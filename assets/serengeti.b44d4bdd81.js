@@ -2740,7 +2740,8 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
 /* ---------- bodies never pass through each other ----------
    Each body is a capsule along its spine, from behind the hips to in front of the shoulders, as wide as its stance; after
    the steering, any two that overlap are pushed apart along the gap, the lighter one the more (an elephant shoulders a
-   zebra aside, not the other way round), and never into a tree or boulder. */
+   zebra aside, not the other way round), and never into a tree or boulder. The later passes split the push evenly, so a
+   light body wedged against others makes the heavy one give way too. */
 const capR=a=>a.M.legs[0].toe.x*a.s*1.9;
 function capSeg(a,o){const M=a.M,s=a.s,f=Math.sin(a.yaw),h=Math.cos(a.yaw),z0=(M.hipP.z-capR(a)*.4/s)*s,z1=(M.shP.z+.3*(M.shP.z-M.hipP.z))*s;
   o[0]=a.x+f*z0;o[1]=a.z+h*z0;o[2]=a.x+f*z1;o[3]=a.z+h*z1;return o}
@@ -2753,9 +2754,9 @@ function capGap(a,o){const A=capSeg(a,_sA),B=capSeg(o,_sB),ux=A[2]-A[0],uz=A[3]-
   if(L<1e-4){nx=a.x-o.x;nz=a.z-o.z;L=Math.hypot(nx,nz);if(L<1e-4){nx=1;nz=0;L=1}}
   _cg.g=L-capR(a)-capR(o);_cg.nx=nx/L;_cg.nz=nz/L;return _cg}
 const mass=a=>a.r*a.r*a.r*(a.k==="elephant"?2.5:a.k==="buffalo"?1.4:1);
-function separate(){for(let it=0;it<3;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
+function separate(){for(let it=0;it<4;it++)for(let i=0;i<AG.length;i++){const a=AG[i];
   for(let j=i+1;j<AG.length;j++){const o=AG[j],dx=a.x-o.x,dz=a.z-o.z,R=a.r+o.r+3;if(dx*dx+dz*dz>R*R)continue;
-    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=mo/(ma+mo),ko=1-ka;
+    const c=capGap(a,o),need=.04-c.g;if(need<=0)continue;const nx=c.nx,nz=c.nz,ma=mass(a),mo=mass(o),ka=it<2?mo/(ma+mo):.5,ko=1-ka;
     const ax=a.x+nx*need*ka,az=a.z+nz*need*ka,ox=o.x-nx*need*ko,oz=o.z-nz*need*ko,aOk=clear(ax,az,a.lion)>=a.r*.5,oOk=clear(ox,oz,o.lion)>=o.r*.5;
     if(aOk&&oOk){a.x=ax;a.z=az;o.x=ox;o.z=oz}
     else if(aOk){const k=need;const x=a.x+nx*k,z=a.z+nz*k;if(clear(x,z,a.lion)>=a.r*.5){a.x=x;a.z=z}}

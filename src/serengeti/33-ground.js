@@ -50,9 +50,9 @@ const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
           float t=clamp(dot(p,d),0.,L);float r=length(p-d*t)/.085;h=min(h,-smoothstep(1.,.4,r));}return h;}
       void main(){float k=floor(vK.x+.001),age=uE-vK.y,a=clamp(vK.z,0.,1.)*exp(-max(age,0.)/70.);if(a<.01)discard;
         vec2 p=vQ;float e=.02,h0=hgt(p,k),hx=hgt(p+vec2(e,0.),k),hz=hgt(p+vec2(0.,e),k);
-        float s=.22*a;vec3 n=normalize(vec3(-(hx-h0)/e*s,1.,-(hz-h0)/e*s)),L=normalize(vec3(dot(uLd,vAx),max(uLd.y,.05),dot(uLd,vAz)));
-        float df=max(dot(n,L),0.)/max(L.y,.2),F=mix(1.,df,.75)*(1.-.3*clamp(-h0*a,0.,1.));
-        F=clamp(F,.25,1.6);F=mix(1.,F,smoothstep(1.,.85,max(abs(p.x),abs(p.y))));
+        float s=.42*a;vec3 n=normalize(vec3(-(hx-h0)/e*s,1.,-(hz-h0)/e*s)),L=normalize(vec3(dot(uLd,vAx),max(uLd.y,.05),dot(uLd,vAz)));
+        float df=max(dot(n,L),0.)/max(L.y,.2),F=mix(1.,df,.85)*(1.-.5*clamp(-h0*a,0.,1.));
+        F=clamp(F,.2,1.7);F=mix(1.,F,smoothstep(1.,.85,max(abs(p.x),abs(p.y))));
         if(abs(F-1.)<.004)discard;gl_FragColor=vec4(.5*F,.5*F,.5*F,1.);}`});
   m.customProgramCacheKey=()=>"serHoofPr";
   const im=new T.IM(geo,m,N);im.frustumCulled=false;im.renderOrder=1;im.userData.L5=1;
@@ -60,9 +60,9 @@ const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
   return{N,im,i:0,U,E:0,m4:new T.M4(),q:new Q4(),q2:new Q4(),s:new V3(),n:new V3(),c:new C3()}})();
 /* a print where a foot came down: how deep it shows depends on what it pressed (soft mud and bare trails most, grass hardly) */
 function hoofPrint(a,x,z){const k=HP_K[a.k];if(k==null||rkH(x,z)>-90||gH(x,z)<POND.wy-.03)return;
-  const pd=pondD(x,z),tr=GM.at(x,z,0),bare=ss(.68,.82,fbm2(x*.23+5,z*.23+5,4)),dep=Math.max(1-ss(.3,1.9,pd),tr,bare*.8,.3*ss(.3,.9,kopF(x,z)),.14)*(.75+.25*a.s);
+  const pd=pondD(x,z),tr=GM.at(x,z,0),bare=ss(.68,.82,fbm2(x*.23+5,z*.23+5,4)),dep=Math.max(1-ss(.3,1.9,pd),tr,bare*.8,.3*ss(.3,.9,kopF(x,z)),.22)*(.75+.25*a.s);
   const P=HP,i=P.i;P.i=(i+1)%P.N;gN(x,z,P.n);P.q2.setFromUnitVectors(_yAx,P.n);P.q.setFromAxisAngle(_yAx,a.yaw+(rnd()-.5)*.25).premultiply(P.q2);
-  const s=HP_SZ[a.k]*a.s;P.s.set(s*(k===2?1:k>3?1:.85)*(rnd()<.5?-1:1),1,s);P.m4.compose(_v.set(x,gH(x,z)+.006,z),P.q,P.s);P.im.setMatrixAt(i,P.m4);
+  const s=HP_SZ[a.k]*a.s*1.15;P.s.set(s*(k===2?1:k>3?1:.85)*(rnd()<.5?-1:1),1,s);P.m4.compose(_v.set(x,gH(x,z)+.006,z),P.q,P.s);P.im.setMatrixAt(i,P.m4);
   P.im.setColorAt(i,P.c.setRGB(k,P.E,dep));P.im.instanceMatrix.needsUpdate=true;P.im.instanceColor.needsUpdate=true}
 const _hpM3=new T.M4();
 /* an animal whose feet are not being planted (the far level of detail) still prints its track at its pace: diagonal pairs

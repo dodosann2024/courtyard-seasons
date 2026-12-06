@@ -10,7 +10,10 @@ const TREES=[
 const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
   /* bushes rooted in the kopje's gaps */
   [17,-2.5,.6],[13.75,-1.5,.6],[18.5,3.5,.5],[11.5,.5,.5],[19.25,.25,.5]];
-const TERMITE=[[-4.6,-6.4,2.1],[10.4,9.6,1.3]];
+/* termite mounds [x,z,height,kind]: 0 a standing mound with its chimneys, 1 an old one slumped and broken open, 2 a young one */
+const TERMITE=[[-4.6,-6.4,2.1,0],[10.4,9.6,1.3,0],[-1.6,-13.6,1.1,1],[-17.6,-12.2,.7,2],[3.4,14.4,.6,2]];
+/* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
+const CARCASS=[.6,-4.7,.7];
 /* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
    the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
    The low slabs step up to the two broad ledges the lions lie on; the round tors behind and the one perched on top give the
@@ -23,6 +26,6 @@ const BOULD=[[14.5,1.1,2.4,1.05,1.85,.35,.42],[16.6,3.5,1.85,.85,1.55,1.5,.4],[1
 /* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
 const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
-const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r])=>[x,z,r*.6]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
+const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.85])];
 /* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
 const LION_BEDS=[[14.6,1.1,-1.2],[16.7,3.5,-1.05],[12.7,3.7,-1.4]];

@@ -110,7 +110,19 @@ let PADS=null;
   for(let k=0;k<n;k++)I.push(0,k+2,k+1);
   const N=[];for(let k=0;k<P.length/3;k++)N.push(0,1,0);
   const g=geoFrom(P,N,null,I);
-  const cnt=MOB?26:44,im=new T.IM(g,new T.LAM({color:0xffffff,side:2}),cnt),M=new T.M4(),c=new C3();
+  /* the pad's face: veins radiating from the stalk, a wavy margin flushed red-brown, a few blemishes, the skin glossy-dark */
+  const pm=new T.LAM({color:0xffffff,side:2});
+  pm.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 vLp;varying float vSd;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvLp=position.xz;vSd=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vLp;varying float vSd;"+GLSL_NOISE)
+      .replace("#include <color_fragment>",`#include <color_fragment>
+        {float r=length(vLp),a=atan(vLp.y,vLp.x),vn=smoothstep(.82,1.,abs(sin(a*11.+r*1.5)))*smoothstep(.08,.25,r)*(1.-.5*r);
+         diffuseColor.rgb*=1.+.28*vn-.1*smoothstep(.3,0.,r);
+         float rim=smoothstep(.78,.98,r+.05*sin(a*17.+vSd*9.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.1,.05)*(.8+.4*vSd),rim*.55);
+         float bl=smoothstep(.7,.78,dn2(vLp*5.+vSd*31.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.26,.1),bl*.6);
+         diffuseColor.rgb*=.92+.16*dn2(vLp*14.+vSd*7.);}`)};
+  pm.customProgramCacheKey=()=>"serPad";
+  const cnt=MOB?26:44,im=new T.IM(g,pm,cnt),M=new T.M4(),c=new C3();
   const pads=[];let tries=0;
   while(pads.length<cnt&&tries++<4000){const a=rnd()*TAU,r=Math.sqrt(rnd()),x=POND.x+Math.cos(a)*POND.rx*r,z=POND.z+Math.sin(a)*POND.rz*r,pd=pondD(x,z);
     if(pd>-.5||pd<-2.4||x>POND.x+2&&z<POND.z)continue;if(pads.some(p=>Math.hypot(p.x-x,p.z-z)<.55))continue;

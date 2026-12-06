@@ -41,6 +41,18 @@ export const SHOTS = {
   trail: {cam: [3.6, 2.2, -7.5, 1.8, 0, -1], solo: [99], tod: "day"},
   soil: {cam: [-4.4, .8, -2.6, -5.2, 0, -1.2], solo: [99], tod: "day"},
   seed: {cam: [-2, 1.5, -13.5, -.5, .9, -18], solo: [99], tod: "day"},
+  // what lies on the ground: the termite mounds, the old kill, the litter under an acacia, a shrub, the sedges and cattails, a trunk's foot
+  mound: {cam: [-1.4, 2, -3.4, -4.6, .9, -6.4], solo: [99], tod: "day"},
+  moundold: {cam: [1.2, 1.7, -11.4, -1.6, .35, -13.6], solo: [99], tod: "day"},
+  moundsm: {cam: [-15.6, 1.2, -10.6, -17.6, .2, -12.2], solo: [99], tod: "day"},
+  carcass: {cam: [-.9, 1.7, -3.1, .6, .05, -4.75], solo: [99], tod: "day"},
+  litter: {cam: [-11.6, 1.4, .6, -13.6, 0, -1.4], solo: [99], tod: "day"},
+  shrub: {cam: [-8.3, 1.5, -1.4, -10.5, .45, -3.2], solo: [99], tod: "day"},
+  reeds: {cam: [-4.4, 1.1, 3.2, -4.4, .35, 6.6], solo: [99], tod: "day"},
+  dung: {cam: [7.2, .75, -3.9, 6.27, .05, -4.67], solo: [99], tod: "day"},
+  dungz: {cam: [.25, .42, .32, -.19, .03, -.05], solo: [99], tod: "day"},
+  dungtop: {cam: [-.1, 1.5, 1.35, -.1, 0, .55], solo: [99], tod: "day"},
+  treebase: {cam: [-6.9, 1.1, -8.1, -8.4, .3, -9.6], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
   // the blue hour: the sun gone, the sunset blend half way to night
   blue: {cam: null, tod: "sunset", hour: 19.55},

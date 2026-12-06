@@ -1784,8 +1784,17 @@ let _mdW=null;
 function mdQuiet(on){if(on&&!_mdW){const w=_mdW=console.warn;console.warn=function(s){if(typeof s==="string"&&s.startsWith("THREE.KTX2Loader: Multiple active"))return;return w.apply(console,arguments)}}
   else if(!on&&_mdW){console.warn=_mdW;_mdW=null;if(_mdLd){try{_mdLd.k.dispose()}catch(_){}_mdLd=null}}}
 /* skin is not a hard surface: the same soft shadow edge, silhouette sheen and warm terminator band the procedural coats get */
+/* and wet from the waterhole (57w-wet.js): darker and glossy below the animal's wet line and round its muzzle, the values
+   set for each animal just before its draw (uWl: legs, line height, muzzle, line softness, world; uWm: muzzle, radius) */
 function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=null)mt.roughness=Math.max(mt.roughness,.6);
-  mt.onBeforeCompile=sh=>{sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
+  const wu=mt.userData.wetU={uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)}};
+  mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,wu);
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;").replace("#include <project_vertex>","vWw=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;uniform vec4 uWl,uWm;")
+      .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
+      "{float wL=uWl.x*smoothstep(-uWl.w,uWl.w,uWl.y-vWw.y),wM=uWl.z*(1.-smoothstep(uWm.w*.45,uWm.w,distance(vWw,uWm.xyz))),wt=clamp(max(wL,wM),0.,1.);"+
+      "diffuseColor.rgb*=mix(vec3(1.),wL>wM?vec3(.4,.36,.31):vec3(.58,.56,.56),wt);roughnessFactor=mix(roughnessFactor,.16,wt);}");
+    sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
     "{float nv=abs(dot(normal,normalize(vViewPosition)));totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*.06+"+(MOB?".05":"0.")+");"+
     "\n#if NUM_DIR_LIGHTS>0\n{vec3 Ld=directionalLights[0].direction,Lc=directionalLights[0].color;float nl=dot(normal,Ld);"+
     "totalEmissiveRadiance+=diffuseColor.rgb*Lc*vec3(.9,.42,.28)*.06*smoothstep(-.35,0.,nl)*smoothstep(.3,0.,nl);"+
@@ -1829,7 +1838,8 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
     if(a.tint)inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
     const L={e:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
       if(o.name==="PROXY"){o.userData.L6=1;o.castShadow=o.receiveShadow=true;L.p=o;return}
-      o.userData.L5=1;o.receiveShadow=true;o.castShadow=false;if(/^Eye/.test(o.name))L.e.push(o);else L[o.name]=o});
+      o.userData.L5=1;o.receiveShadow=true;o.castShadow=false;if(/^Eye/.test(o.name))L.e.push(o);else L[o.name]=o;
+      const mt=o.material;if(mt&&mt.userData&&mt.userData.wetU){const U=mt.userData.wetU;o.onBeforeRender=()=>{const w=a.wt;if(w){U.uWl.value.copy(w.l);U.uWm.value.copy(w.m)}else U.uWl.value.x=U.uWl.value.z=0;mt.uniformsNeedUpdate=true}}});
     const mx=new T3.AnimationMixer(inner),acts={};for(const c of clips)acts[c.name]=mx.clipAction(c);
     a.m.visible=a.mp.visible=false;W.remove(a.m);W.remove(a.mp);
     const hind=(C.feet||[]).slice(0,C.hind||0).map(n=>inner.getObjectByName(n)).filter(Boolean);
@@ -2038,7 +2048,7 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     /* stance: held where it landed; a foot let go by the stretch steps back under the hip: a real step, lifted clear of the
        ground and eased off and down again (smootherstep), the lift scaled with how far it has to go */
     const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
-    if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT)}
+    if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT);hoofDown(a,_kT.x,_kT.z)}
     if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0;f.rh=cl(Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)/Math.max(.05,slip),.6,1.4)}
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
     if(f.lw>0){const u=f.lw,e=f.re?u*u*u*(u*(u*6-15)+10):ss(0,1,u),ht=_kT.y-gSd(_kT.x,_kT.z,pr);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
@@ -2384,10 +2394,11 @@ BUILD.push(async()=>{
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
 
-/* ---------------- dust: puffs kicked up behind an animal going faster than a walk ----------------
-   A ring of soft sprites drawn by the main camera only: each puff is let go at the ground behind the hind feet, drifts back
-   and up, swells and thins out over a few seconds and leans downwind. None on the rock or in the water; the rains and wet
-   ground lay it, the dry season raises more. */
+/* ---------------- dust: puffs kicked up where a hoof strikes the ground faster than a walk ----------------
+   A ring of soft sprites drawn by the main camera only: each puff is let go at the struck spot, drifts back and up, swells
+   and thins out over a few seconds and leans downwind. None on the rock; a hoof in the water rings it instead. The rains
+   and wet ground lay it, the dry season raises more. The feet pass (56f-feet.js) calls hoofDown on each strike; an animal
+   it is not planting (the far level, lying, the procedural bodies) still puffs by its pace. */
 const DUST={n:MOB?160:320,i:0,acc:new Map(),U:{uT:{value:0},uPx:{value:300},uCol:{value:new C3(.6,.5,.38)},uFogC:{value:new C3()},uFn:{value:1e4},uFf:{value:2e4},
   uWd:{value:new V3()}},t:0};
 (function buildDust(){const N=DUST.n,g=new T.BG();
@@ -2412,9 +2423,17 @@ const DUST={n:MOB?160:320,i:0,acc:new Map(),U:{uT:{value:0},uPx:{value:300},uCol
 function dustPuff(x,y,z,vx,vz,sz,al){const D=DUST,g=D.pts.geometry,i=D.i++%D.n,P=g.attributes.position,B=g.attributes.aB,V=g.attributes.aV;
   P.setXYZ(i,x,y,z);B.setXYZW(i,vx+(rnd()-.5)*.25,.12+.25*rnd(),vz+(rnd()-.5)*.25,2.2+1.8*rnd());V.setXYZW(i,sz*(.7+.6*rnd()),al,rnd(),D.t);
   P.needsUpdate=B.needsUpdate=V.needsUpdate=true}
+const dustDry=()=>(1-cl(WX.wet*1.6+WX.rain*2,0,1))*(1.15-.55*SEA.gE);
+const feetOn=a=>a.md&&a.md.rig&&a.md.rig.feet.length&&a.md.lv<=1&&a.md.rig.w>.5;
+function hoofDown(a,x,z){if(!a.mp.visible)return;
+  if(pondD(x,z)<WET_M){if(gS(x,z)<POND.wy+.03&&a.v>.05&&rnd()<.7)ripple(x,z,.3+.25*Math.min(1,a.v/2));wetLegs(a,x,z);return}
+  const sp=a.sp,k=ss(sp.walk*1.5,sp.trot*1.1,a.v),dry=dustDry();if(k<=0||dry<=.05||rkH(x,z)>-90)return;
+  const f=Math.sin(a.yaw),h=Math.cos(a.yaw);let n=k*dry*(1.2+1.4*a.r)*(MOB?.6:1);
+  for(;n>0;n--){if(n<1&&rnd()>n)break;
+    dustPuff(x+(rnd()-.5)*.15,gS(x,z)+.05*a.s,z+(rnd()-.5)*.15,-f*a.v*.3,-h*a.v*.3,(.45+.7*a.r)*(.7+.5*k),.2+.26*k)}}
 UPD.push((dt,t)=>{const D=DUST,U=D.U;D.t+=dt;U.uT.value=D.t;
-  const dry=(1-cl(WX.wet*1.6+WX.rain*2,0,1))*(1.15-.55*SEA.gE);
-  if(dt>0&&dry>.05)for(const a of AG){if(!a.mp.visible||a.v<.5)continue;const sp=a.sp,k=ss(sp.walk*1.5,sp.trot*1.1,a.v);if(k<=0)continue;
+  const dry=dustDry();
+  if(dt>0&&dry>.05)for(const a of AG){if(!a.mp.visible||a.v<.5||feetOn(a))continue;const sp=a.sp,k=ss(sp.walk*1.5,sp.trot*1.1,a.v);if(k<=0)continue;
     let c=(D.acc.get(a)||0)+dt*k*dry*(9+12*a.r)*(MOB?.6:1);
     while(c>=1){c-=1;const f=Math.sin(a.yaw),h=Math.cos(a.yaw),bk=a.r*(.4+.5*rnd()),sd=(rnd()-.5)*a.r*1.1,x=a.x-f*bk+h*sd,z=a.z-h*bk-f*sd;
       if(rkH(x,z)>-90||pondD(x,z)<1)continue;
@@ -2427,6 +2446,34 @@ UPD.push((dt,t)=>{const D=DUST,U=D.U;D.t+=dt;U.uT.value=D.t;
   U.uCol.value.setRGB(.56*lf*(1+.18*wm),.45*lf,.33*lf*(1-.15*wm));
   if(Jt.fog){U.uFogC.value.copy(Jt.fog.color);U.uFn.value=Jt.fog.near;U.uFf.value=Jt.fog.far}});
 QX.DUST=DUST;
+
+/* ---------------- wet from the waterhole ----------------
+   An animal whose hooves stand in the water (or the mud at its edge) is wet up its legs to a line a little above the
+   surface, higher if it splashed in at a pace; one that drinks has a wet muzzle (the elephant its trunk's end). Both dry
+   over half a minute to a minute, each animal at its own rate, the line sinking as they do. The model skin (56-models.js)
+   draws it darker and glossier; these are its values, in world space, set again before each animal's draw. */
+const _wv=new V3();
+function wetInit(a){return a.wt||(a.wt={leg:0,rel:0,mz:0,dr:rr(30,60),l:new T.V4(0,-1e4,0,1),m:new T.V4(0,-1e4,0,.01)})}
+/* a hoof at (x, z) in the water or the mud at its edge (pondD under WET_M): the line from the surface (or the mud) up,
+   relative to the ground under the body; on the mud only the hoof and a hand's breadth over it */
+const WET_M=.45;
+function wetLegs(a,x,z){const w=wetInit(a),g=gS(x,z),d=Math.max(0,POND.wy-g),inW=g<POND.wy+.03,
+    rel=Math.max(g,POND.wy)+(inW?.05+(a.v>.4?.08:0):.08)*a.s+d*.5-gS(a.x,a.z);
+  w.rel=w.leg>.05?Math.max(w.rel,rel):rel;w.leg=1}
+UPD.push(dt=>{const sc=W.matrixWorld.getMaxScaleOnAxis();
+  for(const a of AG){const D=a.md;if(!D)continue;const w=wetInit(a),R=D.rig;
+    if(R&&R.w>.5){for(const f of R.feet)if(f.on&&pondD(f.L.x,f.L.z)<WET_M)wetLegs(a,f.L.x,f.L.z)}
+    else{const fx=Math.sin(a.yaw),fz=Math.cos(a.yaw);for(const k of[.75,-.6]){const x=a.x+fx*a.r*k,z=a.z+fz*a.r*k;if(pondD(x,z)<WET_M)wetLegs(a,x,z)}}
+    const tipB=R&&R.tr?R.trTip:D.head;
+    if(R&&R.dk>.6&&tipB)w.mz=1;
+    if(dt>0){w.leg=Math.max(0,w.leg-dt/w.dr);w.mz=Math.max(0,w.mz-dt/(w.dr*.7));if(w.leg>0)w.rel-=dt*.003*a.s}
+    if(w.leg<=0&&w.mz<=0){w.l.x=w.l.z=0;continue}
+    _wv.set(a.x,gS(a.x,a.z)+w.rel,a.z).applyMatrix4(W.matrixWorld);
+    w.l.set(ss(0,.6,w.leg),_wv.y,ss(0,.6,w.mz),.035*a.s*sc);
+    if(tipB&&w.mz>0){if(R.tr)_wv.setFromMatrixPosition(tipB.matrixWorld);else if(D.fit.tip)_wv.copy(D.fit.tip).applyMatrix4(tipB.matrixWorld);else _wv.setFromMatrixPosition(tipB.matrixWorld);
+      w.m.set(_wv.x,_wv.y,_wv.z,(R.tr?.5:.13*D.C.len)*a.s*sc)}}});
+/* debug: soak animal i (legs to h metres above its ground, and its muzzle) */
+QX.wet=(i,h)=>{const a=AG[i],w=wetInit(a);w.leg=w.mz=1;w.rel=h==null?.35*a.s:h};
 
 /* ---------------- birds in the air and butterflies over the flowers ----------------
    Vultures ride thermals in wide circles above the island and now and then glide down to a baobab or acacia branch, sit,
@@ -2765,6 +2812,70 @@ QX.MU=MU;QX.murSync=()=>{_cl.copy(De.position);W.worldToLocal(_cl);murUpdate(0,s
 /* debug: put the flock in a phase (take, mur, leave, back, home, land, perch), flying through the takeoff first */
 QX.mur=ph=>{if(ph==="perch"){murGo("perch");MU.tm=1e4;return}murGo("take");if(ph==="take")return;
   for(let i=0;i<190;i++)step(1/30);murGo(ph);if(ph!=="land")MU.tm=1e4};
+
+/* ---------------- the air at the ends of the day ----------------
+   Dawn mist: sheets draped a little over the ground (two on a desktop), thicker in the hollows and over the pond's basin,
+   drifting downwind in slow wisps; looked at across them they read as a layer, from above as a veil. A shade of it is
+   left at dusk. Light shafts: at golden hour, faint beams hanging from the crowns along the sunlight, cylindrical
+   billboards added to the light, bright only looking toward the low sun and more so with dust or mist in the air.
+   Both are drawn by the main camera only and switched off when they would show nothing. */
+const AIR={U:{uT:{value:0},uCam:{value:new V3()},uSunL:{value:new V3(0,1,0)},uSunC:{value:new C3()},uMc:{value:new C3()},uMist:{value:0},uGold:{value:0},
+  uWd:{value:new T.V2(1,0)},uFogC:{value:new C3()},uFn:{value:1e4},uFf:{value:2e4}},mist:[],shafts:null,dust:0,di:0};
+BUILD.push(async()=>{const U=AIR.U,d=MOB?2.6:1.7,x0=-28,z0=-24,nx=Math.ceil(56/d)+1,nz=Math.ceil(48/d)+1;
+  /* how far a spot lies under the ground round it (a hollow), and the pond's basin, as the mist's depth there */
+  const low=(x,z)=>{const g=gH(x,z);let s=0;for(let k=0;k<8;k++){const a=k/8*TAU;s+=gH(x+Math.cos(a)*3.5,z+Math.sin(a)*3.5)}
+    return Math.max(ss(0,.5,s/8-g),.55*ss(1.8,.2,pondD(x,z)))};
+  for(const[li,off]of(MOB?[[0,.35]]:[[0,.28],[1,.72]])){const P=[],M=[],I=[],id=new Int32Array(nx*nz).fill(-1);
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d;if(!inIsland(x,z,1))continue;
+      const rk=rkH(x,z)>-90;id[j*nx+i]=P.length/3;P.push(x,Math.max(gH(x,z),POND.wy,rk?rkH(x,z):-1e9)+off,z);
+      M.push(low(x,z),rk?0:ss(1,4,(1-islandF(x,z))*20))}
+    for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){const a=id[j*nx+i],b=id[j*nx+i+1],c=id[(j+1)*nx+i],e=id[(j+1)*nx+i+1];
+      if(a<0||b<0||c<0||e<0)continue;I.push(a,c,b,b,c,e)}
+    const g=geoFrom(P,null,null,I,{aM:{a:M,n:2}});
+    const m=new T.SM({uniforms:Object.assign({uLay:{value:li}},U),transparent:true,depthWrite:false,
+      vertexShader:`uniform float uFn,uFf;attribute vec2 aM;varying vec2 vM;varying vec3 vWp;varying float vFg;
+        void main(){vM=aM;vWp=position;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;vFg=smoothstep(uFn,uFf,-mv.z);}`,
+      fragmentShader:`uniform float uT,uMist,uLay;uniform vec3 uCam,uSunL,uSunC,uMc;uniform vec2 uWd;uniform vec3 uFogC;varying vec2 vM;varying vec3 vWp;varying float vFg;`+GLSL_NOISE+`
+        void main(){vec3 V=vWp-uCam;float dc=length(V);V/=dc;float tk=min(3.2,1./(abs(V.y)+.2));
+          vec2 q=vWp.xz*.1+uWd*uT*.018+uLay*vec2(3.1,1.7);float n=dfbm(q),n2=dn2(vWp.xz*.42-uWd*uT*.05+uLay*5.);
+          float k=uMist*vM.y*mix(.3,1.,vM.x)*smoothstep(.4,.85,n*.85+.28*vM.x+.22*n2-.12*uLay);
+          float a=clamp(k*tk*.15,0.,.3)*smoothstep(2.,7.,dc);if(a<.004)discard;
+          float fs=pow(max(0.,dot(V,uSunL)),6.);
+          gl_FragColor=vec4(mix(mix(uMc,uSunC,.55*fs),uFogC,vFg),a);}`});
+    m.customProgramCacheKey=()=>"serMist";
+    const mesh=new T.Mesh(g,m);mesh.renderOrder=7;mesh.frustumCulled=false;mesh.visible=false;mesh.userData.L5=1;W.add(mesh);onSer(mesh);AIR.mist.push(mesh)}
+  /* shafts: from under each crown clump the murmuration fitted (58m-murmur.js), the baobab's bottle left out */
+  const E=(MU.E||[]).filter(e=>e[4]<2.5||e[1]-gH(e[0],e[2])>5),r=lcg(919),P=[],R=[],C=[],I=[];
+  for(const e of E){const n=MOB?2:3;for(let k=0;k<n;k++){const a=r()*TAU,u=Math.sqrt(r())*.7,x=e[0]+Math.cos(a)*e[3]*u,z=e[2]+Math.sin(a)*e[5]*u,y=e[1]-e[4]*.4,
+      w=.25+.35*r(),sd=r(),o=P.length/3,gy=gH(x,z);
+    for(const[cu,cv]of[[-1,0],[1,0],[1,1],[-1,1]]){P.push(x,y,z);R.push(x,y,z,w);C.push(cu,cv,sd,gy)}I.push(o,o+1,o+2,o,o+2,o+3)}}
+  if(P.length){const g=geoFrom(P,null,null,I,{aR:{a:R,n:4},aC:{a:C,n:4}});
+    const m=new T.SM({uniforms:U,transparent:true,depthWrite:false,blending:2,side:2,
+      vertexShader:`uniform vec3 uCam,uSunL;uniform float uFn,uFf;attribute vec4 aR,aC;varying vec3 vC;varying float vFg,vF;
+        void main(){vec3 ax=-uSunL;float h=max(.5,aR.y-aC.w),L=min(h/max(-ax.y,.12),9.);
+          vec3 P=aR.xyz+ax*L*aC.y,vd=normalize(P-uCam),cx=cross(ax,vd);float cl=length(cx);
+          /* seen end on (straight down the beam) the side is any across it */
+          vec3 sd=cl>.02?cx/cl:normalize(cross(ax,vec3(0,1,0)));P+=sd*aC.x*aR.w*mix(.7,1.5,aC.y);
+          vC=aC.xyz;vF=pow(max(0.,dot(vd,uSunL)),2.);vec4 mv=modelViewMatrix*vec4(P,1.);vFg=max(smoothstep(uFn,uFf,-mv.z),1.-smoothstep(2.,6.,length(P-uCam)));gl_Position=projectionMatrix*mv;}`,
+      fragmentShader:`uniform float uT,uGold;uniform vec3 uSunC;varying vec3 vC;varying float vFg,vF;`+GLSL_NOISE+`
+        void main(){float u=vC.x,v=vC.y,a=(1.-u*u)*(1.-u*u)*smoothstep(0.,.12,v)*(1.-smoothstep(.45,1.,v));
+          a*=.6+.4*dn2(vec2(v*2.5+vC.z*17.,uT*.15+vC.z*9.));a*=uGold*(.2+1.2*vF)*(1.-vFg)*.4;if(a<.002)discard;
+          gl_FragColor=vec4(uSunC*a,1.);}`});
+    m.customProgramCacheKey=()=>"serShaft";
+    const mesh=new T.Mesh(g,m);mesh.renderOrder=8;mesh.frustumCulled=false;mesh.visible=false;mesh.userData.L5=1;W.add(mesh);onSer(mesh);AIR.shafts=mesh}});
+const _aM=new T.M4();
+UPD.push((dt,t)=>{const U=AIR.U;U.uT.value=t;_aM.copy(W.matrixWorld).invert();U.uCam.value.copy(De.position).applyMatrix4(_aM);
+  if(st.lightDir)U.uSunL.value.copy(st.lightDir).transformDirection(_aM);U.uWd.value.set(WIND.x,WIND.z);
+  /* dust in the air lately: puffs let go over the last few seconds */
+  const di=DUST.i-AIR.di;AIR.di=DUST.i;AIR.dust+=(Math.min(1,di/Math.max(dt,1e-3)/40)-AIR.dust)*Math.min(1,dt*.6);
+  const sunUp=(1-LK.night)*(1-ss(.45,.85,WX.ovc)),lo=LK.sunrise+LK.sunset;
+  U.uMist.value=(LK.sunrise+.3*LK.sunset+.15*LK.night)*(1-.6*WX.ovc)*(1-.7*WX.rain)*(.8+.35*WX.wet);
+  U.uGold.value=lo*sunUp*(1-.8*WX.rain)*(.7+.9*AIR.dust+.6*U.uMist.value);
+  if(pi)U.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*.5);
+  if(Jt.fog){U.uFogC.value.copy(Jt.fog.color);U.uFn.value=Jt.fog.near;U.uFf.value=Jt.fog.far;
+    U.uMc.value.copy(Jt.fog.color).multiplyScalar(.85).lerp(_c1.set(dc?dc.color:0xffffff).multiplyScalar(dc?dc.intensity*.6:.5),.35)}
+  for(const m of AIR.mist)m.visible=U.uMist.value>.01;if(AIR.shafts)AIR.shafts.visible=U.uGold.value>.01});
+QX.AIR=AIR;
 
 /* ---------------- rain over the island ----------------
    Streaks that fall entirely in the vertex shader: each drop has a fixed spot in a box that wraps round a centre, and falls

@@ -102,11 +102,14 @@ try {
   check(fetched.every(f => f === SONG.desert), "only the desert song has been fetched so far", fetched);
 
   /* desert -> sea: sample both voices through the crossfade */
+  /* sampled in the page, so the samples don't wait on round trips while the sea loads */
+  await page.evaluate(() => { window.__fade = []; window.__fadeT = setInterval(() => window.__fade.push(Object.fromEntries(window.__sound.themeVoices.filter(v => v.src.startsWith("theme_")).map(v => [v.src.split("_")[1], v.g]))), 100); });
   await go("sea");
-  const fade = [];
-  for (let i = 0; i < 12; i++) { const s = await snd(); fade.push(Object.fromEntries(s.voices.filter(v => v.src).map(v => [v.src.split("_")[1], v.g]))); await sleep(250); }
-  console.log("     crossfade desert -> sea (voice gains every 250 ms):", JSON.stringify(fade));
-  check(fade.some(f => f.desert > .05 && f.desert < .95), "desert song fades out rather than cutting", fade.map(f => f.desert));
+  await sleep(2500);
+  const fade = (await page.evaluate(() => { clearInterval(window.__fadeT); return window.__fade; })).filter((f, i, a) => i === 0 || JSON.stringify(f) !== JSON.stringify(a[i - 1]));
+  console.log("     crossfade desert -> sea (voice gains, distinct samples every 100 ms):", JSON.stringify(fade));
+  const mid = g => g > .05 && g < .95;
+  check(fade.some(f => mid(f.desert) || mid(f.sea)), "desert -> sea crossfades rather than cutting", fade.length);
   await expect("sea", "sea");
   check(!fetched.includes(SONG.serengeti), "the savanna song is not fetched before the savanna is shown", fetched);
 

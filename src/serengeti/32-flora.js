@@ -205,11 +205,14 @@ function moundRing(x,z,y0,NY,M,prof,col){const o=WOOD.P.length/3;
   for(let j=0;j<NY;j++)for(let k=0;k<M;k++){const a=o+j*M+k,b=o+j*M+(k+1)%M;WOOD.I.push(a,a+M,b,b,a+M,b+M)}
   return o}
 const clayC=(v,r,g,b)=>{const c=sC(r||.6,g||.43,b||.27);c.multiplyScalar(v);return[c.r,c.g,c.b]};
-function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=20-(MOB?4:0);
+function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,z),M=MOB?20:30;
   const rb=h*.46;{const ph=r()*TAU;
-    moundRing(x,z,y0-.15,MOB?9:11,M,(u,a)=>{const fl=1+.2*Math.pow(Math.abs(Math.sin(a*2.5+ph+u*1.4)),3)*(1-u*.7)+.06*Math.sin(a*7+u*5);
+    /* the buttresses stand well proud and their grooves hold shade, so from across the plain the mound still reads fluted, not
+       as a smooth cone; the ridges catch the sun paler, the clay darkens down into each groove */
+    const rid=(u,a)=>Math.pow(Math.abs(Math.sin(a*2.5+ph+u*1.4)),3)*(1-u*.7);
+    moundRing(x,z,y0-.15,MOB?9:11,M,(u,a)=>{const fl=1+.32*rid(u,a)+.07*Math.sin(a*7+u*5);
       const rad=(rb*Math.pow(1-u,.85)+h*.05*(1-u*.6))*fl;return[u<1?rad:0,u*h*(1+.04*Math.sin(a*3))+Math.sin(u*2.1)*0]},
-      (u,a,n)=>clayC((.74+.34*u)*(.92+.3*n)));
+      (u,a,n)=>clayC((.68+.36*u)*(.92+.3*n)*(.8+.42*rid(u,a)+.06*Math.sin(a*7+u*5))));
     for(let c=0;c<(h>1.5?2:1);c++){const ca=ph+c*2.4+r()*.6,p2=[],r2=[],bx=x+Math.cos(ca)*rb*.45,bz=z+Math.sin(ca)*rb*.45,lean=.12+.08*r();
       for(let i=0;i<=6;i++){const u=i/6;p2.push(new V3(bx+Math.cos(ca)*lean*u*h,y0+h*(.2+.12*c)+u*h*(.45-.12*c),bz+Math.sin(ca)*lean*u*h));r2.push(mix(h*(.16-.03*c),h*.035,u)*(1+.12*Math.sin(u*11)))}
       tubeAcc(WOOD,p2,r2,MOB?7:9,(i,u)=>clayC(.8+.25*u),true)}}
@@ -475,17 +478,18 @@ const PLAINROCK=[];
    every culm topped by a starburst of drooping bracts with the brown spikelets in their middle; and in the shallows
    cattails (Typha), tall flat blue-green leaves with a twist in them, standing round one or two stems with the brown cigar
    of the seed head and the bare spike above it. The leaves are veined lengthwise, a paler midrib down them, the tips dried */
-(function wetland(){
+(function wetland(){const sC0=sC;
   const mk=()=>({P:[],C:[],B:[],U:[],I:[]});
-  const rib=(G,pts,w0,w1,c0,c1,tw)=>{const n=pts.length;const o=G.P.length/3;
+  let RW=1;const rib=(G,pts,w0,w1,c0,c1,tw)=>{const n=pts.length;const o=G.P.length/3;w0*=RW;w1*=RW;
     for(let i=0;i<n;i++){const p=pts[i],q=pts[Math.min(n-1,i+1)],q0=pts[Math.max(0,i-1)],dx=q[0]-q0[0],dz=q[2]-q0[2],l=Math.hypot(dx,dz)||1,u=i/(n-1),
         an=Math.atan2(dx,-dz)+(tw||0)*u,w=mix(w0,w1,u),tx=Math.cos(an)*w,tz=Math.sin(an)*w,c=c0.clone().lerp(c1,u);
       G.P.push(p[0]-tx,p[1],p[2]-tz,p[0]+tx,p[1],p[2]+tz);for(let k=0;k<2;k++){G.C.push(c.r,c.g,c.b);G.B.push(p[3],0);G.U.push(k,u)}}
     for(let i=0;i<n-1;i++){const a=o+i*2;G.I.push(a,a+1,a+3,a,a+3,a+2)}};
   const arch=(a,L,lean,droop,n,y0)=>{const o=[],dx=Math.cos(a),dz=Math.sin(a);for(let i=0;i<=n;i++){const t=i/n,h=L*(t-droop*t*t);o.push([dx*lean*L*t*t,(y0||0)+h,dz*lean*L*t*t,t])}return o};
   /* lo: the far clump, for when the whole margin is a few dozen pixels across: two segments to a rib, three bracts to a
-     culm and no spikelet dots, drawn from the same random sequence so each clump keeps its shape */
-  const clumps=lo=>{const r=lcg(2121),sg=lo?2:3;
+     culm and no spikelet dots, drawn from the same random sequence so each clump keeps its shape. Its leaves are twice as
+     wide and a shade lighter: a leaf a centimetre across is under a pixel there, and those only crawl as dark stubble */
+  const clumps=lo=>{const r=lcg(2121),sg=lo?2:3;RW=lo?2.2:1;const sC=(a,b,c)=>sC0(a,b,c).multiplyScalar(lo?1.18:1);
   /* a sedge clump */
   const S=mk(),sl=sC(.34,.47,.18),sl2=sC(.42,.5,.22),sb=sC(.3,.42,.16),sk=sC(.3,.22,.11);
   for(let i=0;i<4;i++){const a=i/4*TAU+r()*.6;rib(S,arch(a,.55+.2*r(),.9,.55,sg),.016,.004,sl,sl2,.4)}
@@ -493,15 +497,15 @@ const PLAINROCK=[];
     const tp=c[sg];for(let k=0;k<5;k++){const b=k/5*TAU+r()*.5,L=.1+.06*r();if(!lo||!(k&1))rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*L,tp[1]-L*.35,tp[2]+Math.sin(b)*L,1]],lo?.011:.008,.001,sl,sl2,0)}
     for(let q=0;q<2;q++){const b=q*1.7+r();if(!lo)rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*.025,tp[1]+.03,tp[2]+Math.sin(b)*.025,1]],.009,.003,sk,sk,0)}}
   /* a cattail clump */
-  const Cq=mk(),cl1=sC(.38,.5,.3),cl2=sC(.5,.55,.34),cs=sC(.36,.42,.2),hd=sC(.24,.14,.07);
+  const Cq=mk(),cl1=sC(.38,.5,.3),cl2=sC(.5,.55,.34),cs=sC(.36,.42,.2),hd=lo?sC(.3,.2,.11):sC(.24,.14,.07);
   for(let i=0;i<5;i++){const a=i/5*TAU+r()*.5;rib(Cq,arch(a,1.15+.45*r(),.35+.2*r(),.25,sg),.018,.004,cl1,cl2,1.4+r())}
   for(let j=0;j<2;j++){const ox=(j-.5)*.05,H=1.05+.25*r()-j*.2;rib(Cq,lo?[[ox,0,0,0],[ox,H,0,.95]]:[[ox,0,0,0],[ox,H*.5,0,.5],[ox,H,0,.95]],.006,.004,cs,cs,0);
-    const o=Cq.P.length/3,M=lo?4:5,R=lo?[.012,.022,.011]:[.012,.022,.021,.011];for(let k=0;k<R.length;k++)for(let m=0;m<M;m++){const an=m/M*TAU;Cq.P.push(ox+Math.cos(an)*R[k],H*.78+k*H*.06*(lo?1.5:1),Math.sin(an)*R[k]);Cq.C.push(hd.r,hd.g,hd.b);Cq.B.push(.9,0);Cq.U.push(-1,0)}
+    const o=Cq.P.length/3,M=lo?4:5,R=lo?[.008,.015,.008]:[.012,.022,.021,.011];for(let k=0;k<R.length;k++)for(let m=0;m<M;m++){const an=m/M*TAU;Cq.P.push(ox+Math.cos(an)*R[k],H*.78+k*H*.06*(lo?1.5:1),Math.sin(an)*R[k]);Cq.C.push(hd.r,hd.g,hd.b);Cq.B.push(.9,0);Cq.U.push(-1,0)}
     for(let k=0;k<R.length-1;k++)for(let m=0;m<M;m++){const a=o+k*M+m,b=o+k*M+(m+1)%M;Cq.I.push(a,a+M,b,b,a+M,b+M)}
     if(!lo)rib(Cq,[[ox,H*.96,0,1],[ox,H*1.12,0,1]],.003,.001,sk,sk,0)}
   return[S,Cq]};
   const geo=G=>geoFrom(G.P,null,G.C,G.I,{aB:{a:G.B,n:2},aU:{a:G.U,n:2}});
-  const[S,Cq]=clumps(0),FAR=clumps(1).map(geo);
+  const[S,Cq]=clumps(0),FAR=clumps(1).map(geo);RW=1;
   const m=new T.LAM({vertexColors:true,side:2});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS,uG:grU.uG});
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uT,uWS;uniform vec2 uWD;attribute vec2 aB,aU;varying vec2 vU;")
@@ -513,7 +517,9 @@ const PLAINROCK=[];
         if(vU.x>-.5){float x=vU.x,v=vU.y,vein=.5+.5*sin(x*40.),mid=smoothstep(.12,0.,abs(x-.5));
           diffuseColor.rgb*=(.9+.1*vein)*(1.+.22*mid)*(.82+.25*v);
           /* the tips dry first, more so as the dry season goes on */
-          float dry=smoothstep(.78-.3*(1.-uG),1.,v);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.32,.16)*(.8+.2*vein),dry*.8);}`)};
+          float dry=smoothstep(.78-.3*(1.-uG),1.,v);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.32,.16)*(.8+.2*vein),dry*.8);}
+        /* a few pixels off, the shade between the leaves is all that is left of a clump: lit as one tuft, not as dark stubble */
+        diffuseColor.rgb*=1.+.5*smoothstep(18.,60.,length(vViewPosition));`)};
   withSoft(m,"serBulrushS");
   const place=(G,n,lo,hi,sc0,sc1,nz,refl)=>{const pts=[];for(let i=0;i<6000&&pts.length<n;i++){const a=rnd()*TAU,k=rr(.8,1.14),x=POND.x+Math.cos(a)*POND.rx*k,z=POND.z+Math.sin(a)*POND.rz*k,pd=pondD(x,z);
       if(pd<lo||pd>hi||fbm2(x*.45+nz,z*.45,2)<.47)continue;pts.push([x,z])}
@@ -521,10 +527,10 @@ const PLAINROCK=[];
     pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);sc.setScalar(rr(sc0,sc1));M.compose(_v.set(x,gH(x,z)-.03,z),q,sc);im.setMatrixAt(i,M);
       const v=rr(.85,1.12);im.setColorAt(i,_c1.setRGB(v,v,v*rr(.9,1.05)))});
     im.receiveShadow=true;im.userData.refl=refl;if(!refl)im.userData.L5=1;W.add(im);return im};
-  const ims=[place(S,MOB?70:150,-.7,.85,.8,1.35,0,0),place(Cq,MOB?40:85,-1.1,.2,.8,1.2,3,1)],NEAR=ims.map(m=>m.geometry);let far=0;XGEO.push(...NEAR,...FAR);
+  const ims=[place(S,MOB?70:150,-.7,.85,.8,1.35,0,0),place(Cq,MOB?40:85,-1.1,.2,.8,1.2,3,1)],NEAR=ims.map(m=>m.geometry);let far=0;XGEO.push(...NEAR,...FAR);const N0=ims.map(m=>m.count);
   /* the far clumps while the pond's width is drawn under about 320 pixels (back over 380) */
   UPD.push(()=>{const px=scrPx(POND.rx*2,Math.hypot(POND.x-_cl.x,POND.wy-_cl.y,POND.z-_cl.z)),f=far?px<380:px<320;
-    if(f!==!!far){far=f?1:0;ims.forEach((m,i)=>m.geometry=(f?FAR:NEAR)[i])}})})();
+    if(f!==!!far){far=f?1:0;ims.forEach((m,i)=>{m.geometry=(f?FAR:NEAR)[i];m.count=f?Math.round(N0[i]*.6):N0[i]})}})})();
 /* the sward does not stop at the lip: tufts lean out over the edge and droop, so the rim is ragged, not cut */
 (function fringe(){const n=MOB?220:520,im=new T.IM(GRASS.geo[2],grCM,n),M=new T.M4(),q=new Q4(),qt=new Q4(),sc=new V3(),ax=new V3();let k=0;
   for(let i=0;i<n;i++){const a=i/n*TAU+(rnd()-.5)*.012,R=rimR(a)*rr(.975,.99),x=Math.cos(a)*R,z=Math.sin(a)*R;

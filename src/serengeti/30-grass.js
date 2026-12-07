@@ -50,10 +50,14 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
-      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
       #ifdef USE_MAP
-      c*=tK*2.1;
+      /* a card across a few pixels: its dark foot, the tuft-to-tuft spread and the blades' own light and dark only sparkle
+         there as dark grain, so far off they ease toward their mean and the sward reads as one even pile */
+      float df=smoothstep(22.,70.,length(vViewPosition));
+      vec3 c=mix(base,tip,mix(smoothstep(.0,.9,vB.x),.3+.55*vB.x,df))*mix(.82+.36*vIC.z,1.,.65*df);
+      c*=mix(tK,.58,.5*df)*2.1;
       #else
+      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif

@@ -78,7 +78,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else setAct(a,"stand",{dur:rr(3,8)})}
 function think(a,dt){const sp=a.sp;
   a.hun=cl(a.hun+dt*.0045,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK())),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
-  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>.25&&!(L.act&&L.act.k==="rest");
+  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>(L.act&&L.act.stalk?.6:.25)&&!(L.act&&L.act.k==="rest");
     const thr=moving&&d<sp.alertD?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
     /* buffalo bulls turn and face a lion rather than run; cows and calves bolt only a short way */
     const bull=a.k==="buffalo"&&a.male;
@@ -294,7 +294,9 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   case"roll":if(A.t>A.dur){const b=A.back;a.act=b}break;
   case"stretch":a.down=Math.max(0,a.down-dt);W2.lp=.15;break;
   case"roar":if(!A.snd){A.snd=1;lionRoarSnd(a)}W2.ly=0;W2.lp=A.t>.6&&A.t<2.4?.35:0;break;
-  case"hunt":{const P=A.prey;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sp.chase)}W2.ly=0;
+  /* the stalk: low and slow while the prey is further than a rush (up to 10 s, not counted against the hunt), then the chase */
+  case"hunt":{const P=A.prey,dP=Math.hypot(P.x-a.x,P.z-a.z),sk=!A.ch&&dP>9&&(A.sk=(A.sk||0)+dt)<10;if(sk)A.dur+=dt;else A.ch=1;
+      if(!sk!==!A.stalk)A.rt=0;A.stalk=sk?1:0;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sk?sp.walk*.55:sp.chase)}W2.ly=0;
       if(A.t>A.dur||Math.hypot(P.x-a.x,P.z-a.z)<2.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
   case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
       W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;

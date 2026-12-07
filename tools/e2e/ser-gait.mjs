@@ -1,5 +1,5 @@
 // Gait proof for the model animals: node ser-gait.mjs [species ...] [--out dir] [--sec 2.5] [--fps 24] [--w 640] [--h 360]
-//   [--views side-near,q34-mid,...] [--metric] [--mode walk|trot|stalk] [--nograss] [--noloco]
+//   [--views side-near,q34-mid,...] [--metric] [--mode walk|trot|stalk] [--nograss] [--noloco] [--bone]
 // Each animal is set walking a clear straight line on the plain (the others hidden). --metric runs it without drawing and
 // reports, from the feet bones themselves, every stance: how far the foot drifts on the ground while it bears weight (cm), the
 // footfall order and limb phase, and the duty factor. Without --metric it records each view as an mp4 (and a gif): side and
@@ -89,7 +89,7 @@ const setup = (cfg, mode, nograss) => {
 // the feet, each step: on the ground when the foot bone is within a few centimetres of its standing height over the ground
 const measure = (cfg, sec) => {
   const follow = window.__follow, Q = window.__serQA(), a = Q.AG[cfg.i], D = a.md, dt = 1 / 60, N = Math.round(sec / dt);
-  const W = Q.W, v = new (Q.De.position.constructor)();
+  const W = Q.W, V = Q.De.position.constructor, v = new V(), v2 = new V(), sc = new V(), qa = Q.De.quaternion.clone(), qb = qa.clone(), qc = qa.clone(), BONE = cfg.bone;
   const feet = D ? D.rig.feet.map(f => ({b: f.F, hind: f.hind, side: f.side, h0: f.h0 * a.s, seg: null, drift: [], td: []})) :
     a.legs.map((L, i) => ({L, hind: i === 0, side: i ? -1 : 1, seg: null, drift: [], td: []}));
   const tol = .015 * (D ? D.C.len : 1) * a.s;
@@ -97,7 +97,12 @@ const measure = (cfg, sec) => {
   const vs = [];
   for (let n = 0; n < N; n++) {follow(Q, a);Q.step(1, dt);vs.push(a.v);
     for (const f of feet) {let x, y, z, on;
-      if (f.b) {D.G.updateMatrixWorld(true);v.setFromMatrixPosition(f.b.matrixWorld);W.worldToLocal(v);x = v.x;y = v.y;z = v.z;on = y - Q.gS(x, z) < f.h0 + tol}
+      // the sole: the point the standing pose has on the ground under the foot bone, carried by the bone's turn (a hoof that rolls
+      // in stance slides its sole even with the bone held)
+      if (f.b) {D.G.updateMatrixWorld(true);const rf = D.rig.feet.find(r => r.F === f.b);
+        f.b.matrixWorld.decompose(v, qa, sc);D.G.matrixWorld.decompose(v2, qb, sc);const sG = sc.x;
+        v2.set(0, -rf.h0 * sG / a.s * a.s, 0).applyQuaternion(qc.copy(rf.qF).invert()).applyQuaternion(qa);
+        v.setFromMatrixPosition(f.b.matrixWorld);if (!BONE) v.add(v2);W.worldToLocal(v);x = v.x;y = v.y;z = v.z;on = y - Q.gS(x, z) < (BONE ? f.h0 : 0) + tol}
       else {x = f.L.F.x;z = f.L.F.z;on = !f.L.sw}
       if (on) f.c = (f.c || 0) + 1;
       // skate: ground covered by a foot while it is on the ground, against the ground the body covers
@@ -127,7 +132,7 @@ for (const k of list) {
   const cfg = SP[k];if (!cfg) {console.log("no species", k);continue}
   if (METRIC) {
     const r0 = await page.evaluate(setup, cfg, MODE, false);if (typeof r0 === "string") {console.log(k, r0);continue}
-    const m = await page.evaluate(measure, cfg, /^(ele|calf|gir)$/.test(k) ? 6 : 4);res[k] = m;console.log(k, JSON.stringify(m));continue}
+    const m = await page.evaluate(measure, {...cfg, bone: argv.includes("--bone")}, /^(ele|calf|gir)$/.test(k) ? 6 : 4);res[k] = m;console.log(k, JSON.stringify(m));continue}
   for (const view of VIEWS) {
     const [side, dist] = view.split("-");
     const r0 = await page.evaluate(setup, cfg, MODE, argv.includes("--nograss"));if (typeof r0 === "string") {console.log(k, r0);break}

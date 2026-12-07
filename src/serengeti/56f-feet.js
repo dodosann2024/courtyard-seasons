@@ -22,7 +22,11 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
     const lc=G.worldToLocal(P[e].clone()),la=G.worldToLocal(P[0].clone());
     R.hh=Math.min(R.hh||1e9,la.y);
     /* ch, k: the chain and its knee, for the walk (56h-loco.js); hx, hz: where the foot stands in the body's frame; len: hip to foot */
-    R.feet.push({A:ch[0],B:ch[k],F,ch,k,h0:lc.y,hx:lc.x,hz:lc.z,len:la.distanceTo(lc),side:Math.sign(lc.x)||1,hind,on:0,lw:0,re:0,L:new V3()})});
+    /* lr, cd: hip to foot and the lower leg (the joint below the knee to the foot) as the body holds them standing; qF: the
+       hoof's turn to the body */
+    const lC=G.worldToLocal(P[k+1].clone()),qF=_kwq(G,new Q4()).invert().multiply(_kwq(F,new Q4()));
+    R.feet.push({A:ch[0],B:ch[k],F,ch,k,h0:lc.y,hx:lc.x,hz:lc.z,len:la.distanceTo(lc),lr:lc.clone().sub(la).normalize(),cd:lc.clone().sub(lC).normalize(),qF,
+      side:Math.sign(lc.x)||1,hind,on:0,lw:0,re:0,L:new V3()})});
   /* the neck, without any bone the legs hang from (the zebra's and lions' forelegs are carried by its root): turning or nodding
      the head must not swing a planted foreleg */
   const legUp=new Set();for(const f of R.feet)for(let b=f.A.parent;b&&b!==inner;b=b.parent)legUp.add(b);
@@ -96,7 +100,7 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
     if(f.lw>0){const u=f.lw,e=f.re?u*u*u*(u*(u*6-15)+10):ss(0,1,u),ht=_kT.y-gSd(_kT.x,_kT.z,pr);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
       _kT.y=gSd(_kT.x,_kT.z,pr)+ht+(f.re?Math.pow(Math.sin(Math.PI*u),1.5)*.06*f.rh*C.len*s:0)}
-    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);if(lw)locoFoot(a,D,f,_kP);_kIk(R,f,_kP)}
+    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);if(lw)locoFoot(a,D,f,_kP);else _kIk(R,f,_kP)}
   if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
   if(!R.dk)return;
   if(R.tr){/* the trunk to the water, then curled back up to the mouth */

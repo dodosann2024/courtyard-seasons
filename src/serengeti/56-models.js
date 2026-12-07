@@ -17,7 +17,7 @@
    splay: the drinking stance of a model whose clips have none: the body pitched down by [0] radians about the hind feet,
    the forefeet set [1] metres out to each side (56f-feet.js).
    kn: which joint of each chain (fore, hind) is the knee the walk bends, where the most even split is the wrong one (the
-   giraffe's carpus and hock); tail, ears: the root bones the walk swings (56h-loco.js) */
+   giraffe's carpus and hock, the buffalo's hock); tail, ears: the root bones the walk swings (56h-loco.js) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
@@ -41,9 +41,9 @@ const MODELS={
      bends her neck so far it creases at the root: a share of the idle under it lifts it a little (the grass hides the muzzle).
      Their graze carries the muzzle further out than the procedural neck did, so they stand to drink further back (reach) */
   bufB:{file:"ser_buffalo_bull",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.6,muz:1,reach:1.42,
-    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_3","legFR_3"],hind:2,head:"Head",mix:{gwalk:["graze",.5]},tail:"tail_0"},
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_3","legFR_3"],hind:2,head:"Head",mix:{gwalk:["graze",.5]},tail:"tail_0",kn:[1,1]},
   bufF:{file:"ser_buffalo_cow",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.47,muz:1,reach:1.42,
-    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_4","legFR_4"],hind:2,head:"Head",mix:{graze:["idle",.12],gwalk:["graze",.5]},tail:"tail_0"}};
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_4","legFR_4"],hind:2,head:"Head",mix:{graze:["idle",.12],gwalk:["graze",.5]},tail:"tail_0",kn:[1,1]}};
 /* the calf is the cow's model (one download, one fit), shown at half size */
 MODELS.bufC=MODELS.bufF;
 const mdIsLeg=(C,n)=>Array.isArray(C.legs)?C.legs.includes(n):C.legs.test(n);

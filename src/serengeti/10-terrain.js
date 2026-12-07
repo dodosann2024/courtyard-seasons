@@ -10,15 +10,19 @@ const islandF=(x,z)=>Math.hypot(x,z)/rimR(Math.atan2(z,x));
 const POND={x:1.2,z:5.6,rx:6.4,rz:4.1,wWet:-.1,wDry:-.46,wy:-.1};
 const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz);
   const rb=1+.13*Math.sin(2*a+.7)+.08*Math.sin(3*a+2.1)+.05*Math.sin(5*a+.4);return(r-rb)*Math.min(POND.rx,POND.rz)*.92};
-/* the kopje: a pile of granite boulders on the right (15-layout.js) the lions lie on. kopF is its skirt: the low swell the pile
-   sits in and the coarse grus weathered off it, thinning the grass toward the rock */
-const KOP={x:14.9,z:2.0};
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,2.65,2.1)+.6*G2(x,z,16.74,.1,1.36,1.22));
+/* the kopje is a pride rock (15-layout.js, 32-flora.js): one long slab of bedded rock leaving the ground on the east and rising
+   west over the plain toward the pond, its tip out over the grass. PR is its frame: the root where the slab leaves the ground,
+   its heading d (to the pond) and n across it (toward the default view); prW gives the island x,z of a point s along, u across */
+const PR={x:18.5,z:.15,dx:-.966,dz:.259};PR.nx=PR.dz;PR.nz=-PR.dx;
+const prW=(s,u)=>[PR.x+PR.dx*s+PR.nx*u,PR.z+PR.dz*s+PR.nz*u];
+/* kopF is its skirt: the low swell the back of the rock sits in and the coarse grit weathered off it, thinning the grass */
+const KOP=(([x,z])=>({x,z}))(prW(2.4,.3));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.3,2.3)+.5*G2(x,z,...prW(6.4,-.4),1.6,1.4));
 function groundRaw(x,z){
   let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,6,5);
-  h+=.24*G2(x,z,KOP.x+.4,KOP.z-.27,3.75,3);
+  h+=.24*G2(x,z,KOP.x,KOP.z,3.75,3);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);

@@ -17,14 +17,15 @@
    splay: the drinking stance of a model whose clips have none: the body pitched down by [0] radians about the hind feet,
    the forefeet set [1] metres out to each side (56f-feet.js).
    kn: which joint of each chain (fore, hind) is the knee the walk bends, where the most even split is the wrong one (the
-   giraffe's carpus and hock, the buffalo's hock); tail, ears: the root bones the walk swings (56h-loco.js) */
+   giraffe's carpus and hock, the buffalo's hock); tail, ears: the root bones the walk swings (56h-loco.js); reskin: the
+   rump and tail weights an auto-rig gave a hind leg handed back to the body and tail (56f-feet.js) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
     walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,feet:["DEF-pad_hindL","DEF-pad_hindR","DEF-pad_foreL","DEF-pad_foreR"],hind:2,head:"DEF-head",tail:"DEF-tail_01",ears:["DEF-ear_rootL","DEF-ear_rootR"]},
   giraffe:{file:"ser_giraffe",clips:{idle:"idle",walk:"walk",graze:"graze",browse:"browse"},len:2.6,
     legs:["tripo0_Left_Limb_1","tripo0_Right_Limb_0","bone_33","tripo1_Right_Limb_0"],
-    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]},splay:[.15,.34],kn:[1,1],tail:"tripo1_Left_Limb_0"},
+    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]},splay:[.15,.34],kn:[1,1],tail:"tripo1_Left_Limb_0",reskin:1},
   /* gwalk: the zebras drift on as they graze, so the walk is drawn half in the graze pose then, head down */
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],

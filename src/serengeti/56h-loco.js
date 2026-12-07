@@ -33,7 +33,7 @@ const LOCO={
   buffalo:{lp:.26,dw:.66,lam:1.2,lift:.09,fold:[1,-.55],flip:.45,bob:.016,roll:.035,sway:.016,flex:.03,nod:.07,pump:.3,scap:.012,tail:.28,trot:1},
   lion:{lp:.27,dw:.64,lam:1.15,lift:.09,fold:[.95,-.6],flip:.75,bob:.012,roll:.03,sway:.012,flex:.05,nod:.03,pump:.2,scap:.04,tail:.22,trot:1}};
 let LOCO_ON=1;QX.loco=v=>{LOCO_ON=v?1:0};
-const _lD=new V3(),_lV=new V3(),_lX=new V3(),_lH=new V3(),_lK={A:null,B:null,F:null},_lA=new V3(),_lU=new V3(),_lL=new V3(),_lS=new V3(),_lT=new V3(),_lq=new Q4(),_lp=new Q4(),_lw=new Q4(),_lI=new Q4();
+const _lD=new V3(),_lV=new V3(),_lX=new V3(),_lH=new V3(),_lK={A:null,B:null,F:null},_lA=new V3(),_lU=new V3(),_lL=new V3(),_lS=new V3(),_lT=new V3(),_lq=new Q4(),_lp=new Q4(),_lw=new Q4(),_lI=new Q4(),_lN=new V3(),_lB=new V3();
 let _lFr=0;
 /* whether the walk is stepped here: near enough to see, walking below the run (or turning, or settling), not drinking */
 function locoOn(a,D){const P=LOCO_ON&&LOCO[a.k],R=D.rig;if(!P||!R||R.feet.length<4||D.lv>2||D.via||R.dk>.05)return 0;
@@ -109,8 +109,9 @@ function locoFoot(a,D,f,T){const lc=D.lc,P=LOCO[a.k],R=D.rig,j=R.feet.indexOf(f)
   /* the lower leg's direction: its standing slope, turned by half the angle the leg has swept from standing, and the fold */
   _kwp(f.A,_lA);_lD.copy(f.lr).transformDirection(G.matrixWorld);_lV.subVectors(T,_lA);
   const sw=Math.atan2(_lL.dot(_lX.crossVectors(_lD,_lV)),_lD.dot(_lV)-_lL.dot(_lD)*_lL.dot(_lV));
-  _lD.copy(f.cd).transformDirection(G.matrixWorld).applyAxisAngle(_lL,sw*(f.hind?.5:.85)+fo);
-  _kwp(C,_lS);_kwp(f.F,_lV);const lc2=_lS.distanceTo(_lV);_lV.sub(_lS).normalize();_lD.lerp(_lV,1-w).normalize();
+  _kwp(C,_lS);_kwp(f.F,_lV);const lc2=_lS.distanceTo(_lV);
+  if(f.hind&&P.fold[1]<0)_lHock(f,G,R,T,lc2);else _lD.copy(f.cd).transformDirection(G.matrixWorld).applyAxisAngle(_lL,sw*(f.hind?.5:.85)+fo);
+  _kwp(C,_lS);_lV.sub(_lS).normalize();_lD.lerp(_lV,1-w).normalize();
   _lH.copy(T).addScaledVector(_lD,-lc2);
   /* the shoulder over a foreleg in stance stays up as the trunk sinks between the forelegs (locoBody), so the blade rides
      above the back; a leg too short for its foot is helped by the joint sliding toward it (the scapula's glide, a little at
@@ -128,6 +129,18 @@ function locoFoot(a,D,f,T){const lc=D.lc,P=LOCO[a.k],R=D.rig,j=R.feet.indexOf(f)
   _kwq(f.F.parent,_lp);_lp.invert().multiply(_lw);_kSave(R,f.F);f.F.quaternion.slerp(_lp,w);
   /* the elephant's soles spread as they take the weight, and come back */
   if(P.pad&&!L.sw&&L.td<.6){const c=P.pad*w*Math.sin(Math.PI*Math.min(1,L.td/.6))*Math.exp(-L.td*3);f.F.scale.set(1+c*.6,1-c,1+c*.6)}}
+/* a hind leg with a hock: the cannon's slope is the one that, with the stifle bent forward between hip and hock, keeps the
+   tibia sloping back as it stands, turned a little with the leg's sweep (the stifle and hock flex together, so the hock
+   never comes ahead of the stifle); solved in the body's upright plane through the hip. Leaves the cannon's direction in _lD */
+function _lHock(f,G,R,T,l3){_lU.set(0,1,0).transformDirection(G.matrixWorld);_lN.set(0,0,R.fw).transformDirection(G.matrixWorld);
+  _kwp(f.B,_lB);const l1=_lA.distanceTo(_lB),l2=_lB.distanceTo(_lS);
+  _lV.subVectors(T,_lA);const ty=_lV.dot(_lU),tz=_lV.dot(_lN),pt=f.tb+.5*(Math.atan2(tz,-ty)-Math.atan2(f.lr.z*R.fw,-f.lr.y));
+  let th=Math.atan2(f.cd.z*R.fw,-f.cd.y);
+  for(let i=0;i<6;i++){const hy=ty+l3*Math.cos(th),hz=tz-l3*Math.sin(th),d0=Math.max(1e-6,Math.hypot(hy,hz)),
+      d=cl(d0,Math.abs(l1-l2)+1e-4,(l1+l2)*.999),ny=hy/d0,nz=hz/d0,e=(l1*l1-l2*l2+d*d)/(2*d),g=Math.sqrt(Math.max(0,l1*l1-e*e)),
+      ky=e*ny+g*nz,kz=e*nz-g*ny;
+    th=cl(th+(Math.atan2(hz-kz,ky-hy)-pt),-.9,.6)}
+  _lD.copy(_lU).multiplyScalar(-Math.cos(th)).addScaledVector(_lN,Math.sin(th)).addScaledVector(_lL,f.cd.x).normalize()}
 /* after the head is turned: the neck's nod, the tail's swing, the ears */
 function locoHead(a,D,dt){const lc=D.lc,P=LOCO[a.k],R=D.rig;if(!lc||!lc.w||!P)return;
   const ph=lc.ph,kk=lc.w*cl(Math.max(a.v,Math.abs(a.w)*.35*D.C.len*a.s)/a.sp.walk,.25,1.3),G=D.G;

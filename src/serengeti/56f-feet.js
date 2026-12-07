@@ -24,9 +24,12 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
     /* ch, k: the chain and its knee, for the walk (56h-loco.js); hx, hz: where the foot stands in the body's frame; len: hip to foot */
     /* lr, cd: hip to foot and the lower leg (the joint below the knee to the foot) as the body holds them standing; qF: the
        hoof's turn to the body */
-    const lC=G.worldToLocal(P[k+1].clone()),qF=_kwq(G,new Q4()).invert().multiply(_kwq(F,new Q4()));
-    R.feet.push({A:ch[0],B:ch[k],F,ch,k,h0:lc.y,hx:lc.x,hz:lc.z,len:la.distanceTo(lc),lr:lc.clone().sub(la).normalize(),cd:lc.clone().sub(lC).normalize(),qF,
+    const lC=G.worldToLocal(P[k+1].clone()),lB=G.worldToLocal(P[k].clone()),qF=_kwq(G,new Q4()).invert().multiply(_kwq(F,new Q4()));
+    R.feet.push({A:ch[0],B:ch[k],F,ch,k,h0:lc.y,hx:lc.x,hz:lc.z,len:la.distanceTo(lc),lr:lc.clone().sub(la).normalize(),cd:lc.clone().sub(lC).normalize(),qF,tb:[lB.y-lC.y,lC.z-lB.z],
       side:Math.sign(lc.x)||1,hind,on:0,lw:0,re:0,L:new V3()})});
+  /* which way the body faces along its own z, and the slope of each leg's segment above the lower leg, from upright (+ toward the head) */
+  const fo=R.feet.find(f=>!f.hind),hi=R.feet.find(f=>f.hind);R.fw=fo&&hi&&fo.hz<hi.hz?-1:1;
+  for(const f of R.feet)f.tb=Math.atan2(f.tb[1]*R.fw,f.tb[0]);
   /* the neck, without any bone the legs hang from (the zebra's and lions' forelegs are carried by its root): turning or nodding
      the head must not swing a planted foreleg */
   const legUp=new Set();for(const f of R.feet)for(let b=f.A.parent;b&&b!==inner;b=b.parent)legUp.add(b);
@@ -35,10 +38,37 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
   const hUp=new Set();for(const f of R.feet)if(f.hind)for(let b=f.A.parent;b&&b!==inner;b=b.parent)hUp.add(b);
   const fr=R.feet.find(f=>!f.hind);R.sp=[];if(fr)for(let b=fr.A.parent;b&&b!==inner&&!hUp.has(b);b=b.parent)R.sp.unshift(b);
   if(C.tail){const tl=[];for(let b=by(C.tail);b&&tl.length<10;b=b.children.find(c=>c.isBone))tl.push(b);R.tl=tl}
+  if(C.reskin)_kSkin(G,R);
   if(C.ears)R.ears=C.ears.map(by).filter(Boolean);
   const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
     R.tr=tr;R.trTip=tr[tr.length-1].children.find(c=>/finger_up/.test(c.name))||tr[tr.length-1];R.lip=by("DEF-lip_lower")}
   return R}
+/* the auto-rigged giraffe's rump and tail are skinned in part to the thigh and shank of a hind leg, so a hind leg the walk
+   swings drags the rump and the tuft out behind it. As it stands when rigged, a vertex a hind leg holds that is nearer the
+   tail than that leg is given to the nearest tail bone, one on the midline (well inside the leg) to the bone the leg hangs
+   from, and any other is held by no bone of the leg below the one it stands beside (once per geometry) */
+function _kSkin(G,R){const lg=new Map();R.feet.forEach((f,n)=>{if(f.hind)f.ch.forEach(b=>lg.set(b,n))});G.updateMatrixWorld(true);
+  const wp=b=>_kwp(b,new V3()),tl=R.tl||[],tP=tl.map(wp),lP=R.feet.map(f=>f.ch.map(wp)),Gi=G.matrixWorld.clone().invert(),
+    lat=p=>_kE.copy(p).applyMatrix4(Gi).x,lX=R.feet.map(f=>lat(wp(f.B))),v=new V3(),ix={k:0};
+  const sd=(P,i)=>{let d=1e9;for(let k=0;k+1<P.length;k++){const a=P[k],ab=_kD.subVectors(P[k+1],a),t=cl(_kE.subVectors(v,a).dot(ab)/Math.max(1e-9,ab.lengthSq()),0,1);
+    const e=_kE.copy(a).addScaledVector(ab,t).distanceTo(v);if(e<d){d=e;if(i){i.k=t<.5?k:k+1;i.s=k}}}return d},jx={k:0,s:0};
+  G.traverse(m=>{const g=m.isSkinnedMesh&&m.geometry;if(!g||g.userData.tlFix)return;g.userData.tlFix=1;
+    const B=m.skeleton.bones,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight;if(!SI||!SW)return;let ch=0;
+    for(let i=0;i<SI.count;i++){let lw=0,n=-1,j0=-1;
+      for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)],w=SW.getComponent(i,j);if(b&&w&&lg.has(b)){lw+=w;n=lg.get(b);if(j0<0)j0=j}}
+      if(!lw)continue;m.getVertexPosition(i,v);m.localToWorld(v);
+      const dL=sd(lP[n],jx),dT=tP.length>1?sd(tP,ix):1e9,c=R.feet[n].ch;let t=-1,lo=null;
+      if(dT<.6*dL)t=B.indexOf(tl[ix.k]);else if(Math.abs(lat(v))<.45*Math.abs(lX[n]))t=B.indexOf(R.feet[n].A.parent);
+      else{t=B.indexOf(c[jx.s]);lo=new Set(c.slice(jx.s+1));lw=0;
+        for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)],w=SW.getComponent(i,j);if(b&&w&&lo.has(b)){lw+=w;if(lw===w)j0=j}}
+        if(!lw)continue}
+      if(t<0)continue;
+      for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)];if(b&&(lo?lo.has(b):lg.has(b)))SW.setComponent(i,j,0)}
+      let jt=-1;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===t&&SW.getComponent(i,j))jt=j;
+      if(jt<0){SI.setComponent(i,j0,t);SW.setComponent(i,j0,lw)}else SW.setComponent(i,jt,SW.getComponent(i,jt)+lw);
+      ch++}
+    if(ch){SW.needsUpdate=true;SI.needsUpdate=true}})}
+const _kD=new V3(),_kE=new V3();
 function _kSave(R,b){const u=b.userData;if(u.kS)return;u.kS=1;(u.q0||(u.q0=new Q4())).copy(b.quaternion);
   (u.p0||(u.p0=new V3())).copy(b.position);(u.s0||(u.s0=new V3())).copy(b.scale);R.mod.push(b)}
 /* before the mixer writes the next pose: what this pass bent is put back as the mixer left it */

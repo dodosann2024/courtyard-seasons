@@ -20,11 +20,14 @@ const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
    loses a leg. */
 const GEOL={},GEOF={},GEOP={};
-function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell0||def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col,{crs:1});
+/* a species drawn only from its rigged model (def.rig) has its skeleton and no meshes */
+function mkGeo(key,def){SPD[key]=def;if(def.rig)return;GEO[key]=buildBody(def.R,def.cell0||def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col,{crs:1});
   GEOF[key]=buildBody(def.R,def.cell*3,def.col,{crs:1});GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1,crs:1})}
-function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
-  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));if(o.tint)m.material.color.setRGB(...o.tint);m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
-  const mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp);
+function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);let m,mp;
+  /* a model-only body is nothing until its model has landed (56-models.js); its stand-in is hidden, so no dust, print or wet line either */
+  if(D.rig){m=new T.Group();mp=new T.Group();mp.visible=false}
+  else{m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));if(o.tint)m.material.color.setRGB(...o.tint);m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
+  mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp)}
   const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
   const a={k,geo,D,M:D.meta,P,m,mp,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
     hun:.2+.5*rnd(),thr:.1+.5*rnd(),fat:.1+.4*rnd(),alert:0,act:null,think:rnd()*.5,down:0,roll:0,jaw:0,earT:rnd()*9,
@@ -55,7 +58,7 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
 function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   if(k==="graze"||k==="forage"||k==="wander"||k==="home"){const[x,z]=randAround(H[0],H[1],k==="home"?H[2]*.6:H[2],a.r,a.lion);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(18,40)});goTo(a,x,z,sp.walk*(k==="graze"||k==="forage"?.75:1))}
-  else if(k==="drink"){const sdk=drinkSpot(a,sp.reach*s);if(!sdk){setAct(a,"wander",{dur:5});return}reserve(a,sdk);setAct(a,"drink",{dur:rr(10,18),spot:sdk});goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
+  else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(10,18),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
   else if(k==="rest"){setAct(a,"rest",{dur:rr(30,80),pose:rnd()<.5?1:0});if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.8,b[2]+rr(-.2,.2))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
@@ -314,11 +317,14 @@ let _aiT=0;
 const LOD_PX=[420,190,48],LOD_PXP=[420,80];
 const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
 const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
-function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}
+function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];
+    /* a model-only body: its fitted height and its length nose to tail */
+    if(!b){const C=MODELS[a.geo];a._sz=(C.h+C.len*1.26)*.5}else{if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}}
   return scrPx(a._sz*a.s,d)}
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
   for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+(a._sz||1)*a.s*.5-_cl.y),px=a.px=animalPx(a,d);
     if(a.md){mdLv(a,pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+    if(!GEO[a.geo])continue;
     const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_PXP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
@@ -338,21 +344,22 @@ function mirSees(E,px,py,pz){const wy=POND.wy;if(py<=wy+.02||E.y<=wy)return fals
   return true}
 function mirCull(E){
   if(!E){for(const a of _mrH)a.mp.visible=true;_mrH.length=0;return}
-  for(const a of AG){if(!a.mp.visible)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
+  for(const a of AG){if(!a.mp.visible||!a.mp.geometry)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
     const g=gS(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
     let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
       if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
     if(!vis){a.mp.visible=false;_mrH.push(a)}}}
-/* the buffalo herd: two bulls, four cows and a calf at its mother's flank, each a little different in size and coat */
+/* the buffalo herd: two bulls, four cows and a calf at its mother's flank, each a little different in size and coat (the calf
+   the cow's model, half size and red-brown) */
 const BUF=[["bufB",1.08,1,[1,1,1]],["bufB",1.03,1,[1.08,1.06,1.04]],["bufF",.97,0,[1,1,1]],["bufF",.93,0,[1.1,1.04,.98]],["bufF",.95,0,[.92,.92,.94]],["bufF",.99,0,[1.05,1,.96]]];
 function mkBuffalo(H){const n=BUF.length,out=[];
   BUF.forEach(([g,s,m,tint],i)=>{const an=.6+i/n*TAU,d=i&1?2.8:1.6;
     out.push(mkAgent("buffalo",g,{x:H[0]+Math.cos(an)*d,z:H[1]+Math.sin(an)*d,home:H,s,male:!!m,tint}))});
-  const mom=out[3];mkAgent("buffalo","bufC",{x:mom.x-1.2,z:mom.z+.6,s:.5,mother:mom,home:H});return out}
+  const mom=out[3];mkAgent("buffalo","bufC",{x:mom.x-1.2,z:mom.z+.6,s:.5,mother:mom,home:H,tint:[1.3,1.02,.84]});return out}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
-  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo("bull")],
-    ["bufF",()=>SPECIES.buffalo("cow")],["bufC",()=>SPECIES.buffalo("calf")],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
+  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo()],
+    ["bufF",()=>SPECIES.buffalo()],["bufC",()=>SPECIES.buffalo()],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
     ["ostrichM",()=>SPECIES.ostrich(true)]];
   for(const[k,f]of list){mkGeo(k,f());await yieldT()}
   const H=HOME;

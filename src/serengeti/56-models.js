@@ -33,7 +33,17 @@ const MODELS={
     feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3"},
   lionF:{file:"ser_lion_female",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.6,couple:.25,
     legs:["tripo1_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Right_Limb_0","hindL_0"],
-    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"}};
+    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"},
+  /* the buffalo (docs/buffalo/): they have no procedural body, so h is the standing height they are fitted to, and muz finds
+     the mouth as the lowest, front-most point of the head on its midline (a bull's front-most is a horn tip). The cow's graze
+     bends her neck so far it creases at the root: a share of the idle under it lifts it a little (the grass hides the muzzle).
+     Their graze carries the muzzle further out than the procedural neck did, so they stand to drink further back (reach) */
+  bufB:{file:"ser_buffalo_bull",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.6,muz:1,reach:1.42,
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_3","legFR_3"],hind:2,head:"Head",mix:{gwalk:["graze",.5]}},
+  bufF:{file:"ser_buffalo_cow",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.47,muz:1,reach:1.42,
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_4","legFR_4"],hind:2,head:"Head",mix:{graze:["idle",.12],gwalk:["graze",.5]}}};
+/* the calf is the cow's model (one download, one fit), shown at half size */
+MODELS.bufC=MODELS.bufF;
 const mdIsLeg=(C,n)=>Array.isArray(C.legs)?C.legs.includes(n):C.legs.test(n);
 const MD={st:{},ready:{}};
 let _mdMod=null,_mdLd=null;
@@ -49,8 +59,11 @@ function mdMod(){if(_mdMod)return _mdMod;const r=ROOT(),url=r?r+"assets/vendor/d
 function mdKtx(){let s;try{s=new Set(Cn.getContext().getSupportedExtensions()||[])}catch(_){s=new Set()}const h=e=>s.has(e);
   return{astcSupported:h("WEBGL_compressed_texture_astc"),etc1Supported:h("WEBGL_compressed_texture_etc1"),etc2Supported:h("WEBGL_compressed_texture_etc"),
     dxtSupported:h("WEBGL_compressed_texture_s3tc"),bptcSupported:h("EXT_texture_compression_bptc"),pvrtcSupported:h("WEBGL_compressed_texture_pvrtc")||h("WEBKIT_WEBGL_compressed_texture_pvrtc")}}
-function mdLoad(sp){const C=MODELS[sp],file=C.file+(MOB?"_mobile":""),st=MD.st[sp]={file,bytes:0,ms:0,t0:performance.now()};
-  return mdMod().then(({m,md})=>new Promise((res,rej)=>{
+/* one fetch per file: keys sharing a model (the buffalo cow and calf) share its load */
+const _mdF={};
+function mdLoad(sp){const C=MODELS[sp],file=C.file+(MOB?"_mobile":"");if(_mdF[file]){MD.st[sp]=_mdF[file].st;return _mdF[file].p}
+  const st=MD.st[sp]={file,bytes:0,ms:0,t0:performance.now()};
+  return(_mdF[file]={st,p:null}).p=mdMod().then(({m,md})=>new Promise((res,rej)=>{
     if(!_mdLd){const k=new m.KTX2Loader().setTranscoderPath(ROOT()+"assets/vendor/").setWorkerLimit(MOB?1:2);k.workerConfig=mdKtx();
       _mdLd={ld:new m.GLTFLoader().setMeshoptDecoder(md).setKTX2Loader(k),k}}
     _mdLd.ld.load(ROOT()+"assets/models/"+file+".glb",g=>{st.ms=Math.round(performance.now()-st.t0);res({m,g})},e=>{if(e&&e.loaded)st.bytes=e.loaded},rej)}))}
@@ -81,16 +94,20 @@ function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=
   mt.customProgramCacheKey=()=>"serGlb"+(MOB?"m":"")+(mt.map?"t":"")}
 /* bind-pose size of the model against the procedural body it replaces: same standing height, its legs centred where the
    procedural hips and shoulders are, so the nav radius, the drinking spots and the herd spacing still fit */
-function mdFit(sp,scene){const C=MODELS[sp],g=GEO[sp];g.computeBoundingBox();scene.updateMatrixWorld(true);
+function mdFit(sp,scene){const C=MODELS[sp],g=GEO[sp];scene.updateMatrixWorld(true);
   let lod0=null,ymax=-1e9,ymin=1e9;scene.traverse(o=>{if(o.isSkinnedMesh&&o.name==="LOD0")lod0=o});
   const p=new V3(),pa=lod0.geometry.attributes.position,bm=lod0.bindMatrix;for(let i=0;i<pa.count;i+=7){p.fromBufferAttribute(pa,i).applyMatrix4(bm);ymax=Math.max(ymax,p.y);ymin=Math.min(ymin,p.y)}
-  const k=(g.boundingBox.max.y-g.boundingBox.min.y)/(ymax-ymin);let cz=0,cx=0,n=0;
+  const k=(C.h||(g.computeBoundingBox(),g.boundingBox.max.y-g.boundingBox.min.y))/(ymax-ymin);let cz=0,cx=0,n=0;
   for(const b of lod0.skeleton.bones)if(mdIsLeg(C,b.name)){const w=new V3().setFromMatrixPosition(b.matrixWorld);cz+=w.z;cx+=w.x;n++}
   /* the head camera's aim: the head bone, and the front-most point of the skin level with or above it (the muzzle; the
      elephant's brow and trunk root), kept in the head bone's frame so it follows every clip */
   const hb=lod0.skeleton.bones.find(b=>b.name===C.head);let tip=null;
   if(hb){const hp=new V3().setFromMatrixPosition(hb.matrixWorld),best=new V3(0,0,-1e9),lim=hp.y-(ymax-ymin)*.12;
-    for(let i=0;i<pa.count;i++){p.fromBufferAttribute(pa,i).applyMatrix4(bm);if(p.y>lim&&p.z>best.z)best.copy(p)}
+    if(C.muz){/* skin carried by the head bone, within a few centimetres of its midline: the most of forward and down */
+      const hi=lod0.skeleton.bones.indexOf(hb),SI=lod0.geometry.attributes.skinIndex,SW=lod0.geometry.attributes.skinWeight,mw=(ymax-ymin)*.033;let bs=-1e9;
+      for(let i=0;i<pa.count;i++){let w=0;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===hi)w+=SW.getComponent(i,j);if(w<.5)continue;
+        p.fromBufferAttribute(pa,i).applyMatrix4(bm);if(Math.abs(p.x-hp.x)<mw&&p.z-p.y>bs){bs=p.z-p.y;best.copy(p)}}}
+    else for(let i=0;i<pa.count;i++){p.fromBufferAttribute(pa,i).applyMatrix4(bm);if(p.y>lim&&p.z>best.z)best.copy(p)}
     tip=best.applyMatrix4(hb.matrixWorld.clone().invert())}
   return{k,ox:n?-cx/n:0,oz:n?-cz/n:0,oy:-ymin,tip}}
 /* a clip's ground speed in file metres per second, from its hooves sampled through the loop with any mix applied */
@@ -109,7 +126,10 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
   const mats=new Set();src.traverse(o=>{if(o.isMesh){[].concat(o.material).forEach(x=>mats.add(x))}});mats.forEach(mdMat);
   MD.ready[sp]={fit,src,clips,mats,tex:[...mats].flatMap(x=>[x.map,x.normalMap,x.roughnessMap,x.metalnessMap].filter(Boolean))};
   /* the mirror cull sizes each animal from its proxy's bounds in body metres: the model is fitted to the procedural size */
-  src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
+  /* (a model-only body: the proxy's own bounds, fitted) */
+  src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];if(q){q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone();return}
+    if(o.geometry.userData.fitBs)return;o.geometry.computeBoundingSphere();const b=o.geometry.boundingSphere;
+    b.center.add(new V3(fit.ox,fit.oy,fit.oz)).multiplyScalar(fit.k);b.radius*=fit.k;o.geometry.userData.fitBs=1}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
     /* each animal draws its own copies of the materials (one program still serves them all), so its wet look and the
@@ -187,7 +207,8 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
   if(k==="roar"&&C.roar)return["roar",1];
   if((k==="rest"||k==="roll")&&C.lie&&a.down>.5)return["lie",1];
-  if(k==="drink"&&C.lie&&!a.path&&A.spot&&Math.abs(wrapA(a.yaw-A.spot.yaw))<.35)return["lie",1];
+  /* a lion lies down to drink; a buffalo (with a lie clip too) stands and lowers its head */
+  if(k==="drink"&&C.lie&&a.lion&&!a.path&&A.spot&&Math.abs(wrapA(a.yaw-A.spot.yaw))<.35)return["lie",1];
   if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
@@ -200,7 +221,8 @@ const _mdA=new V3(),_mdB=new V3();
 function mdVia(D,key,dt){const prev=D.r.cur,V=D.via;
   if(V){V.t+=dt;if(V.t<V.T)return["sit",V.T];D.via=null;return[key,V.up?.6:.7]}
   if(prev&&prev!=="sit"&&(prev==="lie")!==(key==="lie")&&D.C.clips.sit){const up=prev==="lie";D.via={t:0,T:up?.7:.6,up};return["sit",up?.7:.6]}
-  return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:.45]}
+  /* with no sit to go by (the buffalo) the body folds down or rises over a slower blend */
+  return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:prev&&(prev==="lie")!==(key==="lie")?1.1:.45]}
 function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   const[key0,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
   const[key,fade]=D.C.clips.lie?mdVia(D,key0,dt):[key0,key0===prev?0:.45];

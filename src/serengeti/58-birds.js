@@ -15,9 +15,10 @@ function mkBird(k,geo,o){const D=SPD[geo],s=o.s||1,P=new Pose(D.R,s);
   FB.push(b);return b}
 /* a flight from where the bird is to a perch: a curve that drops in from above and flares at the end */
 function flyTo(b,p,dur,hop){b.mode="flyto";b.from.copy(b.pos);b.to.set(p.x,p.y,p.z);b.u=0;b.dur=dur;b.hop=hop;b.perch=p}
-/* a bird a long way off draws its coarse body, as the animals on the ground do */
-function birdLod(){for(const b of FB){const d=b.pos.distanceTo(_cl)/b.s,far=b.g==="roller"?5:16,lo=b.m.geometry===GEOL[b.g];
-  if(lo&&d<far*.85)b.m.geometry=GEO[b.g];else if(!lo&&d>far)b.m.geometry=GEOL[b.g]}}
+/* a bird drawn under 64 screen pixels across (its span; its body is a fraction of that) draws its coarse body, as the animals on the ground do */
+function birdLod(){const k=devK();for(const b of FB){const G=GEO[b.g];if(b._sz==null){if(!G.boundingBox)G.computeBoundingBox();const s=G.boundingBox.getSize(_fv2);b._sz=Math.max(s.x,s.y,s.z)}
+  const px=scrPx(b._sz*b.s,b.pos.distanceTo(_cl))*k,lo=b.m.geometry===GEOL[b.g];
+  if(lo&&px>70)b.m.geometry=G;else if(!lo&&px<58)b.m.geometry=GEOL[b.g]}}
 function birdsUpdate(dt,t){if(!FB.length)return;birdLod();const roost=(LK.night||0)>.55||WX.rain>.6;
   for(const b of FB){b.t-=dt;const vul=b.k==="vulture";let fl=0,gl=0;const p0=_fv2.copy(b.pos);
     if(b.mode==="soar"){const sp=vul?2.4:3.2;b.ca+=b.dir*sp/b.cr*dt;

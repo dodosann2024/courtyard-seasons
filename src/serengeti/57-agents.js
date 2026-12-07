@@ -311,21 +311,22 @@ const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
   for(let i=0;i<16;i++){const e=_anS[i];if(!e){arr[i].set(0,0,0,0);continue}const a=e[1];arr[i].set(a.x,a.z,(a.r*1.25+.25)*(1+.5*a.down),.7+.5*a.down)}}
 let _aiT=0;
-/* the body level by the size it is drawn at: its height-and-length in device pixels (the lens, the zoom and the drawing
-   buffer all count), so a big animal far off keeps its shape and a small one near by sheds what no pixel shows. T: the pixel
-   sizes above which each finer level is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera */
-const LOD_PX=[420,190,48],LOD_PXP=[420,80];
+/* the body level by how tall the animal stands on the screen, in the screen's own pixels (devPx: the lens, the zoom, the
+   drawing buffer, and the buffer's scale-down on a dense phone screen all count), so a big animal far off keeps its shape and
+   a small one near by sheds what no pixel shows. An animal 50 px tall or more is drawn whole (LOD0, LOD1), the mid level from
+   16 px, LOD2 below; the proxy only ever draws into the shadow map and the mirror. T: the heights above which each finer level
+   is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera */
+const LOD_H=[200,48,16],LOD_HP=[48,16];
 const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
 const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
-function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];
-    /* a model-only body: its fitted height and its length nose to tail */
-    if(!b){const C=MODELS[a.geo];a._sz=(C.h+C.len*1.26)*.5}else{if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}}
-  return scrPx(a._sz*a.s,d)}
-function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
-  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+(a._sz||1)*a.s*.5-_cl.y),px=a.px=animalPx(a,d);
-    if(a.md){mdLv(a,QX.lvCap!=null?QX.lvCap:pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+function animalSz(a){if(a._sz!=null)return;const b=GEO[a.geo];
+  /* a model-only body: its fitted height and its length nose to tail */
+  if(!b){const C=MODELS[a.geo];a._h=C.h;a._sz=(C.h+C.len*1.26)*.5}else{if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._h=s.y;a._sz=(s.y+Math.max(s.x,s.z))*.5}}
+function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();const k=devK();
+  for(const a of AG){animalSz(a);const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+a._sz*a.s*.5-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
+    if(a.md){mdLv(a,QX.lvCap!=null?QX.lvCap:pickLv(px,a.md.lv,LOD_H,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
     if(!GEO[a.geo])continue;
-    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_PXP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
+    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false,dt);

@@ -16,18 +16,29 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
   const by=n=>inner.getObjectByName(n),R={feet:[],mod:[],w:0,dk:0,m:0,nk:null,tr:null};
   (C.feet||[]).forEach((n,i)=>{const F=by(n);if(!F)return;const ch=[F];let b=F.parent;
     while(b&&b!==inner&&!mdIsLeg(C,b.name)){ch.unshift(b);b=b.parent}if(!b||b===inner||ch.length<2)return;ch.unshift(b);
-    const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1;let k=1,bd=1e9;
+    const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1,hind=i<(C.hind||0);let k=1,bd=1e9;
     for(let j=1;j<e;j++){const d=Math.abs(P[0].distanceTo(P[j])-P[j].distanceTo(P[e]));if(d<bd){bd=d;k=j}}
-    const lc=G.worldToLocal(P[e].clone());
-    R.hh=Math.min(R.hh||1e9,G.worldToLocal(P[0].clone()).y);
-    R.feet.push({A:ch[0],B:ch[k],F,h0:lc.y,side:Math.sign(lc.x)||1,hind:i<(C.hind||0),on:0,lw:0,re:0,L:new V3()})});
-  if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk}
+    if(C.kn)k=Math.min(e-1,C.kn[hind?1:0]);
+    const lc=G.worldToLocal(P[e].clone()),la=G.worldToLocal(P[0].clone());
+    R.hh=Math.min(R.hh||1e9,la.y);
+    /* ch, k: the chain and its knee, for the walk (56h-loco.js); hx, hz: where the foot stands in the body's frame; len: hip to foot */
+    R.feet.push({A:ch[0],B:ch[k],F,ch,k,h0:lc.y,hx:lc.x,hz:lc.z,len:la.distanceTo(lc),side:Math.sign(lc.x)||1,hind,on:0,lw:0,re:0,L:new V3()})});
+  /* the neck, without any bone the legs hang from (the zebra's and lions' forelegs are carried by its root): turning or nodding
+     the head must not swing a planted foreleg */
+  const legUp=new Set();for(const f of R.feet)for(let b=f.A.parent;b&&b!==inner;b=b.parent)legUp.add(b);
+  if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk.filter(x=>!legUp.has(x));if(!R.nk.length)R.nk=null}
+  /* the trunk of the body between the hips and the shoulders, hindmost first: the bones above the forelegs the hind legs do not hang from */
+  const hUp=new Set();for(const f of R.feet)if(f.hind)for(let b=f.A.parent;b&&b!==inner;b=b.parent)hUp.add(b);
+  const fr=R.feet.find(f=>!f.hind);R.sp=[];if(fr)for(let b=fr.A.parent;b&&b!==inner&&!hUp.has(b);b=b.parent)R.sp.unshift(b);
+  if(C.tail){const tl=[];for(let b=by(C.tail);b&&tl.length<10;b=b.children.find(c=>c.isBone))tl.push(b);R.tl=tl}
+  if(C.ears)R.ears=C.ears.map(by).filter(Boolean);
   const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
     R.tr=tr;R.trTip=tr[tr.length-1].children.find(c=>/finger_up/.test(c.name))||tr[tr.length-1];R.lip=by("DEF-lip_lower")}
   return R}
-function _kSave(R,b){if(b.userData.kS)return;b.userData.kS=1;(b.userData.q0||(b.userData.q0=new Q4())).copy(b.quaternion);R.mod.push(b)}
+function _kSave(R,b){const u=b.userData;if(u.kS)return;u.kS=1;(u.q0||(u.q0=new Q4())).copy(b.quaternion);
+  (u.p0||(u.p0=new V3())).copy(b.position);(u.s0||(u.s0=new V3())).copy(b.scale);R.mod.push(b)}
 /* before the mixer writes the next pose: what this pass bent is put back as the mixer left it */
-function mdUnbend(R){for(const b of R.mod){b.quaternion.copy(b.userData.q0);b.userData.kS=0}R.mod.length=0}
+function mdUnbend(R){for(const b of R.mod){const u=b.userData;b.quaternion.copy(u.q0);b.position.copy(u.p0);b.scale.copy(u.s0);u.kS=0}R.mod.length=0}
 /* two-bone IK toward T (world): the knee stays on the side the clip bends it to */
 function _kIk(R,f,T){const A=f.A,B=f.B;_kwp(A,_kA);_kwp(B,_kB);_kwp(f.F,_kF);
   const l1=_kA.distanceTo(_kB),l2=_kB.distanceTo(_kF);_kU.subVectors(T,_kA);let d=_kU.length();if(d<1e-5||l1<1e-5||l2<1e-5)return;_kU.multiplyScalar(1/d);
@@ -62,9 +73,9 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   /* drinking: the head (or trunk) is down at the water and the body faces it */
   const drink=A&&!a.path&&(A.k==="drink"||(A.k==="follow"&&a.mother&&a.mother.act&&a.mother.act.k==="drink"&&!a.mother.path)),
     dW=drink&&(R.tr?W2.tr>0:W2.mode===1)?1:0;R.dk+=(dW-R.dk)*Math.min(1,dt*2.2);if(R.dk<1e-3)R.dk=0;
-  const lie=D.r.cur==="lie"||D.via,wT=D.lv<2&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
+  const lw=D.lc?D.lc.w:0,lie=D.r.cur==="lie"||D.via,wT=D.lv<(lw?3:2)&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
   /* the far level (the overview) is left as the mixer posed it: too small there to show, and the herd is all at it */
-  if(D.lv>1||!R.w&&!R.dk)return;
+  if(D.lv>(lw?2:1)||!R.w&&!R.dk&&!lw)return;
   /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
   const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
   /* the body is let down to the lowest foot's ground, but not below the rock it is over (56-models.js) */
@@ -79,13 +90,13 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
     /* stance: held where it landed; a foot let go by the stretch steps back under the hip: a real step, lifted clear of the
        ground and eased off and down again (smootherstep), the lift scaled with how far it has to go */
-    const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
+    const con=!fw&&R.w>.5&&lw<.5&&(f.on?h<ct*1.35:h<ct);
     if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT);hoofDown(a,_kT.x,_kT.z)}
     if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0;f.rh=cl(Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)/Math.max(.05,slip),.6,1.4)}
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
     if(f.lw>0){const u=f.lw,e=f.re?u*u*u*(u*(u*6-15)+10):ss(0,1,u),ht=_kT.y-gSd(_kT.x,_kT.z,pr);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
       _kT.y=gSd(_kT.x,_kT.z,pr)+ht+(f.re?Math.pow(Math.sin(Math.PI*u),1.5)*.06*f.rh*C.len*s:0)}
-    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
+    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);if(lw)locoFoot(a,D,f,_kP);_kIk(R,f,_kP)}
   if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
   if(!R.dk)return;
   if(R.tr){/* the trunk to the water, then curled back up to the mouth */

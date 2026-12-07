@@ -28,9 +28,9 @@
    stance (of leg length); tail: its swing (rad); trot: diagonal pairs at speed; pad: the soles' give */
 const LOCO={
   elephant:{lp:.22,dw:.68,lam:1.1,lift:.07,fold:[.45,.12],flip:.12,bob:.014,roll:.035,sway:.03,flex:.03,nod:.04,pump:.3,scap:.014,tail:.25,trot:0,pad:.09},
-  giraffe:{lp:.11,dw:.66,lam:1,lift:.09,fold:[1.05,-.55],flip:.4,bob:.01,roll:.03,sway:.035,flex:.02,nod:.06,pump:.8,scap:.01,tail:.35,trot:0},
-  zebra:{lp:.25,dw:.64,lam:1.15,lift:.1,fold:[1.15,-.65],flip:.5,bob:.018,roll:.035,sway:.014,flex:.03,nod:.09,pump:.3,scap:.012,tail:.28,trot:1},
-  buffalo:{lp:.26,dw:.66,lam:1.2,lift:.09,fold:[1,-.55],flip:.45,bob:.016,roll:.035,sway:.016,flex:.03,nod:.07,pump:.3,scap:.012,tail:.28,trot:1},
+  giraffe:{lp:.11,dw:.66,lam:1,lift:.09,fold:[.7,-.55],flip:.4,bob:.01,roll:.03,sway:.035,flex:.02,nod:.06,pump:.8,scap:.01,tail:.35,trot:0},
+  zebra:{lp:.25,dw:.64,lam:1.15,lift:.1,fold:[.85,-.65],flip:.5,bob:.018,roll:.035,sway:.014,flex:.03,nod:.09,pump:.3,scap:.012,tail:.28,trot:1},
+  buffalo:{lp:.26,dw:.66,lam:1.2,lift:.09,fold:[.8,-.55],flip:.45,bob:.016,roll:.035,sway:.016,flex:.03,nod:.07,pump:.3,scap:.012,tail:.28,trot:1},
   lion:{lp:.27,dw:.64,lam:1.15,lift:.09,fold:[.95,-.6],flip:.75,bob:.012,roll:.03,sway:.012,flex:.05,nod:.03,pump:.2,scap:.04,tail:.22,trot:1}};
 let LOCO_ON=1;QX.loco=v=>{LOCO_ON=v?1:0};
 const _lD=new V3(),_lV=new V3(),_lX=new V3(),_lH=new V3(),_lK={A:null,B:null,F:null},_lA=new V3(),_lU=new V3(),_lL=new V3(),_lS=new V3(),_lT=new V3(),_lq=new Q4(),_lp=new Q4(),_lw=new Q4(),_lI=new Q4(),_lN=new V3(),_lB=new V3();

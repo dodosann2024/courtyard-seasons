@@ -261,8 +261,12 @@ function applyLighting(dt){
   skyU.uBolt.value=WX.bolt;skyU.uBoltA.value=WX.boltA;skyU.uBoltS.value=WX.boltS;skyU.uBoltE.value=WX.boltE;
   skyU.uIc.value=WX.icF*(.6+.4*Math.sin(st.t*47));skyU.uIcA.value=WX.icA;
   skyU.uRbDir.value.copy(d).negate();
-  if(Jt.fog){const far=Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld))/.69);
-    const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),fk=.72*WX.fa;Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(far*.45,cdw*.4,fk);
+  /* the air between the eye and the island: a light haze from just short of it, so the far shore and what stands there sit
+     back in the air (a few per cent on the near bank, under a tenth on the far one from the overview); close views keep a
+     long span and stay clear. Rain and mist bring their own, nearer fog in over it */
+  if(Jt.fog){const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),hn=cdw*.8,hf=hn+Math.max(cdw*3.7,200);
+    const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf),fk=.72*WX.fa;
+    Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(Math.min(far*.45,hn),cdw*.4,fk);
     _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9);Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
   {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);

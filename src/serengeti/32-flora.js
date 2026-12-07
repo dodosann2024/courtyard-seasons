@@ -37,7 +37,7 @@ leafM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,trU);
        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.12,.62)*uSunC*bk*(.35+.9*vAo)*(.55+.45*smoothstep(-.4,.4,-nl))*(1.-uNt)+diffuseColor.rgb*(.06+.06*vAo)*(1.-uNt);}`)
     .replace("#include <common>","#include <common>\nuniform float uG,uNt;uniform vec3 uSunV,uSunC;varying float vKeep;varying float vAo;")
     .replace("#include <map_fragment>","if(vKeep<0.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.25,.95,.45),vec3(1.),uG);")};
-withSoft(leafM,"serLeafS");
+withSoft(leafM,"serLeafS");coverage(leafM,MOB?256:512);
 const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),side:2,
   vertexShader:`${LEAF_VS}varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${LEAF_BV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
   fragmentShader:`#include <packing>
@@ -48,7 +48,13 @@ const BAO=(()=>{const t=TREES.find(t=>t.k==="baobab"),y0=gH(t.x,t.z),f=v=>v.toFi
    patched with grey lichen, a rusty under-bark showing in the cracks. The baobab's (told apart by its paler colour, so its wood is kept bright in the baked shade below): smooth,
    grey-copper and satin-dull (the baobab itself gets its own finer bark below). The termite clay (redder)
    is lumpy and runnelled. All of it fully matte: wood and clay have no sheen */
-barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;");
+/* aTh: a twig's radius (0 for the rest of the wood). Drawn under about two pixels wide, a twig is folded onto its own axis (its
+   normals point out from it): pixel-thin wires only crawl and read as hairs over the crown, and that far off the eye would
+   not make them out against the sky */
+const barkU={uVH:{value:720}};
+barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;attribute float aTh;uniform float uVH;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;\nif(aTh>0.){vec4 mv_=modelViewMatrix*vec4(position,1.);float w_=length((modelViewMatrix*vec4(objectNormal*aTh,0.)).xyz)*2.*projectionMatrix[1][1]*.5*uVH/max(-mv_.z,1e-3);"+
+      "transformed-=objectNormal*aTh*(1.-smoothstep(.6,2.,w_));}");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(1.8,1.95,vColor.r/max(vColor.g,.001)),bb=smoothstep(.16,.185,vColor.r)*(1.-tm);
@@ -113,7 +119,9 @@ function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(y
   for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(cc[0],cc[1],cc[2]);LEAF.L.push(...lw);LEAF.N.push(nx,ny,nz)}
   LEAF.I.push(o,o+1,o+2,o,o+2,o+3)}
 const barkC=(r,g,b)=>{const c=sC(r,g,b);return[c.r,c.g,c.b]};
-function branch(pts,r0,r1,col,m){const rad=pts.map((_,i)=>mix(r0,r1,i/(pts.length-1)));tubeAcc(WOOD,pts,rad,m||7,()=>col,true)}
+const TWTH=[];
+function branch(pts,r0,r1,col,m){const rad=pts.map((_,i)=>mix(r0,r1,i/(pts.length-1))),o=WOOD.P.length/3;m=m||7;tubeAcc(WOOD,pts,rad,m,()=>col,true);
+  if(r1<.05)TWTH.push([o,m,rad])}
 function bez(a,b,c,n,jit,r){const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;const p=new V3(a.x*u*u+2*b.x*u*t+c.x*t*t,a.y*u*u+2*b.y*u*t+c.y*t*t,a.z*u*u+2*b.z*u*t+c.z*t*t);
   if(jit&&i>0&&i<n){p.x+=(r()-.5)*jit;p.y+=(r()-.5)*jit*.6;p.z+=(r()-.5)*jit}o.push(p)}return o}
 function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.24,.2,.17),colL=barkC(.3,.25,.2);
@@ -257,7 +265,10 @@ const DEADWOOD=[];
 {const P=WOOD.P,C=WOOD.C;for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(!inIsland(x,z,0))continue;const g=gH(x,z);if(y<g-1)continue;
   let ao=.6+.4*ss(-.05,.8,y-g);for(const t of TREES){const d=Math.hypot(x-t.x,z-t.z);if(d>=t.r)continue;if(t.k==="baobab")ao=Math.max(ao,.9);else if(y>g+t.h*.55)ao*=.72+.28*ss(.4,1,d/t.r)}
   C[i*3]*=ao;C[i*3+1]*=ao;C[i*3+2]*=ao}}
-const woodMesh=new T.Mesh(geoFrom(WOOD.P,null,WOOD.C,WOOD.I),barkM);woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
+const woodMesh=new T.Mesh((()=>{const th=new Float32Array(WOOD.P.length/3);
+    for(const[o,m,rad]of TWTH){const n=rad.length;for(let i=0;i<n;i++)for(let k=0;k<m;k++)th[o+i*m+k]=rad[i];th[o+n*m]=rad[n-1]}
+    return geoFrom(WOOD.P,null,WOOD.C,WOOD.I,{aTh:{a:th,n:1}})})(),barkM);
+UPD.push(()=>{barkU.uVH.value=_dbs.y});woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
 const leafG=geoFrom(LEAF.P,LEAF.N,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:4}});
 const leafMesh=new T.Mesh(leafG,leafM);leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.customDepthMaterial=leafDepthM;leafMesh.userData.refl=1;W.add(leafMesh);
 /* granite: boulders worn round, split along their joints and peeling in sheets; a few more stick out of the underside */
@@ -472,21 +483,25 @@ const PLAINROCK=[];
       G.P.push(p[0]-tx,p[1],p[2]-tz,p[0]+tx,p[1],p[2]+tz);for(let k=0;k<2;k++){G.C.push(c.r,c.g,c.b);G.B.push(p[3],0);G.U.push(k,u)}}
     for(let i=0;i<n-1;i++){const a=o+i*2;G.I.push(a,a+1,a+3,a,a+3,a+2)}};
   const arch=(a,L,lean,droop,n,y0)=>{const o=[],dx=Math.cos(a),dz=Math.sin(a);for(let i=0;i<=n;i++){const t=i/n,h=L*(t-droop*t*t);o.push([dx*lean*L*t*t,(y0||0)+h,dz*lean*L*t*t,t])}return o};
-  const r=lcg(2121);
+  /* lo: the far clump, for when the whole margin is a few dozen pixels across: two segments to a rib, three bracts to a
+     culm and no spikelet dots, drawn from the same random sequence so each clump keeps its shape */
+  const clumps=lo=>{const r=lcg(2121),sg=lo?2:3;
   /* a sedge clump */
   const S=mk(),sl=sC(.34,.47,.18),sl2=sC(.42,.5,.22),sb=sC(.3,.42,.16),sk=sC(.3,.22,.11);
-  for(let i=0;i<4;i++){const a=i/4*TAU+r()*.6;rib(S,arch(a,.55+.2*r(),.9,.55,3),.016,.004,sl,sl2,.4)}
-  for(let i=0;i<3;i++){const a=i/3*TAU+r(),lean=.08+.08*r(),H=.62+.22*r(),c=arch(a,H,lean,.05,3);rib(S,c,.006,.004,sb,sb,0);
-    const tp=c[3];for(let k=0;k<5;k++){const b=k/5*TAU+r()*.5,L=.1+.06*r();rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*L,tp[1]-L*.35,tp[2]+Math.sin(b)*L,1]],.008,.001,sl,sl2,0)}
-    for(let q=0;q<2;q++){const b=q*1.7+r();rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*.025,tp[1]+.03,tp[2]+Math.sin(b)*.025,1]],.009,.003,sk,sk,0)}}
+  for(let i=0;i<4;i++){const a=i/4*TAU+r()*.6;rib(S,arch(a,.55+.2*r(),.9,.55,sg),.016,.004,sl,sl2,.4)}
+  for(let i=0;i<3;i++){const a=i/3*TAU+r(),lean=.08+.08*r(),H=.62+.22*r(),c=arch(a,H,lean,.05,sg);rib(S,c,.006,.004,sb,sb,0);
+    const tp=c[sg];for(let k=0;k<5;k++){const b=k/5*TAU+r()*.5,L=.1+.06*r();if(!lo||!(k&1))rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*L,tp[1]-L*.35,tp[2]+Math.sin(b)*L,1]],lo?.011:.008,.001,sl,sl2,0)}
+    for(let q=0;q<2;q++){const b=q*1.7+r();if(!lo)rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*.025,tp[1]+.03,tp[2]+Math.sin(b)*.025,1]],.009,.003,sk,sk,0)}}
   /* a cattail clump */
   const Cq=mk(),cl1=sC(.38,.5,.3),cl2=sC(.5,.55,.34),cs=sC(.36,.42,.2),hd=sC(.24,.14,.07);
-  for(let i=0;i<5;i++){const a=i/5*TAU+r()*.5;rib(Cq,arch(a,1.15+.45*r(),.35+.2*r(),.25,3),.018,.004,cl1,cl2,1.4+r())}
-  for(let j=0;j<2;j++){const ox=(j-.5)*.05,H=1.05+.25*r()-j*.2;rib(Cq,[[ox,0,0,0],[ox,H*.5,0,.5],[ox,H,0,.95]],.006,.004,cs,cs,0);
-    const o=Cq.P.length/3,M=5,R=[.012,.022,.021,.011];for(let k=0;k<R.length;k++)for(let m=0;m<M;m++){const an=m/M*TAU;Cq.P.push(ox+Math.cos(an)*R[k],H*.78+k*H*.06,Math.sin(an)*R[k]);Cq.C.push(hd.r,hd.g,hd.b);Cq.B.push(.9,0);Cq.U.push(-1,0)}
+  for(let i=0;i<5;i++){const a=i/5*TAU+r()*.5;rib(Cq,arch(a,1.15+.45*r(),.35+.2*r(),.25,sg),.018,.004,cl1,cl2,1.4+r())}
+  for(let j=0;j<2;j++){const ox=(j-.5)*.05,H=1.05+.25*r()-j*.2;rib(Cq,lo?[[ox,0,0,0],[ox,H,0,.95]]:[[ox,0,0,0],[ox,H*.5,0,.5],[ox,H,0,.95]],.006,.004,cs,cs,0);
+    const o=Cq.P.length/3,M=lo?4:5,R=lo?[.012,.022,.011]:[.012,.022,.021,.011];for(let k=0;k<R.length;k++)for(let m=0;m<M;m++){const an=m/M*TAU;Cq.P.push(ox+Math.cos(an)*R[k],H*.78+k*H*.06*(lo?1.5:1),Math.sin(an)*R[k]);Cq.C.push(hd.r,hd.g,hd.b);Cq.B.push(.9,0);Cq.U.push(-1,0)}
     for(let k=0;k<R.length-1;k++)for(let m=0;m<M;m++){const a=o+k*M+m,b=o+k*M+(m+1)%M;Cq.I.push(a,a+M,b,b,a+M,b+M)}
-    rib(Cq,[[ox,H*.96,0,1],[ox,H*1.12,0,1]],.003,.001,sk,sk,0)}
+    if(!lo)rib(Cq,[[ox,H*.96,0,1],[ox,H*1.12,0,1]],.003,.001,sk,sk,0)}
+  return[S,Cq]};
   const geo=G=>geoFrom(G.P,null,G.C,G.I,{aB:{a:G.B,n:2},aU:{a:G.U,n:2}});
+  const[S,Cq]=clumps(0),FAR=clumps(1).map(geo);
   const m=new T.LAM({vertexColors:true,side:2});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS,uG:grU.uG});
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uT,uWS;uniform vec2 uWD;attribute vec2 aB,aU;varying vec2 vU;")
@@ -506,7 +521,10 @@ const PLAINROCK=[];
     pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);sc.setScalar(rr(sc0,sc1));M.compose(_v.set(x,gH(x,z)-.03,z),q,sc);im.setMatrixAt(i,M);
       const v=rr(.85,1.12);im.setColorAt(i,_c1.setRGB(v,v,v*rr(.9,1.05)))});
     im.receiveShadow=true;im.userData.refl=refl;if(!refl)im.userData.L5=1;W.add(im);return im};
-  place(S,MOB?70:150,-.7,.85,.8,1.35,0,0);place(Cq,MOB?40:85,-1.1,.2,.8,1.2,3,1)})();
+  const ims=[place(S,MOB?70:150,-.7,.85,.8,1.35,0,0),place(Cq,MOB?40:85,-1.1,.2,.8,1.2,3,1)],NEAR=ims.map(m=>m.geometry);let far=0;XGEO.push(...NEAR,...FAR);
+  /* the far clumps while the pond's width is drawn under about 320 pixels (back over 380) */
+  UPD.push(()=>{const px=scrPx(POND.rx*2,Math.hypot(POND.x-_cl.x,POND.wy-_cl.y,POND.z-_cl.z)),f=far?px<380:px<320;
+    if(f!==!!far){far=f?1:0;ims.forEach((m,i)=>m.geometry=(f?FAR:NEAR)[i])}})})();
 /* the sward does not stop at the lip: tufts lean out over the edge and droop, so the rim is ragged, not cut */
 (function fringe(){const n=MOB?220:520,im=new T.IM(GRASS.geo[2],grCM,n),M=new T.M4(),q=new Q4(),qt=new Q4(),sc=new V3(),ax=new V3();let k=0;
   for(let i=0;i<n;i++){const a=i/n*TAU+(rnd()-.5)*.012,R=rimR(a)*rr(.975,.99),x=Math.cos(a)*R,z=Math.sin(a)*R;

@@ -1,9 +1,11 @@
 // Scene theme songs in the background playlist: serves the repo, opens the site in headless Chrome and, with real clicks (so the
 // autoplay policy applies), turns the background music on and walks def -> desert -> sea -> serengeti -> jp. It checks that
-// entering a theme scene plays that scene's song first, that an original track (曲一-四) follows once the song ends (the song
-// is sought near its end), that the list rotation brings the song round again, that the picker offers it, and that no theme
-// song plays in the courtyards or in another scene: a sampler in the page records the playing songs against the app's own
-// scene the whole time. It also checks the lazy fetch, the crossfade, the sound and music toggles and the thunder dip.
+// entering a theme scene does not start its song (the background track playing goes on), that the song is in that scene's
+// playlist and plays when picked, that an original track (曲一-四) follows once it ends (the song is sought near its end),
+// that the list rotation reaches the song after the last track and plays it, that leaving a scene while its song plays
+// crossfades to an original track, and that no theme song plays in the courtyards or in another scene: a sampler in the page
+// records the playing songs against the app's own scene the whole time. It also checks the lazy fetch, the sound and music
+// toggles and the thunder dip.
 // The background tracks run about three minutes, so timers longer than 90 s (only the list rotation's) are cut to 4 s.
 // Usage: node tools/e2e/theme-music.mjs   (CHROME=/path/to/chrome to override the browser)
 import http from "node:http";
@@ -87,11 +89,21 @@ try {
     fail(`${to}: scene did not load`);
   };
   const show = (label, s) => console.log(`     ${label}: theme src = ${s.src || "(none)"}, background track = ${s.bgm ? "曲" + s.bgm : "(none)"}, playlist at ${s.cur}, picker ${JSON.stringify(s.picker)}`);
-  /* entering a theme scene: its song first, alone, at full voice; the background track handed over */
-  const themeFirst = async (to, label) => {
+  /* the scene's song plays, alone, at full voice, with the background track handed over to it */
+  const themePlays = async (to, label) => {
     const s = await until(s => s.theme === to && s.cur === "t" && s.playing.length === 1 && s.playing[0] === SONG[to] && !s.bgm && s.voices.some(v => v.src === SONG[to] && v.g > .99 && v.t > 0));
     show(label, s);
-    check(s.theme === to && s.cur === "t" && s.playing.length === 1 && s.playing[0] === SONG[to] && !s.bgm, `${label}: plays ${SONG[to]} first`, {theme: s.theme, playing: s.playing, bgm: s.bgm});
+    check(s.theme === to && s.cur === "t" && s.playing.length === 1 && s.playing[0] === SONG[to] && !s.bgm, `${label}: ${SONG[to]} plays`, {theme: s.theme, playing: s.playing, bgm: s.bgm});
+    return s;
+  };
+  /* entering a theme scene: no song is forced, the background track that was playing goes on, and the picker offers the song */
+  const noForce = async (to, label, bgm) => {
+    await sleep(4000);
+    const s = await snd();
+    show(label, s);
+    check(s.theme === "" && s.bgm === bgm && s.cur === bgm && s.voices.every(v => !v.playing), `${label}: no theme forced, 曲${bgm} goes on`, {theme: s.theme, bgm: s.bgm, cur: s.cur});
+    check(s.picker.length === 5 && s.picker[0] === `主题曲 · ${NAME[to]}` && s.picker.filter(p => p.startsWith("▶")).length === 1,
+      `${label}: the playlist offers 「主题曲 · ${NAME[to]}」 besides 曲一-四, the playing track marked`, s.picker);
     return s;
   };
   /* the song ends (sought near its end): an original track takes over and the song fades out */
@@ -100,6 +112,22 @@ try {
     const s = await until(s => /^[1-4]$/.test(s.bgm) && s.cur === s.bgm && s.theme === "" && s.voices.every(v => !v.playing), 20000);
     show(label, s);
     check(/^[1-4]$/.test(s.bgm) && s.cur === s.bgm && s.theme === "" && s.voices.every(v => !v.playing), `${label}: after ${SONG[to]} ends, 曲${s.bgm} follows`, {bgm: s.bgm, theme: s.theme});
+    return s;
+  };
+  /* sampled in the page every 100 ms: the theme voices' gains, and the background track playing */
+  const sampleOn = () => page.evaluate(() => { window.__fade = []; window.__fadeT = setInterval(() => window.__fade.push({bgm: window.__sound.bgmPlaying,
+    ...Object.fromEntries(window.__sound.themeVoices.filter(v => v.src.startsWith("theme_")).map(v => [v.src.split("_")[1], v.g]))}), 100); });
+  const sampleOff = async () => (await page.evaluate(() => { clearInterval(window.__fadeT); return window.__fade; })).filter((f, i, a) => i === 0 || JSON.stringify(f) !== JSON.stringify(a[i - 1]));
+  /* leaving a scene while its song plays: the song fades out over the crossfade and an original track comes in */
+  const leaveWhilePlaying = async (from, to) => {
+    await sampleOn();
+    await go(to);
+    const s = await until(s => /^[1-4]$/.test(s.bgm) && s.theme === "" && s.voices.every(v => !v.playing), 15000);
+    const fade = await sampleOff();
+    console.log(`     leaving ${from} for ${to} (samples every 100 ms, changes only):`, JSON.stringify(fade.slice(0, 30)));
+    show(`${to}, after leaving ${from}`, s);
+    check(/^[1-4]$/.test(s.bgm) && s.cur === s.bgm && s.theme === "" && s.voices.every(v => !v.playing), `leaving ${from} while its song plays: 曲${s.bgm} takes over, no theme in ${to}`, {bgm: s.bgm, theme: s.theme});
+    check(fade.some(f => f[from] > .05 && f[from] < .95), `leaving ${from}: its song crossfades out rather than cutting`, fade.length);
     return s;
   };
 
@@ -115,26 +143,30 @@ try {
   check(s0.ctx === "running" && /^[1-4]$/.test(s0.bgm) && s0.theme === "" && s0.picker.length === 4, "def: the background track plays, no theme song, picker has 曲一-四 only", {bgm: s0.bgm, picker: s0.picker});
 
   await go("desert");
-  const d1 = await themeFirst("desert", "desert entry");
-  check(d1.picker.length === 5 && d1.picker[0] === `▶主题曲 · ${NAME.desert}`, "desert: the picker offers the theme song above 曲一-四", d1.picker);
-  check(fetched.every(f => f === SONG.desert), "only the desert song has been fetched so far", fetched);
-  await themeEnds("desert", "desert");
-  /* picked from the list, the song plays again */
+  const d1 = await noForce("desert", "desert entry", s0.bgm);
+  check(fetched.length === 0, "the desert song is not fetched while it is not played", fetched);
+  /* picked from the list, the desert song plays; it ends and an original track follows; picked again, it plays again */
   await click("#sbgmth");
-  await themeFirst("desert", "desert, theme picked");
+  const d2 = await themePlays("desert", "desert, theme picked");
+  check(d2.picker[0] === `▶主题曲 · ${NAME.desert}` && d2.picker.length === 5, "desert: the picker marks the song as playing", d2.picker);
+  check(fetched.every(f => f === SONG.desert), "only the desert song has been fetched so far", fetched);
+  check(await page.evaluate(() => window.__sound.themeEl.loop), "desert, single-track mode: the picked song loops, as a picked track does");
+  /* in the list rotation the song hands over to an original track when it ends */
+  await click('#sbgmloop [data-lp="list"]');
+  await themePlays("desert", "desert, list rotation");
+  await themeEnds("desert", "desert, list rotation");
+  await click('#sbgmloop [data-lp="1"]');
+  await click("#sbgmth");
+  await themePlays("desert", "desert, theme picked again");
 
-  /* desert -> sea, sampled in the page through the crossfade */
-  await page.evaluate(() => { window.__fade = []; window.__fadeT = setInterval(() => window.__fade.push(Object.fromEntries(window.__sound.themeVoices.filter(v => v.src.startsWith("theme_")).map(v => [v.src.split("_")[1], v.g]))), 100); });
-  await go("sea");
-  await sleep(2500);
-  const fade = (await page.evaluate(() => { clearInterval(window.__fadeT); return window.__fade; })).filter((f, i, a) => i === 0 || JSON.stringify(f) !== JSON.stringify(a[i - 1]));
-  console.log("     crossfade desert -> sea (voice gains, distinct samples every 100 ms):", JSON.stringify(fade));
-  check(fade.some(f => (f.desert > .05 && f.desert < .95) || (f.sea > .05 && f.sea < .95)), "desert -> sea crossfades rather than cutting", fade.length);
-  await themeFirst("sea", "sea entry");
-  check(!fetched.includes(SONG.serengeti), "the savanna song is not fetched before the savanna is shown", fetched);
+  const s1 = await leaveWhilePlaying("desert", "sea");
+  await noForce("sea", "sea entry", s1.bgm);
+  check(!fetched.includes(SONG.sea) && !fetched.includes(SONG.serengeti), "neither the sea nor the savanna song is fetched unplayed", fetched);
 
   await go("serengeti");
-  await themeFirst("serengeti", "serengeti entry");
+  await noForce("serengeti", "serengeti entry", s1.bgm);
+  await click("#sbgmth");
+  await themePlays("serengeti", "serengeti, theme picked");
   /* thunder over the savanna: the song dips under it. The savanna decodes its thunder on first use (a strike before that is
      silent) and delays the roll by the strike's distance on its own clock, so strikes keep coming until one is heard. */
   const k0 = await page.evaluate(() => window.__sound.themeDucks || 0);
@@ -157,23 +189,22 @@ try {
   const off = await until(s => s.theme === "" && s.voices.every(v => !v.playing), 8000);
   check(off.theme === "" && off.voices.every(v => !v.playing), "sound off: the song stops", {theme: off.theme});
   await click("#stog");
-  await themeFirst("serengeti", "serengeti, sound back on");
+  await themePlays("serengeti", "serengeti, sound back on");
   await click("#sbgmtog");
   const moff = await until(s => !s.bgmOn && s.theme === "" && !s.bgm && s.voices.every(v => !v.playing), 8000);
   check(!moff.bgmOn && moff.theme === "" && !moff.bgm && moff.voices.every(v => !v.playing), "music off: the playlist stops", {theme: moff.theme, bgm: moff.bgm});
   await click("#sbgmtog");
-  await themeFirst("serengeti", "serengeti, music back on");
+  await themePlays("serengeti", "serengeti, music back on");
 
-  /* list rotation: the song hands over to the chosen tracks, and after the last one it comes round again */
+  /* list rotation: the song hands over to the chosen tracks, and when the rotation reaches it after the last one it plays */
   await click('#sbgmloop [data-lp="list"]');
   await themeEnds("serengeti", "serengeti, list rotation");
   const seen = [];
   const again = await until(s => { if (s.bgm && seen.at(-1) !== s.bgm) seen.push(s.bgm); return s.theme === "serengeti" && s.cur === "t" && s.playing[0] === SONG.serengeti; }, 60000);
-  show("serengeti, rotation came round", again);
-  check(again.theme === "serengeti" && again.cur === "t" && seen.length >= 1, "list rotation: after the original tracks the savanna song comes round again", {tracks: seen.map(n => "曲" + n)});
+  show("serengeti, rotation reached the song", again);
+  check(again.theme === "serengeti" && again.cur === "t" && seen.length >= 1, "list rotation: after the original tracks it reaches the savanna song, which plays", {tracks: seen.map(n => "曲" + n)});
 
-  await go("jp");
-  const j = await until(s => s.theme === "" && /^[1-4]$/.test(s.bgm) && s.voices.every(v => !v.playing), 20000);
+  const j = await leaveWhilePlaying("serengeti", "jp");
   await sleep(3000);
   const j2 = await snd();
   show("jp courtyard", j2);

@@ -6,7 +6,7 @@ function step(dt){
   applyLighting(dt);
   skyDome.position.copy(De.position);skyU.uT.value=st.t;skyU.uYaw0.value=168*D2R+st.t*.0012*(.5+st.wn);
   sunScreen();
-  _cl.copy(De.position);W.worldToLocal(_cl);
+  _cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
   for(const f of UPD)f(dt,st.t)}
 /* the sun's shadows are redrawn every other drawn frame (the app's pacer skips some): what casts them moves slowly, and
    the shadow pass is a third of the frame. The dome is never culled, so this runs once per frame. */
@@ -25,13 +25,16 @@ function update(dt){
   step(Math.min(dt,.05))}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
+/* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
+   distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */
+function composerSamples(n){if(!Ta||!MSAA)return;for(const rt of[Ta.renderTarget1,Ta.renderTarget2])if(rt&&rt.samples!==n){rt.samples=n;rt.dispose()}}
 /* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
    from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
 function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
-  root.traverse(o=>drop(o.geometry));for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
+  root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
   if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
-  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;
+  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}
   if(on){if(Ct.mode==="manual"&&!Ct.night)Ct.mode="sunset";if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}

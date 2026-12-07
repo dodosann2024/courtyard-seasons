@@ -67,7 +67,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
        totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
        #endif
        }`)};
-grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");
+grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");coverage(grCM,256);
 /* one tuft: n curved, tapering blades round a small base */
 function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[],S=[],X=[];wide=wide||1;
   for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();

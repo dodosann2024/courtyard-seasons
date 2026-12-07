@@ -1980,19 +1980,7 @@ const PAT_GLSL={
   float rc=min(abs(dn3(p*26.+3.)-.5),abs(dn3(p*55.)-.5)*1.3);diffuseColor.rgb*=.88+.12*smoothstep(.0,.07,rc);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.98,.86),smoothstep(.45,.7,dn3(p*1.7))*.5);}`,
 5:`{vec3 p=vRP;float f=dn3(vec3(p.x*30.,p.y*30.,p.z*9.));diffuseColor.rgb*=.86+.24*f;}`,
-/* buffalo hide: sparse hair lying back along the body and down the legs over grey skin, worn bare in places; wallow mud on
-   the legs, belly and rump, dried pale and cracked into plates where it is thick */
-3:`{vec3 p=vRP;float rg=vRG,px=length(fwidth(p));bSk=(vTG<.5||(vTG>6.5&&vTG<7.5)||vTG>11.5)?1.:0.;
-  if(bSk>.5){float hs=dn3(bHq(p,rg));diffuseColor.rgb*=mix(1.,.78+.44*hs,fd(px,.012));
-    float wr=smoothstep(.5,.8,dn3(p*vec3(3.5,4.,2.6)+3.)+.18*(dn3(p*14.)-.5))*(rg>.5&&rg<1.5?.4:1.);
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.5,1.46,1.42)+vec3(.003),wr*.5);diffuseColor.rgb*=.88+.24*dn3(p*vec3(40.,30.,40.)+8.);
-    float lg=rg>.5&&rg<1.5?1.:0.,bd=rg<.5?1.:0.;
-    float mz=lg*smoothstep(.66,.3,p.y)+bd*smoothstep(.95,.72,p.y)*.9+bd*step(p.z,-.2)*smoothstep(.6,.78,dn3(p*vec3(2.2,2.6,2.2)+7.));
-    mz=clamp(mz*smoothstep(.3,.6,dn3(p*vec3(5.,7.,5.)+1.)+.35*mz),0.,1.);
-    bMv=bVo(p*17.+vec3(dn3(p*7.),dn3(p*7.+5.),dn3(p*7.+9.))*1.6);bMv.x=mix(.5,bMv.x,smoothstep(.25,.5,dn3(p*6.+4.)));float tk=smoothstep(.55,.9,mz)*smoothstep(.35,.6,dn3(p*4.+2.));float pl=mix(.85,smoothstep(0.,.1,bMv.x),tk)*fd(px,.03)+(1.-fd(px,.03))*.85;
-    vec3 mc=mix(vec3(.028,.02,.013),vec3(.07,.05,.032),smoothstep(.2,.8,mz)*(.55+.45*dn3(p*30.)))*(.88+.24*bMv.y);
-    diffuseColor.rgb=mix(diffuseColor.rgb,mc*mix(.55,1.,pl)*(.85+.3*dn3(p*vec3(12.,40.,12.))),mz*.85);bMud=mz;bTk=tk;}
-  if(vTG>2.5&&vTG<3.5){float bs=smoothstep(.3,.16,abs(p.x))*smoothstep(1.16,1.24,p.y),rv=abs(dn3(p*22.)-.5);diffuseColor.rgb*=mix(1.,.55+.6*smoothstep(.02,.16,rv)*(.8+.4*dn3(p*vec3(40.,60.,40.))),bs);}}`};
+};
 /* relief drawn per pixel on top of the meshed body, in rest-pose metres: the elephant's creased, cracked hide, the lie of
    short fur, the mane's hanging locks. Each term fades out once its wavelength is under a few pixels, so far bodies stay clean. */
 const BUMP_GLSL={
@@ -2004,46 +1992,28 @@ const BUMP_GLSL={
   float cr=-exp(-pow(sin(ph)*2.,2.))*(vRG>.5&&vRG<1.5||vRG>5.5?.0022:.0006)*fd(px,6.2832/fq);
   float ck=-smoothstep(.06,0.,abs(dn3(p*26.+3.)-.5))*.0016*fd(px,.035)-smoothstep(.06,0.,abs(dn3(p*55.)-.5))*.0007*fd(px,.016);
   float h=cr*(vTG>6.5&&vTG<7.5?.4:1.)+ck;`,
-5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`,
-/* folds of thick skin ringing the neck and creasing the dewlap, wrinkles at the knees, hocks and pasterns, a crazed pebbly
-   hide, the hair's grain; the mud stands proud in plates; the boss is rugged as bark */
-3:`float h=0.,rg=vRG;
-  if(bSk>.5){float nk=rg>2.5&&rg<3.5?1.:rg<.5?smoothstep(.45,.75,p.z)*smoothstep(1.25,1.,p.y):0.;
-    float ph=dot(p.yz,vec2(.35,.94))*44.+dn3(p*6.)*3.5,fm=smoothstep(.28,.62,dn3(p*vec3(9.,4.,9.)+2.));
-    h-=exp(-pow(sin(ph)*1.8,2.))*.0045*fd(px,.14)*nk*fm;
-    float dw=smoothstep(.95,.8,p.y)*smoothstep(.55,.75,p.z)*step(abs(p.x),.2);h-=exp(-pow(sin(p.x*70.+dn3(p*8.)*3.)*2.2,2.))*.0022*fd(px,.09)*dw*(rg>2.5&&rg<3.5||rg<.5?1.:0.);
-    float lg=rg>.5&&rg<1.5?1.:0.,jt=exp(-pow((p.y-.38)/.08,2.))+exp(-pow((p.y-.13)/.05,2.))*.8+exp(-pow((p.y-.72)/.07,2.))*.6;
-    h-=exp(-pow(sin(p.y*60.+dn3(p*9.)*3.)*2.2,2.))*.0022*fd(px,.1)*lg*jt;
-    float sk=(dn3(p*45.+3.)-.5)*.0007*fd(px,.025)+(dn3(p*90.)-.5)*.0007*fd(px,.012)+(dn3(bHq(p,rg))-.5)*.0007*fd(px,.01);
-    h=h*(1.-bMud*.7)+sk*(1.-bMud)+bMud*(bTk*(smoothstep(0.,.15,bMv.x)*.0022-.0011)+(dn3(p*80.)-.5)*.0012+(dn3(p*28.)-.5)*.0012)*fd(px,.04)+(dn3(p*9.)-.5)*.0012*fd(px,.1);}
-  if(vTG>2.5&&vTG<3.5){float bs=smoothstep(.34,.18,abs(p.x))*smoothstep(1.16,1.24,p.y);h+=((dn3(p*vec3(40.,60.,40.))-.5)*.006+(abs(dn3(p*22.)-.5)-.25)*.012+(dn3(p*110.)-.5)*.0015)*bs*fd(px,.03);
-    h+=(dn3(vec3(p.x*30.,p.y*30.,p.z*30.)*vec3(1.,3.,1.))-.5)*.0012*(1.-bs)*fd(px,.02);}`};
-/* the buffalo's helpers: which tags are hide, the hair's grain per region, and cells for the cracked mud */
-const BUF_HDR="\nfloat bMud=0.,bTk=0.;vec2 bMv=vec2(.5);float bSk=0.;"+
-  "vec3 bHq(vec3 p,float rg){return rg>.5&&rg<1.5?vec3(p.x*190.,p.y*30.,p.z*190.):rg>1.5&&rg<2.5?vec3(p.x*170.,p.y*150.,p.z*60.):vec3(p.x*170.,p.y*120.,p.z*30.);}"+
-  "vec2 bVo(vec3 p){vec3 i=floor(p),f=fract(p);float d1=9.,d2=9.,id=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z),c=i+g;"+
-  "float d=length(g+vec3(dh3(c),dh3(c+17.1),dh3(c+31.7))-f);if(d<d1){d2=d1;d1=d;id=dh3(c+5.3);}else if(d<d2)d2=d;}return vec2(d2-d1,id);}";
+5:`float h=(dn3(vec3(p.x*30.,p.y*30.,p.z*9.))-.5)*.0025*fd(px,.03);`};
 function skinMat(pat,U,zP){
   const m=MOB?new T.LAM({vertexColors:true}):new T.MSM({vertexColors:true,roughness:.88,metalness:0});
   /* fur takes a soft sheen at the silhouette; eyes, noses, horns and hooves are glossier than the coat */
-  const RIM=pat===4?.05:pat===5||pat===3?.1:.16;
+  const RIM=pat===4?.05:pat===5?.1:.16;
   m.onBeforeCompile=sh=>{sh.uniforms.uB=U.uB;sh.uniforms.uZ={value:zP||new V3()};sh.uniforms.uWl=U.uWl;sh.uniforms.uWm=U.uWm;
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uB["+NB+"];attribute vec4 aSI,aSW;attribute vec3 aRP;attribute float aRG,aTG;varying vec3 vRP,vWw;varying float vRG;flat varying float vTG;")
       .replace("#include <beginnormal_vertex>","mat4 SK=uB[int(aSI.x)]*aSW.x+uB[int(aSI.y)]*aSW.y+uB[int(aSI.z)]*aSW.z+uB[int(aSI.w)]*aSW.w;\n#include <beginnormal_vertex>\nobjectNormal=normalize(mat3(SK)*objectNormal);")
       .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed=(SK*vec4(transformed,1.)).xyz;vRP=aRP;vRG=aRG;vTG=aTG;vWw=(modelMatrix*vec4(transformed,1.)).xyz;");
     sh.fragmentShader=softShadow(sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRP,vWw;varying float vRG;flat varying float vTG;uniform vec3 uZ;uniform vec4 uWl,uWm;float wWet=0.;"+GLSL_NOISE+
-        "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}"+(pat===3?BUF_HDR:""))
+        "\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}")
       .replace("#include <color_fragment>","#include <color_fragment>\n"+PAT_GLSL[pat]+"\ndiffuseColor.rgb*=.94+.12*dn3(vRP*vec3(55.,38.,55.));"+
         "\n{float wL=uWl.x*smoothstep(-uWl.w,uWl.w,uWl.y-vWw.y),wM=uWl.z*(1.-smoothstep(uWm.w*.45,uWm.w,distance(vWw,uWm.xyz)));wWet=clamp(max(wL,wM),0.,1.);"+
         "diffuseColor.rgb*=mix(vec3(1.),wL>wM?vec3(.4,.36,.31):vec3(.58,.56,.56),wWet);}"+
         (pat===0?"\nif(vTG>4.5&&vTG<5.5){float lk=dn3(vRP*vec3(26.,5.,26.));diffuseColor.rgb*=.62+.7*lk;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.08,.85),smoothstep(.6,.85,lk)*.5);}":""))
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n{vec3 p=vRP;float px=length(fwidth(vRP));"+BUMP_GLSL[pat]+
         "\nif(vTG>1.5&&vTG<2.5)h+=(dn3(p*vec3(300.,12.,300.))-.5)*.0012*fd(px,.006);"+
-        (pat===0||pat===3?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*.25+p.y)*120.;h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/120.)"+(pat===3?"*smoothstep(.2,.3,abs(p.x))":"")+";}":"")+
+        (pat===0?"\nif(vTG>2.5&&vTG<3.5){float rp=(abs(p.x)*.25+p.y)*120.;h+=-pow(abs(sin(rp)),3.)*.0016*fd(px,6.2832/120.);}":"")+
         "\nh*="+S.toFixed(4)+";vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;"+
         "vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
-        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;"+(pat===3?"roughnessFactor=vTG>3.5&&vTG<4.5?.45:vTG>2.5&&vTG<3.5?mix(.5,.78,smoothstep(.34,.18,abs(vRP.x))):mix(roughnessFactor,1.,bMud);":"")+"roughnessFactor=mix(roughnessFactor,.16,wWet);")
+        "roughnessFactor=vTG>.5&&vTG<1.5?.12:vTG>3.5&&vTG<4.5?.58:(vTG>1.5&&vTG<3.5)||(vTG>10.5&&vTG<11.5)?.5:vTG>11.5?.7:roughnessFactor;"+"roughnessFactor=mix(roughnessFactor,.16,wWet);")
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
         "{float nv=abs(dot(normal,normalize(vViewPosition)));float fur=vTG<.5||(vTG>4.5&&vTG<7.5)||(vTG>7.5&&vTG<9.5)?1.:.3;"+
         "totalEmissiveRadiance+=diffuseColor.rgb*(pow(1.-nv,3.)*"+RIM.toFixed(3)+"*fur+"+(MOB?".07":"0.")+");"+
@@ -2231,86 +2201,14 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
   for(const s of SIDES){R.e("head",[.07*s,1.625,1.04],[.032,.018,.04],{k:.02,rg:2});R.e("head",[.075*s,1.48,1.06],[.035,.07,.075],{k:.03,rg:2})}
   const col=(p,n,tag)=>{let c;if(tag===TG.eye||tag===TG.hoof||tag===TG.tuft)c=sC(.03,.028,.026);else if(tag===TG.nose){c=sC(.08,.07,.065);if(p.z>1.34&&Math.abs(Math.abs(p.x)-.03)<.014)c=sC(.02,.018,.016)}else c=sC(.9,.88,.82);return cA(c)};
   return{R,meta,col,pat:1,cell:MOB?.04:.026,zP:new V3(-.32,1.12,.84)}};
-/* ----- African (Cape) buffalo: a heavy, deep-chested bovid on short thick legs, the head carried low on a short neck. The
-   bull's horns meet in a fused boss across the forehead, sweep out and down past the eyes, then hook up and in at the tips;
-   a cow's are slighter and her two bosses stay apart; a calf has only buds. Ears hang under the horns, fringed with hair.
-   The coat is sparse, slate-black on the old bulls, browner on cows and red-brown on calves, the legs and belly caked with
-   dried wallow mud. kind: "bull", "cow" or "calf" (built full size, shown scaled down) ----- */
-SPECIES.buffalo=(kind)=>{const B=kind==="bull",CF=kind==="calf";
-  const{R,meta}=quadRig({hip:[1.06,-.74],sh:[1.12,.66],fw:.21,hw:.19,
+/* ----- African (Cape) buffalo: drawn from its rigged model (56-models.js, docs/buffalo/). The skeleton here carries what
+   the behaviour reads off a body: where the hips, shoulders, feet and mouth are, for the paths, the herd's spacing and the
+   drinking spots; no body is meshed from it. ----- */
+SPECIES.buffalo=()=>{const{R,meta}=quadRig({hip:[1.06,-.74],sh:[1.12,.66],fw:.21,hw:.19,
   fl:[[1.08,.66],[.7,.58],[.36,.66],[0,.69]],hl:[[1.06,-.74],[.72,-.54],[.4,-.9],[0,-.8]],
   neck:[[1.0,.7],[1.1,.9],[1.15,1.05],[1.15,1.18]],snout:[.8,1.55],mouth:[.78,1.53],ear:[[.13,1.052,1.131],[.32,.967,1.101]],
   tail:[[1.2,-.92],[.95,-.98],[.7,-1.0],[.5,-1.0]]});
-  const nr=B?1.14:1;
-  R.e("pel",[0,1.1,-.62],[.28,.3,.32],{k:.1}).e("pel",[0,1.02,-.06],[.34,.37,.6],{k:.12}).e("sp",[0,1.06,.44],[.37,.45,.42],{k:.12})
-   /* the hump over the withers, carried by long spines (a bull's the higher), and the deep brisket between the forelegs */
-   .e("sp",[0,1.35,.38],[.2,B?.2:.15,.42],{k:.1}).e("sp",[0,.79,.6],[.21,.21,.2],{k:.08})
-   /* a level back from withers to rump and a deep, full belly: no waist between fore- and hindquarters */
-   .e("pel",[0,1.2,-.3],[.3,.2,.5],{k:.14}).e("pel",[0,.86,-.02],[.3,.2,.52],{k:.14});
-  /* the bones that show through: the ridge of the spine from the hump to the tail head, the hip points and pin bones at the
-     corners of the rump, the shoulder blade and the point of the shoulder; a hollow in the flank before the hip */
-  R.c("sp",[0,1.43+(B?.04:0),.42],[0,1.28,-.1],.08,.07,{k:.08}).c("pel",[0,1.28,-.1],[0,1.25,-.84],.07,.06,{k:.08});
-  for(const s of SIDES){R.e("pel",[.26*s,1.21,-.45],[.07,.06,.08],{k:.06}).e("pel",[.13*s,1.2,-.9],[.05,.05,.06],{k:.05,lod:1})
-    .e("pel",[.39*s,.98,-.3],[.1,.15,.12],{k:.1,sub:1}).e("sp",[.33*s,1.12,.5],[.07,.22,.16],{k:.08}).e("sp",[.24*s,.92,.73],[.08,.08,.08],{k:.07})}
-  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/3,u1=(i+1)/3;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.3,.22,u0)*nr,mix(.3,.22,u1)*nr,{k:.08,rg:3})}
-  /* the dewlap under the throat, hanging in folds the shader draws */
-  R.c("nk0",[0,.84,.7],[0,.9,.96],.13*nr,.09,{k:.07,rg:3});
-  /* the skull, laid out along the head (u from the poll toward the muzzle, v toward the brow and nose bridge): a broad
-     brow under the boss, a face that narrows to a square wet muzzle, a straight nose bridge, heavy cheeks, the jaw line and
-     the chin */
-  const hp=(x,u,v)=>[x,1.15-.686*u+.727*v,1.18+.727*u+.686*v];
-  R.e("head",hp(0,.06,-.01),[.17,.13,.14],{k:.06,rg:2});
-  for(const s of SIDES){R.c("head",hp(.06*s,.1,0),hp(.045*s,.38,-.02),.11,.075,{k:.06,rg:2});R.e("head",hp(.11*s,.2,-.09),[.06,.1,.1],{k:.05,rg:2});
-    R.c("head",hp(.06*s,.12,-.15),hp(.045*s,.38,-.12),.05,.04,{k:.04,rg:2})}
-  R.c("head",hp(0,.1,.05),hp(0,.4,.01),.075,.06,{k:.05,rg:2});
-  R.e("head",hp(0,.43,-.05),[.105,.08,.085],{k:.05,rg:2}).e("head",hp(0,.4,-.14),[.06,.045,.06],{k:.04,rg:2}).e("head",hp(0,.49,-.01),[.095,.065,.05],{k:.03,rg:2,tag:TG.nose});
-  for(const s of SIDES){R.e("head",hp(.05*s,.535,.0),[.02,.022,.02],{k:.012,rg:2,sub:1,tag:TG.nose,lod:1});
-    R.e("head",hp(.165*s,.16,.05),[.03,.03,.03],{k:.004,tag:TG.eye,rg:5});
-    R.e("head",hp(.145*s,.13,.085),[.05,.025,.05],{k:.02,rg:2,lod:1});
-    /* the drooping ear under the horn, its edge ragged with hair */
-    R.e("e"+(s>0?"L":"R"),[.27*s,1.0,1.1],[.12,.045,.07],{k:.015,rg:2,f:[s,-.6,-.2],tag:TG.ear,n:.008,nf:24});
-    R.hair("e"+(s>0?"L":"R"),{n:80,at:r=>ellAt([.29*s,.99,1.1],[.12,.08,.09],r,p=>Math.abs(p[0])>.31),dir:(p,n)=>[n.x,n.y-.6,n.z],len:[.02,.045],w:.006,droop:.45,lift:.35,tag:TG.ear,rg:4,root:.8,tip:1.15,cv:.14})}
-  if(CF){for(const s of SIDES)R.e("head",hp(.09*s,0,.12),[.035,.035,.035],{k:.01,tag:TG.horn,rg:5})}
-  else{/* the boss: one shield right across the bull's forehead; on a cow two, with a parting of hair between; the horns
-       leave it sideways, sweep out and down below the eyes, then hook up and in */
-    if(B)R.e("head",hp(0,.01,.12),[.25,.08,.13],{k:.03,tag:TG.horn,rg:5});
-    for(const s of SIDES){if(B)R.e("head",hp(.13*s,.02,.12),[.12,.09,.13],{k:.03,tag:TG.horn,rg:5});else R.e("head",hp(.09*s,.02,.11),[.08,.05,.09],{k:.02,tag:TG.horn,rg:5});
-      const H0=B?[[.2,1.24,1.2],[.31,1.21,1.2],[.4,1.14,1.21],[.47,1.06,1.22],[.53,1.02,1.2],[.57,1.04,1.14],[.58,1.11,1.07],[.55,1.18,1.03]]
-        :[[.14,1.22,1.2],[.23,1.2,1.2],[.31,1.14,1.2],[.37,1.08,1.19],[.41,1.06,1.15],[.43,1.1,1.09],[.41,1.16,1.05]],r0=B?.095:.055;
-      /* the sweep smoothed through its points, so the bends are round */
-      const H=H0.flatMap((b,k)=>{if(k===H0.length-1)return[b];const a=H0[Math.max(0,k-1)],c=H0[k+1],d=H0[Math.min(H0.length-1,k+2)];return[b,b.map((v,i)=>(-a[i]+9*v+9*c[i]-d[i])/16)]}),n=H.length-1;
-      for(let k=0;k<n;k++)R.tube("head",[H[k][0]*s,H[k][1],H[k][2]],[H[k+1][0]*s,H[k+1][1],H[k+1][2]],mix(r0,.012,Math.pow(k/n,.8)),mix(r0,.012,Math.pow((k+1)/n,.8)),{tag:TG.horn,rg:5,m:12,n:2,lod:1});
-      const n0=H0.length-1;for(let k=0;k<n0;k++)R.tube("head",[H0[k][0]*s,H0[k][1],H0[k][2]],[H0[k+1][0]*s,H0[k+1][1],H0[k+1][2]],mix(r0,.012,Math.pow(k/n0,.8)),mix(r0,.012,Math.pow((k+1)/n0,.8)),{tag:TG.horn,rg:5,m:10,n:2,lod:2})}
-    /* the fringe of hair under the front edge of the boss, and the tuft in a cow's parting */
-    R.hair("head",{n:B?70:110,at:r=>{const u=r()*2-1;return hp(u*(B?.2:.12),B?.1:.03,B?.1:.15)},dir:(p,n)=>[n.x*.4,n.y-.5,n.z+.3],len:[.025,.05],w:.006,droop:.35,lift:.3,tag:TG.fur,rg:4,root:.8,tip:1.1,cv:.12})}
-  /* sparse coarse hair over the back, thickest along the spine and the shoulders */
-  R.hair("sp",{n:240,at:r=>polyAt([[0,1.45,.5],[0,1.42,.2],[0,1.3,-.2],[0,1.27,-.8]],r,[.22,.05,.08]),dir:()=>[0,-.25,-1],len:[.014,.03],w:.0045,droop:.25,lift:.3,tag:TG.fur,rg:4,root:.85,tip:1.1,cv:.12});
-  for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.042,.02,i/3),mix(.042,.02,(i+1)/3),{k:.02,rg:5})}
-  R.e("tl2",[0,.54,-1.0],[.04,.13,.04],{k:.015,tag:TG.tuft,rg:5,n:.012,nf:20});
-  R.hair("tl2",{n:110,at:r=>polyAt([[0,.74,-1.0],[0,.52,-1.0]],r,[.02,.01,.02]),dir:()=>[0,-1,-.1],len:[.1,.2],w:.008,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1,cv:.15});
-  /* thick legs, knobby at the knees, hocks and fetlocks, on split hooves with dew claws behind */
-  legPrims(R,meta,{fr:[.18,.12,.072,.06,.07],hr:[.21,.125,.07,.058,.08],tube:[0,1],hoof:(R,c,g)=>{for(const q of SIDES){
-    R.e(c.n,[c.t.x+.027*q,.044,c.t.z+.022],[.036,.046,.072],{k:.004,tag:TG.hoof,rg:5,lod:1});R.e(c.n,[c.t.x+.03*q,.11,c.t.z-.055],[.014,.014,.018],{k:.004,tag:TG.hoof,rg:5,lod:1})}
-    R.e(c.n,[c.t.x,.045,c.t.z+.02],[.068,.05,.078],{k:.01,tag:TG.hoof,rg:5,lod:2});
-    R.e(c.n,[c.t.x,.12,c.t.z-.008],[.062,.055,.066],{k:.02,rg:1,lod:1})}});
-  for(const g of meta.legs){const l=R.B[g.l];R.e(l.n,[l.t.x,l.t.y+.01,l.t.z+(g.front?.012:-.035)],g.front?[.078,.075,.074]:[.06,.075,.07],{k:.03,rg:1})}
-  bulk(R,meta,[["sp",true,[.27,1.0,.5],[.1,.26,.18]],["u",true,[.2,.8,.62],[.075,.12,.1]],["pel",false,[.25,1.0,-.66],[.1,.24,.22]],["pel",false,[.17,.88,-.88],[.08,.2,.09]],["l",false,[.18,.66,-.62],[.06,.1,.08]]],.08);
-  const coat=CF?sC(.34,.2,.11):B?sC(.16,.152,.145):sC(.2,.172,.15),mud=sC(.3,.24,.18),dust=sC(.34,.29,.22);
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.03,.025,.02);else if(tag===TG.hoof)c=sC(.07,.064,.058);else if(tag===TG.tuft)c=sC(.03,.028,.026);
-    /* the boss is pale and rough, the horn darkens along its sweep to near-black tips */
-    else if(tag===TG.horn){const ax=Math.abs(p.x);c=sC(.33,.305,.27).lerp(sC(.24,.225,.2),ss(.16,.32,ax)).lerp(sC(.07,.065,.06),ss(.42,.56,ax)*.6+ss(1.06,1.16,p.y)*ss(.5,.56,ax)*.4)}
-    else if(tag===TG.nose){c=sC(.05,.046,.044);if(Math.abs(Math.abs(p.x)-.05)<.022&&n.z>.3)c=sC(.012,.011,.01)}
-    /* sparse hair, the hide showing through grey where the sun and the oxpeckers have worn it, darker under the belly */
-    else{c=coat.clone();c.lerp(sC(.28,.265,.25),ss(1.15,1.45,p.y)*ss(-.1,.6,n.y)*.4*(CF?0:1));c.multiplyScalar(.82+.18*ss(.6,1.1,p.y));
-      if(rg===2)c.lerp(sC(.27,.25,.23),ss(.12,.2,Math.abs(p.x))*ss(1.25,1.12,p.y)*.35*(CF?0:1));
-      /* wallow mud: caked on the legs to the knees and over the belly, patchy higher up the flanks and rump */
-      const pn=.5+.5*Math.sin(p.x*9.1+p.y*13.7+p.z*3.3)*Math.sin(p.z*7.9-p.y*5.1+p.x*2.2);
-      if(rg===1)c.lerp(mud,ss(.6,.18,p.y)*(.45+.4*pn));
-      c.lerp(dust,ss(-.3,-.8,n.y)*ss(1.0,.75,p.y)*.45);
-      if(rg===0&&p.y<1.05&&p.z<-.2)c.lerp(mud,ss(.55,.8,pn)*.35);
-      if(tag===TG.ear)c.lerp(sC(.36,.31,.26),ss(.1,.6,-n.x*Math.sign(p.x))*.55)}
-    return cA(c)};
-  return{R,meta,col,pat:3,cell:(MOB?.046:.03)*(CF?1.5:1),cell0:(MOB?.04:.021)*(CF?1.4:1),zP:new V3()}};
+  return{R,meta,rig:1}};
 /* ----- lion ----- */
 SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.56],sh:[.88*sY,.44],fw:.15,hw:.13,
   fl:[[.86*sY,.46],[.55*sY,.34],[.17,.45],[0,.56]],hl:[[.84*sY,-.56],[.56*sY,-.36],[.25,-.68],[0,-.6]],
@@ -2510,7 +2408,17 @@ const MODELS={
     feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3"},
   lionF:{file:"ser_lion_female",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.6,couple:.25,
     legs:["tripo1_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Right_Limb_0","hindL_0"],
-    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"}};
+    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"},
+  /* the buffalo (docs/buffalo/): they have no procedural body, so h is the standing height they are fitted to, and muz finds
+     the mouth as the lowest, front-most point of the head on its midline (a bull's front-most is a horn tip). The cow's graze
+     bends her neck so far it creases at the root: a share of the idle under it lifts it a little (the grass hides the muzzle).
+     Their graze carries the muzzle further out than the procedural neck did, so they stand to drink further back (reach) */
+  bufB:{file:"ser_buffalo_bull",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.6,muz:1,reach:1.42,
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_3","legFR_3"],hind:2,head:"Head",mix:{gwalk:["graze",.5]}},
+  bufF:{file:"ser_buffalo_cow",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.47,muz:1,reach:1.42,
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_4","legFR_4"],hind:2,head:"Head",mix:{graze:["idle",.12],gwalk:["graze",.5]}}};
+/* the calf is the cow's model (one download, one fit), shown at half size */
+MODELS.bufC=MODELS.bufF;
 const mdIsLeg=(C,n)=>Array.isArray(C.legs)?C.legs.includes(n):C.legs.test(n);
 const MD={st:{},ready:{}};
 let _mdMod=null,_mdLd=null;
@@ -2526,8 +2434,11 @@ function mdMod(){if(_mdMod)return _mdMod;const r=ROOT(),url=r?r+"assets/vendor/d
 function mdKtx(){let s;try{s=new Set(Cn.getContext().getSupportedExtensions()||[])}catch(_){s=new Set()}const h=e=>s.has(e);
   return{astcSupported:h("WEBGL_compressed_texture_astc"),etc1Supported:h("WEBGL_compressed_texture_etc1"),etc2Supported:h("WEBGL_compressed_texture_etc"),
     dxtSupported:h("WEBGL_compressed_texture_s3tc"),bptcSupported:h("EXT_texture_compression_bptc"),pvrtcSupported:h("WEBGL_compressed_texture_pvrtc")||h("WEBKIT_WEBGL_compressed_texture_pvrtc")}}
-function mdLoad(sp){const C=MODELS[sp],file=C.file+(MOB?"_mobile":""),st=MD.st[sp]={file,bytes:0,ms:0,t0:performance.now()};
-  return mdMod().then(({m,md})=>new Promise((res,rej)=>{
+/* one fetch per file: keys sharing a model (the buffalo cow and calf) share its load */
+const _mdF={};
+function mdLoad(sp){const C=MODELS[sp],file=C.file+(MOB?"_mobile":"");if(_mdF[file]){MD.st[sp]=_mdF[file].st;return _mdF[file].p}
+  const st=MD.st[sp]={file,bytes:0,ms:0,t0:performance.now()};
+  return(_mdF[file]={st,p:null}).p=mdMod().then(({m,md})=>new Promise((res,rej)=>{
     if(!_mdLd){const k=new m.KTX2Loader().setTranscoderPath(ROOT()+"assets/vendor/").setWorkerLimit(MOB?1:2);k.workerConfig=mdKtx();
       _mdLd={ld:new m.GLTFLoader().setMeshoptDecoder(md).setKTX2Loader(k),k}}
     _mdLd.ld.load(ROOT()+"assets/models/"+file+".glb",g=>{st.ms=Math.round(performance.now()-st.t0);res({m,g})},e=>{if(e&&e.loaded)st.bytes=e.loaded},rej)}))}
@@ -2558,16 +2469,20 @@ function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=
   mt.customProgramCacheKey=()=>"serGlb"+(MOB?"m":"")+(mt.map?"t":"")}
 /* bind-pose size of the model against the procedural body it replaces: same standing height, its legs centred where the
    procedural hips and shoulders are, so the nav radius, the drinking spots and the herd spacing still fit */
-function mdFit(sp,scene){const C=MODELS[sp],g=GEO[sp];g.computeBoundingBox();scene.updateMatrixWorld(true);
+function mdFit(sp,scene){const C=MODELS[sp],g=GEO[sp];scene.updateMatrixWorld(true);
   let lod0=null,ymax=-1e9,ymin=1e9;scene.traverse(o=>{if(o.isSkinnedMesh&&o.name==="LOD0")lod0=o});
   const p=new V3(),pa=lod0.geometry.attributes.position,bm=lod0.bindMatrix;for(let i=0;i<pa.count;i+=7){p.fromBufferAttribute(pa,i).applyMatrix4(bm);ymax=Math.max(ymax,p.y);ymin=Math.min(ymin,p.y)}
-  const k=(g.boundingBox.max.y-g.boundingBox.min.y)/(ymax-ymin);let cz=0,cx=0,n=0;
+  const k=(C.h||(g.computeBoundingBox(),g.boundingBox.max.y-g.boundingBox.min.y))/(ymax-ymin);let cz=0,cx=0,n=0;
   for(const b of lod0.skeleton.bones)if(mdIsLeg(C,b.name)){const w=new V3().setFromMatrixPosition(b.matrixWorld);cz+=w.z;cx+=w.x;n++}
   /* the head camera's aim: the head bone, and the front-most point of the skin level with or above it (the muzzle; the
      elephant's brow and trunk root), kept in the head bone's frame so it follows every clip */
   const hb=lod0.skeleton.bones.find(b=>b.name===C.head);let tip=null;
   if(hb){const hp=new V3().setFromMatrixPosition(hb.matrixWorld),best=new V3(0,0,-1e9),lim=hp.y-(ymax-ymin)*.12;
-    for(let i=0;i<pa.count;i++){p.fromBufferAttribute(pa,i).applyMatrix4(bm);if(p.y>lim&&p.z>best.z)best.copy(p)}
+    if(C.muz){/* skin carried by the head bone, within a few centimetres of its midline: the most of forward and down */
+      const hi=lod0.skeleton.bones.indexOf(hb),SI=lod0.geometry.attributes.skinIndex,SW=lod0.geometry.attributes.skinWeight,mw=(ymax-ymin)*.033;let bs=-1e9;
+      for(let i=0;i<pa.count;i++){let w=0;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===hi)w+=SW.getComponent(i,j);if(w<.5)continue;
+        p.fromBufferAttribute(pa,i).applyMatrix4(bm);if(Math.abs(p.x-hp.x)<mw&&p.z-p.y>bs){bs=p.z-p.y;best.copy(p)}}}
+    else for(let i=0;i<pa.count;i++){p.fromBufferAttribute(pa,i).applyMatrix4(bm);if(p.y>lim&&p.z>best.z)best.copy(p)}
     tip=best.applyMatrix4(hb.matrixWorld.clone().invert())}
   return{k,ox:n?-cx/n:0,oz:n?-cz/n:0,oy:-ymin,tip}}
 /* a clip's ground speed in file metres per second, from its hooves sampled through the loop with any mix applied */
@@ -2586,7 +2501,10 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
   const mats=new Set();src.traverse(o=>{if(o.isMesh){[].concat(o.material).forEach(x=>mats.add(x))}});mats.forEach(mdMat);
   MD.ready[sp]={fit,src,clips,mats,tex:[...mats].flatMap(x=>[x.map,x.normalMap,x.roughnessMap,x.metalnessMap].filter(Boolean))};
   /* the mirror cull sizes each animal from its proxy's bounds in body metres: the model is fitted to the procedural size */
-  src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
+  /* (a model-only body: the proxy's own bounds, fitted) */
+  src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];if(q){q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone();return}
+    if(o.geometry.userData.fitBs)return;o.geometry.computeBoundingSphere();const b=o.geometry.boundingSphere;
+    b.center.add(new V3(fit.ox,fit.oy,fit.oz)).multiplyScalar(fit.k);b.radius*=fit.k;o.geometry.userData.fitBs=1}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
     /* each animal draws its own copies of the materials (one program still serves them all), so its wet look and the
@@ -2664,7 +2582,8 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
   if(k==="roar"&&C.roar)return["roar",1];
   if((k==="rest"||k==="roll")&&C.lie&&a.down>.5)return["lie",1];
-  if(k==="drink"&&C.lie&&!a.path&&A.spot&&Math.abs(wrapA(a.yaw-A.spot.yaw))<.35)return["lie",1];
+  /* a lion lies down to drink; a buffalo (with a lie clip too) stands and lowers its head */
+  if(k==="drink"&&C.lie&&a.lion&&!a.path&&A.spot&&Math.abs(wrapA(a.yaw-A.spot.yaw))<.35)return["lie",1];
   if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
@@ -2677,7 +2596,8 @@ const _mdA=new V3(),_mdB=new V3();
 function mdVia(D,key,dt){const prev=D.r.cur,V=D.via;
   if(V){V.t+=dt;if(V.t<V.T)return["sit",V.T];D.via=null;return[key,V.up?.6:.7]}
   if(prev&&prev!=="sit"&&(prev==="lie")!==(key==="lie")&&D.C.clips.sit){const up=prev==="lie";D.via={t:0,T:up?.7:.6,up};return["sit",up?.7:.6]}
-  return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:.45]}
+  /* with no sit to go by (the buffalo) the body folds down or rises over a slower blend */
+  return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:prev&&(prev==="lie")!==(key==="lie")?1.1:.45]}
 function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   const[key0,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
   const[key,fade]=D.C.clips.lie?mdVia(D,key0,dt):[key0,key0===prev?0:.45];
@@ -2825,7 +2745,7 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     if(W2.tr===1)_kN.copy(W2.T);else{_kwp(R.lip||D.head,_kN).applyMatrix4(_kWi);_kN.y-=.05*s;_kN.x+=Math.sin(yw)*.12*s;_kN.z+=Math.cos(yw)*.12*s}
     _kN.applyMatrix4(W.matrixWorld);_kReach(R,R.tr,o=>_kwp(R.trTip,o),_kN,R.dk,4,.22);return}
   if(R.nk&&D.fit.tip&&W2.mode===1){_kN.copy(W2.M).applyMatrix4(W.matrixWorld);
-    _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),3,.35)}}
+    _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),C.muz?6:3,C.muz?.5:.35)}}
 
 /* ---------------- animals VII: the body language round the clips ----------------
    The clips walk, run and stand on the spot, the same loop for every animal of a species. Round them, for each model nearer
@@ -2882,11 +2802,14 @@ const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],ost:[7,
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
    loses a leg. */
 const GEOL={},GEOF={},GEOP={};
-function mkGeo(key,def){SPD[key]=def;GEO[key]=buildBody(def.R,def.cell0||def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col,{crs:1});
+/* a species drawn only from its rigged model (def.rig) has its skeleton and no meshes */
+function mkGeo(key,def){SPD[key]=def;if(def.rig)return;GEO[key]=buildBody(def.R,def.cell0||def.cell,def.col,{hair:1});GEOL[key]=buildBody(def.R,def.cell*2.3,def.col,{crs:1});
   GEOF[key]=buildBody(def.R,def.cell*3,def.col,{crs:1});GEOP[key]=buildBody(def.R,def.cell*3.8,def.col,{lo:1,crs:1})}
-function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);
-  const m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));if(o.tint)m.material.color.setRGB(...o.tint);m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
-  const mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp);
+function mkAgent(k,geo,o){const D=SPD[geo],sp=SPP[k],s=o.s||1,P=new Pose(D.R,s);let m,mp;
+  /* a model-only body is nothing until its model has landed (56-models.js); its stand-in is hidden, so no dust, print or wet line either */
+  if(D.rig){m=new T.Group();mp=new T.Group();mp.visible=false}
+  else{m=new T.Mesh(GEO[geo],skinMat(D.pat,P.U,D.zP));if(o.tint)m.material.color.setRGB(...o.tint);m.receiveShadow=true;m.frustumCulled=false;m.userData.L5=1;W.add(m);
+  mp=new T.Mesh(GEOP[geo],m.material);mp.customDepthMaterial=skinDepth(P.U);mp.castShadow=mp.receiveShadow=true;mp.frustumCulled=false;mp.userData.L6=1;W.add(mp)}
   const[x,z]=navSnap(o.x,o.z,sp.r*s,k==="lion");
   const a={k,geo,D,M:D.meta,P,m,mp,s,sp,x,z,yaw:o.yaw==null?rnd()*TAU:o.yaw,v:0,w:0,ph:rnd(),grp:o.grp,home:o.home,mother:o.mother||null,lion:k==="lion",r:sp.r*Math.max(.55,s),
     hun:.2+.5*rnd(),thr:.1+.5*rnd(),fat:.1+.4*rnd(),alert:0,act:null,think:rnd()*.5,down:0,roll:0,jaw:0,earT:rnd()*9,
@@ -2917,7 +2840,7 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
 function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   if(k==="graze"||k==="forage"||k==="wander"||k==="home"){const[x,z]=randAround(H[0],H[1],k==="home"?H[2]*.6:H[2],a.r,a.lion);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(18,40)});goTo(a,x,z,sp.walk*(k==="graze"||k==="forage"?.75:1))}
-  else if(k==="drink"){const sdk=drinkSpot(a,sp.reach*s);if(!sdk){setAct(a,"wander",{dur:5});return}reserve(a,sdk);setAct(a,"drink",{dur:rr(10,18),spot:sdk});goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
+  else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(10,18),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk,sdk.yaw)}
   else if(k==="rest"){setAct(a,"rest",{dur:rr(30,80),pose:rnd()<.5?1:0});if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.8,b[2]+rr(-.2,.2))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
@@ -3176,11 +3099,14 @@ let _aiT=0;
 const LOD_PX=[420,190,48],LOD_PXP=[420,80];
 const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
 const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
-function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}
+function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];
+    /* a model-only body: its fitted height and its length nose to tail */
+    if(!b){const C=MODELS[a.geo];a._sz=(C.h+C.len*1.26)*.5}else{if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}}
   return scrPx(a._sz*a.s,d)}
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
   for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+(a._sz||1)*a.s*.5-_cl.y),px=a.px=animalPx(a,d);
     if(a.md){mdLv(a,pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+    if(!GEO[a.geo])continue;
     const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_PXP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
@@ -3200,21 +3126,22 @@ function mirSees(E,px,py,pz){const wy=POND.wy;if(py<=wy+.02||E.y<=wy)return fals
   return true}
 function mirCull(E){
   if(!E){for(const a of _mrH)a.mp.visible=true;_mrH.length=0;return}
-  for(const a of AG){if(!a.mp.visible)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
+  for(const a of AG){if(!a.mp.visible||!a.mp.geometry)continue;const bs=a.mp.geometry.boundingSphere||(a.mp.geometry.computeBoundingSphere(),a.mp.geometry.boundingSphere);
     const g=gS(a.x,a.z),h=(bs.center.y+bs.radius*.8)*a.s,r=bs.radius*.7*a.s,dx=a.x-E.x,dz=a.z-E.z,dl=Math.hypot(dx,dz)||1,lx=-dz/dl,lz=dx/dl;
     let vis=false;for(const[l,f,fw]of _mrS){const fx=Math.sin(a.yaw)*fw*r,fz=Math.cos(a.yaw)*fw*r;
       if(mirSees(E,a.x+lx*l*r+fx,g+h*f,a.z+lz*l*r+fz)){vis=true;break}}
     if(!vis){a.mp.visible=false;_mrH.push(a)}}}
-/* the buffalo herd: two bulls, four cows and a calf at its mother's flank, each a little different in size and coat */
+/* the buffalo herd: two bulls, four cows and a calf at its mother's flank, each a little different in size and coat (the calf
+   the cow's model, half size and red-brown) */
 const BUF=[["bufB",1.08,1,[1,1,1]],["bufB",1.03,1,[1.08,1.06,1.04]],["bufF",.97,0,[1,1,1]],["bufF",.93,0,[1.1,1.04,.98]],["bufF",.95,0,[.92,.92,.94]],["bufF",.99,0,[1.05,1,.96]]];
 function mkBuffalo(H){const n=BUF.length,out=[];
   BUF.forEach(([g,s,m,tint],i)=>{const an=.6+i/n*TAU,d=i&1?2.8:1.6;
     out.push(mkAgent("buffalo",g,{x:H[0]+Math.cos(an)*d,z:H[1]+Math.sin(an)*d,home:H,s,male:!!m,tint}))});
-  const mom=out[3];mkAgent("buffalo","bufC",{x:mom.x-1.2,z:mom.z+.6,s:.5,mother:mom,home:H});return out}
+  const mom=out[3];mkAgent("buffalo","bufC",{x:mom.x-1.2,z:mom.z+.6,s:.5,mother:mom,home:H,tint:[1.3,1.02,.84]});return out}
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
-  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo("bull")],
-    ["bufF",()=>SPECIES.buffalo("cow")],["bufC",()=>SPECIES.buffalo("calf")],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
+  const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo()],
+    ["bufF",()=>SPECIES.buffalo()],["bufC",()=>SPECIES.buffalo()],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
     ["ostrichM",()=>SPECIES.ostrich(true)]];
   for(const[k,f]of list){mkGeo(k,f());await yieldT()}
   const H=HOME;

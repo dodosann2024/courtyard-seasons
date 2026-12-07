@@ -127,86 +127,14 @@ SPECIES.zebra=()=>{const{R,meta}=quadRig({hip:[1.06,-.56],sh:[1.12,.5],fw:.16,hw
   for(const s of SIDES){R.e("head",[.07*s,1.625,1.04],[.032,.018,.04],{k:.02,rg:2});R.e("head",[.075*s,1.48,1.06],[.035,.07,.075],{k:.03,rg:2})}
   const col=(p,n,tag)=>{let c;if(tag===TG.eye||tag===TG.hoof||tag===TG.tuft)c=sC(.03,.028,.026);else if(tag===TG.nose){c=sC(.08,.07,.065);if(p.z>1.34&&Math.abs(Math.abs(p.x)-.03)<.014)c=sC(.02,.018,.016)}else c=sC(.9,.88,.82);return cA(c)};
   return{R,meta,col,pat:1,cell:MOB?.04:.026,zP:new V3(-.32,1.12,.84)}};
-/* ----- African (Cape) buffalo: a heavy, deep-chested bovid on short thick legs, the head carried low on a short neck. The
-   bull's horns meet in a fused boss across the forehead, sweep out and down past the eyes, then hook up and in at the tips;
-   a cow's are slighter and her two bosses stay apart; a calf has only buds. Ears hang under the horns, fringed with hair.
-   The coat is sparse, slate-black on the old bulls, browner on cows and red-brown on calves, the legs and belly caked with
-   dried wallow mud. kind: "bull", "cow" or "calf" (built full size, shown scaled down) ----- */
-SPECIES.buffalo=(kind)=>{const B=kind==="bull",CF=kind==="calf";
-  const{R,meta}=quadRig({hip:[1.06,-.74],sh:[1.12,.66],fw:.21,hw:.19,
+/* ----- African (Cape) buffalo: drawn from its rigged model (56-models.js, docs/buffalo/). The skeleton here carries what
+   the behaviour reads off a body: where the hips, shoulders, feet and mouth are, for the paths, the herd's spacing and the
+   drinking spots; no body is meshed from it. ----- */
+SPECIES.buffalo=()=>{const{R,meta}=quadRig({hip:[1.06,-.74],sh:[1.12,.66],fw:.21,hw:.19,
   fl:[[1.08,.66],[.7,.58],[.36,.66],[0,.69]],hl:[[1.06,-.74],[.72,-.54],[.4,-.9],[0,-.8]],
   neck:[[1.0,.7],[1.1,.9],[1.15,1.05],[1.15,1.18]],snout:[.8,1.55],mouth:[.78,1.53],ear:[[.13,1.052,1.131],[.32,.967,1.101]],
   tail:[[1.2,-.92],[.95,-.98],[.7,-1.0],[.5,-1.0]]});
-  const nr=B?1.14:1;
-  R.e("pel",[0,1.1,-.62],[.28,.3,.32],{k:.1}).e("pel",[0,1.02,-.06],[.34,.37,.6],{k:.12}).e("sp",[0,1.06,.44],[.37,.45,.42],{k:.12})
-   /* the hump over the withers, carried by long spines (a bull's the higher), and the deep brisket between the forelegs */
-   .e("sp",[0,1.35,.38],[.2,B?.2:.15,.42],{k:.1}).e("sp",[0,.79,.6],[.21,.21,.2],{k:.08})
-   /* a level back from withers to rump and a deep, full belly: no waist between fore- and hindquarters */
-   .e("pel",[0,1.2,-.3],[.3,.2,.5],{k:.14}).e("pel",[0,.86,-.02],[.3,.2,.52],{k:.14});
-  /* the bones that show through: the ridge of the spine from the hump to the tail head, the hip points and pin bones at the
-     corners of the rump, the shoulder blade and the point of the shoulder; a hollow in the flank before the hip */
-  R.c("sp",[0,1.43+(B?.04:0),.42],[0,1.28,-.1],.08,.07,{k:.08}).c("pel",[0,1.28,-.1],[0,1.25,-.84],.07,.06,{k:.08});
-  for(const s of SIDES){R.e("pel",[.26*s,1.21,-.45],[.07,.06,.08],{k:.06}).e("pel",[.13*s,1.2,-.9],[.05,.05,.06],{k:.05,lod:1})
-    .e("pel",[.39*s,.98,-.3],[.1,.15,.12],{k:.1,sub:1}).e("sp",[.33*s,1.12,.5],[.07,.22,.16],{k:.08}).e("sp",[.24*s,.92,.73],[.08,.08,.08],{k:.07})}
-  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/3,u1=(i+1)/3;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.3,.22,u0)*nr,mix(.3,.22,u1)*nr,{k:.08,rg:3})}
-  /* the dewlap under the throat, hanging in folds the shader draws */
-  R.c("nk0",[0,.84,.7],[0,.9,.96],.13*nr,.09,{k:.07,rg:3});
-  /* the skull, laid out along the head (u from the poll toward the muzzle, v toward the brow and nose bridge): a broad
-     brow under the boss, a face that narrows to a square wet muzzle, a straight nose bridge, heavy cheeks, the jaw line and
-     the chin */
-  const hp=(x,u,v)=>[x,1.15-.686*u+.727*v,1.18+.727*u+.686*v];
-  R.e("head",hp(0,.06,-.01),[.17,.13,.14],{k:.06,rg:2});
-  for(const s of SIDES){R.c("head",hp(.06*s,.1,0),hp(.045*s,.38,-.02),.11,.075,{k:.06,rg:2});R.e("head",hp(.11*s,.2,-.09),[.06,.1,.1],{k:.05,rg:2});
-    R.c("head",hp(.06*s,.12,-.15),hp(.045*s,.38,-.12),.05,.04,{k:.04,rg:2})}
-  R.c("head",hp(0,.1,.05),hp(0,.4,.01),.075,.06,{k:.05,rg:2});
-  R.e("head",hp(0,.43,-.05),[.105,.08,.085],{k:.05,rg:2}).e("head",hp(0,.4,-.14),[.06,.045,.06],{k:.04,rg:2}).e("head",hp(0,.49,-.01),[.095,.065,.05],{k:.03,rg:2,tag:TG.nose});
-  for(const s of SIDES){R.e("head",hp(.05*s,.535,.0),[.02,.022,.02],{k:.012,rg:2,sub:1,tag:TG.nose,lod:1});
-    R.e("head",hp(.165*s,.16,.05),[.03,.03,.03],{k:.004,tag:TG.eye,rg:5});
-    R.e("head",hp(.145*s,.13,.085),[.05,.025,.05],{k:.02,rg:2,lod:1});
-    /* the drooping ear under the horn, its edge ragged with hair */
-    R.e("e"+(s>0?"L":"R"),[.27*s,1.0,1.1],[.12,.045,.07],{k:.015,rg:2,f:[s,-.6,-.2],tag:TG.ear,n:.008,nf:24});
-    R.hair("e"+(s>0?"L":"R"),{n:80,at:r=>ellAt([.29*s,.99,1.1],[.12,.08,.09],r,p=>Math.abs(p[0])>.31),dir:(p,n)=>[n.x,n.y-.6,n.z],len:[.02,.045],w:.006,droop:.45,lift:.35,tag:TG.ear,rg:4,root:.8,tip:1.15,cv:.14})}
-  if(CF){for(const s of SIDES)R.e("head",hp(.09*s,0,.12),[.035,.035,.035],{k:.01,tag:TG.horn,rg:5})}
-  else{/* the boss: one shield right across the bull's forehead; on a cow two, with a parting of hair between; the horns
-       leave it sideways, sweep out and down below the eyes, then hook up and in */
-    if(B)R.e("head",hp(0,.01,.12),[.25,.08,.13],{k:.03,tag:TG.horn,rg:5});
-    for(const s of SIDES){if(B)R.e("head",hp(.13*s,.02,.12),[.12,.09,.13],{k:.03,tag:TG.horn,rg:5});else R.e("head",hp(.09*s,.02,.11),[.08,.05,.09],{k:.02,tag:TG.horn,rg:5});
-      const H0=B?[[.2,1.24,1.2],[.31,1.21,1.2],[.4,1.14,1.21],[.47,1.06,1.22],[.53,1.02,1.2],[.57,1.04,1.14],[.58,1.11,1.07],[.55,1.18,1.03]]
-        :[[.14,1.22,1.2],[.23,1.2,1.2],[.31,1.14,1.2],[.37,1.08,1.19],[.41,1.06,1.15],[.43,1.1,1.09],[.41,1.16,1.05]],r0=B?.095:.055;
-      /* the sweep smoothed through its points, so the bends are round */
-      const H=H0.flatMap((b,k)=>{if(k===H0.length-1)return[b];const a=H0[Math.max(0,k-1)],c=H0[k+1],d=H0[Math.min(H0.length-1,k+2)];return[b,b.map((v,i)=>(-a[i]+9*v+9*c[i]-d[i])/16)]}),n=H.length-1;
-      for(let k=0;k<n;k++)R.tube("head",[H[k][0]*s,H[k][1],H[k][2]],[H[k+1][0]*s,H[k+1][1],H[k+1][2]],mix(r0,.012,Math.pow(k/n,.8)),mix(r0,.012,Math.pow((k+1)/n,.8)),{tag:TG.horn,rg:5,m:12,n:2,lod:1});
-      const n0=H0.length-1;for(let k=0;k<n0;k++)R.tube("head",[H0[k][0]*s,H0[k][1],H0[k][2]],[H0[k+1][0]*s,H0[k+1][1],H0[k+1][2]],mix(r0,.012,Math.pow(k/n0,.8)),mix(r0,.012,Math.pow((k+1)/n0,.8)),{tag:TG.horn,rg:5,m:10,n:2,lod:2})}
-    /* the fringe of hair under the front edge of the boss, and the tuft in a cow's parting */
-    R.hair("head",{n:B?70:110,at:r=>{const u=r()*2-1;return hp(u*(B?.2:.12),B?.1:.03,B?.1:.15)},dir:(p,n)=>[n.x*.4,n.y-.5,n.z+.3],len:[.025,.05],w:.006,droop:.35,lift:.3,tag:TG.fur,rg:4,root:.8,tip:1.1,cv:.12})}
-  /* sparse coarse hair over the back, thickest along the spine and the shoulders */
-  R.hair("sp",{n:240,at:r=>polyAt([[0,1.45,.5],[0,1.42,.2],[0,1.3,-.2],[0,1.27,-.8]],r,[.22,.05,.08]),dir:()=>[0,-.25,-1],len:[.014,.03],w:.0045,droop:.25,lift:.3,tag:TG.fur,rg:4,root:.85,tip:1.1,cv:.12});
-  for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.042,.02,i/3),mix(.042,.02,(i+1)/3),{k:.02,rg:5})}
-  R.e("tl2",[0,.54,-1.0],[.04,.13,.04],{k:.015,tag:TG.tuft,rg:5,n:.012,nf:20});
-  R.hair("tl2",{n:110,at:r=>polyAt([[0,.74,-1.0],[0,.52,-1.0]],r,[.02,.01,.02]),dir:()=>[0,-1,-.1],len:[.1,.2],w:.008,droop:.3,lift:.1,tag:TG.tuft,rg:5,root:.9,tip:1,cv:.15});
-  /* thick legs, knobby at the knees, hocks and fetlocks, on split hooves with dew claws behind */
-  legPrims(R,meta,{fr:[.18,.12,.072,.06,.07],hr:[.21,.125,.07,.058,.08],tube:[0,1],hoof:(R,c,g)=>{for(const q of SIDES){
-    R.e(c.n,[c.t.x+.027*q,.044,c.t.z+.022],[.036,.046,.072],{k:.004,tag:TG.hoof,rg:5,lod:1});R.e(c.n,[c.t.x+.03*q,.11,c.t.z-.055],[.014,.014,.018],{k:.004,tag:TG.hoof,rg:5,lod:1})}
-    R.e(c.n,[c.t.x,.045,c.t.z+.02],[.068,.05,.078],{k:.01,tag:TG.hoof,rg:5,lod:2});
-    R.e(c.n,[c.t.x,.12,c.t.z-.008],[.062,.055,.066],{k:.02,rg:1,lod:1})}});
-  for(const g of meta.legs){const l=R.B[g.l];R.e(l.n,[l.t.x,l.t.y+.01,l.t.z+(g.front?.012:-.035)],g.front?[.078,.075,.074]:[.06,.075,.07],{k:.03,rg:1})}
-  bulk(R,meta,[["sp",true,[.27,1.0,.5],[.1,.26,.18]],["u",true,[.2,.8,.62],[.075,.12,.1]],["pel",false,[.25,1.0,-.66],[.1,.24,.22]],["pel",false,[.17,.88,-.88],[.08,.2,.09]],["l",false,[.18,.66,-.62],[.06,.1,.08]]],.08);
-  const coat=CF?sC(.34,.2,.11):B?sC(.16,.152,.145):sC(.2,.172,.15),mud=sC(.3,.24,.18),dust=sC(.34,.29,.22);
-  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye)c=sC(.03,.025,.02);else if(tag===TG.hoof)c=sC(.07,.064,.058);else if(tag===TG.tuft)c=sC(.03,.028,.026);
-    /* the boss is pale and rough, the horn darkens along its sweep to near-black tips */
-    else if(tag===TG.horn){const ax=Math.abs(p.x);c=sC(.33,.305,.27).lerp(sC(.24,.225,.2),ss(.16,.32,ax)).lerp(sC(.07,.065,.06),ss(.42,.56,ax)*.6+ss(1.06,1.16,p.y)*ss(.5,.56,ax)*.4)}
-    else if(tag===TG.nose){c=sC(.05,.046,.044);if(Math.abs(Math.abs(p.x)-.05)<.022&&n.z>.3)c=sC(.012,.011,.01)}
-    /* sparse hair, the hide showing through grey where the sun and the oxpeckers have worn it, darker under the belly */
-    else{c=coat.clone();c.lerp(sC(.28,.265,.25),ss(1.15,1.45,p.y)*ss(-.1,.6,n.y)*.4*(CF?0:1));c.multiplyScalar(.82+.18*ss(.6,1.1,p.y));
-      if(rg===2)c.lerp(sC(.27,.25,.23),ss(.12,.2,Math.abs(p.x))*ss(1.25,1.12,p.y)*.35*(CF?0:1));
-      /* wallow mud: caked on the legs to the knees and over the belly, patchy higher up the flanks and rump */
-      const pn=.5+.5*Math.sin(p.x*9.1+p.y*13.7+p.z*3.3)*Math.sin(p.z*7.9-p.y*5.1+p.x*2.2);
-      if(rg===1)c.lerp(mud,ss(.6,.18,p.y)*(.45+.4*pn));
-      c.lerp(dust,ss(-.3,-.8,n.y)*ss(1.0,.75,p.y)*.45);
-      if(rg===0&&p.y<1.05&&p.z<-.2)c.lerp(mud,ss(.55,.8,pn)*.35);
-      if(tag===TG.ear)c.lerp(sC(.36,.31,.26),ss(.1,.6,-n.x*Math.sign(p.x))*.55)}
-    return cA(c)};
-  return{R,meta,col,pat:3,cell:(MOB?.046:.03)*(CF?1.5:1),cell0:(MOB?.04:.021)*(CF?1.4:1),zP:new V3()}};
+  return{R,meta,rig:1}};
 /* ----- lion ----- */
 SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.56],sh:[.88*sY,.44],fw:.15,hw:.13,
   fl:[[.86*sY,.46],[.55*sY,.34],[.17,.45],[0,.56]],hl:[[.84*sY,-.56],[.56*sY,-.36],[.25,-.68],[0,-.6]],

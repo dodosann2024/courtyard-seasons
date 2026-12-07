@@ -2,6 +2,7 @@
 // LOD1 (about 18k triangles) to LOD2 (2-4k) was one step of six or seven: the overview drew every animal at LOD2 even where it
 // stands a hundred pixels tall, and the step itself popped. LODM sits between them, simplified from LOD1 and bound to the
 // same skin, so the scene's mixer drives it with the rest. Textures (KTX2) and clips pass through untouched.
+import fs from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
 import {simplifyPrimitive,prune,reorder} from '@gltf-transform/functions';
@@ -27,5 +28,6 @@ const m=doc.createMesh('LODM').addPrimitive(best),n=doc.createNode('LODM').setMe
 await doc.transform(prune(),reorder({encoder:MeshoptEncoder,target:'size'}));
 if(!root.listExtensionsUsed().some(e=>e.extensionName==='EXT_meshopt_compression'))
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE});
-await io.write(out,doc);
+/* always a .glb, whatever the name (the pack script writes to <file>.tmp and moves it over) */
+fs.writeFileSync(out,await io.writeBinary(doc));
 for(const x of root.listNodes())if(x.getMesh())console.log(x.getName(),tris(x.getMesh().listPrimitives()[0]));

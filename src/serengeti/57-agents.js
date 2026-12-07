@@ -176,7 +176,7 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
 const _lieF=new V3(),_cdF=new V3(),_lC=new V3(),_lF=new V3(),_rF=new V3(),_pl=new V3();
 function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.biped?OFF.bi:a.v>sp.walk*1.35?OFF.trot:sp.pace?OFF.pace:OFF.walk;
   const moving=a.v>.06,vel=_b3.set(f.x*a.v,0,f.z*a.v),per=g.per,duty=sp.duty,rx=f.z,rz=-f.x;
-  if(moving)a.ph=(a.ph+dt/per)%1;
+  if(moving)a.ph=(a.ph+dt/per)%1;a.gp=per;
   let anySw=0;for(const L of a.legs)if(L.sw)anySw++;
   M.legs.forEach((lg,i)=>{const L=a.legs[i];
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
@@ -220,6 +220,9 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
   /* the head nods with the stride: down as each forefoot takes the weight */
   if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
+  /* the ostrich's head-bob: each step the head is held back against the body's motion (a share of it), then thrust ahead */
+  if(a.v>.05&&a.sp.biped){const u=(a.ph*2)%1,h=.7,Ts=a.v*.5*(a.gp||1.3),k=.3*cl(a.v/a.sp.walk,0,1.2),
+      o=k*Ts*(u<h?h/2-u:-h/2+h*(u-h)/(1-h));T0.addScaledVector(f,o).addScaledVector(_up,u<h?0:-.03*s*k*Math.sin(Math.PI*(u-h)/(1-h)))}
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   /* now and then a fly: a quick shake of the head about its own length (grazers and browsers, not while running) */

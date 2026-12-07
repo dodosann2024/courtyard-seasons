@@ -1,5 +1,5 @@
 // Gait proof for the model animals: node ser-gait.mjs [species ...] [--out dir] [--sec 2.5] [--fps 24] [--w 640] [--h 360]
-//   [--views side-near,q34-mid,...] [--metric] [--mode walk|trot|stalk] [--nograss] [--noloco] [--bone]
+//   [--views side-near,q34-mid,...] [--metric] [--mode walk|trot|stalk|run] [--nograss] [--noloco] [--bone]
 // Each animal is set walking a clear straight line on the plain (the others hidden). --metric runs it without drawing and
 // reports, from the feet bones themselves, every stance: how far the foot drifts on the ground while it bears weight (cm), the
 // footfall order and limb phase, and the duty factor. Without --metric it records each view as an mp4 (and a gif): side and
@@ -44,9 +44,9 @@ const setup = (cfg, mode, nograss) => {
   const Q = window.__serQA(), wi = cfg.walk != null ? cfg.walk : cfg.i, a = Q.AG[wi], s = a.s;
   Q.freeze(true);Q.tod("day");Q.hour(null);Q.solo(cfg.solo || [cfg.i]);
   for (const c of Q.GRASS.chunks) c.visible = !nograss;
-  const spd = a.sp.walk * (mode === "trot" ? 1.9 : mode === "stalk" ? .55 : 1);
+  const spd = mode === "run" ? a.sp.chase || a.sp.trot : a.sp.walk * (mode === "trot" ? 1.9 : mode === "stalk" ? .55 : 1);
   // long enough for the warm-up and the measure (or the clip) at this pace, short of the slowing at its end
-  const r = a.r + .35, L = Math.max((a.k === "elephant" || a.k === "giraffe" ? 11 : 9) * Math.max(.7, s), spd * 7.5 + 1.5);
+  const r = a.r + .35, L = Math.max((a.k === "elephant" || a.k === "giraffe" ? 11 : 9) * Math.max(.7, s), spd * (mode === "run" ? (a.k === "elephant" || a.k === "giraffe" ? 6 : 4) : 7.5) + 1.5);
   const keep = cfg.solo || [cfg.i], oth = Q.AG.filter((b, j) => !keep.includes(j));
   const ok = (x0, z0, h) => {for (let d = 0; d <= L + 2; d += .4) {const x = x0 + Math.sin(h) * d, z = z0 + Math.cos(h) * d;if (Q.clear(x, z, a.lion) < r || oth.some(b => Math.hypot(b.x - x, b.z - z) < b.r + r + 2.5)) return false}return true};
   let best = null;
@@ -63,7 +63,7 @@ const setup = (cfg, mode, nograss) => {
   Q.act(wi, "wander");a.act.dur = 9e9;a.path = [[x0 + Math.sin(h) * L, z0 + Math.cos(h) * L]];a.pi = 0;a.spd = spd;a.fy = null;
   if (mode === "stalk" && a.lion) a.act.stalk = 1;
   // into the stride before anything is drawn or measured
-  for (let n = 0; n < 75; n++) {follow(Q, a);Q.step(1, 1 / 30);a.path = [[x0 + Math.sin(h) * L, z0 + Math.cos(h) * L]];a.pi = 0}
+  for (let n = 0; n < (mode === "run" ? 40 : 75); n++) {follow(Q, a);Q.step(1, 1 / 30);a.path = [[x0 + Math.sin(h) * L, z0 + Math.cos(h) * L]];a.pi = 0}
   Q.lod && Q.lod();
   // which side of the line each eye stands on: the one with the clearer sight of the walk (no trunk or rock between)
   // the frame: the body's length or its height to the head, whichever is more
@@ -132,7 +132,7 @@ for (const k of list) {
   const cfg = SP[k];if (!cfg) {console.log("no species", k);continue}
   if (METRIC) {
     const r0 = await page.evaluate(setup, cfg, MODE, false);if (typeof r0 === "string") {console.log(k, r0);continue}
-    const m = await page.evaluate(measure, {...cfg, bone: argv.includes("--bone")}, /^(ele|calf|gir)$/.test(k) ? 6 : 4);res[k] = m;console.log(k, JSON.stringify(m));continue}
+    const m = await page.evaluate(measure, {...cfg, bone: argv.includes("--bone")}, MODE === "run" ? (/^(ele|gir)$/.test(k) ? 4.2 : 2.5) : /^(ele|calf|gir)$/.test(k) ? 6 : 4);res[k] = m;console.log(k, JSON.stringify(m));continue}
   for (const view of VIEWS) {
     const [side, dist] = view.split("-");
     const r0 = await page.evaluate(setup, cfg, MODE, argv.includes("--nograss"));if (typeof r0 === "string") {console.log(k, r0);break}

@@ -66,11 +66,30 @@ const SH_RADIUS=MOB?2:3.2;
 const FD_GLSL="\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}\n";
 const DBUMP="{vec3 sx_=dFdx(-vViewPosition),sy_=dFdy(-vViewPosition),r1_=cross(sy_,normal),r2_=cross(normal,sx_);float det_=dot(sx_,r1_)*faceDirection;"+
   "vec3 gB_=sign(det_)*(dFdx(h)*r1_+dFdy(h)*r2_);if(abs(det_)>1e-12)normal=normalize(abs(det_)*normal-gB_);}";
+/* the savanna's multisampling (90-main.js turns it on in the composer while shown): WebGL2 only */
+const MSAA=(()=>{try{return Cn&&Cn.capabilities.isWebGL2?Math.min(4,Cn.capabilities.maxSamples||4):0}catch(_){return 0}})();
+/* alpha-tested cards: each mip level down averages the cut-out away, so far leaves and grass clumps thin to nothing and what is
+   left crawls. Alpha is raised by the mip level the pixel samples (texture size ts), keeping the coverage the full-size
+   texture has; with multisampling it is then sharpened to a one-pixel ramp at the cut-off and drawn as sample coverage, so
+   the edges are antialiased instead of stair-stepped. Wraps after the material's own onBeforeCompile. */
+const coverage=(m,ts)=>{const ob=m.onBeforeCompile;m.alphaToCoverage=!!MSAA;
+  m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);
+    sh.fragmentShader=(MSAA?"#undef OPAQUE\n":"")+sh.fragmentShader.replace("#include <alphatest_fragment>",
+      "{vec2 tc_=vMapUv*"+ts.toFixed(1)+",dx_=dFdx(tc_),dy_=dFdy(tc_);float ml_=max(0.,.5*log2(max(dot(dx_,dx_),dot(dy_,dy_))));diffuseColor.a*=1.+ml_*.28;"+
+      (MSAA?"diffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),1e-4)+.5,0.,1.);if(diffuseColor.a<=0.)discard;}":"if(diffuseColor.a<alphaTest)discard;}"))};
+  return m};
 const withSoft=(m,key)=>{const ob=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);sh.fragmentShader=softShadow(sh.fragmentShader)};m.customProgramCacheKey=()=>key;return m};
 const _v=new V3(),_v2=new V3(),_q=new Q4(),_yAx=new V3(0,1,0),_xAx=new V3(1,0,0),_zAx=new V3(0,0,1);
 const toW=(x,y,z)=>W.localToWorld(_v.set(x,y,z)).clone();
 const ROOT=()=>(window.CY&&CY.root)||"";
 const BUILD=[],QX={};
+/* the size in device pixels that s metres at d metres from the eye are drawn at (the lens, its zoom and the drawing buffer
+   all count); _dbs is the drawing buffer, refreshed each frame. Levels of detail are picked by it, not by distance */
+const _dbs=new T.V2(1280,720);
+const dbsNow=()=>{if(Cn)Cn.getDrawingBufferSize(_dbs);return _dbs};
+const scrPx=(s,d)=>s/Math.max(d,.1)*De.projectionMatrix.elements[5]*.5*_dbs.y;
+/* geometries a level of detail swaps out of the scene graph: freed with the rest when the savanna is left */
+const XGEO=[];
 
 /* a material's programs are linked before it is first drawn where the GPU can link in parallel; otherwise compiled now */
 const warm=(o,rt,cam)=>{const rv=root.visible,prt=Cn.getRenderTarget();root.visible=true;Cn.setRenderTarget(rt===undefined?Ta.readBuffer||null:rt);let p;

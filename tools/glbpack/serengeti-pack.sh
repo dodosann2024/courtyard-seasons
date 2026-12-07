@@ -25,3 +25,7 @@ for s in "g giraffe 3200 1000 2000 700" "z zebra 2400 800 1500 560" "lm lion_mal
   node "$H/serengeti.mjs" "$T/$1.glb" "$T/$1_m.p.glb" --mobile --lod2 $5 --proxy $6 && node "$H/ktx.mjs" "$T/$1_m.p.glb" "$OUT/ser_$2_mobile.glb"
   ls -l "$OUT/ser_$2.glb" "$OUT/ser_$2_mobile.glb"; done
 rm -rf "$T"
+# the mid level between LOD1 and LOD2 (serlodm.mjs), desktop then mobile triangles; the elephant's too
+for s in "elephant 7000 5000" "giraffe 6500 4500" "zebra 5500 4000" "lion_male 5000 3600" "lion_female 5000 3600"; do set -- $s
+  for v in "" "_mobile"; do f="$OUT/ser_$1$v.glb"; [ -f "$f" ] || continue; n=$2; [ -n "$v" ] && n=$3
+    node "$H/serlodm.mjs" "$f" "$f.tmp" $n && mv "$f.tmp" "$f"; done; done

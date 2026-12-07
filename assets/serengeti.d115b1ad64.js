@@ -66,11 +66,30 @@ const SH_RADIUS=MOB?2:3.2;
 const FD_GLSL="\nfloat fd(float px,float wl){return 1.-smoothstep(wl*.12,wl*.3,px);}\n";
 const DBUMP="{vec3 sx_=dFdx(-vViewPosition),sy_=dFdy(-vViewPosition),r1_=cross(sy_,normal),r2_=cross(normal,sx_);float det_=dot(sx_,r1_)*faceDirection;"+
   "vec3 gB_=sign(det_)*(dFdx(h)*r1_+dFdy(h)*r2_);if(abs(det_)>1e-12)normal=normalize(abs(det_)*normal-gB_);}";
+/* the savanna's multisampling (90-main.js turns it on in the composer while shown): WebGL2 only */
+const MSAA=(()=>{try{return Cn&&Cn.capabilities.isWebGL2?Math.min(4,Cn.capabilities.maxSamples||4):0}catch(_){return 0}})();
+/* alpha-tested cards: each mip level down averages the cut-out away, so far leaves and grass clumps thin to nothing and what is
+   left crawls. Alpha is raised by the mip level the pixel samples (texture size ts), keeping the coverage the full-size
+   texture has; with multisampling it is then sharpened to a one-pixel ramp at the cut-off and drawn as sample coverage, so
+   the edges are antialiased instead of stair-stepped. Wraps after the material's own onBeforeCompile. */
+const coverage=(m,ts)=>{const ob=m.onBeforeCompile;m.alphaToCoverage=!!MSAA;
+  m.onBeforeCompile=function(sh,r){if(ob)ob.call(this,sh,r);
+    sh.fragmentShader=(MSAA?"#undef OPAQUE\n":"")+sh.fragmentShader.replace("#include <alphatest_fragment>",
+      "{vec2 tc_=vMapUv*"+ts.toFixed(1)+",dx_=dFdx(tc_),dy_=dFdy(tc_);float ml_=max(0.,.5*log2(max(dot(dx_,dx_),dot(dy_,dy_))));diffuseColor.a*=1.+ml_*.28;"+
+      (MSAA?"diffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),1e-4)+.5,0.,1.);if(diffuseColor.a<=0.)discard;}":"if(diffuseColor.a<alphaTest)discard;}"))};
+  return m};
 const withSoft=(m,key)=>{const ob=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){ob.call(this,sh,r);sh.fragmentShader=softShadow(sh.fragmentShader)};m.customProgramCacheKey=()=>key;return m};
 const _v=new V3(),_v2=new V3(),_q=new Q4(),_yAx=new V3(0,1,0),_xAx=new V3(1,0,0),_zAx=new V3(0,0,1);
 const toW=(x,y,z)=>W.localToWorld(_v.set(x,y,z)).clone();
 const ROOT=()=>(window.CY&&CY.root)||"";
 const BUILD=[],QX={};
+/* the size in device pixels that s metres at d metres from the eye are drawn at (the lens, its zoom and the drawing buffer
+   all count); _dbs is the drawing buffer, refreshed each frame. Levels of detail are picked by it, not by distance */
+const _dbs=new T.V2(1280,720);
+const dbsNow=()=>{if(Cn)Cn.getDrawingBufferSize(_dbs);return _dbs};
+const scrPx=(s,d)=>s/Math.max(d,.1)*De.projectionMatrix.elements[5]*.5*_dbs.y;
+/* geometries a level of detail swaps out of the scene graph: freed with the rest when the savanna is left */
+const XGEO=[];
 
 /* a material's programs are linked before it is first drawn where the GPU can link in parallel; otherwise compiled now */
 const warm=(o,rt,cam)=>{const rv=root.visible,prt=Cn.getRenderTarget();root.visible=true;Cn.setRenderTarget(rt===undefined?Ta.readBuffer||null:rt);let p;
@@ -644,8 +663,12 @@ function applyLighting(dt){
   skyU.uBolt.value=WX.bolt;skyU.uBoltA.value=WX.boltA;skyU.uBoltS.value=WX.boltS;skyU.uBoltE.value=WX.boltE;
   skyU.uIc.value=WX.icF*(.6+.4*Math.sin(st.t*47));skyU.uIcA.value=WX.icA;
   skyU.uRbDir.value.copy(d).negate();
-  if(Jt.fog){const far=Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld))/.69);
-    const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),fk=.72*WX.fa;Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(far*.45,cdw*.4,fk);
+  /* the air between the eye and the island: a light haze from just short of it, so the far shore and what stands there sit
+     back in the air (a few per cent on the near bank, under a tenth on the far one from the overview); close views keep a
+     long span and stay clear. Rain and mist bring their own, nearer fog in over it */
+  if(Jt.fog){const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),hn=cdw*.8,hf=hn+Math.max(cdw*3.7,200);
+    const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf),fk=.72*WX.fa;
+    Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(Math.min(far*.45,hn),cdw*.4,fk);
     _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9);Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
   {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);
@@ -748,7 +771,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
        totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
        #endif
        }`)};
-grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");
+grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");coverage(grCM,256);
 /* one tuft: n curved, tapering blades round a small base */
 function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[],S=[],X=[];wide=wide||1;
   for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
@@ -903,7 +926,7 @@ leafM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,trU);
        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.12,.62)*uSunC*bk*(.35+.9*vAo)*(.55+.45*smoothstep(-.4,.4,-nl))*(1.-uNt)+diffuseColor.rgb*(.06+.06*vAo)*(1.-uNt);}`)
     .replace("#include <common>","#include <common>\nuniform float uG,uNt;uniform vec3 uSunV,uSunC;varying float vKeep;varying float vAo;")
     .replace("#include <map_fragment>","if(vKeep<0.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.25,.95,.45),vec3(1.),uG);")};
-withSoft(leafM,"serLeafS");
+withSoft(leafM,"serLeafS");coverage(leafM,MOB?256:512);
 const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),side:2,
   vertexShader:`${LEAF_VS}varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${LEAF_BV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
   fragmentShader:`#include <packing>
@@ -914,7 +937,13 @@ const BAO=(()=>{const t=TREES.find(t=>t.k==="baobab"),y0=gH(t.x,t.z),f=v=>v.toFi
    patched with grey lichen, a rusty under-bark showing in the cracks. The baobab's (told apart by its paler colour, so its wood is kept bright in the baked shade below): smooth,
    grey-copper and satin-dull (the baobab itself gets its own finer bark below). The termite clay (redder)
    is lumpy and runnelled. All of it fully matte: wood and clay have no sheen */
-barkM.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;");
+/* aTh: a twig's radius (0 for the rest of the wood). Drawn under about two pixels wide, a twig is folded onto its own axis (its
+   normals point out from it): pixel-thin wires only crawl and read as hairs over the crown, and that far off the eye would
+   not make them out against the sky */
+const barkU={uVH:{value:720}};
+barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;attribute float aTh;uniform float uVH;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;\nif(aTh>0.){vec4 mv_=modelViewMatrix*vec4(position,1.);float w_=length((modelViewMatrix*vec4(objectNormal*aTh,0.)).xyz)*2.*projectionMatrix[1][1]*.5*uVH/max(-mv_.z,1e-3);"+
+      "transformed-=objectNormal*aTh*(1.-smoothstep(.6,2.,w_));}");
   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(1.8,1.95,vColor.r/max(vColor.g,.001)),bb=smoothstep(.16,.185,vColor.r)*(1.-tm);
@@ -979,7 +1008,9 @@ function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(y
   for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(cc[0],cc[1],cc[2]);LEAF.L.push(...lw);LEAF.N.push(nx,ny,nz)}
   LEAF.I.push(o,o+1,o+2,o,o+2,o+3)}
 const barkC=(r,g,b)=>{const c=sC(r,g,b);return[c.r,c.g,c.b]};
-function branch(pts,r0,r1,col,m){const rad=pts.map((_,i)=>mix(r0,r1,i/(pts.length-1)));tubeAcc(WOOD,pts,rad,m||7,()=>col,true)}
+const TWTH=[];
+function branch(pts,r0,r1,col,m){const rad=pts.map((_,i)=>mix(r0,r1,i/(pts.length-1))),o=WOOD.P.length/3;m=m||7;tubeAcc(WOOD,pts,rad,m,()=>col,true);
+  if(r1<.05)TWTH.push([o,m,rad])}
 function bez(a,b,c,n,jit,r){const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;const p=new V3(a.x*u*u+2*b.x*u*t+c.x*t*t,a.y*u*u+2*b.y*u*t+c.y*t*t,a.z*u*u+2*b.z*u*t+c.z*t*t);
   if(jit&&i>0&&i<n){p.x+=(r()-.5)*jit;p.y+=(r()-.5)*jit*.6;p.z+=(r()-.5)*jit}o.push(p)}return o}
 function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.24,.2,.17),colL=barkC(.3,.25,.2);
@@ -1123,7 +1154,10 @@ const DEADWOOD=[];
 {const P=WOOD.P,C=WOOD.C;for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(!inIsland(x,z,0))continue;const g=gH(x,z);if(y<g-1)continue;
   let ao=.6+.4*ss(-.05,.8,y-g);for(const t of TREES){const d=Math.hypot(x-t.x,z-t.z);if(d>=t.r)continue;if(t.k==="baobab")ao=Math.max(ao,.9);else if(y>g+t.h*.55)ao*=.72+.28*ss(.4,1,d/t.r)}
   C[i*3]*=ao;C[i*3+1]*=ao;C[i*3+2]*=ao}}
-const woodMesh=new T.Mesh(geoFrom(WOOD.P,null,WOOD.C,WOOD.I),barkM);woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
+const woodMesh=new T.Mesh((()=>{const th=new Float32Array(WOOD.P.length/3);
+    for(const[o,m,rad]of TWTH){const n=rad.length;for(let i=0;i<n;i++)for(let k=0;k<m;k++)th[o+i*m+k]=rad[i];th[o+n*m]=rad[n-1]}
+    return geoFrom(WOOD.P,null,WOOD.C,WOOD.I,{aTh:{a:th,n:1}})})(),barkM);
+UPD.push(()=>{barkU.uVH.value=_dbs.y});woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
 const leafG=geoFrom(LEAF.P,LEAF.N,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:4}});
 const leafMesh=new T.Mesh(leafG,leafM);leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.customDepthMaterial=leafDepthM;leafMesh.userData.refl=1;W.add(leafMesh);
 /* granite: boulders worn round, split along their joints and peeling in sheets; a few more stick out of the underside */
@@ -1338,21 +1372,25 @@ const PLAINROCK=[];
       G.P.push(p[0]-tx,p[1],p[2]-tz,p[0]+tx,p[1],p[2]+tz);for(let k=0;k<2;k++){G.C.push(c.r,c.g,c.b);G.B.push(p[3],0);G.U.push(k,u)}}
     for(let i=0;i<n-1;i++){const a=o+i*2;G.I.push(a,a+1,a+3,a,a+3,a+2)}};
   const arch=(a,L,lean,droop,n,y0)=>{const o=[],dx=Math.cos(a),dz=Math.sin(a);for(let i=0;i<=n;i++){const t=i/n,h=L*(t-droop*t*t);o.push([dx*lean*L*t*t,(y0||0)+h,dz*lean*L*t*t,t])}return o};
-  const r=lcg(2121);
+  /* lo: the far clump, for when the whole margin is a few dozen pixels across: two segments to a rib, three bracts to a
+     culm and no spikelet dots, drawn from the same random sequence so each clump keeps its shape */
+  const clumps=lo=>{const r=lcg(2121),sg=lo?2:3;
   /* a sedge clump */
   const S=mk(),sl=sC(.34,.47,.18),sl2=sC(.42,.5,.22),sb=sC(.3,.42,.16),sk=sC(.3,.22,.11);
-  for(let i=0;i<4;i++){const a=i/4*TAU+r()*.6;rib(S,arch(a,.55+.2*r(),.9,.55,3),.016,.004,sl,sl2,.4)}
-  for(let i=0;i<3;i++){const a=i/3*TAU+r(),lean=.08+.08*r(),H=.62+.22*r(),c=arch(a,H,lean,.05,3);rib(S,c,.006,.004,sb,sb,0);
-    const tp=c[3];for(let k=0;k<5;k++){const b=k/5*TAU+r()*.5,L=.1+.06*r();rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*L,tp[1]-L*.35,tp[2]+Math.sin(b)*L,1]],.008,.001,sl,sl2,0)}
-    for(let q=0;q<2;q++){const b=q*1.7+r();rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*.025,tp[1]+.03,tp[2]+Math.sin(b)*.025,1]],.009,.003,sk,sk,0)}}
+  for(let i=0;i<4;i++){const a=i/4*TAU+r()*.6;rib(S,arch(a,.55+.2*r(),.9,.55,sg),.016,.004,sl,sl2,.4)}
+  for(let i=0;i<3;i++){const a=i/3*TAU+r(),lean=.08+.08*r(),H=.62+.22*r(),c=arch(a,H,lean,.05,sg);rib(S,c,.006,.004,sb,sb,0);
+    const tp=c[sg];for(let k=0;k<5;k++){const b=k/5*TAU+r()*.5,L=.1+.06*r();if(!lo||!(k&1))rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*L,tp[1]-L*.35,tp[2]+Math.sin(b)*L,1]],lo?.011:.008,.001,sl,sl2,0)}
+    for(let q=0;q<2;q++){const b=q*1.7+r();if(!lo)rib(S,[[tp[0],tp[1],tp[2],1],[tp[0]+Math.cos(b)*.025,tp[1]+.03,tp[2]+Math.sin(b)*.025,1]],.009,.003,sk,sk,0)}}
   /* a cattail clump */
   const Cq=mk(),cl1=sC(.38,.5,.3),cl2=sC(.5,.55,.34),cs=sC(.36,.42,.2),hd=sC(.24,.14,.07);
-  for(let i=0;i<5;i++){const a=i/5*TAU+r()*.5;rib(Cq,arch(a,1.15+.45*r(),.35+.2*r(),.25,3),.018,.004,cl1,cl2,1.4+r())}
-  for(let j=0;j<2;j++){const ox=(j-.5)*.05,H=1.05+.25*r()-j*.2;rib(Cq,[[ox,0,0,0],[ox,H*.5,0,.5],[ox,H,0,.95]],.006,.004,cs,cs,0);
-    const o=Cq.P.length/3,M=5,R=[.012,.022,.021,.011];for(let k=0;k<R.length;k++)for(let m=0;m<M;m++){const an=m/M*TAU;Cq.P.push(ox+Math.cos(an)*R[k],H*.78+k*H*.06,Math.sin(an)*R[k]);Cq.C.push(hd.r,hd.g,hd.b);Cq.B.push(.9,0);Cq.U.push(-1,0)}
+  for(let i=0;i<5;i++){const a=i/5*TAU+r()*.5;rib(Cq,arch(a,1.15+.45*r(),.35+.2*r(),.25,sg),.018,.004,cl1,cl2,1.4+r())}
+  for(let j=0;j<2;j++){const ox=(j-.5)*.05,H=1.05+.25*r()-j*.2;rib(Cq,lo?[[ox,0,0,0],[ox,H,0,.95]]:[[ox,0,0,0],[ox,H*.5,0,.5],[ox,H,0,.95]],.006,.004,cs,cs,0);
+    const o=Cq.P.length/3,M=lo?4:5,R=lo?[.012,.022,.011]:[.012,.022,.021,.011];for(let k=0;k<R.length;k++)for(let m=0;m<M;m++){const an=m/M*TAU;Cq.P.push(ox+Math.cos(an)*R[k],H*.78+k*H*.06*(lo?1.5:1),Math.sin(an)*R[k]);Cq.C.push(hd.r,hd.g,hd.b);Cq.B.push(.9,0);Cq.U.push(-1,0)}
     for(let k=0;k<R.length-1;k++)for(let m=0;m<M;m++){const a=o+k*M+m,b=o+k*M+(m+1)%M;Cq.I.push(a,a+M,b,b,a+M,b+M)}
-    rib(Cq,[[ox,H*.96,0,1],[ox,H*1.12,0,1]],.003,.001,sk,sk,0)}
+    if(!lo)rib(Cq,[[ox,H*.96,0,1],[ox,H*1.12,0,1]],.003,.001,sk,sk,0)}
+  return[S,Cq]};
   const geo=G=>geoFrom(G.P,null,G.C,G.I,{aB:{a:G.B,n:2},aU:{a:G.U,n:2}});
+  const[S,Cq]=clumps(0),FAR=clumps(1).map(geo);
   const m=new T.LAM({vertexColors:true,side:2});
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS,uG:grU.uG});
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uT,uWS;uniform vec2 uWD;attribute vec2 aB,aU;varying vec2 vU;")
@@ -1372,7 +1410,10 @@ const PLAINROCK=[];
     pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);sc.setScalar(rr(sc0,sc1));M.compose(_v.set(x,gH(x,z)-.03,z),q,sc);im.setMatrixAt(i,M);
       const v=rr(.85,1.12);im.setColorAt(i,_c1.setRGB(v,v,v*rr(.9,1.05)))});
     im.receiveShadow=true;im.userData.refl=refl;if(!refl)im.userData.L5=1;W.add(im);return im};
-  place(S,MOB?70:150,-.7,.85,.8,1.35,0,0);place(Cq,MOB?40:85,-1.1,.2,.8,1.2,3,1)})();
+  const ims=[place(S,MOB?70:150,-.7,.85,.8,1.35,0,0),place(Cq,MOB?40:85,-1.1,.2,.8,1.2,3,1)],NEAR=ims.map(m=>m.geometry);let far=0;XGEO.push(...NEAR,...FAR);
+  /* the far clumps while the pond's width is drawn under about 320 pixels (back over 380) */
+  UPD.push(()=>{const px=scrPx(POND.rx*2,Math.hypot(POND.x-_cl.x,POND.wy-_cl.y,POND.z-_cl.z)),f=far?px<380:px<320;
+    if(f!==!!far){far=f?1:0;ims.forEach((m,i)=>m.geometry=(f?FAR:NEAR)[i])}})})();
 /* the sward does not stop at the lip: tufts lean out over the edge and droop, so the rim is ragged, not cut */
 (function fringe(){const n=MOB?220:520,im=new T.IM(GRASS.geo[2],grCM,n),M=new T.M4(),q=new Q4(),qt=new Q4(),sc=new V3(),ax=new V3();let k=0;
   for(let i=0;i<n;i++){const a=i/n*TAU+(rnd()-.5)*.012,R=rimR(a)*rr(.975,.99),x=Math.cos(a)*R,z=Math.sin(a)*R;
@@ -2499,10 +2540,12 @@ function mdQuiet(on){if(on&&!_mdW){const w=_mdW=console.warn;console.warn=functi
 /* and wet from the waterhole (57w-wet.js): darker and glossy below the animal's wet line and round its muzzle, the values
    set for each animal just before its draw (uWl: legs, line height, muzzle, line softness, world; uWm: muzzle, radius) */
 function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=null)mt.roughness=Math.max(mt.roughness,.6);
-  const wu=mt.userData.wetU={uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)}};
+  const wu=mt.userData.wetU={uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)},uDz:{value:new T.V2(0,0)}};
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,wu);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;").replace("#include <project_vertex>","vWw=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;uniform vec4 uWl,uWm;")
+    /* the level cross-fade (mdLv): uDz.x 1 drawn where the pixel's dither value is under uDz.y, -1 where it is not */
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;uniform vec4 uWl,uWm;uniform vec2 uDz;")
+      .replace("#include <clipping_planes_fragment>","#include <clipping_planes_fragment>\nif(uDz.x!=0.){float n_=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(uDz.x>0.?n_>=uDz.y:n_<uDz.y)discard;}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
       "{float wL=uWl.x*smoothstep(-uWl.w,uWl.w,uWl.y-vWw.y),wM=uWl.z*(1.-smoothstep(uWm.w*.45,uWm.w,distance(vWw,uWm.xyz))),wt=clamp(max(wL,wM),0.,1.);"+
       "diffuseColor.rgb*=mix(vec3(1.),wL>wM?vec3(.4,.36,.31):vec3(.58,.56,.56),wt);roughnessFactor=mix(roughnessFactor,.16,wt);}");
@@ -2546,9 +2589,10 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
   src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
-    /* a second animal of the same model (the elephant calf) may carry its own coat tint */
-    if(a.tint)inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
-    const L={e:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
+    /* each animal draws its own copies of the materials (one program still serves them all), so its wet look and the
+       cross-fade of its levels are its own; a second animal of the same model (the elephant calf) may carry a coat tint */
+    inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);if(a.tint)mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
+    const L={e:[],u:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const li=MD_LV.indexOf(o.name);if(li>=0)L.u[li]=o.material.userData.wetU.uDz;
       if(o.name==="PROXY"){o.userData.L6=1;o.castShadow=o.receiveShadow=true;L.p=o;return}
       o.userData.L5=1;o.receiveShadow=true;o.castShadow=false;if(/^Eye/.test(o.name))L.e.push(o);else L[o.name]=o;
       const mt=o.material;if(mt&&mt.userData&&mt.userData.wetU){const U=mt.userData.wetU;o.onBeforeRender=()=>{const w=a.wt;if(w){U.uWl.value.copy(w.l);U.uWm.value.copy(w.m)}else U.uWl.value.x=U.uWl.value.z=0;mt.uniformsNeedUpdate=true}}});
@@ -2559,7 +2603,7 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
       lv:-1,r:{mx,acts,cur:null,fd:null,C},C,fit,ph:rnd()*10,via:null};a.m=G;a.mp=L.p;W.add(G);onSer(G);
     if(sp==="elephant"&&a.mother)inner.traverse(o=>{if(o.isSkinnedMesh)mdNoTusks(T3,o)});
     a.md.rig=mdRig(a.md);
-    mdLv(a,2);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
+    mdLv(a,3);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
   animalLod(true);mdUpdate(0)}
 /* a calf has only the stubs of its tusks yet, the tushes just through the lip. A tusk is the skin's islands (pieces joined by
    triangles: the UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well
@@ -2588,10 +2632,18 @@ function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attribu
 QX.mdHead=i=>{const a=AG[i],D=a&&a.md;if(!D||!D.head)return null;D.G.updateMatrixWorld(true);
   const H=W.worldToLocal(new V3().setFromMatrixPosition(D.head.matrixWorld)),tp=D.fit.tip?W.worldToLocal(D.fit.tip.clone().applyMatrix4(D.head.matrixWorld)):H.clone();
   return{H,tip:tp}};
-/* which level is drawn; the eyes only with the full body */
-function mdLv(a,lv){const D=a.md;if(D.lv===lv)return;D.lv=lv;const L=D.L;["LOD0","LOD1","LOD2"].forEach((n,i)=>{if(L[n])L[n].visible=i===lv});
+/* which level is drawn (0 LOD0 … 3 LOD2; a file without LODM draws LOD2 there); the eyes only with the full body. fade: the
+   new level dissolves in over the old one in a screen-door pattern and the old one out in its complement, so the swap is
+   never a pop: no pixel is drawn by both, none by neither */
+const MD_LV=["LOD0","LOD1","LODM","LOD2"],MD_XF=.4;
+function mdDz(D,i,m,f){const u=D.L.u[i];if(u){u.value.x=m;u.value.y=f}}
+function mdLv(a,lv,fade){const D=a.md,L=D.L;if(lv===2&&!L.LODM)lv=3;if(D.lv===lv)return;const from=D.lv;
+  if(D.xf){mdDz(D,D.xf.from,0,0);if(L[MD_LV[D.xf.from]]&&D.xf.from!==lv)L[MD_LV[D.xf.from]].visible=false;D.xf=null}
+  D.lv=lv;MD_LV.forEach((n,i)=>{if(L[n])L[n].visible=i===lv||fade&&i===from});
+  if(fade&&from>=0&&L[MD_LV[from]]){D.xf={from,t:0};mdDz(D,lv,1,0);mdDz(D,from,-1,0)}else mdDz(D,lv,0,0);
   if(L.e)for(const e of L.e)e.visible=lv===0}
-function mdLod(a,d,snap){const lv=a.md.lv;mdLv(a,snap?(d<16?0:d<38?1:2):lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2))}
+function mdFade(a,dt){const D=a.md,X=D.xf;if(!X)return;X.t+=dt/MD_XF;const f=Math.min(1,X.t);mdDz(D,D.lv,1,f);mdDz(D,X.from,-1,f);
+  if(f>=1){const o=D.L[MD_LV[X.from]];if(o)o.visible=false;mdDz(D,X.from,0,0);mdDz(D,D.lv,0,0);D.xf=null}}
 /* clip changes blend on smoothstep weights from whatever mix is playing (three's crossFadeTo ramps linearly), toward the
    clip, or the clip over its mix partner. key: a MODELS clip key */
 function mdPlay(r,key,fade){const C=r.C,name=C.clips[key];if(!name||!r.acts[name]||r.cur===key)return;
@@ -3118,13 +3170,21 @@ const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
   for(let i=0;i<16;i++){const e=_anS[i];if(!e){arr[i].set(0,0,0,0);continue}const a=e[1];arr[i].set(a.x,a.z,(a.r*1.25+.25)*(1+.5*a.down),.7+.5*a.down)}}
 let _aiT=0;
-/* the body level by distance (in body lengths of its own scale), with some hysteresis; snap skips it, for a still camera */
-function animalLod(snap){_cl.copy(De.position);W.worldToLocal(_cl);
-  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s;if(a.md){mdLod(a,d,snap);continue}const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
-    const want=snap?(d<16?0:d<38?1:2):lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
+/* the body level by the size it is drawn at: its height-and-length in device pixels (the lens, the zoom and the drawing
+   buffer all count), so a big animal far off keeps its shape and a small one near by sheds what no pixel shows. T: the pixel
+   sizes above which each finer level is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera */
+const LOD_PX=[420,190,48],LOD_PXP=[420,80];
+const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
+const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
+function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}
+  return scrPx(a._sz*a.s,d)}
+function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+(a._sz||1)*a.s*.5-_cl.y),px=a.px=animalPx(a,d);
+    if(a.md){mdLv(a,pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_PXP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
-  animalLod(false);
+  animalLod(false,dt);
   for(const a of AG)steer(a,dt);separate();
   for(const a of AG){perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
   mdUpdate(dt);grassPush()}
@@ -3702,7 +3762,7 @@ function step(dt){
   applyLighting(dt);
   skyDome.position.copy(De.position);skyU.uT.value=st.t;skyU.uYaw0.value=168*D2R+st.t*.0012*(.5+st.wn);
   sunScreen();
-  _cl.copy(De.position);W.worldToLocal(_cl);
+  _cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
   for(const f of UPD)f(dt,st.t)}
 /* the sun's shadows are redrawn every other drawn frame (the app's pacer skips some): what casts them moves slowly, and
    the shadow pass is a third of the frame. The dome is never culled, so this runs once per frame. */
@@ -3721,13 +3781,16 @@ function update(dt){
   step(Math.min(dt,.05))}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
+/* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
+   distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */
+function composerSamples(n){if(!Ta||!MSAA)return;for(const rt of[Ta.renderTarget1,Ta.renderTarget2])if(rt&&rt.samples!==n){rt.samples=n;rt.dispose()}}
 /* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
    from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
 function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
-  root.traverse(o=>drop(o.geometry));for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
+  root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
   if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
-  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;
+  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}
   if(on){if(Ct.mode==="manual"&&!Ct.night)Ct.mode="sunset";if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}

@@ -6,12 +6,14 @@ import {serve, open, sleep} from "./ser-lib.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const argv = process.argv.slice(2);
-const mobile = argv.includes("--mobile");
+// --iphone: the user's own phone (430 x 932 at 3x), a phone like --mobile; --w/--h: a desktop window of that size
+const iphone = argv.includes("--iphone"), mobile = iphone || argv.includes("--mobile");
+const wi = argv.indexOf("--w"), hi = argv.indexOf("--h"), W = wi >= 0 ? +argv[wi + 1] : 1280, H = hi >= 0 ? +argv[hi + 1] : 720;
 // --lv N: every model-drawn animal held at that level (0 LOD0 … 3 LOD2), to compare a level against the one it would pick
 const li = argv.indexOf("--lv"), LV = li >= 0 ? +argv[li + 1] : null;
 const oi = argv.indexOf("--out");
 const OUT = oi >= 0 ? argv[oi + 1] : "/tmp/sershots";
-const want = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out" && argv[i - 1] !== "--lv");
+const want = argv.filter((a, i) => !a.startsWith("--") && !["--out", "--lv", "--w", "--h"].includes(argv[i - 1]));
 fs.mkdirSync(OUT, {recursive: true});
 
 // cam: [eye x,y,z, target x,y,z] in island metres, or null for the default orbit view
@@ -71,6 +73,10 @@ export const SHOTS = {
   mid: {cam: [0, 6, 21, 0, 0, 4], solo: [99], tod: "day"},
   treebase: {cam: [-6.9, 1.1, -8.1, -8.4, .3, -9.6], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
+  // the user's own phone shots (--iphone): the pride from a low orbit some 60 m out, the pond to the left and the baobab
+  // behind (the lions some 70-150 px tall on the 3x screen), and the same pride from close by on the kopje
+  ufar: {cam: [29, 3.4, 28, 14, 1.8, 1], tod: "day"},
+  unear: {cam: [18.6, 2.7, 8.6, 15, 1.7, 1.8], tod: "day"},
   // the blue hour: the sun gone, the sunset blend half way to night
   blue: {cam: null, tod: "sunset", hour: 19.55},
   day: {cam: null, tod: "day"},
@@ -199,11 +205,15 @@ for (const [k, [i, d, h, th, hd, ang = .75]] of Object.entries(POR)) {
   SHOTS["q_" + k] = {an: [i, d, h * 1.15, ang, th], hy: 1, act: "stand", solo: [i], tod: "day"};
   SHOTS["h_" + k] = {hq: [i, Math.abs(hd), Math.sign(hd) * .62, Math.abs(hd) * .12], an0: i, act: "stand", solo: [i], tod: "day"};
 }
+// each species standing some 100 px tall on the user's 3x phone screen (the size main drew at its mid or far level), from a
+// low orbit: ip_ shots, [animal index, distance]; the same camera on a desktop window draws it a third the size
+for (const [k, [i, d]] of Object.entries({lion: [13, 66], lioness: [14, 56], zeb: [3, 80], buf: [6, 68], ele: [0, 135], gir: [2, 210]}))
+  SHOTS["ip_" + k] = {an: [i, d, d * .09, .75, 1], hy: 1, act: "stand", tod: "day"};
 // the waterhole's wet look on a standing portrait: soaked, and the same some way into drying
 for (const k of ["zeb", "ele"]) {SHOTS["w_" + k] = {...SHOTS["q_" + k], wet: k === "ele" ? .9 : .45};SHOTS["d_" + k] = {...SHOTS["w_" + k], dry: 30}}
 
 const srv = await serve(ROOT);
-const {browser, page, msgs} = await open(`${srv.url}/serengeti/?debug=1`, {mobile});
+const {browser, page, msgs} = await open(`${srv.url}/serengeti/?debug=1`, {mobile, iphone, w: W, h: H, noglb: argv.includes("--noglb")});
 const t0 = Date.now();
 await Promise.race([page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 1200000, polling: 500}),
   new Promise((_, no) => {const iv = globalThis.__errIv = setInterval(() => {const e = msgs.find(m => /pageerror/.test(m));if (e) {clearInterval(iv);no(new Error(e))}}, 500)})]);
@@ -294,8 +304,8 @@ for (const n of names) {
     if (s.fb || s.hd || s.hq || s.go || s.mur) Q.freeze(true);
   }, {...s, LV});
   await frames(s.frames || 3);
-  console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));
-  const f = path.join(OUT, `${n}${mobile ? "_m" : ""}.png`);
+  console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, lv: a.md ? a.md.lv : null, px: a.px != null ? +a.px.toFixed(0) : null, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));
+  const f = path.join(OUT, `${n}${iphone ? "_ip" : mobile ? "_m" : ""}${argv.includes("--noglb") ? "_noglb" : ""}.png`);
   await page.screenshot({path: f});
   console.log("shot", f);
 }

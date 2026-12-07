@@ -77,6 +77,13 @@ def main():
     if os.path.isdir(mdir):
         for fn in os.listdir(mdir):
             written.add(os.path.normpath(os.path.join(mdir,fn)))
+    # scene theme songs, streamed by the app from fixed names (app.js THEMES); never inlined or prefetched
+    mudir = os.path.join(ASSETS, "music")
+    themes = set(re.findall(r'"music/([\w.-]+\.mp3)"', rd("app.js")))
+    missing = themes - set(os.listdir(mudir) if os.path.isdir(mudir) else [])
+    assert not missing, f"theme songs named in app.js but not in assets/music: {missing}"
+    for fn in themes:
+        written.add(os.path.normpath(os.path.join(mudir, fn)))
     # desert sky panorama (built by tools/skypano.py)
     tdir=os.path.join(ASSETS,"tex")
     if os.path.isdir(tdir):

@@ -108,3 +108,7 @@ html.ldn #cydc{background:linear-gradient(rgba(20,25,38,.48),rgba(20,25,38,.48))
 @media (orientation:landscape){#tp{top:max(14px,var(--sa-t))}}
 #tp.pr{font-variant-numeric:tabular-nums}#tp.pr .bar i{width:var(--p,3%);animation:none;transition:none}
 @media (prefers-reduced-motion:reduce){.p,#fab,#snd,#sbtn{transition-duration:.01s!important}#ld .bar i,#tp .bar i{animation:none}}
+/* the desert, sea and savanna play their own theme song: the music toggle and volume act on it there, and the track pickers step aside */
+#sthm{display:none}
+html:is([data-yard=desert],[data-yard=sea],[data-yard=serengeti]) #snd #sthm{display:block;padding:9px 12px;border-radius:12px;background:rgba(246,231,204,.1);border:1px solid rgba(246,231,204,.28);color:#f6e7cc;letter-spacing:.06em;line-height:1.45;opacity:1}
+html:is([data-yard=desert],[data-yard=sea],[data-yard=serengeti]) #snd :is(#sbgmloop,#sbgmsetw,#sbgmgo,#sbgmgo+small,#sbgm){display:none}

@@ -18,6 +18,10 @@ export const SHOTS = {
   // the ocean reference shots' rule (sea-shot.mjs): a fraction k of the default orbit distance, az/el offsets, aimed at the island centre
   mid: {rel: [.45, .5, .28], tod: "sunset"},
   near: {rel: [.2, .8, .18], tod: "sunset"},
+  // the distant herd and woodland: from the orbit's own heights at two thirds and half its distance, and a low far view
+  farday: {rel: [.66, .35, .3], tod: "day"},
+  halfday: {rel: [.5, -.5, .25], tod: "day"},
+  farlow: {rel: [.42, .2, .09], tod: "day"},
   side: {cam: [-46, 9, 4, 0, -1, 0], tod: "sunset"},
   back: {cam: [8, 10, -50, 0, -1, 0], tod: "sunset"},
   top: {cam: [0.5, 66, 6, 0, 0, 0], tod: "day"},

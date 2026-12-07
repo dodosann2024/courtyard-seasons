@@ -177,7 +177,7 @@ let LK={sunset:1,sunrise:0,day:0,night:0};
 function blendL(k){let s=0;for(const p in LK)s+=LK[p]*LIT[p][k];return s}
 function blendC(k,out){out.setRGB(0,0,0);for(const p in LK){if(LK[p]>0){_c2.set(LIT[p][k]);out.r+=_c2.r*LK[p];out.g+=_c2.g*LK[p];out.b+=_c2.b*LK[p]}}return out}
 const moonAzL=98*D2R;
-let _shMask=null,_shR=null;
+let _shMask=null,_shR=null,_shT=null;
 
 /* ---------------- weather ----------------
    晴 clear (scattered/towering/cirrus), 阴 overcast, 雾 morning mist, 雨 rain (light/moderate/heavy/thunderstorm). The long
@@ -226,10 +226,12 @@ function applyLighting(dt){
   const gl=ss(.02,.6,WX.rain)*(1-.15*nk),gd=(c,k,dk)=>{const L=c.r*.2126+c.g*.7152+c.b*.0722;c.r+=(L-c.r)*k;c.g+=(L-c.g)*k;c.b+=(L-c.b)*k;return c.multiplyScalar(1-dk)};st.gl=gl;
   const a=nk>.5?moonAzL+YAW:SUN.lazL+YAW+ao;
   const d=new V3(Math.cos(el)*Math.sin(a),Math.sin(el),Math.cos(el)*Math.cos(a));st.lightDir=d;
-  if(pi){pi.position.copy(d).multiplyScalar(40);if(pi.target){pi.target.position.set(0,-1,0);pi.target.updateMatrixWorld()}
+  /* the shadow box leans east so the kopje's tors and the pride on their ledges fall inside it with the woodland */
+  if(pi){if(!_shT){const c=pi.shadow.camera;_shT={t:pi.target?pi.target.position.clone():null,b:[c.left,c.right,c.top,c.bottom,c.near,c.far]}}
+    pi.position.copy(d).multiplyScalar(40).add(_v.set(2,-1,0));if(pi.target){pi.target.position.set(2,-1,0);pi.target.updateMatrixWorld()}
     blendC("col",pi.color);pi.color.lerp(_c1.set("#dfe4ee"),.5*WX.ovc).lerp(_c1.set("#f1ece4"),.55*WX.fa).lerp(_c1.set("#ffc27a"),.4*WX.clr);
     pi.intensity=blendL("I")*WX.sunK*(1-.4*gl*(1-.5*nk))+WX.flash*2.4;pi.castShadow=true;
-    const sc=pi.shadow.camera;if(sc.right!==12.5){Object.assign(sc,{left:-12.5,right:12.5,top:12.5,bottom:-12.5,near:1,far:90});sc.updateProjectionMatrix()}
+    const sc=pi.shadow.camera;if(sc.right!==16){Object.assign(sc,{left:-16,right:16,top:16,bottom:-16,near:1,far:90});sc.updateProjectionMatrix()}
     if(_shR==null)_shR=pi.shadow.radius;pi.shadow.radius=SH_RADIUS;pi.shadow.bias=-.0004;pi.shadow.normalBias=.025;pi.layers.enable(L4);pi.layers.enable(LR);
     if(pi.shadow.camera.layers.mask!==SHMASK){if(_shMask==null)_shMask=pi.shadow.camera.layers.mask;pi.shadow.camera.layers.mask=SHMASK}}
   if(dc){blendC("sky",dc.color);dc.color.lerp(_c1.set("#a4acb8").multiplyScalar(1-.9*nk),.6*WX.ovc).lerp(_c1.set("#d6dade").multiplyScalar(1-.85*nk),.6*WX.fa);

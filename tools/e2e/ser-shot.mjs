@@ -123,6 +123,7 @@ export const SHOTS = {
   // the pride (13 the male, 14 the lioness): resting on the kopje, the male's head, his roar, a lioness on patrol and
   // on a rush at the herd (go: start the behaviour and shoot it under way, not once it has arrived)
   pride: {an: [13, 6.5, 2.6, 1.25, .5], solo: [13, 14], tod: "day"},
+  pridez: {cam: [12.2, 1.7, -.6, 14.7, 1.2, 1.39], solo: [13, 14], tod: "day"},
   lmhead: {hq: [13, 1.7, .62, .22], an0: 13, act: "stand", solo: [13], tod: "sunset"},
   lmroar: {hq: [13, 1.5, .35, .12], an0: 13, act: "roar", go: 1, sim: 1.7, solo: [13], tod: "sunset"},
   lfwalk: {an: [14, 4.2, 1.3, 1.45, .55], solo: [14], act: "patrol", go: 1, sim: 8, tod: "sunset"},
@@ -138,6 +139,14 @@ export const SHOTS = {
   kopz: {cam: [12.0, 1.25, -1.3, 13.5, .55, .4], solo: [99], tod: "day"},
   kopzz: {cam: [13.9, 1.1, -1.25, 14.5, .75, -.2], solo: [99], tod: "day"},
   kopdusk: {cam: [8.6, 1.7, -3.2, 15, 1.1, 1.6], solo: [99], tod: "sunset"},
+  kopbackdusk: {cam: [24, 3.5, 4, 15.4, .9, 1.2], solo: [13, 14], tod: "sunset"},
+  // from low in the sward across the plain to the big rocks, in the long rains and in the season the scene opens on
+  plainlow: {cam: [4.2, 1.35, -3.2, 16, 2.6, 1.2], solo: [99], tod: "day", season: 1},
+  plainlow2: {cam: [4.2, 1.35, -3.2, 16, 2.6, 1.2], solo: [99], tod: "day"},
+  plainfar: {cam: [1.2, 1.4, -17.6, 6.4, 1.1, -16.2], solo: [99], tod: "day", season: 1},
+  // the lioness walking through the sward: how much of her legs it hides
+  lfgrass: {an: [14, 5, 1.0, 1.5, .5], solo: [14], act: "patrol", go: 1, sim: 10, tod: "day"},
+  bufgrass: {an: [8, 6, 1.1, 1.4, .6], act: "graze", sim: 3, tod: "day"},
   fieldrock: {cam: [-18.9, 1.5, -7.2, -20.6, .3, -8.6], solo: [99], tod: "day"},
   grass: {cam: [-7, 1.5, 13, -5, .2, 2], solo: [-1], tod: "day"},
   grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},

@@ -133,6 +133,12 @@ export const SHOTS = {
   kopje: {cam: [6.5, 4.2, 10.5, 15.2, .9, 1.8], tod: "day"},
   kopwide: {cam: [5, 9, 15, 14.5, 0, 1.5], solo: [99], tod: "day"},
   koptop: {cam: [14.9, 19, 8.5, 14.9, 0, 1.8], solo: [99], tod: "day"},
+  kopside: {cam: [8.6, 1.7, -3.2, 15, 1.1, 1.6], solo: [99], tod: "day"},
+  kopback: {cam: [21.5, 2.2, 5.5, 15.4, .9, 1.2], solo: [99], tod: "day"},
+  kopz: {cam: [12.0, 1.25, -1.3, 13.5, .55, .4], solo: [99], tod: "day"},
+  kopzz: {cam: [13.9, 1.1, -1.25, 14.5, .75, -.2], solo: [99], tod: "day"},
+  kopdusk: {cam: [8.6, 1.7, -3.2, 15, 1.1, 1.6], solo: [99], tod: "sunset"},
+  fieldrock: {cam: [-18.9, 1.5, -7.2, -20.6, .3, -8.6], solo: [99], tod: "day"},
   grass: {cam: [-7, 1.5, 13, -5, .2, 2], solo: [-1], tod: "day"},
   grassmid: {cam: [-1, 5.5, 21, -6, 0, 0], solo: [-1], tod: "day"},
   // feet and drinking: a zebra in flight from a lioness's rush (pre: [lion, prey], the lion set on that prey from 8 m, run until it flees), the lioness getting

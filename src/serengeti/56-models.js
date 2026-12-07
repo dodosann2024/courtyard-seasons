@@ -63,10 +63,12 @@ function mdQuiet(on){if(on&&!_mdW){const w=_mdW=console.warn;console.warn=functi
 /* and wet from the waterhole (57w-wet.js): darker and glossy below the animal's wet line and round its muzzle, the values
    set for each animal just before its draw (uWl: legs, line height, muzzle, line softness, world; uWm: muzzle, radius) */
 function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=null)mt.roughness=Math.max(mt.roughness,.6);
-  const wu=mt.userData.wetU={uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)}};
+  const wu=mt.userData.wetU={uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)},uDz:{value:new T.V2(0,0)}};
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,wu);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;").replace("#include <project_vertex>","vWw=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;uniform vec4 uWl,uWm;")
+    /* the level cross-fade (mdLv): uDz.x 1 drawn where the pixel's dither value is under uDz.y, -1 where it is not */
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;uniform vec4 uWl,uWm;uniform vec2 uDz;")
+      .replace("#include <clipping_planes_fragment>","#include <clipping_planes_fragment>\nif(uDz.x!=0.){float n_=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(uDz.x>0.?n_>=uDz.y:n_<uDz.y)discard;}")
       .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n"+
       "{float wL=uWl.x*smoothstep(-uWl.w,uWl.w,uWl.y-vWw.y),wM=uWl.z*(1.-smoothstep(uWm.w*.45,uWm.w,distance(vWw,uWm.xyz))),wt=clamp(max(wL,wM),0.,1.);"+
       "diffuseColor.rgb*=mix(vec3(1.),wL>wM?vec3(.4,.36,.31):vec3(.58,.56,.56),wt);roughnessFactor=mix(roughnessFactor,.16,wt);}");
@@ -110,9 +112,10 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
   src.traverse(o=>{if(o.isMesh&&o.name==="PROXY"){const q=GEOP[sp];q.computeBoundingSphere();o.geometry.boundingSphere=q.boundingSphere.clone()}});
   for(const a of AG){if(a.geo!==sp)continue;
     const G=new T3.Group(),inner=m.cloneSkinned(src);inner.scale.setScalar(fit.k);inner.position.set(fit.ox*fit.k,fit.oy*fit.k,fit.oz*fit.k);G.add(inner);
-    /* a second animal of the same model (the elephant calf) may carry its own coat tint */
-    if(a.tint)inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
-    const L={e:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
+    /* each animal draws its own copies of the materials (one program still serves them all), so its wet look and the
+       cross-fade of its levels are its own; a second animal of the same model (the elephant calf) may carry a coat tint */
+    inner.traverse(o=>{if(!o.isMesh||o.name==="PROXY")return;const mt=o.material.clone();mt.userData.ser=0;mdMat(mt);if(a.tint)mt.color.multiply(new T3.Color(...a.tint));o.material=mt});
+    const L={e:[],u:[]};inner.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const li=MD_LV.indexOf(o.name);if(li>=0)L.u[li]=o.material.userData.wetU.uDz;
       if(o.name==="PROXY"){o.userData.L6=1;o.castShadow=o.receiveShadow=true;L.p=o;return}
       o.userData.L5=1;o.receiveShadow=true;o.castShadow=false;if(/^Eye/.test(o.name))L.e.push(o);else L[o.name]=o;
       const mt=o.material;if(mt&&mt.userData&&mt.userData.wetU){const U=mt.userData.wetU;o.onBeforeRender=()=>{const w=a.wt;if(w){U.uWl.value.copy(w.l);U.uWm.value.copy(w.m)}else U.uWl.value.x=U.uWl.value.z=0;mt.uniformsNeedUpdate=true}}});
@@ -123,7 +126,7 @@ function mdAttach(sp,m,g){const T3=MD.T3=m.THREE,src=g.scene||g.scenes[0],fit=md
       lv:-1,r:{mx,acts,cur:null,fd:null,C},C,fit,ph:rnd()*10,via:null};a.m=G;a.mp=L.p;W.add(G);onSer(G);
     if(sp==="elephant"&&a.mother)inner.traverse(o=>{if(o.isSkinnedMesh)mdNoTusks(T3,o)});
     a.md.rig=mdRig(a.md);
-    mdLv(a,2);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
+    mdLv(a,3);mdPlay(a.md.r,"idle",0);const i0=a.md.r.acts[C.clips.idle];if(i0)i0.time=a.md.ph%i0.getClip().duration}
   animalLod(true);mdUpdate(0)}
 /* a calf has only the stubs of its tusks yet, the tushes just through the lip. A tusk is the skin's islands (pieces joined by
    triangles: the UV seams split them) lying ahead of the face, low on the head bone either side of the trunk, or reaching well
@@ -152,10 +155,18 @@ function mdNoTusks(T3,o){const g=o.geometry,P=g.attributes.position,SI=g.attribu
 QX.mdHead=i=>{const a=AG[i],D=a&&a.md;if(!D||!D.head)return null;D.G.updateMatrixWorld(true);
   const H=W.worldToLocal(new V3().setFromMatrixPosition(D.head.matrixWorld)),tp=D.fit.tip?W.worldToLocal(D.fit.tip.clone().applyMatrix4(D.head.matrixWorld)):H.clone();
   return{H,tip:tp}};
-/* which level is drawn; the eyes only with the full body */
-function mdLv(a,lv){const D=a.md;if(D.lv===lv)return;D.lv=lv;const L=D.L;["LOD0","LOD1","LOD2"].forEach((n,i)=>{if(L[n])L[n].visible=i===lv});
+/* which level is drawn (0 LOD0 … 3 LOD2; a file without LODM draws LOD2 there); the eyes only with the full body. fade: the
+   new level dissolves in over the old one in a screen-door pattern and the old one out in its complement, so the swap is
+   never a pop: no pixel is drawn by both, none by neither */
+const MD_LV=["LOD0","LOD1","LODM","LOD2"],MD_XF=.4;
+function mdDz(D,i,m,f){const u=D.L.u[i];if(u){u.value.x=m;u.value.y=f}}
+function mdLv(a,lv,fade){const D=a.md,L=D.L;if(lv===2&&!L.LODM)lv=3;if(D.lv===lv)return;const from=D.lv;
+  if(D.xf){mdDz(D,D.xf.from,0,0);if(L[MD_LV[D.xf.from]]&&D.xf.from!==lv)L[MD_LV[D.xf.from]].visible=false;D.xf=null}
+  D.lv=lv;MD_LV.forEach((n,i)=>{if(L[n])L[n].visible=i===lv||fade&&i===from});
+  if(fade&&from>=0&&L[MD_LV[from]]){D.xf={from,t:0};mdDz(D,lv,1,0);mdDz(D,from,-1,0)}else mdDz(D,lv,0,0);
   if(L.e)for(const e of L.e)e.visible=lv===0}
-function mdLod(a,d,snap){const lv=a.md.lv;mdLv(a,snap?(d<16?0:d<38?1:2):lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2))}
+function mdFade(a,dt){const D=a.md,X=D.xf;if(!X)return;X.t+=dt/MD_XF;const f=Math.min(1,X.t);mdDz(D,D.lv,1,f);mdDz(D,X.from,-1,f);
+  if(f>=1){const o=D.L[MD_LV[X.from]];if(o)o.visible=false;mdDz(D,X.from,0,0);mdDz(D,D.lv,0,0);D.xf=null}}
 /* clip changes blend on smoothstep weights from whatever mix is playing (three's crossFadeTo ramps linearly), toward the
    clip, or the clip over its mix partner. key: a MODELS clip key */
 function mdPlay(r,key,fade){const C=r.C,name=C.clips[key];if(!name||!r.acts[name]||r.cur===key)return;

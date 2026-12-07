@@ -308,13 +308,21 @@ const _anS=[];
 function grassPush(){const cam=_cl,arr=grU.uAn.value;_anS.length=0;for(const a of AG)_anS.push([(a.x-cam.x)**2+(a.z-cam.z)**2,a]);_anS.sort((p,q)=>p[0]-q[0]);
   for(let i=0;i<16;i++){const e=_anS[i];if(!e){arr[i].set(0,0,0,0);continue}const a=e[1];arr[i].set(a.x,a.z,(a.r*1.25+.25)*(1+.5*a.down),.7+.5*a.down)}}
 let _aiT=0;
-/* the body level by distance (in body lengths of its own scale), with some hysteresis; snap skips it, for a still camera */
-function animalLod(snap){_cl.copy(De.position);W.worldToLocal(_cl);
-  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)-_cl.y)/a.s;if(a.md){mdLod(a,d,snap);continue}const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0;
-    const want=snap?(d<16?0:d<38?1:2):lv===0?(d>17.5?1:0):lv===1?(d<15?0:d>40?2:1):(d<36?1:2);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
+/* the body level by the size it is drawn at: its height-and-length in device pixels (the lens, the zoom and the drawing
+   buffer all count), so a big animal far off keeps its shape and a small one near by sheds what no pixel shows. T: the pixel
+   sizes above which each finer level is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera */
+const LOD_PX=[420,190,48],LOD_PXP=[420,80];
+const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
+const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
+function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._sz=(s.y+Math.max(s.x,s.z))*.5}
+  return scrPx(a._sz*a.s,d)}
+function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
+  for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+(a._sz||1)*a.s*.5-_cl.y),px=a.px=animalPx(a,d);
+    if(a.md){mdLv(a,pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_PXP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
-  animalLod(false);
+  animalLod(false,dt);
   for(const a of AG)steer(a,dt);separate();
   for(const a of AG){perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
   mdUpdate(dt);grassPush()}

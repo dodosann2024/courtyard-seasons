@@ -7,9 +7,11 @@ import {serve, open, sleep} from "./ser-lib.mjs";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const argv = process.argv.slice(2);
 const mobile = argv.includes("--mobile");
+// --lv N: every model-drawn animal held at that level (0 LOD0 … 3 LOD2), to compare a level against the one it would pick
+const li = argv.indexOf("--lv"), LV = li >= 0 ? +argv[li + 1] : null;
 const oi = argv.indexOf("--out");
 const OUT = oi >= 0 ? argv[oi + 1] : "/tmp/sershots";
-const want = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out");
+const want = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out" && argv[i - 1] !== "--lv");
 fs.mkdirSync(OUT, {recursive: true});
 
 // cam: [eye x,y,z, target x,y,z] in island metres, or null for the default orbit view
@@ -224,7 +226,7 @@ for (const n of names) {
   const s = SHOTS[n];
   if (!s) { console.log("no shot", n); continue; }
   await page.evaluate(s => {
-    const Q = window.__serQA(), C = window.__cy || null;Q.freeze(false);
+    const Q = window.__serQA(), C = window.__cy || null;Q.freeze(false);Q.lvCap = s.LV;
     window.__set && window.__set({weather: s.weather || "sun", ct: "scattered"});
     if (s.season != null && window.__setSeason) window.__setSeason(s.season);
     Q.tod(s.tod || null);Q.hour(s.hour == null ? null : s.hour);
@@ -290,7 +292,7 @@ for (const n of names) {
     if (s.mur) Q.murSync();
     // a bird in flight moves on between the slow software frames: hold the scene still for it
     if (s.fb || s.hd || s.hq || s.go || s.mur) Q.freeze(true);
-  }, s);
+  }, {...s, LV});
   await frames(s.frames || 3);
   console.log("  eye", JSON.stringify(await page.evaluate(() => window.__serQA().eye())), JSON.stringify(await page.evaluate(i => {if (i == null) return null;const a = window.__serQA().AG[i];return {x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), k: a.act && a.act.k, sy: a.act && a.act.spot && +a.act.spot.yaw.toFixed(2)}}, s.an ? s.an[0] : s.an0 == null ? null : s.an0)));
   const f = path.join(OUT, `${n}${mobile ? "_m" : ""}.png`);

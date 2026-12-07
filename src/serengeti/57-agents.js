@@ -323,7 +323,7 @@ function animalPx(a,d){if(a._sz==null){const b=GEO[a.geo];
   return scrPx(a._sz*a.s,d)}
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();
   for(const a of AG){const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+(a._sz||1)*a.s*.5-_cl.y),px=a.px=animalPx(a,d);
-    if(a.md){mdLv(a,pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+    if(a.md){mdLv(a,QX.lvCap!=null?QX.lvCap:pickLv(px,a.md.lv,LOD_PX,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
     if(!GEO[a.geo])continue;
     const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_PXP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
 function animalsUpdate(dt,t){if(!AG.length)return;

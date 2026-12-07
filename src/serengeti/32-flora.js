@@ -260,30 +260,64 @@ const DEADWOOD=[];
 const woodMesh=new T.Mesh(geoFrom(WOOD.P,null,WOOD.C,WOOD.I),barkM);woodMesh.castShadow=woodMesh.receiveShadow=true;woodMesh.userData.refl=1;W.add(woodMesh);
 const leafG=geoFrom(LEAF.P,LEAF.N,LEAF.C,LEAF.I,{uv:{a:LEAF.U,n:2},aL:{a:LEAF.L,n:4}});
 const leafMesh=new T.Mesh(leafG,leafM);leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.customDepthMaterial=leafDepthM;leafMesh.userData.refl=1;W.add(leafMesh);
-/* granite: boulders worn round, split and lichened; a few more stick out of the underside */
-const rockM=new T.MSM({vertexColors:true,roughness:.86,metalness:0});
-/* granite at hand distance: pale feldspar and dark mica grains, crusts of orange and grey-green lichen on the faces that
-   look at the sky, rain stains running down the sides, and the odd crack */
-rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet});
+/* granite: boulders worn round, split along their joints and peeling in sheets; a few more stick out of the underside */
+const rockM=new T.MSM({vertexColors:true,roughness:.84,metalness:0});
+/* granite at hand distance, all laid in island metres so nothing stretches over a face, whichever way it looks: cream-pink
+   feldspar crystals a few centimetres long, grey glassy quartz between them and black mica flecks that glint; over that the
+   weathering: the patina mottled warmer and greyer from boulder to boulder, rosettes of orange and grey-green lichen on the
+   faces that see the sky, black rain streaks running down the steep sides, pans and pits on the tops, the regional joints
+   (two upright sets and the flat sheeting) as dark cracks, and the lip of each exfoliation sheet with its shadow under it.
+   aRk carries, per vertex of the big stones: the sheet field (a sheet edge wherever it crosses .3 or .62), how much sky the
+   crevices let in, the boulder's own seed and its height in its own radii */
+rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG});
   /* the grain is laid in island metres: pebbles are instances of a unit stone, so theirs comes through the instance matrix */
-  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;varying float vUp;").replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vUp=normal.y;\n#ifdef USE_INSTANCING\nvRk=(instanceMatrix*vec4(position,1.)).xyz;vUp=normalize(mat3(instanceMatrix)*normal).y;\n#endif");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet;varying vec3 vRk;varying float vUp;"+GLSL_NOISE+FD_GLSL)
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;varying float vUp;varying vec4 vA;\n#ifndef USE_INSTANCING\nattribute vec4 aRk;\n#endif")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vUp=normal.y;\n#ifdef USE_INSTANCING\nvRk=(instanceMatrix*vec4(position,1.)).xyz;vUp=normalize(mat3(instanceMatrix)*normal).y;vA=vec4(-1.,1.,fract(instanceMatrix[3].x*3.7),position.y);\n#else\nvA=aRk;\n#endif");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uG;varying vec3 vRk;varying float vUp;varying vec4 vA;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
-      vec3 p=vRk;float px=length(fwidth(p)),gr=dn3(p*38.),fe=smoothstep(.62,.8,gr)*fd(px,.03),mi=smoothstep(.34,.18,dn3(p*31.+7.))*fd(px,.03);
-      diffuseColor.rgb*=1.+.22*fe-.25*mi;
-      float lc=.65*smoothstep(.62,.69,dn3(p*2.4+3.)+.22*(dn3(p*11.)-.5))*smoothstep(.15,.7,vUp)*(.55+.45*smoothstep(.4,.6,dn3(p*.6+9.)));
-      vec3 lcC=mix(vec3(.4,.26,.09),vec3(.27,.29,.22),step(.38,dn3(p*.5+1.)))*(.75+.5*dn3(p*24.));
-      
+      vec3 p=vRk;float px=length(fwidth(p)),up=vUp,ao=vA.y,inst=0.;
       #ifdef USE_INSTANCING
-      lc*=.3;fe*=.5;
+      inst=1.;
       #endif
-      diffuseColor.rgb=mix(diffuseColor.rgb,lcC,lc*.8);
-      float stn=smoothstep(.55,.72,dn3(vec3(p.x*3.,p.y*.35,p.z*3.)))*(1.-vUp*vUp);diffuseColor.rgb*=1.-.3*stn;
-      float ck=smoothstep(.012,.0,abs(dn3(p*.8+11.)-.5))*smoothstep(.5,.62,dn3(p*.35+4.))*fd(px,.06);diffuseColor.rgb*=1.-.45*ck;
-      diffuseColor.rgb*=1.-.35*uWet;`)
+      float m1=dn3(p*.32+vA.z*7.),m2=dn3(p*1.4+3.);
+      vec3 c=diffuseColor.rgb*mix(vec3(.92,.96,1.03),vec3(1.07,1.,.89),m1)*(.88+.24*m2);
+      float g3=dn3(p*34.+1.3),g1=dn3(p*95.+5.),g2=dn3(p*190.+9.),g4=dn3(p*120.+3.);
+      float fe=(.55*smoothstep(.62,.68,g1)+.45*smoothstep(.8,.84,g3))*fd(px,.025),qz=smoothstep(.6,.66,g4)*(1.-fe)*fd(px,.02),
+        mi=smoothstep(.2,.14,g2)*fd(px,.012),spk=(dh3(floor(p*320.))-.5)*fd(px,.003);
+      c=mix(c,c*vec3(1.3,1.18,1.05)+vec3(.03,.02,.012),fe*.8);c=mix(c,c*vec3(.72,.75,.8),qz*.6);c*=(1.-.7*mi)*(1.+.35*spk);
+      float stp=1.-smoothstep(.35,.8,abs(up));
+      c=mix(c,c*vec3(1.12,.93,.74),smoothstep(.5,.72,dn3(p*1.1+60.))*stp*.45);
+      float sk=smoothstep(.48,.74,dn3(vec3(p.x*7.,p.y*.38,p.z*7.)+vA.z*3.))*(.5+.5*dn3(vec3(p.x*27.,p.y*1.2,p.z*27.)));
+      sk*=stp*smoothstep(-.4,.25,vA.w)*(1.-.7*inst);c*=1.-.55*sk;
+      float pn=dn3(p*4.6+17.+.9*dn3(p*13.)),pt=smoothstep(.8,.86,pn)*smoothstep(.75,.95,up)*(1.-inst),pr=0.,
+        pp=smoothstep(.82,.86,dn3(p*48.+40.))*fd(px,.02);
+      c=mix(c*(1.-.2*pp),c*vec3(.8,.76,.72),pt*.7);
+      float lfn=dn3(p*85.+7.),lo=smoothstep(.9,.93,dn3(p*4.4+11.)+.3*dn3(p*14.+2.)+.14*dn3(p*45.)+.08*(lfn-.5))*smoothstep(.3,.75,up)*(.4+.6*smoothstep(.35,.6,dn3(p*.6+9.))),
+        lg=smoothstep(.95,.98,dn3(p*3.6+29.)+.32*dn3(p*12.+6.)+.16*dn3(p*40.+1.)+.08*(lfn-.5))*smoothstep(-.35,.35,up)*smoothstep(.3,.55,dn3(p*.7+3.));
+      lo*=(1.-.6*inst)*ao*(.55+.45*smoothstep(.25,.55,dn3(p*60.+3.)));lg*=(1.-.5*inst)*ao*(.6+.4*smoothstep(.3,.6,lfn));float lc=max(lo,lg);
+      c=mix(c,vec3(.3,.32,.23)*(.75+.5*dn3(p*60.+4.)),lg*.8);c=mix(c,mix(vec3(.66,.34,.05),vec3(.52,.4,.12),smoothstep(.4,.7,dn3(p*9.+5.)))*(.65+.7*dn3(p*70.)),lo*.88);
+      /* moss cushions on the tops where rain lies longest: green and plump in the rains, olive-brown and shrunk in the dry */
+      float mo=smoothstep(.56,.7,dn3(p*.8+41.)+.28*dn3(p*5.+3.)+.1*dn3(p*28.))*smoothstep(.55,.9,up)*(1.-inst)*(.6+.4*ao)*(.55+.45*uG);
+      c=mix(c,mix(vec3(.16,.14,.07),vec3(.13,.22,.05),uG)*(.7+.6*dn3(p*36.+8.)),mo*.72);lc=max(lc,mo);
+      float cw=.004+.004*dn3(p*6.),aw=cw+px*.8,
+        d1=abs(fract(dot(p.xz,vec2(.81,.59))*.6+.22*dn3(p*.8+1.)+vA.z*.61)-.5)/.6,
+        d2=abs(fract(dot(p.xz,vec2(-.59,.81))*.45+.25*dn3(p*.7+5.)+vA.z*.37)-.5)/.45,
+        d3=abs(fract(p.y*.62+.7*dn3(p*.5+8.)+vA.z*.83)-.5)/.62,
+        k1=smoothstep(.58,.66,dn3(p*.45+2.)),k2=smoothstep(.68,.74,dn3(p*.5+12.)),k3=smoothstep(.74,.79,dn3(p*.55+22.))*stp;
+      float ck=min(1.,(1.-smoothstep(cw,aw,d1))*k1+(1.-smoothstep(cw,aw,d2))*k2+(1.-smoothstep(cw,aw,d3))*k3)*(1.-inst),
+        gv=min(1.,(1.-smoothstep(.0,.045,d1))*k1+(1.-smoothstep(.0,.045,d2))*k2+(1.-smoothstep(.0,.045,d3))*k3)*(1.-inst);
+      c*=(1.-.8*ck*fd(px,.04))*(1.-.22*gv);
+      float sf=vA.x,fw=max(fwidth(sf),1e-4),sh0=0.,lip=0.,fr=0.,stA=0.;
+      for(int i=0;i<2;i++){float d=sf-(i==0?.3:.62),a0=smoothstep(-fw,fw,d),wt=i==0?.5:1.;stA+=a0*wt;
+        sh0+=wt*(1.-a0)*smoothstep(-.1,0.,d)*smoothstep(-.1,0.,d);lip+=wt*a0*(1.-smoothstep(0.,.015+fw,d));fr+=(1.-a0)*smoothstep(-.3,-.04,d);}
+      c*=(1.+.1*fr)*(1.-.22*sh0)*(1.+.2*lip);
+      c=mix(c,vec3(.15,.11,.08),(1.-ao)*(1.-ao)*.55*smoothstep(-.2,.6,up));
+      diffuseColor.rgb=c*(1.-.5*uWet*(1.-.4*lc));`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      {float h=(gr-.5)*.0035*fd(px,.03)+(dn3(p*6.)-.5)*.022*fd(px,.15)+(dn3(p*1.8)-.5)*.05*fd(px,.5)-ck*.012+lc*.003;${DBUMP}}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,lc),.42,uWet*(1.-lc));")};
+      {float h=(g1-.5)*.0004*fd(px,.015)+(g3-.5)*.0008*fd(px,.04)-mi*.00015+(dn3(p*7.)-.5)*.006*fd(px,.12)+(dn3(p*2.)-.5)*.025*fd(px,.4)
+        -ck*.008-gv*.005-pt*.008-pp*.0008+lc*.0015+stA*.004;${DBUMP}}`)
+    .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(.86-.1*fe-.28*qz-.45*mi+.1*lc+.1*ck,.3,1.);roughnessFactor=mix(roughnessFactor,mix(.34,.08,pt),uWet*(1.-lc));`)};
 withSoft(rockM,"serRockS");
 /* the tops of the kopje's boulders, rasterised from their triangles onto a 10 cm grid: the rock a lion stands, sits or lies on.
    fp marks each boulder's whole footprint, its bulging sides included, for the paths (55-nav.js) */
@@ -304,28 +338,79 @@ function rkH(x,z){const{x0,z0,d,nx,nz,a}=RK,fx=(x-x0)/d,fz=(z-z0)/d;if(fx<0||fz<
   return p>-90&&q>-90&&r>-90&&s>-90?(p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz:Math.max(p,q,r,s)}
 /* what an animal stands on: the ground, or the rock where a boulder top rises above it */
 const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
-(function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3();
-  const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown)=>{const sm=!under&&Math.max(rx,rz)<1.05,g=under?new T.Sphere(1,MOB?12:16,MOB?8:10):new T.Sphere(1,MOB?(sm?16:22):(sm?20:30),MOB?(sm?10:14):(sm?13:20));const P=g.attributes.position,ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1);
-    for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5,n2=fbm3(_v.x*4+sd,_v.y*4,_v.z*4,2)-.5;
-      _v.multiplyScalar(1+.42*n+.1*n2);if(!under&&_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(under&&_v.y>.4)_v.y=.4+(_v.y-.4)*.3;
-      /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off in sheets */
-      if(!under){const e=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z-jd+.1;if(e>0)_v.addScaledVector(jn,-(e>.2?e-.1:e*e*2.5)*.9);
-        if(crown){const w=.24,t=_v.y-crown+w;if(t>2*w)_v.y=crown+(_v.y-crown)*.16;else if(t>0)_v.y-=.84*t*t/(4*w)}
-        if(_v.y>.25){const t=(_v.y-.25)/.17,f=t-Math.floor(t);_v.y-=ss(.55,1,f)*.05}}
+(function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3(),nw=new V3(),fr=s=>{const v=Math.sin(s*127.1)*43758.5453;return v-Math.floor(v)};
+  /* every kopje boulder as an ellipsoid, for the shade it throws into its neighbours' crevices */
+  const KB=BOULD.slice(0,NKOP).map(([x,z,rx,ry,rz,yaw,,lift],i)=>({x,y:gH(x,z)+ry*.42+(lift||0),z,rx,ry,rz,c:Math.cos(yaw),s:Math.sin(yaw),i}));
+  const occ=(X,Y,Z,nx,ny,nz,self)=>{let o=1,mg=9;for(const b of KB){if(b.i===self)continue;const dx=X-b.x,dy=Y-b.y,dz=Z-b.z,R=Math.max(b.rx,b.ry,b.rz)+1;
+      if(dx*dx+dy*dy+dz*dz>R*R)continue;const r=Math.hypot((dx*b.c-dz*b.s)/b.rx,dy/b.ry,(dx*b.s+dz*b.c)/b.rz),gap=(r-1)*Math.min(b.rx,b.ry,b.rz);
+      mg=Math.min(mg,gap);if(gap>.8)continue;const tw=-(nx*dx+ny*dy+nz*dz)/Math.hypot(dx,dy,dz);o*=1-.62*ss(.8,-.05,gap)*(.3+.7*cl(tw,0,1))}return[o,mg]};
+  const tufts=[];
+  /* o.half: one half of a block split down a joint, [angle of the joint's normal in the boulder's frame, gap in metres, ±1] */
+  const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown,o)=>{o=o||{};const big=Math.max(rx,rz)>=1.05,huge=!under&&Math.max(rx,ry,rz)>=1.6,lifted=!!o.lifted,hf=o.half,
+      ws=under?(MOB?12:16):MOB?(huge?23:big?20:15):(huge?34:big?30:20),hs=under?(MOB?8:10):MOB?(huge?14:big?12:9):(huge?22:big?18:12),th=under||lifted?Math.PI:Math.PI*.74,
+      g=new T.Sphere(1,hf?Math.round(ws*.8):ws,hf?Math.round(hs*.85):hs,0,TAU,0,th),P=g.attributes.position,yC=Math.cos(th)+1e-4,
+      ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1),
+      /* corestones weather out of the jointed granite as rounded blocks: a superellipse between a ball and a box */
+      pE=under?2:crown?2.1+.15*fr(sd):2.2+.55*fr(sd*1.7),kE=1+.55*(Math.pow(3,.5-1/pE)-1),
+      sa=new V3(.22*Math.sin(sd*5.1),1,.22*Math.cos(sd*3.7)).normalize(),hn=hf?new V3(Math.cos(hf[0]),0,Math.sin(hf[0])):null,F=new Float32Array(P.count);
+    for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const rim=th<3&&_v.y<yC;
+      if(under){const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5;_v.multiplyScalar((1+.3*n)*Math.pow(Math.pow(Math.abs(_v.x),2.6)+Math.pow(Math.abs(_v.y),2.6)+Math.pow(Math.abs(_v.z),2.6),-1/2.6)*.9);if(_v.y>.4)_v.y=.4+(_v.y-.4)*.3;F[i]=-1;P.setXYZ(i,_v.x,_v.y,_v.z);continue}
+      const ax=Math.abs(_v.x),ay=Math.abs(_v.y),az=Math.abs(_v.z),f=_v.dot(sa)*.8+1.3*(fbm3(_v.x*1.5+sd*3,_v.y*1.5,_v.z*1.5,3)-.5);
+      let r=Math.pow(Math.pow(ax,pE)+Math.pow(ay,pE)+Math.pow(az,pE),-1/pE)/kE;
+      r*=1+(big?.2:.14)*(fbm3(_v.x*1.1+sd,_v.y*1.1,_v.z*1.1,2)-.5)+.035*(fbm3(_v.x*3.3,_v.y*3.3+sd,_v.z*3.3,2)-.5);
+      /* the onion skin: two sheets still cap the crown, each ending in a ragged lip where the next one has spalled away */
+      r*=1+.05*ss(.27,.33,f)+.04*ss(.59,.65,f);F[i]=f;_v.multiplyScalar(r);
+      if(_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(rim){_v.x*=.85;_v.z*=.85;_v.y=-.8}
+      /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off flat */
+      const e=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z-jd+.1;if(e>0)_v.addScaledVector(jn,-(e>.2?e-.1:e*e*2.5)*.9);
+      if(big&&!crown){const e3=_v.x*jn.z-_v.z*jn.x-jd-.05;if(e3>0)_v.x-=jn.z*(e3>.2?e3-.1:e3*e3*2.5)*.8,_v.z+=jn.x*(e3>.2?e3-.1:e3*e3*2.5)*.8}
+      if(hn){const e2=hf[2]*_v.dot(hn)+.02;if(e2>0)_v.addScaledVector(hn,-hf[2]*(e2>.2?e2-.1:e2*e2*2.5))}
+      if(crown){const w=.24,t=_v.y-crown+w;if(t>2*w)_v.y=crown+(_v.y-crown)*.16;else if(t>0)_v.y-=.84*t*t/(4*w)}
       P.setXYZ(i,_v.x,_v.y,_v.z)}
+    if(hn){const sh=-hf[2]*(.08+hf[1]/(rx+rz));for(let i=0;i<P.count;i++)P.setXYZ(i,P.getX(i)+hn.x*sh,P.getY(i),P.getZ(i)+hn.z*sh)}
     g.computeVertexNormals();q.setFromAxisAngle(_yAx,yaw);sc.set(rx,ry,rz);M.compose(p.set(x,y,z),q,sc);
-    accAdd(under?AU:A,g,M,(i,X,Y,Z)=>{const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),up=g.attributes.normal.getY(i),lich=ss(.55,.75,fbm3(X*2.2,Y*2.2,Z*2.2,3))*ss(.2,.8,up);
-      const c=sC(.47+.08*n,.44+.06*n,.4+.05*n);c.multiplyScalar(.72+.4*n);if(under)c.multiplyScalar(.75);
-      c.lerp(sC(.6,.55,.4),lich*.3);c.lerp(sC(.2,.19,.18),ss(.3,.1,n)*.5);
-      /* the foot of a boulder is stained with the soil and the wet it stands in */
-      if(!under)c.lerp(sC(.34,.27,.19),ss(.45,0,Y-gH(X,Z))*.6);return[c.r,c.g,c.b]});
-    if(!under)rkRaster(g,M)};
-  BOULD.forEach(([x,z,rx,ry,rz,yaw,crown,lift],i)=>add(x,gH(x,z)+ry*.42+(lift||0),z,rx,ry,rz,yaw,i+3,false,crown));
+    const N=g.attributes.normal,Cc=[],X4=[];
+    for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const ly=_v.y,lh=hn?hf[2]*(_v.x*hn.x+_v.z*hn.z):0;_v.applyMatrix4(M);const X=_v.x,Y=_v.y,Z=_v.z;
+      nw.set(N.getX(i)/rx,N.getY(i)/ry,N.getZ(i)/rz).applyQuaternion(q).normalize();
+      let ao=1,mg=9;if(!under){const gh=gH(X,Z);[ao,mg]=occ(X,Y,Z,nw.x,nw.y,nw.z,o.self);ao*=.55+.45*ss(-.05,.55,Y-gh);
+        if(hn)ao*=.3+.7*ss(-.05,.3,-lh*(rx+rz)*.5-hf[1]*.5);
+        if(ao<.7&&nw.y>.3&&Y-gh>.15&&mg>.03&&!LION_BEDS.some(b=>Math.hypot(X-b[0],Z-b[1])<.95))tufts.push([X,Y,Z,ao])}
+      const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),tn=fr(sd*3.3),c=tn<.4?sC(.55,.5,.46):tn<.75?sC(.58,.53,.46):sC(.52,.5,.48);c.multiplyScalar(.8+.34*n);
+      if(under)c.multiplyScalar(.5).lerp(sC(.3,.23,.17),ss(.2,-.6,Y-underY(X,Z,islandF(X,Z)))*.5);c.lerp(sC(.22,.2,.19),ss(.32,.12,n)*.35);
+      /* the foot of a boulder is stained with the soil and the wet it stands in, the crevices hold soil and shade */
+      if(!under){c.lerp(sC(.34,.27,.19),ss(.45,0,Y-gH(X,Z))*.6);c.multiplyScalar(.42+.58*ao);c.lerp(sC(.28,.21,.14),(1-ao)*ss(.1,.6,nw.y)*.5)}
+      Cc.push([c.r,c.g,c.b]);X4.push([F[i],ao,fr(sd*9.1),ly])}
+    accAdd(under?AU:A,g,M,i=>Cc[i],{aRk:{n:4,v:i=>X4[i]}});if(!under)rkRaster(g,M)};
+  /* a tor perched on the others is set down on the highest rock under its middle */
+  BOULD.forEach(([x,z,rx,ry,rz,yaw,crown,lift],i)=>{let y=gH(x,z)+ry*.42+(lift||0);const o={self:i,lifted:lift>0},s=KSPLIT[i];
+    if(lift>0){let b=-99;for(let k=0;k<16;k++){const a=k/8*TAU,d=k<8?.55:.25;b=Math.max(b,rkH(x+Math.cos(a)*d*rx,z+Math.sin(a)*d*rz))}if(b>-90){y=b+ry*.42;KB[i].y=y}}
+    if(s){add(x,y,z,rx,ry,rz,yaw,i+3,false,crown,{...o,half:[s[0],s[1],1]});add(x,y,z,rx,ry,rz,yaw,i+3,false,crown,{...o,half:[s[0],s[1],-1]})}
+    else add(x,y,z,rx,ry,rz,yaw,i+3,false,crown,o)});
   {const{nx,a,fp}=RK;for(let k=nx;k<a.length-nx;k++)if(fp[k]&&a[k]<-90){const n=[a[k-1],a[k+1],a[k-nx],a[k+nx]].filter(v=>v>-90);if(n.length>2)a[k]=n.reduce((s,v)=>s+v,0)/n.length}}
   [[-6,-2],[7,-5],[-14,4],[3,9],[-3,-11],[13,6],[-17,-8],[17,-4]].forEach(([x,z],i)=>{const rho=islandF(x,z),y=underY(x,z,rho);add(x,y+.5,z,rr(1.6,2.8),rr(1.4,2.4),rr(1.6,2.6),rnd()*TAU,i+30,true)});
   const m=new T.Mesh(accGeo(A),rockM);m.castShadow=m.receiveShadow=true;m.userData.refl=1;W.add(m);
   /* the boulders under the island: nothing below them takes a shadow and the pond never sees them */
-  const mu=new T.Mesh(accGeo(AU),rockM);mu.receiveShadow=true;mu.userData.L5=1;W.add(mu)})();
+  const mu=new T.Mesh(accGeo(AU),rockM);mu.receiveShadow=true;mu.userData.L5=1;W.add(mu);
+  /* grass rooted in the crevices, where soil has washed in between the boulders: tufts of arching blades, a few gone to straw,
+     greening and drying with the season like the sward below and swaying in the wind */
+  const r=lcg(1616),S=[],TF={P:[],N:[],C:[],I:[],W:[]};tufts.sort((a,b)=>a[3]-b[3]);
+  for(const t of tufts){if(S.length>=(MOB?16:30))break;if(S.every(s=>Math.hypot(t[0]-s[0],t[2]-s[2])>.5))S.push(t)}
+  for(const[X,Y,Z]of S){const nb=MOB?7:10+Math.floor(r()*5),k=.7+.6*r();
+    for(let b=0;b<nb;b++){const a=r()*TAU,dx=Math.cos(a),dz=Math.sin(a),ln=.2+.5*r(),h=(.16+.26*r())*k,w=.009+.008*r(),dry=r()<.3,o=TF.P.length/3,
+        bx=X+dx*.04*r(),bz=Z+dz*.04*r(),c0=dry?sC(.42,.34,.18):sC(.2,.27,.09),c1=dry?sC(.72,.6,.36):sC(.42,.5,.2);
+      for(let s=0;s<=3;s++){const u=s/3,px=bx+dx*ln*h*u*u*1.4,py=Y-.02+h*(u-.35*ln*u*u),pz=bz+dz*ln*h*u*u*1.4,wd=w*(1-u*.85),c=c0.clone().lerp(c1,u);
+        if(s<3){TF.P.push(px-dz*wd,py,pz+dx*wd,px+dz*wd,py,pz-dx*wd);for(let j=0;j<2;j++){TF.N.push(dx*.3,1,dz*.3);TF.C.push(c.r,c.g,c.b);TF.W.push(u*u)}}
+        else{TF.P.push(px,py,pz);TF.N.push(dx*.3,1,dz*.3);TF.C.push(c.r,c.g,c.b);TF.W.push(1)}}
+      TF.I.push(o,o+1,o+3,o+1,o+2,o+3,o+2,o+3,o+5,o+3,o+4,o+5,o+4,o+5,o+6)}}
+  const tfM=new T.MSM({vertexColors:true,roughness:.9,side:2});
+  tfM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uT:trU.uT,uWD:trU.uWD,uWS:trU.uWS,uG:trU.uG});
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aSw;uniform float uT,uWS;uniform vec2 uWD;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed.xz+=uWD*aSw*(.025+.07*uWS)*(.6+.5*sin(uT*2.1+position.x*3.1+position.z*2.3));");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uG;")
+      .replace("#include <color_fragment>","#include <color_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(l*vec3(1.75,1.32,.62),diffuseColor.rgb,uG);}")};
+  tfM.customProgramCacheKey=()=>"serTuftS";
+  if(TF.I.length){const tm=new T.Mesh(geoFrom(TF.P,TF.N,TF.C,TF.I,{aSw:{a:TF.W,n:1}}),tfM);tm.receiveShadow=true;W.add(tm)}})();
+
 /* stones and pebbles: on the kopje's skirts, round the water, along the trails and wherever the ground lies bare. Four
    stones, each only the part above the soil (half buried, so no triangles go underground): a water-worn cobble, an angular
    granite chip split along a joint, a flat slab, and a long knobbly one. Their feet are darkened where the soil and the
@@ -341,9 +426,9 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
     g.deleteAttribute("uv");g.computeVertexNormals();const C=new Float32Array(P.count*3);
     for(let i=0;i<P.count;i++){const y=P.getY(i),c=.15*(.5+.5*ss(-.05,.4,y));C[i*3]=c*1.2;C[i*3+1]=c*.96;C[i*3+2]=c*.72}
     g.setAttribute("color",new T.BA(C,3));V.push(g)}
-  const pts=[[],[],[],[]];for(let i=0;i<7000&&pts.reduce((s,a)=>s+a.length,0)<(MOB?200:480);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
+  const pts=[[],[],[],[]];for(let i=0;i<7000&&pts.reduce((s,a)=>s+a.length,0)<(MOB?160:330);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
     const kp=kopF(x,z),pd=pondD(x,z),bare=GM2.at(x,z,0),tr=GM.at(x,z,0);
-    const w=Math.max(.5*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,tr*.35,.06);
+    const w=Math.max(.3*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,tr*.35,.06);
     if(r()>w)continue;const v=kp>.08?(r()<.6?1:r()<.5?2:0):pd<1.5?(r()<.6?0:3):Math.floor(r()*4);pts[v].push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
   pts.forEach((L,v)=>{const im=new T.IM(V[v],rockM,L.length),M=new T.M4(),q=new Q4(),sc=new V3();
     L.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.3));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));

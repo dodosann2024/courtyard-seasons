@@ -233,7 +233,7 @@ function mdVia(D,key,dt){const prev=D.r.cur,V=D.via;
   if(prev&&prev!=="sit"&&(prev==="lie")!==(key==="lie")&&D.C.clips.sit){const up=prev==="lie";D.via={t:0,T:up?.7:.6,up};return["sit",up?.7:.6]}
   /* with no sit to go by (the buffalo) the body folds down or rises over a slower blend */
   return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:prev&&(prev==="lie")!==(key==="lie")?1.1:.45]}
-function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
+function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?1e9:-1e9;
   const[key0,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
   const[key,fade]=D.C.clips.lie?mdVia(D,key0,dt):[key0,key0===prev?0:.45];
   if(D.rig)mdUnbend(D.rig);
@@ -257,7 +257,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
   mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
-  mdBlobs()}
+  RKY=1e9;mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
 let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
@@ -268,8 +268,8 @@ function mdBlobs(){if(!MD.T3)return;
     /* black lambert: unlit black, still fogged with the ground */
     const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
-  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;
-    _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
+    _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);RKY=1e9;_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
     _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
   _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
 /* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */

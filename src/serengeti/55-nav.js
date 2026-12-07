@@ -4,20 +4,25 @@
    boulders and — for all but the lions — the tops of the kopje's granite. An animal of radius r may stand wherever that
    distance is at least r; paths are A* over those cells, pulled straight wherever the line between two points is clear. */
 const NAV={x0:-26,z0:-21,d:.5,nx:105,nz:85};
-NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
+NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.gnd=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
   const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h,k])=>[x,z,h*(k===1?.8:.55)]),[CARCASS[0],CARCASS[1],.7],...BURROWS.map(([x,z])=>[x,z,.5]),...PLAINROCK.filter(r=>r[2]>.2).map(([x,z,s])=>[x,z,s*1.3]),
     ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
   /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
-  const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz||!RK.fp[fj*RK.nx+fi])return 0;
+  /* the ground at the foot of a face higher than a bound is rock too, so the wall is never a single cell a path slips through */
+  const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return 0;
+    if(!RK.fp[fj*RK.nx+fi]){const g=gH(x,z);for(let a=0;a<8;a++)if(rkH(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)>g+.8)return 1;return 0}
     const h=rkH(x,z);if(h<gH(x,z)+.08)return 1;let st=0;
     for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)-h));return st>.8?1:2};
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d,k=j*nx+i;let f=0;
-    if(!inIsland(x,z,1.5))f=1;
-    else{for(const[ox,oz,r]of OB)if((x-ox)**2+(z-oz)**2<r*r){f=1;break}
-      if(!f)f=kop(x,z);
-      if(!f&&gN(x,z,_v).y<.8)f=1}
-    NAV.fix[k]=f}})();
+  /* the ground animals walk under the pride rock's overhang wherever its roof clears an elephant and no stone stands */
+  const open=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return true;
+    const k=fj*RK.nx+fi;return!RK.fp[k]||!RK.sol[k]&&RK.rf[k]>gH(x,z)+3.2};
+  /* fix: what a lion meets (0 ground, 1 blocked, 2 the rock's top); gnd: whether any other animal is kept out */
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d,k=j*nx+i;let f=0,g=0;
+    if(!inIsland(x,z,1.5))f=g=1;
+    else{for(const[ox,oz,r]of OB)if((x-ox)**2+(z-oz)**2<r*r){f=g=1;break}
+      if(!f){const st=gN(x,z,_v).y<.8;g=st||!open(x,z)?1:0;f=kop(x,z);if(!f&&st)f=1}}
+    NAV.fix[k]=f;NAV.gnd[k]=g}})();
 function chamfer(D){const{nx,nz,d}=NAV,a=d,b=d*1.4142;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i;let v=D[k];if(!v)continue;
     if(i>0)v=Math.min(v,D[k-1]+a);if(j>0){v=Math.min(v,D[k-nx]+a);if(i>0)v=Math.min(v,D[k-nx-1]+b);if(i<nx-1)v=Math.min(v,D[k-nx+1]+b)}D[k]=v}
@@ -25,7 +30,7 @@ function chamfer(D){const{nx,nz,d}=NAV,a=d,b=d*1.4142;
     if(i<nx-1)v=Math.min(v,D[k+1]+a);if(j<nz-1){v=Math.min(v,D[k+nx]+a);if(i<nx-1)v=Math.min(v,D[k+nx+1]+b);if(i>0)v=Math.min(v,D[k+nx-1]+b)}D[k]=v}}
 function navWater(){const{x0,z0,d,nx,nz}=NAV,wl=POND.wy;NAV.wl=wl;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*d,z=z0+j*d,f=NAV.fix[k],wet=pondD(x,z)<1&&gH(x,z)<wl+.04;
-    NAV.dist[k]=f||wet?0:99;NAV.distL[k]=f===1||wet?0:99}
+    NAV.dist[k]=NAV.gnd[k]||wet?0:99;NAV.distL[k]=f===1||wet?0:99}
   chamfer(NAV.dist);chamfer(NAV.distL)}
 navWater();
 UPD.push(()=>{if(Math.abs(POND.wy-NAV.wl)>.04)navWater()});

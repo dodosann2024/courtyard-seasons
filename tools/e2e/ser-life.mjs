@@ -1,4 +1,4 @@
-// A day in the life of the Serengeti herd: node ser-life.mjs [--min 12] [--out dir] [--video] [--fps 24] [--w 960] [--h 540] [--seed]
+// A day in the life of the Serengeti herd: node ser-life.mjs [--min 12] [--out dir] [--video] [--every 0.5] [--eye x,y,z,tx,ty,tz] [--fps 24] [--w 960] [--h 540]
 // Runs the animals through dawn, day, dusk and night (a quarter each) faster than real time and reports, per species, what
 // they spent the time doing, how fast and how far they went, how close they came to the island's edge, a rock or tree
 // (the walkable grid's clearance against their radius), how often two bodies overlapped, the herds' spacing and facing,
@@ -12,13 +12,19 @@ import {serve, open, sleep} from "./ser-lib.mjs";
 const ROOT = process.env.ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const argv = process.argv.slice(2), opt = (k, d) => {const i = argv.indexOf(k);return i >= 0 ? argv[i + 1] : d};
 const MIN = +opt("--min", 12), OUT = opt("--out", "/tmp/serlife"), VIDEO = argv.includes("--video"), FPS = +opt("--fps", 24);
-const W = +opt("--w", 960), H = +opt("--h", 540), EVERY = +opt("--every", .5);
+const W = +opt("--w", 960), H = +opt("--h", 540), EVERY = +opt("--every", .5), EYE = opt("--eye", null);
 fs.mkdirSync(OUT, {recursive: true});
 const srv = await serve(ROOT);
 const {browser, page} = await open(`${srv.url}/serengeti/?debug=1`, {w: W, h: H, log: false});
 await page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 300000, polling: 500});
 await page.evaluate(() => {document.body.classList.add("col", "snc");const s = document.createElement("style");s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info,body>.t{display:none!important}";document.head.appendChild(s)});
-await sleep(1500);
+// frames actually drawn to the canvas (the app skips rAFs while the GPU is behind), so a frame is taken once the scene has drawn
+await page.evaluate(() => {const gl = document.querySelector("canvas").getContext("webgl2");let cur = null, drew = false;window.__fr = 0;
+  const bf = gl.bindFramebuffer.bind(gl), da = gl.drawArrays.bind(gl), de = gl.drawElements.bind(gl);
+  gl.bindFramebuffer = (a, b) => {cur = b;return bf(a, b)};gl.drawArrays = (...a) => {if (cur === null) drew = true;return da(...a)};gl.drawElements = (...a) => {if (cur === null) drew = true;return de(...a)};
+  const t = () => {if (drew) {window.__fr++;drew = false}requestAnimationFrame(t)};requestAnimationFrame(t)});
+const frames = async n => {const f0 = await page.evaluate(() => window.__fr);await page.waitForFunction(f => window.__fr >= f, {timeout: 600000, polling: 50}, f0 + n)};
+await page.waitForFunction(() => window.__serA, {timeout: 300000, polling: 200});await frames(3);await sleep(1500);
 await page.evaluate(() => {const Q = window.__serQA();Q.freeze(false);
   const n = Q.AG.length, S = window.__life = {t: 0, sp: {}, hunts: [], ov: 0, ovMax: 0, pairs: 0, nn: {}, al: {}, last: Q.AG.map(a => ({x: a.x, z: a.z, act: null, ph: null}))};
   const key = a => a.k + (a.mother ? "-calf" : "");
@@ -51,7 +57,8 @@ for (const ph of phases) {
   const chunk = VIDEO ? Math.round(EVERY / dt) : 150;
   for (let t = 0; t < perPh; t += chunk * dt) {
     await page.evaluate((n, dt, ph) => {const Q = window.__serQA();for (let i = 0; i < n; i++) {Q.step(1, dt);window.__lifeStep(dt, ph === "day" ? 1 : 0)}}, chunk, dt, ph);
-    if (VIDEO) {await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if (VIDEO) {if (EYE) await page.evaluate(e => {const Q = window.__serQA();Q.lookAt(...e.split(",").map(Number));Q.lod && Q.lod()}, EYE);
+      await page.evaluate(() => window.__serQA().freeze(true));await frames(2);await page.evaluate(() => window.__serQA().freeze(false));
       await page.screenshot({path: path.join(OUT, "f", String(fr++).padStart(5, "0") + ".jpg"), type: "jpeg", quality: 88})}
   }
 }

@@ -161,7 +161,7 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
   for(const p of tips){if(r()<.5)continue;const g=.72+.32*r(),c=sC(.78*g,.85*g,.52*g);card(p.x+(r()-.5)*.6,Math.min(p.y+.12,top-.1),p.z+(r()-.5)*.6,1+.5*r(),(r()-.5)*.5,r()*TAU,[c.r,c.g,c.b],[.8,r()*.85,t.s,0])}}
 /* the baobab's bottle is fine enough in rings and segments to stay round up close; its broad flutes are baked darker in
    their hollows, where less sky reaches, and the fine folds, creases, scars and peeling are left to the bark shader */
-function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=MOB?24:40,M=MOB?40:72,o=WOOD.P.length/3;
+function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*.58,NY=MOB?20:40,M=MOB?36:72,o=WOOD.P.length/3;
   for(let j=0;j<=NY;j++){const u=j/NY,y=y0-.4+top*u;
     let rad=rb*(1.08-.1*ss(0,.25,u)+.12*Math.sin(u*Math.PI*.9)-.48*ss(.62,1,u));
     for(let k=0;k<M;k++){const a=k/M*TAU,fw=.07*Math.sin(a*9+u*2.2)+.05*Math.sin(a*4+1.3),fl=1+fw+.04*(fbm2(a*2.1,u*4,3)-.5);
@@ -226,7 +226,7 @@ function termite(x,z,h,kind){const r=lcg(Math.round(x*13+z*7)+kind*101),y0=gH(x,
 function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r()-.5)*4,pz=z+(r()-.5)*4;if(!inIsland(px,pz,2))continue;
   const rho=islandF(px,pz),uy=underY(px,pz,rho)+.6,L=len*(.5+.7*r()),pts=[];let cx=px,cz=pz;
   for(let k=0;k<=7;k++){const u=k/7;cx+=(r()-.5)*.35;cz+=(r()-.5)*.35;pts.push(new V3(cx,uy-u*L,cz))}
-  const rad=pts.map((_,k)=>mix(.11,.012,k/7));tubeAcc(WOOD,pts,rad,5,()=>barkC(.2,.15,.11),true)}}
+  const rad=pts.map((_,k)=>mix(.11,.012,k/7));tubeAcc(WOOD,pts,rad,MOB?4:5,()=>barkC(.2,.15,.11),true)}}
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
 /* two small bushes rooted in cracks on the pride rock's top, off the lions' way up */
@@ -261,7 +261,7 @@ const DEADWOOD=[];
       const m=new V3(mix(p.x,e.x,.5),mix(p.y,e.y,.5)+.03,mix(p.z,e.z,.5));branch([p,m,e],r0*.45,r0*.12,col,4);
       if(kind===1){const a3=a2+(r()-.5)*1.5,l3=.2+.25*r(),e3=new V3(e.x+Math.cos(a3)*l3,e.y+(up?.1:.02),e.z+Math.sin(a3)*l3);branch([m,e3],r0*.2,.004,col,3)}}})})();
 /* fine roots spilling over the lip and down the cliff face, laid on the wall itself (its vertices, pushed out a little) */
-(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=MOB?62:84,n=MOB?70:170;
+(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=TER.NT,n=MOB?70:170;
   for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*4),pts=[],rad=[];
     for(let k=0;k<=L;k++){const v=ia*TER.NJ+NT-1+k;_v.fromBufferAttribute(P,v);_v2.fromBufferAttribute(Nn,v);
       _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.25+.4*r();pts.push(_v.clone());rad.push(mix(.035,.008,k/L))}
@@ -410,7 +410,9 @@ withSoft(prM,"serPrideS");
    flank each bed of the rock stands a little proud of the one below it, so its edge reads as stacked strata */
 function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,0),fb=(x,y,z,o)=>fbm3(x+o,y,z,2)-.5,
     fr=s=>{const v=Math.sin(s*127.1)*43758.5453;return v-Math.floor(v)};
-  const sqP=q=>q<.24?[-1+q/.12,1]:q<.5?[1,1-(q-.24)/.13]:q<.74?[1-(q-.5)/.12,-1]:[-1,-1+(q-.74)/.13];
+  /* round the section: the top, one side, the underside, the other side; the underside is flat and mostly in the ground,
+     so it takes a few points only */
+  const sqP=(q,b)=>{const s=(1-b)/2-.24;return q<.24?[-1+q/.12,1]:q<.24+s?[1,1-2*(q-.24)/s]:q<.24+s+b?[1-2*(q-.24-s)/b,-1]:[-1,-1+2*(q-.24-s-b)/s]};
   const slab=(p,t)=>{const[cx,cz]=prAt(p,t,0),[hx,hz]=prH(p),top=prTop(p,t),tn=1-1.7/p.l;
     let hw=mix(p.l0,p.l1,t)*.5*(1+.1*fb(t*3,0,0,p.sd*7)),th=mix(p.t0,p.t1,ss(.2,1,t))*(1+.25*fb(t*4,1,0,p.sd*3));
     if(t>tn){const q=(t-tn)/(1-tn),k=Math.sqrt(Math.max(0,1-q*q));hw*=.18+.82*Math.pow(k,.8);th*=.55+.45*k}
@@ -428,11 +430,11 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   /* how deep a point lies under the main slab, for the shade it throws on everything below it */
   const under=(X,Y,Z)=>{const s=(X-PR.x)*PR.dx+(Z-PR.z)*PR.dz,u=(X-PR.x)*PR.nx+(Z-PR.z)*PR.nz;if(s<0||s>main.l)return 0;
     const f=slab(main,s/main.l);return Math.abs(u)<f.hw*.95?Math.max(0,f.C.y-f.hh-Y):0};
-  for(const p of PRS){const sl=p.k==="slab",N=sl?Math.round(p.l*(MOB?5:7.5)):p.k==="pil"?(MOB?7:10):(MOB?8:12),
-      M=sl?(MOB?40:56):p.k==="pil"?(MOB?16:20):(MOB?24:32),E=sl?7:p.k==="pil"?5:4.2,fn=sl?slab:p.k==="pil"?pil:blk,
+  for(const p of PRS){const sl=p.k==="slab",sm=p.k==="blk"&&p.l<1.2,N=sl?Math.round(p.l*(MOB?5:7)):p.k==="pil"?(MOB?7:10):sm?(MOB?6:8):(MOB?8:12),
+      M=sl?(MOB?34:48):p.k==="pil"?(MOB?16:20):sm?(MOB?16:22):(MOB?21:28),QB=p.k==="pil"?.24:sl?.11:.1,E=sl?7:p.k==="pil"?5:4.2,fn=sl?slab:p.k==="pil"?pil:blk,
       P=[],Ix=[],X4=[],r=lcg(p.sd*97+5),JT=p.k==="pil"?[]:sl?[.2+.12*r(),.45+.1*r(),.68+.1*r()]:[.3+.4*r()];
     for(let i=0;i<=N;i++){const t=i/N,f=fn(p,t);
-      for(let k=0;k<M;k++){let[x,y]=sqP(k/M);const d=Math.pow(Math.abs(x)**E+Math.abs(y)**E,1/E);x/=d;y/=d;
+      for(let k=0;k<M;k++){let[x,y]=sqP(k/M,QB);const d=Math.pow(Math.abs(x)**E+Math.abs(y)**E,1/E);x/=d;y/=d;
         _v.copy(f.C).addScaledVector(f.L,x*f.hw).addScaledVector(f.U,y*f.hh);
         /* the beds are uneven, a hand to two feet thick, and each sits back or stands out by its own amount, chipped along its edge */
         const L0=f.yr-_v.y,Ld=L0+.16*Math.sin(L0*2.7+p.sd)+.14*fb(_v.x*.4,_v.y*.25,_v.z*.4,p.sd),bi=Math.floor(Ld/.42),bf=Ld/.42-bi,

@@ -53,7 +53,7 @@ float terPit(vec2 p){vec2 c=floor(p),f=fract(p);float h=0.,dn=.25+.35*dn2(p*.09+
 `;
 let TER=null;
 (function buildTerrain(){
-  const NA=MOB?200:264,NT=MOB?62:84,NS=14,NU=MOB?18:22,NJ=NT+NS+NU+1;
+  const NA=MOB?200:264,NT=MOB?62:84,NS=14,NU=MOB?12:14,NJ=NT+NS+NU+1;
   const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*3);
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),grus=sC(.58,.47,.36),rockD=sC(.33,.3,.27);
   const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
@@ -82,6 +82,16 @@ let TER=null;
   const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}});
   /* the shared centre points (top and bottom) take one averaged normal */
   const N=g.attributes.normal;[0,NJ-1].forEach(j=>{const s=new V3();for(let ia=0;ia<NA;ia++)s.add(_v.fromBufferAttribute(N,ia*NJ+j));s.normalize();for(let ia=0;ia<NA;ia++)N.setXYZ(ia*NJ+j,s.x,s.y,s.z)});
+  /* drawn, the top's inner rings take every second spoke (every fourth near the centre), so no triangle there is much finer
+     than at the rim, and so does the underside, which only a camera below the island sees; a ring is stitched to the finer
+     one outside it by a fan, and the normals stay those of the full grid */
+  {const stp=j=>{const u=Math.pow(j/(NT-1),.92)*.985;return j>=NT+NS?2:j>=NT-1?1:u<.28?4:u<.58?2:1},D=[];
+    for(let j=0;j<NJ-1;j++){const s=stp(j),t=stp(j+1);
+      for(let ia=0;ia<NA;ia+=s){const A=ia*NJ+j,B=((ia+s)%NA)*NJ+j;
+        if(s===t){D.push(A,B,A+1,B,B+1,A+1);continue}
+        if(s<t){const Mi=((ia+s)%NA)*NJ+j,Bo=((ia+t)%NA)*NJ+j+1;if(ia%t)continue;D.push(A,Mi,A+1,Mi,Bo,A+1,Mi,((ia+t)%NA)*NJ+j,Bo);continue}
+        const Mi=((ia+t)%NA)*NJ+j+1;D.push(A,B,Mi,A,Mi,A+1,B,B+1,Mi)}}
+    g.setIndex(D)}
   /* the shadow map and the mirror get the top alone at half the rings and spokes: the cliff and underside never reach
      either, and at their resolution the finer mesh draws the same */
   const J=[];for(let j=0;j<NT-1;j+=2)J.push(j);J.push(NT-1,NT);

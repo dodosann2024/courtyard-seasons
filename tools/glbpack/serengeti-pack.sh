@@ -33,3 +33,5 @@ rm -rf "$T"
 for s in "elephant 7000 5000" "giraffe 6500 4500" "zebra 5500 4000" "lion_male 5000 3600" "lion_female 5000 3600" "buffalo_bull 5000 3500" "buffalo_cow 5000 3500"; do set -- $s
   for v in "" "_mobile"; do f="$OUT/ser_$1$v.glb"; [ -f "$f" ] || continue; n=$2; [ -n "$v" ] && n=$3
     node "$H/serlodm.mjs" "$f" "$f.tmp" $n && mv "$f.tmp" "$f"; done; done
+# the far levels rebuilt from LOD0 to keep horns, ears and legs, each with a normal map baked from LOD0 (serfar.mjs)
+for f in "$OUT"/ser_*.glb; do node "$H/serfar.mjs" "$f" "$f.tmp" && mv "$f.tmp" "$f"; done

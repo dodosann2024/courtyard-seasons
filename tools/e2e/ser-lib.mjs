@@ -26,11 +26,17 @@ export function serve(root) {
   });
 }
 
-export async function open(url, {mobile = false, w = 1280, h = 720, log = true} = {}) {
+// iphone: the 430 x 932 CSS px, 3x screen of the user's own phone (an iPhone Pro Max) in portrait
+export const IPHONE = {viewport: {width: 430, height: 932, deviceScaleFactor: 3, isMobile: true, hasTouch: true},
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"};
+// noglb: the model downloads never answer (a slow phone network), so the procedural stand-ins are what is drawn
+export async function open(url, {mobile = false, iphone = false, w = 1280, h = 720, log = true, noglb = false} = {}) {
   const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 1800000, args: ARGS});
   const page = await browser.newPage();
-  if (mobile) await page.emulate(KnownDevices["iPhone 13"]);
+  if (iphone) await page.emulate(IPHONE);
+  else if (mobile) await page.emulate(KnownDevices["iPhone 13"]);
   else await page.setViewport({width: w, height: h});
+  if (noglb) {await page.setRequestInterception(true);page.on("request", r => {if (!/\.glb(\?|$)/.test(r.url())) r.continue()})}
   const msgs = [];
   page.on("console", m => { msgs.push(`${m.type()}: ${m.text()}`); if (log) console.log("  [page]", m.type(), m.text().slice(0, 300)); });
   page.on("pageerror", e => { msgs.push(`pageerror: ${e}`); console.log("  [pageerror]", String(e).slice(0, 600)); });

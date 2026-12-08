@@ -77,7 +77,11 @@ function mdQuiet(on){if(on&&!_mdW){const w=_mdW=console.warn;console.warn=functi
    set for each animal just before its draw (uWl: legs, line height, muzzle, line softness, world; uWm: muzzle, radius) */
 function mdMat(mt){if(mt.userData.ser)return;mt.userData.ser=1;if(mt.roughness!=null)mt.roughness=Math.max(mt.roughness,.6);
   const wu=mt.userData.wetU={uWl:{value:new T.V4(0,-1e4,0,1)},uWm:{value:new T.V4(0,-1e4,0,.01)},uDz:{value:new T.V2(0,0)}};
+  if(mt.map)mt.map.anisotropy=MOB?2:4;
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,wu);
+    /* the coat one mip sharper than the footprint asks: at 40 px the trilinear average greys a zebra's stripes and the
+       buffalo's hide into one flat tone */
+    sh.fragmentShader=sh.fragmentShader.replace("#include <map_fragment>","#ifdef USE_MAP\ndiffuseColor*=texture2D(map,vMapUv,-.8);\n#endif");
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;").replace("#include <project_vertex>","vWw=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>");
     /* the level cross-fade (mdLv): uDz.x 1 drawn where the pixel's dither value is under uDz.y, -1 where it is not */
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vWw;uniform vec4 uWl,uWm;uniform vec2 uDz;")

@@ -16,8 +16,13 @@ const GR_BEND=`
   float h=aB.x;vB=aB;vIC=instanceColor;vS=aS;
   /* the under-sward (instance colour z lifted by 2) thins out over the far side of whatever the camera looks at: a tuft whose
      colour z is past the share kept at its distance shrinks away (grassLod stops drawing those wholly gone) */
-  float ul=step(1.5,vIC.z),fo=1.;vIC.z-=2.*ul;
-  if(ul>0.){float keep=1.-.75*smoothstep(uFd.x,uFd.y,distance(ip,uCam));fo=1.-smoothstep(keep-.12,keep,vIC.z);}
+  float ul=step(1.5,vIC.z),fo=1.,cf=0.;vIC.z-=2.*ul;
+  /* far cards: most of the under-sward goes between 18 and 40 m, and the stands left widen to cover the floor it covered */
+  #ifdef USE_MAP
+  cf=smoothstep(18.,40.,distance(ip,uCam));
+  #endif
+  if(ul>0.){float keep=min(1.-.75*smoothstep(uFd.x,uFd.y,distance(ip,uCam)),1.-.85*cf);fo=1.-smoothstep(keep-.12,keep,vIC.z);}
+  else transformed.xz*=1.+.3*cf;
   float hh=h*h;
   float gust=dn2(ip.xz*.09-uWD*uGT*.9)*1.25+dn2(ip.xz*.31+uWD*uGT*.4)*.35;
   float sway=sin(uT*(1.6+1.4*uWS)+dot(ip.xz,uWD)*.7+aB.y*6.28)*(.25+.35*uWS);
@@ -50,10 +55,14 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
-      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
       #ifdef USE_MAP
-      c*=tK*2.1;
+      /* a card across a few pixels: its dark foot, the tuft-to-tuft spread and the blades' own light and dark only sparkle
+         there as dark grain, so far off they ease toward their mean and the sward reads as one even pile */
+      float df=smoothstep(22.,70.,length(vViewPosition));
+      vec3 c=mix(base,tip,mix(smoothstep(.0,.9,vB.x),.3+.55*vB.x,df))*mix(.82+.36*vIC.z,1.,.65*df);
+      c*=mix(tK,.58,.5*df)*2.1;
       #else
+      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif
@@ -176,7 +185,7 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
    cards beyond (with a metre of slack so a chunk does not flicker between two) */
 function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
     /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
-    const S=im.userData.sel,k=1-.75*ss(fd.x,fd.y,d-5.7)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
+    const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
     const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
     if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;

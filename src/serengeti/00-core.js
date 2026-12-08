@@ -88,6 +88,8 @@ const BUILD=[],QX={};
 const _dbs=new T.V2(1280,720);
 const dbsNow=()=>{if(Cn)Cn.getDrawingBufferSize(_dbs);return _dbs};
 const scrPx=(s,d)=>s/Math.max(d,.1)*De.projectionMatrix.elements[5]*.5*_dbs.y;
+/* screen pixels per drawing-buffer pixel: above 1 where the buffer is drawn below the screen's density (a 3x phone at 2x) */
+const devK=()=>Cn?Math.max(1,(window.devicePixelRatio||1)/Cn.getPixelRatio()):1;
 /* geometries a level of detail swaps out of the scene graph: freed with the rest when the savanna is left */
 const XGEO=[];
 

@@ -1,6 +1,6 @@
 /* ---------------- animals II: the species — skeletons, soft bodies and coats (metres, rest pose, +z forward, +x the left side) ----------------
    Proportions are taken from field measurements of the East-African forms: Loxodonta africana (female ~2.6 m at the shoulder),
-   Masai giraffe (~5 m to the horns), plains zebra, African (Cape) buffalo, lion and common ostrich. */
+   Masai giraffe (~5 m to the horns), plains zebra, African (Cape) buffalo, impala, lion and grey crowned crane. */
 const TG={fur:0,eye:1,hoof:2,horn:3,nose:4,mane:5,tuft:6,ear:7,plume:8,crown:9,red:10,beak:11,skin:12};
 const SIDES=[1,-1];
 /* a quadruped skeleton from joint lists: legs f/h are [top, middle, ankle, toe] as [y,z]; neck and tail are point lists */
@@ -135,6 +135,28 @@ SPECIES.buffalo=()=>{const{R,meta}=quadRig({hip:[1.06,-.74],sh:[1.12,.66],fw:.21
   neck:[[1.0,.7],[1.1,.9],[1.15,1.05],[1.15,1.18]],snout:[.8,1.55],mouth:[.78,1.53],ear:[[.13,1.052,1.131],[.32,.967,1.101]],
   tail:[[1.2,-.92],[.95,-.98],[.7,-1.0],[.5,-1.0]]});
   return{R,meta,rig:1}};
+/* ----- impala ----- */
+SPECIES.impala=(male)=>{const{R,meta}=quadRig({hip:[.74,-.38],sh:[.76,.36],fw:.105,hw:.095,
+  fl:[[.72,.38],[.5,.31],[.27,.36],[0,.37]],hl:[[.74,-.38],[.52,-.25],[.3,-.46],[0,-.4]],
+  neck:[[.85,.44],[1.0,.57],[1.12,.66]],snout:[.98,.92],mouth:[.97,.9],ear:[[.05,1.18,.66],[.13,1.27,.63]],
+  tail:[[.8,-.56],[.68,-.62],[.58,-.63]]});
+  R.e("pel",[0,.78,-.32],[.15,.18,.2],{k:.06}).e("pel",[0,.75,0],[.16,.19,.38],{k:.07}).e("sp",[0,.77,.25],[.15,.2,.19],{k:.07});
+  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]],u0=i/2,u1=(i+1)/2;R.c(b.n,b.h.toArray(),b.t.toArray(),mix(.11,.065,u0),mix(.11,.065,u1),{k:.05,rg:3})}
+  R.c("head",[0,1.11,.68],[0,.985,.89],.068,.046,{k:.03,rg:2}).e("head",[0,1.08,.7],[.06,.062,.07],{k:.03,rg:2}).e("head",[0,.97,.905],[.04,.036,.042],{k:.015,rg:5,tag:TG.nose})
+   .e("head",[0,1.06,.77],[.045,.05,.06],{k:.03,rg:2});
+  for(const s of SIDES){R.e("head",[.05*s,1.1,.74],[.014,.014,.015],{k:.003,tag:TG.eye,rg:5});
+    R.e("e"+(s>0?"L":"R"),[.105*s,1.235,.645],[.07,.036,.017],{k:.01,rg:2,f:[s,.6,-.2],u:[0,0,1],tag:TG.ear});
+    if(male){const pts=[[.035,1.17,.69],[.08,1.32,.63],[.12,1.45,.6],[.1,1.56,.64],[.07,1.62,.68]];for(let k=0;k<4;k++)R.tube("head",[pts[k][0]*s,pts[k][1],pts[k][2]],[pts[k+1][0]*s,pts[k+1][1],pts[k+1][2]],mix(.022,.006,k/4),mix(.022,.006,(k+1)/4),{tag:TG.horn,rg:5,m:6,n:2})}}
+  for(let i=0;i<meta.tl.length;i++){const b=R.B[meta.tl[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),.03,.03,{k:.015,rg:5,tag:TG.tuft})}
+  bulk(R,meta,[["sp",true,[.12,.76,.28],[.045,.13,.08]],["pel",false,[.115,.74,-.34],[.05,.13,.12]],["l",false,[.095,.44,-.33],[.03,.05,.04]]],.04);
+  legPrims(R,meta,{fr:[.07,.045,.022,.018,.035],hr:[.095,.045,.022,.018,.045],tube:[0,1],hoof:(R,c,g)=>{R.e(c.n,[c.t.x,.02,c.t.z+.01],[.022,.022,.03],{k:.005,tag:TG.hoof,rg:5});if(!g.front)R.e(c.n,[c.h.x,c.h.y-.05,c.h.z-.015],[.022,.035,.022],{k:.01,tag:TG.tuft,rg:5,n:.006,nf:40})}});
+  const col=(p,n,tag,rg)=>{let c;if(tag===TG.eye||tag===TG.hoof)c=sC(.03,.028,.026);else if(tag===TG.horn)c=sC(.14,.12,.1);else if(tag===TG.tuft)c=sC(.05,.04,.035);
+    else if(tag===TG.nose){c=sC(.1,.08,.07);if(p.z>.925&&Math.abs(Math.abs(p.x)-.017)<.008)c=sC(.02,.018,.016)}
+    else{const yy=p.y-(rg===1?0:.0);c=sC(.5,.32,.2);c.lerp(sC(.66,.5,.36),ss(.82,.66,yy)*(rg===0?1:.6));c.lerp(sC(.92,.9,.86),ss(.62,.55,yy)*(rg===0||rg===3?1:0));
+      if(rg===0&&p.z<-.42&&Math.abs(Math.abs(p.x)-.06)<.02&&p.y>.6)c.lerp(sC(.05,.04,.04),.8);
+      if(rg===2&&p.y<1.02&&n.y<-.2)c.lerp(sC(.9,.88,.84),.7);if(tag===TG.ear)c.lerp(sC(.85,.8,.75),ss(0,.5,-n.y))}
+    return cA(c)};
+  return{R,meta,col,pat:0,cell:MOB?.034:.017,zP:new V3()}};
 /* ----- lion ----- */
 SPECIES.lion=(male)=>{const sY=male?1.06:1;const{R,meta}=quadRig({hip:[.84*sY,-.56],sh:[.88*sY,.44],fw:.15,hw:.13,
   fl:[[.86*sY,.46],[.55*sY,.34],[.17,.45],[0,.56]],hl:[[.84*sY,-.56],[.56*sY,-.36],[.25,-.68],[0,-.6]],
@@ -188,22 +210,23 @@ function birdRig(o){const R=new Rig();
   const meta={legs,nk,head:R.by.head,tl:[R.by.tl0],ears:[],jaw:-1,wings:[R.by.wL,R.by.wR],mouth:new V3(0,...o.snout),
     f0:new V3().subVectors(new V3(0,...o.snout),new V3(0,...o.neck[o.neck.length-1])).normalize(),hipP:new V3(0,...o.hip),shP:new V3(0,...o.neck[0]),L:.3,biped:true};
   return{R,meta}}
-SPECIES.ostrich=(male)=>{const{R,meta}=birdRig({hip:[1.12,-.06],w:.13,leg:[[1.12,-.06],[.95,.14],[.48,-.12],[0,.06]],
-  neck:[[1.45,.34],[1.66,.42],[1.86,.47],[2.03,.5],[2.18,.5]],snout:[2.17,.72],wing:[[.3,1.3,.05],[.42,1.18,-.3]],tail:[[1.32,-.5],[1.25,-.75]]});
-  R.e("pel",[0,1.28,-.08],[.36,.31,.5],{k:.08,f:[0,.12,1],n:.025,nf:9}).e("sp",[0,1.34,.22],[.25,.24,.3],{k:.08,n:.02,nf:9});
-  R.e("tl0",[0,1.3,-.56],[.26,.22,.22],{k:.06,tag:TG.plume,n:.045,nf:8,rg:5});
-  for(const s of SIDES)R.e("w"+(s>0?"L":"R"),[.34*s,1.24,-.12],[.1,.22,.38],{k:.05,tag:TG.plume,n:.04,nf:8,rg:5});
-  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),i?mix(.06,.04,i/4):.11,mix(.06,.04,(i+1)/4),{k:.04,rg:3,tag:TG.skin})}
-  R.e("head",[0,2.2,.54],[.055,.05,.07],{k:.03,rg:2,tag:TG.skin}).c("head",[0,2.19,.58],[0,2.17,.71],.03,.018,{k:.02,rg:5,tag:TG.beak});
-  for(const s of SIDES)R.e("head",[.045*s,2.215,.55],[.016,.018,.018],{k:.003,tag:TG.eye,rg:5});
-  for(const g of meta.legs){const B=R.B,u=B[g.u],l=B[g.l],c=B[g.c];
-    R.c(l.n,l.h.toArray(),l.t.toArray(),.085,.04,{k:.05,rg:1,tag:TG.skin});R.tube(c.n,c.h.toArray(),c.t.toArray(),.035,.028,{m:8,n:4,rg:1,tag:TG.skin});
-    R.e(c.n,[c.t.x,.025,c.t.z+.08],[.04,.025,.1],{k:.015,rg:1,tag:TG.skin});R.e(u.n,u.h.toArray(),[.1,.1,.1],{k:.05,rg:1,tag:TG.fur})}
-  const col=(p,n,tag)=>{let c;if(tag===TG.eye)c=sC(.05,.04,.03);else if(tag===TG.beak)c=sC(.7,.6,.45);
-    else if(tag===TG.skin)c=male?sC(.7,.56,.52):sC(.62,.55,.5);else if(tag===TG.plume)c=male?sC(.93,.91,.87):sC(.62,.56,.48);
-    else c=male?sC(.07,.065,.06):sC(.38,.33,.28);
-    if(tag===TG.plume&&male&&p.y>1.34&&Math.abs(p.x)<.3)c.lerp(sC(.07,.065,.06),.5);return cA(c)};
-  return{R,meta,col,pat:5,cell:MOB?.032:.02,zP:new V3()}};
+SPECIES.crane=()=>{const{R,meta}=birdRig({hip:[.62,-.04],w:.055,leg:[[.62,-.04],[.54,.06],[.3,-.05],[0,.03]],
+  neck:[[.74,.12],[.83,.15],[.92,.14],[.99,.16]],snout:[.985,.28],wing:[[.12,.72,.04],[.15,.64,-.2]],tail:[[.66,-.24],[.6,-.34]]});
+  R.e("pel",[0,.68,-.04],[.13,.13,.24],{k:.05,f:[0,.25,1],n:.008,nf:20}).e("sp",[0,.72,.08],[.1,.1,.12],{k:.05});
+  R.e("tl0",[0,.64,-.28],[.1,.05,.12],{k:.03,rg:5,tag:TG.plume,n:.01,nf:20});
+  for(const s of SIDES)R.e("w"+(s>0?"L":"R"),[.12*s,.69,-.08],[.04,.11,.22],{k:.03,tag:TG.plume,rg:5,n:.008,nf:20});
+  for(let i=0;i<meta.nk.length;i++){const b=R.B[meta.nk[i]];R.c(b.n,b.h.toArray(),b.t.toArray(),i?.03:.055,.028,{k:.025,rg:3})}
+  R.e("head",[0,1.0,.19],[.035,.04,.045],{k:.015,rg:2}).c("head",[0,.995,.22],[0,.985,.28],.014,.005,{k:.008,rg:5,tag:TG.beak})
+   .e("head",[0,1.07,.17],[.045,.04,.04],{k:.012,rg:5,tag:TG.crown,n:.018,nf:60}).e("head",[0,.965,.21],[.012,.02,.012],{k:.006,rg:5,tag:TG.red});
+  for(const s of SIDES)R.e("head",[.026*s,1.005,.205],[.008,.008,.008],{k:.002,tag:TG.eye,rg:5});
+  for(const g of meta.legs){const B=R.B,l=B[g.l],c=B[g.c];R.c(l.n,l.h.toArray(),l.t.toArray(),.03,.012,{k:.02,rg:1,tag:TG.skin});
+    R.tube(c.n,c.h.toArray(),c.t.toArray(),.011,.009,{m:6,n:3,rg:1,tag:TG.skin});R.e(c.n,[c.t.x,.008,c.t.z+.03],[.015,.008,.04],{k:.006,rg:1,tag:TG.skin})}
+  const col=(p,n,tag)=>{let c;if(tag===TG.eye)c=sC(.85,.85,.8);else if(tag===TG.beak||tag===TG.skin)c=sC(.06,.06,.06);
+    else if(tag===TG.crown)c=sC(.85,.68,.3);else if(tag===TG.red)c=sC(.75,.1,.08);
+    else if(tag===TG.plume){c=sC(.42,.43,.45);if(p.y>.7)c=sC(.92,.9,.86);if(p.z<-.18)c=sC(.42,.22,.12)}
+    else{c=sC(.45,.46,.48);if(p.y>.98&&p.z>.16)c=sC(.04,.04,.04);if(p.y>.97&&p.y<1.03&&Math.abs(p.x)>.018&&p.z<.21)c=sC(.95,.95,.93);if(p.y<.95&&p.y>.75)c.lerp(sC(.6,.61,.63),.5)}
+    return cA(c)};
+  return{R,meta,col,pat:5,cell:MOB?.021:.011,zP:new V3()}};
 /* ----- birds that fly: body, head, two-part wings, tail ----- */
 function flyRig(o){const R=new Rig();R.bone("bd",null,[0,0,-.1*o.L],[0,0,.25*o.L]);R.bone("head","bd",[0,o.L*.02,o.L*.3],[0,o.L*.01,o.L*.45]);
   for(const s of SIDES){const n=s>0?"L":"R";R.bone("w"+n+"1","bd",[o.L*.08*s,o.L*.04,0],[o.S*.25*s,o.L*.04,-o.L*.02]);R.bone("w"+n+"2","w"+n+"1",[o.S*.25*s,o.L*.04,-o.L*.02],[o.S*.5*s,o.L*.04,-o.L*.1])}

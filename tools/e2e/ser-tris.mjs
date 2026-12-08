@@ -3,7 +3,7 @@
 import path from "node:path";
 import {serve, open, sleep} from "./ser-lib.mjs";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const ROOT = process.env.ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const mobile = process.argv.includes("--mobile");
 const srv = await serve(ROOT);
 const {browser, page} = await open(`${srv.url}/serengeti/?debug=1`, {mobile, log: false});

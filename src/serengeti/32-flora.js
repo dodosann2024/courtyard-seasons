@@ -361,7 +361,7 @@ function rkH(x,z){const{x0,z0,d,nx,nz,a}=RK,fx=(x-x0)/d,fz=(z-z0)/d;if(fx<0||fz<
   return p>-90&&q>-90&&r>-90&&s>-90?(p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz:Math.max(p,q,r,s)}
 /* what an animal stands on: the ground, or the rock where a boulder top rises above it */
 const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
-/* the pride rock's stone: a bedded sandstone, blue-grey in the body and weathered warm and sandy where the sky reaches it.
+/* the pride rock's stone: a bedded sandstone, warm buff in the body and weathered paler and golden where the sky reaches it.
    aSt carries, per vertex: depth below the piece's top along its bedding (a bed every .42 m, the same field that sets each
    bed's lip back in the geometry), how much sky it sees, the piece's seed. The beds take their own tones, part along thin
    dark lines and stand out over the recess at each one's foot; the grain is fine and even, with upright joints, lichen and
@@ -374,7 +374,7 @@ prM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG});
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vPr;float px=length(fwidth(p)),tp=vS.w,up=vUp*(.3+.7*tp),ao=vS.y,sd=vS.z,stp=1.-smoothstep(.45,.85,abs(vUp))*tp;
       float Ln=vS.x/.42+.04*dn3(p*3.),bi=floor(Ln),lf=fract(Ln),bt=dh2(vec2(bi,sd*13.));
-      vec3 c=diffuseColor.rgb*mix(vec3(.92,.96,1.04),vec3(1.07,1.,.9),bt)*(.9+.2*dh2(vec2(bi*1.7,sd)));
+      vec3 c=diffuseColor.rgb*mix(vec3(.96,.96,.98),vec3(1.07,1.,.9),bt)*(.9+.2*dh2(vec2(bi*1.7,sd)));
       float lam=.5+.5*sin(Ln*15.+2.*dn3(p*1.6));c*=1.-.07*lam*fd(px,.04)*stp;
       float pw=fwidth(Ln)+1e-4,pl=(1.-smoothstep(0.,.03+pw,min(lf,1.-lf)))*(.5+.5*smoothstep(.3,.6,dn3(p*.6+sd*3.)));
       float rc=smoothstep(.6,.97,lf)*stp,lt=smoothstep(.2,0.,lf)*stp*.5;
@@ -455,8 +455,8 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
     const g=geoFrom(P,null,null,Ix),Nn=g.attributes.normal,Cc=[];
     for(let i=0;i<P.length/3;i++){const X=P[i*3],Y=P[i*3+1],Z=P[i*3+2],ny=Nn.getY(i),gh=gH(X,Z),n1=fbm3(X*.35+p.sd,Y*.5,Z*.35,3);
       let ao=(.5+.5*ss(-.75,.55,ny))*(.6+.4*ss(-.1,.9,Y-gh));if(p!==main)ao*=1-.45*ss(.3,1.6,under(X,Y,Z));if(p.k==="pil")ao*=.8;
-      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.47,.49,.55).lerp(sC(.66,.56,.43),warm);
-      c.multiplyScalar(.85+.3*fbm3(X*1.3,Y*1.3,Z*1.3,2));c.lerp(sC(.33,.33,.37),ss(-.15,-.75,ny)*.5);
+      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.6,.5,.41).lerp(sC(.8,.64,.46),warm);
+      c.multiplyScalar(.85+.3*fbm3(X*1.3,Y*1.3,Z*1.3,2));c.lerp(sC(.42,.35,.3),ss(-.15,-.75,ny)*.5);
       c.lerp(sC(.36,.29,.21),ss(.5,0,Y-gh)*.55);c.multiplyScalar(.55+.45*ao);Cc.push([c.r,c.g,c.b]);X4[i*4+1]=ao}
     accAdd(A,g,null,i=>Cc[i],{aSt:{n:4,v:i=>X4.slice(i*4,i*4+4)}});rkRaster(g,I4,!sl);
     /* grass in the cracks along the top's edges and round the foot, where soil collects */
@@ -559,14 +559,14 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
     g.setAttribute("color",new T.BA(C,3));V.push(g)}
   const pts=[[],[],[],[]];for(let i=0;i<7000&&pts.reduce((s,a)=>s+a.length,0)<(MOB?160:330);i++){const x=rr(-23,23),z=rr(-18,18);if(!inIsland(x,z,.8)||inBould(x,z,-.1))continue;
     const kp=kopF(x,z),pd=pondD(x,z),bare=GM2.at(x,z,0),tr=GM.at(x,z,0);
-    const w=Math.max(.3*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,tr*.35,.06);
+    const w=Math.max(.3*ss(.1,.5,kp),ss(1.8,.2,pd)*ss(-.4,.1,pd)*.7,bare*.5,tr*.35,.015);
     if(r()>w)continue;const v=kp>.08?(r()<.6?1:r()<.5?2:0):pd<1.5?(r()<.6?0:3):Math.floor(r()*4);pts[v].push([x,z,kp>.08?rr(.05,.17):rr(.025,.08)])}
   pts.forEach((L,v)=>{const im=new T.IM(V[v],rockM,L.length),M=new T.M4(),q=new Q4(),sc=new V3();
     L.forEach(([x,z,s0],i)=>{q.setFromAxisAngle(_yAx,r()*TAU).multiply(_q.setFromAxisAngle(_xAx,(r()-.5)*.3));sc.set(s0*rr(.8,1.3),s0,s0*rr(.8,1.3));
       M.compose(_v.set(x,gH(x,z)-s0*.04,z),q,sc);im.setMatrixAt(i,M);const c=rr(.75,1.2),t=r(),w=t<.4?[1.22,.92,.68]:t<.7?[1.18,1.05,.86]:[1.08,.98,.86];im.setColorAt(i,_c1.setRGB(c*w[0],c*w[1],c*w[2]))});
     im.receiveShadow=true;W.add(im)})})();
-/* rocks on the plain, a hand to a knee high, in loose scatters where the granite under the soil comes near the surface:
-   rounded cobbles, blocks split along a joint, flat slabs. Each is only its part above the ground. The bigger ones the
+/* rocks, a hand to a knee high, in a few loose groups round the pride rock's foot where its stone comes near the surface
+   (the open plain is left to the grass): rounded cobbles, blocks split along a joint, flat slabs. Each is only its part above the ground. The bigger ones the
    animals walk round (55-nav.js) */
 const PLAINROCK=[];
 (function plainRocks(){const r=lcg(3131),V=[];
@@ -581,10 +581,9 @@ const PLAINROCK=[];
         li=ss(.58,.7,fbm3(x*6+9,y*6,z*6+k,2))*ss(.1,.4,y),ru=ss(.66,.74,fbm3(x*9,y*9+3,z*9,2))*ss(.2,.5,y);
       C[i*3]=c*(1.14-.06*li+.5*ru);C[i*3+1]=c*(1+.08*li+.12*ru);C[i*3+2]=c*(.88-.02*li-.25*ru)}
     g.setAttribute("color",new T.BA(C,3));V.push(g)}
-  const L=[[],[],[]],N=MOB?28:48,ok=(x,z,m)=>inIsland(x,z,1.5)&&pondD(x,z)>3.5&&kopF(x,z)<.08&&!inBould(x,z,.4)&&GM.at(x,z,0)<.15&&GM.at(x,z,2)<.2&&GM2.at(x,z,2)<.1&&
+  const L=[[],[],[]],N=MOB?14:20,ok=(x,z,m)=>inIsland(x,z,1.5)&&pondD(x,z)>3.5&&kopF(x,z)<.08&&!inBould(x,z,.4)&&GM.at(x,z,0)<.15&&GM.at(x,z,2)<.2&&GM2.at(x,z,2)<.1&&
     !TREE_EXCL.some(([ex,ez,er])=>Math.hypot(x-ex,z-ez)<er+m)&&!PLAINROCK.some(([px,pz,ps])=>Math.hypot(x-px,z-pz)<ps+m*.5);
-  /* rock shows where the sward has thinned off it, so most scatters lie on the bare patches */
-  for(let c=0;c<500&&PLAINROCK.length<N;c++){const cx=rr(-21,19),cz=rr(-16,16);if(!ok(cx,cz,1)||(GM2.at(cx,cz,0)<.45&&r()<.85))continue;const n=3+Math.floor(r()*5);
+  for(let c=0,g=0;c<500&&PLAINROCK.length<N&&g<4;c++){const a=r()*TAU,d=4.5+3*r(),cx=KOP.x-1.5+Math.cos(a)*d,cz=KOP.z+Math.sin(a)*d;if(!ok(cx,cz,1))continue;g++;const n=3+Math.floor(r()*4);
     for(let i=0;i<n&&PLAINROCK.length<N;i++){const a=r()*TAU,d=i?.3+1.1*r():0,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,s0=i?.08+.16*r()*r():.2+.16*r();
       if(!ok(x,z,.4))continue;PLAINROCK.push([x,z,s0]);L[i?Math.floor(r()*3):r()<.5?0:1].push([x,z,s0])}}
   L.forEach((Lv,v)=>{const im=new T.IM(V[v],rockM,Lv.length),M=new T.M4(),q=new Q4(),sc=new V3();

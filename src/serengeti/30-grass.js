@@ -8,8 +8,8 @@ const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},
   uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
 uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
-attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS;
-${GLSL_NOISE}`;
+attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;
+${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
   vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
@@ -26,7 +26,9 @@ const GR_BEND=`
   float hh=h*h;
   float gust=dn2(ip.xz*.09-uWD*uGT*.9)*1.25+dn2(ip.xz*.31+uWD*uGT*.4)*.35;
   float sway=sin(uT*(1.6+1.4*uWS)+dot(ip.xz,uWD)*.7+aB.y*6.28)*(.25+.35*uWS);
-  float b=(.08+.7*uWS*gust+.12*sway)*hh;
+  /* waves rolling down the wind across the whole plain, some 15 m apart: the blades they bow show their paler sides */
+  vec2 wd=normalize(uWD+vec2(1e-4,0.));float wv=smoothstep(.15,1.,sin(dot(ip.xz,wd)*.42-uT*1.9+2.2*dn2(ip.xz*.05)));vWv=wv;vSw=sweep(ip.xz);
+  float b=(.08+.7*uWS*gust+.12*sway+(.12+.22*uWS)*wv)*hh;
   vec3 off=vec3(uWD.x*b,0.,uWD.y*b);
   off.x+=sin(uT*2.3+aB.y*17.)*.025*hh*(.3+uWS);off.z+=cos(uT*2.1+aB.y*11.)*.025*hh*(.3+uWS);
   off*=.35+.65*sqrt(s2);
@@ -49,20 +51,22 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
     .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
-      float g=clamp(uG+.1+(vIC.x-.5)*.34,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
-      vec3 gB=vec3(.026,.06,.01),gT=vec3(.1,.19,.03),yB=vec3(.13,.08,.025),yT=vec3(.5,.36,.13),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
+      /* golden to olive savanna in broad sweeps (the season shifts the balance, the rains never turn it lawn green), a
+         little spread from tuft to tuft, the tips paler where they catch the sun */
+      float g=clamp(.15+.55*uG-(vSw-.5)*1.25+(vIC.x-.5)*.12,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
+      vec3 gB=vec3(.045,.065,.014),gT=vec3(.18,.22,.05),yB=vec3(.15,.1,.03),yT=vec3(.6,.45,.17),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
-      tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y);
+      tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y*.5)*(1.+.28*smoothstep(.7,1.,vB.x))*(1.+.14*vWv);
       #ifdef USE_MAP
       /* a card across a few pixels: its dark foot, the tuft-to-tuft spread and the blades' own light and dark only sparkle
          there as dark grain, so far off they ease toward their mean and the sward reads as one even pile */
       float df=smoothstep(22.,70.,length(vViewPosition));
-      vec3 c=mix(base,tip,mix(smoothstep(.0,.9,vB.x),.3+.55*vB.x,df))*mix(.82+.36*vIC.z,1.,.65*df);
+      vec3 c=mix(base,tip,mix(smoothstep(.0,.9,vB.x),.3+.55*vB.x,df))*mix(.9+.2*vIC.z,1.,.65*df);
       c*=mix(tK,.58,.5*df)*2.1;
       #else
-      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.82+.36*vIC.z);
+      vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.9+.2*vIC.z);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif
@@ -103,13 +107,13 @@ let IBA=null;
     if(!inIsland(x,z,.25))return;
     const pd=pondD(x,z),kp=kopF(x,z);if(pd<.35||inBould(x,z,-.18))return;
     if(TREE_EXCL.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r))return;
-    /* tall red-oat stands, short grazed lawns at the front and round the water, thinner and shorter on the kopje's grus */
-    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(.45*ss(11,15.5,z),1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
+    /* tall red-oat stands, grazed short round the water, thinner and shorter on the kopje's grus */
+    const patch=fbm2(x*.11+4,z*.11+9,3),lawn=Math.max(1-ss(.4,2.8,pd),.4*ss(.35,.95,kp));
     if(kp>.3&&R()<.28)return;if(pd<1.6&&R()<.35)return;
     /* the game trails: trodden bare down the middle, the grass either side grazed short and pressed flat */
-    const tr=GM.at(x,z,0),bp=GM2.at(x,z,0),bn=GM2.at(x,z,1);if(R()<tr*.92||R()<GM.at(x,z,2)*.96||R()<bp*.72||R()<bn*.97||R()<GM2.at(x,z,2)*.98)return;
-    /* the open plain stands thigh-deep on a lion (blades to .6–1 m, the odd stand taller), grazed down by the water and the trails */
-    let h=mix(.95,1.45,ss(.3,.7,patch))*(R()<.14?1.25:1)*mix(1,.5,lawn)*(.8+.4*R())*(1-.65*ss(.05,.5,tr))*(1-.45*bp)*(1-.7*bn);
+    const tr=GM.at(x,z,0),bp=GM2.at(x,z,0),bn=GM2.at(x,z,1);if(R()<tr*.8||R()<GM.at(x,z,2)*.96||R()<bp*.72||R()<bn*.97||R()<GM2.at(x,z,2)*.98)return;
+    /* the open plain stands thigh-deep on a lion in an even canopy (blades to .65–1 m, the odd stand taller), grazed down by the water */
+    let h=mix(1.12,1.42,ss(.3,.7,patch))*(R()<.14?1.25:1)*mix(1,.5,lawn)*(.8+.4*R())*(1-.4*ss(.05,.5,tr))*(1-.45*bp)*(1-.7*bn);
     if(islandF(x,z)>.97)h*=.75;if(under)h*=.62+.2*R();
     const k=Math.floor((x+28)/CH)+":"+Math.floor((z+24)/CH);let L=buckets.get(k);if(!L)buckets.set(k,L=[]);
     L.push([x,gH(x,z)-.02,z,R()*TAU,h,R(),patch>.55?R():R()*.3,R()+(under?2:0)]);if(!under&&h>1.2&&patch>.55&&tr<.05)GRASS.tall.push([x,z,h])};

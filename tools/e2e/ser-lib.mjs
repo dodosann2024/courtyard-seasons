@@ -30,10 +30,10 @@ export function serve(root) {
 export const IPHONE = {viewport: {width: 430, height: 932, deviceScaleFactor: 3, isMobile: true, hasTouch: true},
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"};
 // noglb: the model downloads never answer (a slow phone network), so the procedural stand-ins are what is drawn
-export async function open(url, {mobile = false, iphone = false, w = 1280, h = 720, log = true, noglb = false} = {}) {
+export async function open(url, {mobile = false, iphone = false, w = 1280, h = 720, log = true, noglb = false, ih = 0} = {}) {
   const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 1800000, args: ARGS});
   const page = await browser.newPage();
-  if (iphone) await page.emulate(IPHONE);
+  if (iphone) await page.emulate(ih ? {...IPHONE, viewport: {...IPHONE.viewport, height: ih}} : IPHONE);
   else if (mobile) await page.emulate(KnownDevices["iPhone 13"]);
   else await page.setViewport({width: w, height: h});
   if (noglb) {await page.setRequestInterception(true);page.on("request", r => {if (!/\.glb(\?|$)/.test(r.url())) r.continue()})}

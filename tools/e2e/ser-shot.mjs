@@ -145,6 +145,11 @@ export const SHOTS = {
   pridedusk: {an: [13, 14, 4.5, 1.2, .8], tod: "sunset", hour: 18.6},
   // the kopje as a whole by day with the pride on it, and the sward close up and across the plain
   kopje: {cam: [6.5, 4.2, 10.5, 15.2, .9, 1.8], tod: "day"},
+  // the pride rock: whole from the plain, low under its tip with the male out on the end against the sky, and its strata close
+  prwide: {cam: [1.5, 6.5, 17, 14, 2.4, 1.6], tod: "day"},
+  prposter: {cam: [2.6, 1.5, 12.6, 10.8, 4.9, 2.2], an0: 13, act: "stand", yaw: -1.05, tod: "sunset"},
+  prclose: {cam: [12.6, 2.3, 6.6, 15.6, 2.4, 1.2], solo: [99], tod: "day"},
+  prtip: {cam: [8.6, 6.4, 6.2, 10.9, 5.3, 2.2], tod: "day"},
   kopwide: {cam: [5, 9, 15, 14.5, 0, 1.5], solo: [99], tod: "day"},
   koptop: {cam: [14.9, 19, 8.5, 14.9, 0, 1.8], solo: [99], tod: "day"},
   kopside: {cam: [8.6, 1.7, -3.2, 15, 1.1, 1.6], solo: [99], tod: "day"},
@@ -244,6 +249,8 @@ for (const n of names) {
     if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
     Q.solo(s.solo || null);
     if (s.act && !s.go) {const a = Q.AG[s.an ? s.an[0] : s.an0];for (let i = 0; i < 120 && a.act && a.act.k === s.act && a.path; i++) Q.step(15, 1 / 30)}
+    // turned to face a given way where it stands (the male out over the plain from the pride rock's tip)
+    if (s.yaw != null) {const a = Q.AG[s.an0];a.yaw = a.fy = s.yaw;Q.step(30, 1 / 30)}
     // drinking: until the pose has settled (the head or trunk at the water)
     if (s.act === "drink") {const i = s.an[0], a = Q.AG[i];
       for (let n = 0; n < 400 && !(!a.path && a.act && a.act.k === "drink" && a.want && (a.want.mode === 1 || a.want.tr > 0)); n++) {

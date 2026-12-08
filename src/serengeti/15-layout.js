@@ -8,8 +8,8 @@ const TREES=[
   {k:"acacia",x:-11.5,z:9.4,h:3.2,r:2.4,s:13},
   {k:"baobab",x:12.6,z:-10.8,h:9.6,r:5.2,s:21}];
 const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
-  /* bushes rooted in the kopje's gaps */
-  [16.9,-1.6,.58],[17.1,2.2,.5],[19.2,.9,.5],[16.5,4.4,.45],[12.8,2.1,.45]];
+  /* bushes rooted round the pride rock's foot, clear of the way up its back */
+  ...[[2,-4.1,.58],[6.3,-3.3,.5],[-1.9,-3.1,.5],[3.4,4.6,.45],[-1.1,4.3,.42]].map(([s,u,r])=>[...prW(s,u),r])];
 /* the termite mound [x,z,height,kind]: one tall standing mound with its chimneys (kind 0) */
 const TERMITE=[[-4.6,-6.4,2.1,0]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
@@ -18,21 +18,42 @@ const CARCASS=[.6,-4.7,.7];
 const BURNS=[[-9.2,12.4,2.7],[6.2,-10.2,2.4]];
 /* burrows [x,z,yaw]: an aardvark's dug into the mound's flank, warthogs' in the open */
 const BURROWS=[[-3.54,-5.41,.75],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
-/* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
-   the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
-   The low slabs step up to the two broad ledges the lions lie on; behind them three massive tors rise three to four metres,
-   the tallest split down a joint with a capstone balanced across it. Few stones, all big. The last two are lone boulders out
-   on the plain, the size of a hut. */
-const NKOP=10;
-const BOULD=[[14.63,1.39,1.82,.86,1.41,.35,.42],[16.06,3.02,1.41,.7,1.18,1.5,.4],[13.34,3.16,1.14,.49,.95,2.3,.35],
-  [17.55,.2,2.05,2.5,1.7,.9],[15.6,-1.05,1.4,1.7,1.15,2.6],[18.8,2.35,1.55,2.05,1.35,.4],
-  [14.9,4.25,.75,.45,.62,2.8,.35],[17.35,4.35,.85,.8,.75,1],[17.9,-1.75,.8,.85,.75,2],[17.75,.5,1.25,.95,1.05,2.1,0,1],
-  [-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
+/* lone granite boulders out on the plain, the size of a hut: [x,z,rx,ry,rz,yaw,crown,lift] (crown flattens the top above that
+   height in the boulder's own radii, lift sets one onto another). The kopje's boulders gave way to the pride rock below */
+const NKOP=0;
+const BOULD=[[-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
 /* the blocks split down a joint into two halves with a crevice between: {index:[angle of the joint in the block's frame, gap]} */
-const KSPLIT={3:[0,.16],5:[1.57,.13]};
-/* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
-const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
+const KSPLIT={};
+/* the pride rock, in its frame (PR, 10-terrain.js): s metres along its heading, u across, a turned from the heading toward n.
+   slab: a bedded plate whose top climbs from the ground to h metres over its length l, l0..l1 wide, t0..t1 thick; its
+   underside lies in the ground up to the fraction c0 of its length and sweeps up under the overhang by c1; lip turns its
+   tip up. The main slab is the promontory the male stands out on; the low one beside it toward the view is the lioness's
+   ledge. blk: a block of the same rock l long, w wide, h high, tipped by tl; the three big ones are the mass the slab
+   springs from, the small ones fell off its edges. pil: the leaning pillar under the overhang, from its foot to the slab */
+const PRS=[
+  {k:"slab",s:0,u:0,a:0,l:9.4,h:4.7,l0:3.8,l1:3,t0:1.7,t1:.48,c0:.36,c1:.56,lip:.22,sd:1},
+  {k:"slab",s:1.3,u:2.7,a:.22,l:5,h:1.85,l0:2.9,l1:2.6,t0:1.1,t1:.5,c0:.5,c1:.74,lip:.08,sd:2},
+  {k:"blk",s:1.8,u:-2.45,a:.3,l:3.2,w:2.3,h:2.5,tl:.08,sd:3},{k:"blk",s:4.1,u:-2.05,a:-.25,l:2.3,w:1.9,h:2.1,tl:-.1,sd:4},
+  {k:"blk",s:-.5,u:-2.1,a:.7,l:1.7,w:1.4,h:1.25,tl:.15,sd:5},
+  {k:"pil",s:6.9,u:-.55,s1:5.3,u1:-.25,w:1,d:1.2,sd:6},
+  {k:"blk",s:7.6,u:3.2,a:.9,l:1.15,w:.85,h:.62,tl:.32,sd:7},{k:"blk",s:7.3,u:-2.35,a:2.1,l:.95,w:.7,h:.55,tl:-.28,sd:8},
+  {k:"blk",s:5.6,u:4.1,a:.4,l:.75,w:.6,h:.42,tl:.2,sd:9},{k:"blk",s:9.2,u:-2.6,a:1.7,l:.62,w:.5,h:.36,tl:-.35,sd:10},
+  {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11}];
+/* a piece's heading, and its point at fraction t along it, in island x,z */
+const prH=p=>{const c=Math.cos(p.a||0),s=Math.sin(p.a||0);return[PR.dx*c+PR.nx*s,PR.dz*c+PR.nz*s]};
+const prAt=(p,t,u)=>{const[o0,o1]=prW(p.s,p.u),[hx,hz]=prH(p),L=p.l||0;return[o0+hx*L*t+hz*(u||0),o1+hz*L*t-hx*(u||0)]};
+/* a slab's top at fraction t along it: up from the ground at its root, easing level over its last fifth where the lions lie,
+   the lip turned up */
+const prTop=(p,t)=>gH(...prW(p.s,p.u))+.1+p.h*(1-Math.pow(1-Math.min(1,t/.8),1.7))+p.lip*ss(.92,1,t);
+/* where each piece meets the ground, as boulder-like ellipses [x,z,rx,ry,rz,yaw] */
+const PRF=PRS.map(p=>{const[hx,hz]=prH(p),yaw=Math.atan2(-hz,hx);
+  if(p.k==="slab"){const[x,z]=prAt(p,p.c0*.5,0);return[x,z,p.l*p.c0*.55,p.h,p.l0*.48,yaw]}
+  if(p.k==="pil"){const[x,z]=prW(p.s,p.u);return[x,z,p.d*.55,1,p.w*.55,yaw]}
+  const[x,z]=prW(p.s,p.u);return[x,z,p.l*.5,p.h,p.w*.5,yaw]});
+/* inside a boulder's or the pride rock's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
+const inBould=(x,z,m)=>BOULD.concat(PRF).some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.72])];
-/* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
-const LION_BEDS=[[14.7,1.39,-1.2],[16.12,3.02,-1.05],[13.4,3.16,-1.4]];
+/* where the lions rest, each looking out the way the rock points: the male out on the tip of the promontory, the lioness on
+   the end of her ledge, and a third place halfway up the slab */
+const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});

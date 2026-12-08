@@ -138,15 +138,19 @@ const islandF=(x,z)=>Math.hypot(x,z)/rimR(Math.atan2(z,x));
 const POND={x:1.2,z:5.6,rx:6.4,rz:4.1,wWet:-.1,wDry:-.46,wy:-.1};
 const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz);
   const rb=1+.13*Math.sin(2*a+.7)+.08*Math.sin(3*a+2.1)+.05*Math.sin(5*a+.4);return(r-rb)*Math.min(POND.rx,POND.rz)*.92};
-/* the kopje: a pile of granite boulders on the right (15-layout.js) the lions lie on. kopF is its skirt: the low swell the pile
-   sits in and the coarse grus weathered off it, thinning the grass toward the rock */
-const KOP={x:14.9,z:2.0};
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,2.65,2.1)+.6*G2(x,z,16.74,.1,1.36,1.22));
+/* the kopje is a pride rock (15-layout.js, 32-flora.js): one long slab of bedded rock leaving the ground on the east and rising
+   west over the plain toward the pond, its tip out over the grass. PR is its frame: the root where the slab leaves the ground,
+   its heading d (to the pond) and n across it (toward the default view); prW gives the island x,z of a point s along, u across */
+const PR={x:18.5,z:.15,dx:-.966,dz:.259};PR.nx=PR.dz;PR.nz=-PR.dx;
+const prW=(s,u)=>[PR.x+PR.dx*s+PR.nx*u,PR.z+PR.dz*s+PR.nz*u];
+/* kopF is its skirt: the low swell the back of the rock sits in and the coarse grit weathered off it, thinning the grass */
+const KOP=(([x,z])=>({x,z}))(prW(2.4,.3));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.3,2.3)+.5*G2(x,z,...prW(6.4,-.4),1.6,1.4));
 function groundRaw(x,z){
   let h=.42*(fbm2(x*.075+3.1,z*.075+7.3,4)-.5)*2+.16*(fbm2(x*.31,z*.31,3)-.5);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,6,5);
-  h+=.24*G2(x,z,KOP.x+.4,KOP.z-.27,3.75,3);
+  h+=.24*G2(x,z,KOP.x,KOP.z,3.75,3);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
@@ -321,8 +325,8 @@ const TREES=[
   {k:"acacia",x:-11.5,z:9.4,h:3.2,r:2.4,s:13},
   {k:"baobab",x:12.6,z:-10.8,h:9.6,r:5.2,s:21}];
 const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[-3.2,-15.8,.8],[9.4,-6.2,.9],[16.6,-6.8,.8],[18.8,6.4,.7],[-13.6,13.2,.9],[7.6,12.6,.6],[-21,-3,.7],[1.5,-9.5,.6],
-  /* bushes rooted in the kopje's gaps */
-  [16.9,-1.6,.58],[17.1,2.2,.5],[19.2,.9,.5],[16.5,4.4,.45],[12.8,2.1,.45]];
+  /* bushes rooted round the pride rock's foot, clear of the way up its back */
+  ...[[2,-4.1,.58],[6.3,-3.3,.5],[-1.9,-3.1,.5],[3.4,4.6,.45],[-1.1,4.3,.42]].map(([s,u,r])=>[...prW(s,u),r])];
 /* the termite mound [x,z,height,kind]: one tall standing mound with its chimneys (kind 0) */
 const TERMITE=[[-4.6,-6.4,2.1,0]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
@@ -331,24 +335,45 @@ const CARCASS=[.6,-4.7,.7];
 const BURNS=[[-9.2,12.4,2.7],[6.2,-10.2,2.4]];
 /* burrows [x,z,yaw]: an aardvark's dug into the mound's flank, warthogs' in the open */
 const BURROWS=[[-3.54,-5.41,.75],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
-/* the kopje: a pile of granite boulders worn round, sitting straight on the grass. [x,z,rx,ry,rz,yaw,crown,lift]: crown flattens
-   the top above that height (in the boulder's own radii) into a sheeted slab, lift raises a boulder onto the ones below it.
-   The low slabs step up to the two broad ledges the lions lie on; behind them three massive tors rise three to four metres,
-   the tallest split down a joint with a capstone balanced across it. Few stones, all big. The last two are lone boulders out
-   on the plain, the size of a hut. */
-const NKOP=10;
-const BOULD=[[14.63,1.39,1.82,.86,1.41,.35,.42],[16.06,3.02,1.41,.7,1.18,1.5,.4],[13.34,3.16,1.14,.49,.95,2.3,.35],
-  [17.55,.2,2.05,2.5,1.7,.9],[15.6,-1.05,1.4,1.7,1.15,2.6],[18.8,2.35,1.55,2.05,1.35,.4],
-  [14.9,4.25,.75,.45,.62,2.8,.35],[17.35,4.35,.85,.8,.75,1],[17.9,-1.75,.8,.85,.75,2],[17.75,.5,1.25,.95,1.05,2.1,0,1],
-  [-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
+/* lone granite boulders out on the plain, the size of a hut: [x,z,rx,ry,rz,yaw,crown,lift] (crown flattens the top above that
+   height in the boulder's own radii, lift sets one onto another). The kopje's boulders gave way to the pride rock below */
+const NKOP=0;
+const BOULD=[[-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
 /* the blocks split down a joint into two halves with a crevice between: {index:[angle of the joint in the block's frame, gap]} */
-const KSPLIT={3:[0,.16],5:[1.57,.13]};
-/* inside a boulder's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
-const inBould=(x,z,m)=>BOULD.some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
+const KSPLIT={};
+/* the pride rock, in its frame (PR, 10-terrain.js): s metres along its heading, u across, a turned from the heading toward n.
+   slab: a bedded plate whose top climbs from the ground to h metres over its length l, l0..l1 wide, t0..t1 thick; its
+   underside lies in the ground up to the fraction c0 of its length and sweeps up under the overhang by c1; lip turns its
+   tip up. The main slab is the promontory the male stands out on; the low one beside it toward the view is the lioness's
+   ledge. blk: a block of the same rock l long, w wide, h high, tipped by tl; the three big ones are the mass the slab
+   springs from, the small ones fell off its edges. pil: the leaning pillar under the overhang, from its foot to the slab */
+const PRS=[
+  {k:"slab",s:0,u:0,a:0,l:9.4,h:4.7,l0:3.8,l1:3,t0:1.7,t1:.48,c0:.36,c1:.56,lip:.22,sd:1},
+  {k:"slab",s:1.3,u:2.7,a:.22,l:5,h:1.85,l0:2.9,l1:2.6,t0:1.1,t1:.5,c0:.5,c1:.74,lip:.08,sd:2},
+  {k:"blk",s:1.8,u:-2.45,a:.3,l:3.2,w:2.3,h:2.5,tl:.08,sd:3},{k:"blk",s:4.1,u:-2.05,a:-.25,l:2.3,w:1.9,h:2.1,tl:-.1,sd:4},
+  {k:"blk",s:-.5,u:-2.1,a:.7,l:1.7,w:1.4,h:1.25,tl:.15,sd:5},
+  {k:"pil",s:6.9,u:-.55,s1:5.3,u1:-.25,w:1,d:1.2,sd:6},
+  {k:"blk",s:7.6,u:3.2,a:.9,l:1.15,w:.85,h:.62,tl:.32,sd:7},{k:"blk",s:7.3,u:-2.35,a:2.1,l:.95,w:.7,h:.55,tl:-.28,sd:8},
+  {k:"blk",s:5.6,u:4.1,a:.4,l:.75,w:.6,h:.42,tl:.2,sd:9},{k:"blk",s:9.2,u:-2.6,a:1.7,l:.62,w:.5,h:.36,tl:-.35,sd:10},
+  {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11}];
+/* a piece's heading, and its point at fraction t along it, in island x,z */
+const prH=p=>{const c=Math.cos(p.a||0),s=Math.sin(p.a||0);return[PR.dx*c+PR.nx*s,PR.dz*c+PR.nz*s]};
+const prAt=(p,t,u)=>{const[o0,o1]=prW(p.s,p.u),[hx,hz]=prH(p),L=p.l||0;return[o0+hx*L*t+hz*(u||0),o1+hz*L*t-hx*(u||0)]};
+/* a slab's top at fraction t along it: up from the ground at its root, easing level over its last fifth where the lions lie,
+   the lip turned up */
+const prTop=(p,t)=>gH(...prW(p.s,p.u))+.1+p.h*(1-Math.pow(1-Math.min(1,t/.8),1.7))+p.lip*ss(.92,1,t);
+/* where each piece meets the ground, as boulder-like ellipses [x,z,rx,ry,rz,yaw] */
+const PRF=PRS.map(p=>{const[hx,hz]=prH(p),yaw=Math.atan2(-hz,hx);
+  if(p.k==="slab"){const[x,z]=prAt(p,p.c0*.5,0);return[x,z,p.l*p.c0*.55,p.h,p.l0*.48,yaw]}
+  if(p.k==="pil"){const[x,z]=prW(p.s,p.u);return[x,z,p.d*.55,1,p.w*.55,yaw]}
+  const[x,z]=prW(p.s,p.u);return[x,z,p.l*.5,p.h,p.w*.5,yaw]});
+/* inside a boulder's or the pride rock's footprint (m: metres of margin, negative to let grass and shrubs crowd its foot) */
+const inBould=(x,z,m)=>BOULD.concat(PRF).some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.72])];
-/* where the lions rest: the tops of the two broad ledges and the low slab, each heading looking west toward the water */
-const LION_BEDS=[[14.7,1.39,-1.2],[16.12,3.02,-1.05],[13.4,3.16,-1.4]];
+/* where the lions rest, each looking out the way the rock points: the male out on the tip of the promontory, the lioness on
+   the end of her ledge, and a third place halfway up the slab */
+const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});
 
 /* ---------------- the ground's own wear: game trails, leaf litter ----------------
    The game trails are the paths the herds have beaten from where they graze to the water: a strip of bare, packed soil a
@@ -1090,7 +1115,7 @@ function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*
 /* shrubs, three kinds: a rounded, dense raisin bush (Grewia), dark green; a young umbrella thorn, spreading and flat-topped
    on a few leaning stems; an upright, many-stemmed croton, grey-green. Each grows from a clump of stems at the ground that
    curve out and fork into twigs, and its leaves sit in clusters at the twig ends, so it is open and dark underneath */
-function shrub(x,z,s){const r=lcg(Math.round(x*31+z*17)),y0=gH(x,z),sp=Math.floor(r()*3),col=barkC(.24,.19,.15);
+function shrub(x,z,s,y){const r=lcg(Math.round(x*31+z*17)),y0=y===undefined?gH(x,z):y,sp=Math.floor(r()*3),col=barkC(.24,.19,.15);
   const H=s*(sp===2?1.35:sp===1?.85:1.05),W=s*(sp===1?1.35:sp===2?.8:1.05),tips=[];
   Object.assign(CROWN,{x,y:y0+H*.62,z,rx:W*1.05,ry:H*.5});
   const ns=sp===2?6:sp===1?4:5;
@@ -1139,6 +1164,8 @@ function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r(
   const rad=pts.map((_,k)=>mix(.11,.012,k/7));tubeAcc(WOOD,pts,rad,5,()=>barkC(.2,.15,.11),true)}}
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
+/* two small bushes rooted in cracks on the pride rock's top, off the lions' way up */
+for(const[i,t,u,s]of[[0,.3,-1.3,.34],[1,.42,.95,.3]]){const p=PRS[i],[x,z]=prAt(p,t,u);shrub(x,z,s,prTop(p,t)-.06)}
 for(const[x,z,h,k]of TERMITE)termite(x,z,h,k);
 /* deadwood: limbs the elephants broke or the wind brought down, lying in the grass under the acacias and out on the plain.
    Heavy limbs with a fork or two and a splintered butt, one end often propped up on a fork; lighter thorn branches with
@@ -1243,25 +1270,136 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG})
     .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
       roughnessFactor=clamp(.86-.1*fe-.28*qz-.45*mi+.1*lc+.1*ck,.3,1.);roughnessFactor=mix(roughnessFactor,mix(.34,.08,pt),uWet*(1.-lc));`)};
 withSoft(rockM,"serRockS");
-/* the tops of the kopje's boulders, rasterised from their triangles onto a 10 cm grid: the rock a lion stands, sits or lies on.
-   fp marks each boulder's whole footprint, its bulging sides included, for the paths (55-nav.js) */
-const RK={x0:9,z0:-4.6,d:.1,nx:126,nz:124};RK.a=new Float32Array(RK.nx*RK.nz).fill(-99);RK.fp=new Uint8Array(RK.nx*RK.nz);
-function rkRaster(g,M){const P=g.attributes.position,I=g.index.array,w=new Float32Array(P.count*3),{x0,z0,d,nx,nz,a,fp}=RK;
+/* the tops of the pride rock, rasterised from its triangles onto a 10 cm grid: the rock a lion stands, sits or lies on.
+   fp marks the whole footprint, its bulging sides included, for the paths (55-nav.js) */
+const RK={x0:7.6,z0:-5,d:.1,nx:146,nz:135};RK.a=new Float32Array(RK.nx*RK.nz).fill(-99);RK.fp=new Uint8Array(RK.nx*RK.nz);
+/* b: the lowest underside over each cell; rf: where that leaves headroom over the ground, the roof of the overhang */
+RK.b=new Float32Array(RK.nx*RK.nz).fill(1e9);RK.rf=new Float32Array(RK.nx*RK.nz).fill(-1e9);
+/* sol: the stone standing on the ground itself (the pillar, the blocks), never walked under */
+RK.sol=new Uint8Array(RK.nx*RK.nz);
+/* the level the rock is read at: a lion goes up onto the slab, every other animal walks the ground under the overhang */
+let RKY=1e9;
+function rkRaster(g,M,solid){const P=g.attributes.position,I=g.index.array,w=new Float32Array(P.count*3),{x0,z0,d,nx,nz,a,fp,b,sol}=RK;
   for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i).applyMatrix4(M);w[i*3]=_v.x;w[i*3+1]=_v.y;w[i*3+2]=_v.z}
   for(let t=0;t<I.length;t+=3){const A=I[t]*3,B=I[t+1]*3,C=I[t+2]*3,ax=w[A],ay=w[A+1],az=w[A+2];
     const ux=w[B]-ax,uy=w[B+1]-ay,uz=w[B+2]-az,vx=w[C]-ax,vy=w[C+1]-ay,vz=w[C+2]-az,den=ux*vz-uz*vx;if(Math.abs(den)<1e-9)continue;
     /* only faces that look at the sky carry weight; the steep flanks only mark the footprint */
-    const up=Math.abs(den)>.3*Math.hypot(uy*vz-uz*vy,den,ux*vy-uy*vx);
+    const nl=Math.hypot(uy*vz-uz*vy,den,ux*vy-uy*vx),up=Math.abs(den)>.3*nl,dn=den>.3*nl;
     const i0=Math.max(0,Math.ceil((Math.min(ax,ax+ux,ax+vx)-x0)/d)),i1=Math.min(nx-1,Math.floor((Math.max(ax,ax+ux,ax+vx)-x0)/d)),
       j0=Math.max(0,Math.ceil((Math.min(az,az+uz,az+vz)-z0)/d)),j1=Math.min(nz-1,Math.floor((Math.max(az,az+uz,az+vz)-z0)/d));
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const px=x0+i*d-ax,pz=z0+j*d-az,s=(px*vz-pz*vx)/den,r=(ux*pz-uz*px)/den;
-      if(s<-1e-4||r<-1e-4||s+r>1+1e-4)continue;const k=j*nx+i;fp[k]=1;if(up){const y=ay+s*uy+r*vy;if(y>a[k])a[k]=y}}}}
+      if(s<-1e-4||r<-1e-4||s+r>1+1e-4)continue;const k=j*nx+i;fp[k]=1;if(solid)sol[k]=1;if(up){const y=ay+s*uy+r*vy;if(y>a[k])a[k]=y;if(dn&&y<b[k])b[k]=y}}}}
 /* the rock's height here, or -99 off it; along a top's edge the higher sample wins, so a foot is never set inside the stone */
 function rkH(x,z){const{x0,z0,d,nx,nz,a}=RK,fx=(x-x0)/d,fz=(z-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)return-99;
   const i=fx|0,j=fz|0,tx=fx-i,tz=fz-j,k=j*nx+i,p=a[k],q=a[k+1],r=a[k+nx],s=a[k+nx+1];
+  if(RKY<RK.rf[k+(tx>.5?1:0)+(tz>.5?nx:0)])return-99;
   return p>-90&&q>-90&&r>-90&&s>-90?(p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz:Math.max(p,q,r,s)}
 /* what an animal stands on: the ground, or the rock where a boulder top rises above it */
 const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
+/* the pride rock's stone: a bedded sandstone, blue-grey in the body and weathered warm and sandy where the sky reaches it.
+   aSt carries, per vertex: depth below the piece's top along its bedding (a bed every .42 m, the same field that sets each
+   bed's lip back in the geometry), how much sky it sees, the piece's seed. The beds take their own tones, part along thin
+   dark lines and stand out over the recess at each one's foot; the grain is fine and even, with upright joints, lichen and
+   moss on the tops, rain streaks down the faces and dust blown onto the flats */
+const prM=new T.MSM({vertexColors:true,roughness:.9,metalness:0});
+prM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG});
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aSt;varying vec3 vPr;varying float vUp;varying vec4 vS;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvPr=position;vUp=normal.y;vS=aSt;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uG;varying vec3 vPr;varying float vUp;varying vec4 vS;"+GLSL_NOISE+FD_GLSL)
+    .replace("#include <color_fragment>",`#include <color_fragment>
+      vec3 p=vPr;float px=length(fwidth(p)),tp=vS.w,up=vUp*(.3+.7*tp),ao=vS.y,sd=vS.z,stp=1.-smoothstep(.45,.85,abs(vUp))*tp;
+      float Ln=vS.x/.42+.04*dn3(p*3.),bi=floor(Ln),lf=fract(Ln),bt=dh2(vec2(bi,sd*13.));
+      vec3 c=diffuseColor.rgb*mix(vec3(.92,.96,1.04),vec3(1.07,1.,.9),bt)*(.9+.2*dh2(vec2(bi*1.7,sd)));
+      float lam=.5+.5*sin(Ln*15.+2.*dn3(p*1.6));c*=1.-.07*lam*fd(px,.04)*stp;
+      float pw=fwidth(Ln)+1e-4,pl=(1.-smoothstep(0.,.03+pw,min(lf,1.-lf)))*(.5+.5*smoothstep(.3,.6,dn3(p*.6+sd*3.)));
+      float rc=smoothstep(.6,.97,lf)*stp,lt=smoothstep(.2,0.,lf)*stp*.5;
+      c*=(1.-.35*pl*stp*fd(px,.03))*(1.-.28*rc)*(1.+.06*lt);
+      float g1=dn3(p*60.+5.),g2=dn3(p*160.+9.),spk=(dh3(floor(p*300.))-.5)*fd(px,.003);
+      c*=(.9+.2*g1*fd(px,.03))*(1.+.25*spk)*(1.-.12*smoothstep(.7,.8,g2)*fd(px,.01));
+      c=mix(c,vec3(.6,.5,.38)*(.85+.3*g1),smoothstep(.55,.95,up)*smoothstep(.35,.65,dn3(p*.9+20.)+.2*dn3(p*6.))*.5);
+      float sk=smoothstep(.5,.75,dn3(vec3(p.x*6.,p.y*.35,p.z*6.)+sd*3.))*(.5+.5*dn3(vec3(p.x*24.,p.y*1.1,p.z*24.)))*stp;c*=1.-.4*sk;
+      float cw=.005+.004*dn3(p*6.),aw=cw+px*.8,
+        d1=abs(fract(dot(p.xz,vec2(.81,.59))*.42+.2*dn3(p*.7+1.)+sd*.61)-.5)/.42,
+        d2=abs(fract(dot(p.xz,vec2(-.59,.81))*.33+.25*dn3(p*.6+5.)+sd*.37)-.5)/.33,
+        k1=smoothstep(.55,.65,dn3(p*.4+2.)),k2=smoothstep(.62,.7,dn3(p*.45+12.));
+      float ck=min(1.,(1.-smoothstep(cw,aw,d1))*k1+(1.-smoothstep(cw,aw,d2))*k2),
+        gv=min(1.,(1.-smoothstep(0.,.05,d1))*k1+(1.-smoothstep(0.,.05,d2))*k2);
+      c*=(1.-.75*ck*fd(px,.04))*(1.-.2*gv);
+      float lfn=dn3(p*85.+7.),lo=smoothstep(.9,.93,dn3(p*4.4+11.)+.3*dn3(p*14.+2.)+.14*dn3(p*45.)+.08*(lfn-.5))*smoothstep(.3,.75,up)*(.4+.6*smoothstep(.35,.6,dn3(p*.6+9.))),
+        lg=smoothstep(.95,.98,dn3(p*3.6+29.)+.32*dn3(p*12.+6.)+.16*dn3(p*40.+1.)+.08*(lfn-.5))*smoothstep(-.35,.35,up)*smoothstep(.3,.55,dn3(p*.7+3.));
+      lo*=ao*(.55+.45*smoothstep(.25,.55,dn3(p*60.+3.)));lg*=ao*(.6+.4*smoothstep(.3,.6,lfn));float lc=max(lo,lg);
+      c=mix(c,vec3(.3,.32,.24)*(.75+.5*dn3(p*60.+4.)),lg*.75);c=mix(c,mix(vec3(.64,.36,.08),vec3(.52,.42,.14),smoothstep(.4,.7,dn3(p*9.+5.)))*(.65+.7*dn3(p*70.)),lo*.8);
+      float mo=smoothstep(.6,.74,dn3(p*.8+41.)+.28*dn3(p*5.+3.)+.1*dn3(p*28.))*smoothstep(.6,.92,up)*(.6+.4*ao)*(.55+.45*uG);
+      c=mix(c,mix(vec3(.17,.15,.08),vec3(.14,.22,.06),uG)*(.7+.6*dn3(p*36.+8.)),mo*.65);lc=max(lc,mo);
+      c=mix(c,vec3(.14,.11,.09),(1.-ao)*(1.-ao)*.5);
+      diffuseColor.rgb=c*(1.-.5*uWet*(1.-.4*lc));`)
+    .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      {float h=(g1-.5)*.0005*fd(px,.02)+(dn3(p*7.)-.5)*.006*fd(px,.12)+(dn3(p*2.)-.5)*.02*fd(px,.4)
+        -ck*.006-gv*.004+lc*.0015;${DBUMP}}`)
+    .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(.9-.06*g1+.06*lc+.08*ck,.5,1.);roughnessFactor=mix(roughnessFactor,.3,uWet*(1.-lc));`)};
+withSoft(prM,"serPrideS");
+/* the pride rock (PRS, 15-layout.js), each piece lofted through rings across its length. A ring is a rounded box (a
+   superellipse) set on a frame: centre, across, up, half-width and half-height; the slab's rings stand upright, its top
+   following prTop and its underside lying in the ground at the back, then sweeping up under the overhang. Along every
+   flank each bed of the rock stands a little proud of the one below it, so its edge reads as stacked strata */
+function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,0),fb=(x,y,z,o)=>fbm3(x+o,y,z,2)-.5,
+    fr=s=>{const v=Math.sin(s*127.1)*43758.5453;return v-Math.floor(v)};
+  const sqP=q=>q<.24?[-1+q/.12,1]:q<.5?[1,1-(q-.24)/.13]:q<.74?[1-(q-.5)/.12,-1]:[-1,-1+(q-.74)/.13];
+  const slab=(p,t)=>{const[cx,cz]=prAt(p,t,0),[hx,hz]=prH(p),top=prTop(p,t),tn=1-1.7/p.l;
+    let hw=mix(p.l0,p.l1,t)*.5*(1+.1*fb(t*3,0,0,p.sd*7)),th=mix(p.t0,p.t1,ss(.2,1,t))*(1+.25*fb(t*4,1,0,p.sd*3));
+    if(t>tn){const q=(t-tn)/(1-tn),k=Math.sqrt(Math.max(0,1-q*q));hw*=.18+.82*Math.pow(k,.8);th*=.55+.45*k}
+    const g=Math.min(gH(cx,cz),gH(cx+hz*hw,cz-hx*hw),gH(cx-hz*hw,cz+hx*hw))-.45,k=ss(p.c0,p.c1,t),bot=mix(g,top-th,1-(1-k)**2);
+    return{C:new V3(cx,(top+bot)/2,cz),L:new V3(hz,0,-hx),U:up,hw,hh:(top-bot)/2,yr:top}};
+  const blk=(p,t)=>{const[hx,hz]=prH(p),[ox,oz]=prW(p.s,p.u),tc=t-.5,cx=ox+hx*p.l*tc,cz=oz+hz*p.l*tc,g=gH(ox,oz),q=Math.abs(tc)*2;
+    let top=g+p.h*.8+p.tl*p.l*tc,bot=g-.3,hw=p.w*.5*(1+.12*fb(t*2.5,0,0,p.sd*5));
+    if(q>.55){const k=Math.sqrt(Math.max(0,1-((q-.55)/.45)**2));hw*=.3+.7*k;top=bot+(top-bot)*(.4+.6*k)}
+    return{C:new V3(cx,(top+bot)/2,cz),L:new V3(hz,0,-hx),U:up,hw,hh:(top-bot)/2,yr:top}};
+  const pB=new V3(...[prW(PRS[5].s,PRS[5].u)].map(([x,z])=>[x,gH(x,z)-.4,z])[0]),
+    pT=(()=>{const t=PRS[5].s1/main.l,f=slab(main,t),[x,z]=prW(PRS[5].s1,PRS[5].u1);return new V3(x,f.C.y-f.hh+.35,z)})(),
+    pA=pT.clone().sub(pB).normalize(),pL=new V3().crossVectors(pA,up).normalize(),pU=new V3().crossVectors(pL,pA).normalize();
+  const pil=(p,t)=>{const f=1.3-.5*ss(0,.4,t)+.2*ss(.75,1,t);
+    return{C:pB.clone().lerp(pT,t),L:pL,U:pU,hw:p.w*.5*f*(1+.1*fb(t*3,0,0,p.sd)),hh:p.d*.5*f,yr:pT.y}};
+  /* how deep a point lies under the main slab, for the shade it throws on everything below it */
+  const under=(X,Y,Z)=>{const s=(X-PR.x)*PR.dx+(Z-PR.z)*PR.dz,u=(X-PR.x)*PR.nx+(Z-PR.z)*PR.nz;if(s<0||s>main.l)return 0;
+    const f=slab(main,s/main.l);return Math.abs(u)<f.hw*.95?Math.max(0,f.C.y-f.hh-Y):0};
+  for(const p of PRS){const sl=p.k==="slab",N=sl?Math.round(p.l*(MOB?5:7.5)):p.k==="pil"?(MOB?7:10):(MOB?8:12),
+      M=sl?(MOB?40:56):p.k==="pil"?(MOB?16:20):(MOB?24:32),E=sl?7:p.k==="pil"?5:4.2,fn=sl?slab:p.k==="pil"?pil:blk,
+      P=[],Ix=[],X4=[],r=lcg(p.sd*97+5),JT=p.k==="pil"?[]:sl?[.2+.12*r(),.45+.1*r(),.68+.1*r()]:[.3+.4*r()];
+    for(let i=0;i<=N;i++){const t=i/N,f=fn(p,t);
+      for(let k=0;k<M;k++){let[x,y]=sqP(k/M);const d=Math.pow(Math.abs(x)**E+Math.abs(y)**E,1/E);x/=d;y/=d;
+        _v.copy(f.C).addScaledVector(f.L,x*f.hw).addScaledVector(f.U,y*f.hh);
+        /* the beds are uneven, a hand to two feet thick, and each sits back or stands out by its own amount, chipped along its edge */
+        const L0=f.yr-_v.y,Ld=L0+.16*Math.sin(L0*2.7+p.sd)+.14*fb(_v.x*.4,_v.y*.25,_v.z*.4,p.sd),bi=Math.floor(Ld/.42),bf=Ld/.42-bi,
+          bh=fr(bi*7.31+p.sd*1.9),sw=ss(.5,.88,Math.abs(x))*(1-ss(.88,.99,y));
+        const pr=bf<.6?(bf/.6)**2:1-ss(.6,1,bf),jt=JT.reduce((s,j)=>s+Math.exp(-((((t-j)*(p.l||1))/.2)**2)),0);
+        const ins=((.03+.075*bh)*pr+.05*fb(_v.x*1.6,_v.y*3,_v.z*1.6,p.sd*3)*(.6+bh)+.14*jt)*sw;_v.addScaledVector(f.L,-Math.sign(x)*ins);
+        if(y>.6&&jt>.05)_v.y-=.12*jt*ss(.6,.9,y)*ss(.3,.9,Math.abs(x));
+        _v.addScaledVector(f.L,x*(.12*fb(_v.x*.6,_v.y*.6,_v.z*.6,p.sd*9)*f.hw/2+.07*fb(_v.x*1.4,_v.y*5,_v.z*1.4,p.sd*4)*sw));
+        if(y>.85)_v.y+=(.05*(1-x*x)+.06*fb(_v.x*.9,0,_v.z*.9,p.sd*2))*(sl?1:.6);
+        else if(y<-.7&&sl)_v.y+=.16*fb(_v.x*1.2,_v.y,_v.z*1.2,p.sd*4)*ss(.3,.7,t);
+        P.push(_v.x,_v.y,_v.z);X4.push(Ld,1,p.sd/11,ss(.55,.95,y))}}
+    for(let i=0;i<N;i++)for(let k=0;k<M;k++){const a=i*M+k,b=i*M+(k+1)%M;Ix.push(a,b,a+M,b,b+M,a+M)}
+    for(const[i,s]of[[0,-1],[N,1]]){const f=fn(p,i/N),c=P.length/3;_v.copy(f.C).addScaledVector(f.C.clone().sub(fn(p,i/N-s*.04).C),.4);
+      P.push(_v.x,_v.y,_v.z);X4.push(f.yr-_v.y,1,p.sd/11,.5);for(let k=0;k<M;k++)s<0?Ix.push(c,(k+1)%M,k):Ix.push(c,N*M+k,N*M+(k+1)%M)}
+    /* one face in the middle of the top tells which way the loop winds; outward it must face */
+    {const k=Math.round(M*.15),i=N>>1,a=i*M+k,b=i*M+k+1,c=a+M,v=j=>new V3(P[j*3],P[j*3+1],P[j*3+2]),
+      n=new V3().crossVectors(v(b).sub(v(a)),v(c).sub(v(a)));if(n.dot(fn(p,i/N).U)<0)for(let j=0;j<Ix.length;j+=3)[Ix[j+1],Ix[j+2]]=[Ix[j+2],Ix[j+1]]}
+    const g=geoFrom(P,null,null,Ix),Nn=g.attributes.normal,Cc=[];
+    for(let i=0;i<P.length/3;i++){const X=P[i*3],Y=P[i*3+1],Z=P[i*3+2],ny=Nn.getY(i),gh=gH(X,Z),n1=fbm3(X*.35+p.sd,Y*.5,Z*.35,3);
+      let ao=(.5+.5*ss(-.75,.55,ny))*(.6+.4*ss(-.1,.9,Y-gh));if(p!==main)ao*=1-.45*ss(.3,1.6,under(X,Y,Z));if(p.k==="pil")ao*=.8;
+      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.47,.49,.55).lerp(sC(.66,.56,.43),warm);
+      c.multiplyScalar(.85+.3*fbm3(X*1.3,Y*1.3,Z*1.3,2));c.lerp(sC(.33,.33,.37),ss(-.15,-.75,ny)*.5);
+      c.lerp(sC(.36,.29,.21),ss(.5,0,Y-gh)*.55);c.multiplyScalar(.55+.45*ao);Cc.push([c.r,c.g,c.b]);X4[i*4+1]=ao}
+    accAdd(A,g,null,i=>Cc[i],{aSt:{n:4,v:i=>X4.slice(i*4,i*4+4)}});rkRaster(g,I4,!sl);
+    /* grass in the cracks along the top's edges and round the foot, where soil collects */
+    if(sl)for(let t=.06;t<.84;t+=.05)for(const sg of[-1,1]){const f=slab(p,t),u=sg*(f.hw-.28-.15*r()),x=f.C.x+f.L.x*u,z=f.C.z+f.L.z*u;
+      if(r()<.55&&!LION_BEDS.some(b=>Math.hypot(x-b[0],z-b[1])<.95))tufts.push([x,0,z,.25+.35*r(),1])}
+    const fp=PRF[PRS.indexOf(p)];for(let k=0;k<(sl?10:4);k++){const a=r()*TAU,c=Math.cos(fp[5]),s=Math.sin(fp[5]),lu=Math.cos(a)*(fp[2]+.15),lv=Math.sin(a)*(fp[4]+.15),
+      x=fp[0]+lu*c+lv*s,z=fp[1]-lu*s+lv*c;tufts.push([x,0,z,.45+.3*r(),1])}}
+  for(const t of tufts)if(t[4])t[1]=gS(t[0],t[2]);
+  const m=new T.Mesh(accGeo(A),prM);m.castShadow=m.receiveShadow=true;m.userData.refl=1;W.add(m);
+  return m}
 (function rocks(){const A=acc(),AU=acc(),M=new T.M4(),q=new Q4(),sc=new V3(),p=new V3(),nw=new V3(),fr=s=>{const v=Math.sin(s*127.1)*43758.5453;return v-Math.floor(v)};
   /* every kopje boulder as an ellipsoid, for the shade it throws into its neighbours' crevices */
   const KB=BOULD.slice(0,NKOP).map(([x,z,rx,ry,rz,yaw,,lift],i)=>({x,y:gH(x,z)+ry*.42+(lift||0),z,rx,ry,rz,c:Math.cos(yaw),s:Math.sin(yaw),i}));
@@ -1308,9 +1446,11 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
   /* a tor perched on the others is set down on the highest rock under its middle */
   BOULD.forEach(([x,z,rx,ry,rz,yaw,crown,lift],i)=>{let y=gH(x,z)+ry*.42+(lift||0);const o={self:i,lifted:lift>0},s=KSPLIT[i];
     if(lift>0){let b=-99;for(let k=0;k<16;k++){const a=k/8*TAU,d=k<8?.55:.25;b=Math.max(b,rkH(x+Math.cos(a)*d*rx,z+Math.sin(a)*d*rz))}if(b>-90){y=b+ry*.42;KB[i].y=y}}
-    if(s){add(x,y,z,rx,ry,rz,yaw,i+3,false,crown,{...o,half:[s[0],s[1],1]});add(x,y,z,rx,ry,rz,yaw,i+3,false,crown,{...o,half:[s[0],s[1],-1]})}
-    else add(x,y,z,rx,ry,rz,yaw,i+3,false,crown,o)});
-  {const{nx,a,fp}=RK;for(let k=nx;k<a.length-nx;k++)if(fp[k]&&a[k]<-90){const n=[a[k-1],a[k+1],a[k-nx],a[k+nx]].filter(v=>v>-90);if(n.length>2)a[k]=n.reduce((s,v)=>s+v,0)/n.length}}
+    if(s){add(x,y,z,rx,ry,rz,yaw,i+13,false,crown,{...o,half:[s[0],s[1],1]});add(x,y,z,rx,ry,rz,yaw,i+13,false,crown,{...o,half:[s[0],s[1],-1]})}
+    else add(x,y,z,rx,ry,rz,yaw,i+13,false,crown,o)});
+  prideRock(tufts);
+  {const{nx,a,fp}=RK;for(let k=nx;k<a.length-nx;k++)if(fp[k]&&a[k]<-90){const n=[a[k-1],a[k+1],a[k-nx],a[k+nx]].filter(v=>v>-90);if(n.length>2)a[k]=n.reduce((s,v)=>s+v,0)/n.length}
+    const{x0,z0,d,b,rf}=RK;for(let k=0;k<a.length;k++)if(b[k]<1e8&&b[k]>gH(x0+(k%nx)*d,z0+Math.floor(k/nx)*d)+1)rf[k]=b[k]}
   [[-6,-2],[7,-5],[-14,4],[3,9],[-3,-11],[13,6],[-17,-8],[17,-4]].forEach(([x,z],i)=>{const rho=islandF(x,z),y=underY(x,z,rho);add(x,y+.5,z,rr(1.6,2.8),rr(1.4,2.4),rr(1.6,2.6),rnd()*TAU,i+30,true)});
   const m=new T.Mesh(accGeo(A),rockM);m.castShadow=m.receiveShadow=true;m.userData.refl=1;W.add(m);
   /* the boulders under the island: nothing below them takes a shadow and the pond never sees them */
@@ -1318,7 +1458,7 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
   /* grass rooted in the crevices, where soil has washed in between the boulders: tufts of arching blades, a few gone to straw,
      greening and drying with the season like the sward below and swaying in the wind */
   const r=lcg(1616),S=[],TF={P:[],N:[],C:[],I:[],W:[]};tufts.sort((a,b)=>a[3]-b[3]);
-  for(const t of tufts){if(S.length>=(MOB?16:30))break;if(S.every(s=>Math.hypot(t[0]-s[0],t[2]-s[2])>.5))S.push(t)}
+  for(const t of tufts){if(S.length>=(MOB?22:40))break;if(S.every(s=>Math.hypot(t[0]-s[0],t[2]-s[2])>.5))S.push(t)}
   for(const[X,Y,Z]of S){const nb=MOB?7:10+Math.floor(r()*5),k=.7+.6*r();
     for(let b=0;b<nb;b++){const a=r()*TAU,dx=Math.cos(a),dz=Math.sin(a),ln=.2+.5*r(),h=(.16+.26*r())*k,w=.009+.008*r(),dry=r()<.3,o=TF.P.length/3,
         bx=X+dx*.04*r(),bz=Z+dz*.04*r(),c0=dry?sC(.42,.34,.18):sC(.2,.27,.09),c1=dry?sC(.72,.6,.36):sC(.42,.5,.2);
@@ -1686,7 +1826,7 @@ const BONES=[];
     add(t.x,t.z,tr*9,tr*9,0,.55,4);add(t.x,t.z,t.r*.75,t.r*.68,t.s,.16,5)}
   for(const[x,z,s]of SHRUBS)add(x,z,s*1.05,s*.95,x,.42,3);
   for(const[x,z,h,k]of TERMITE)add(x,z,h*(k===1?1.6:1.05),h*(k===1?1.5:1),z,.45,4);
-  BOULD.forEach(([x,z,rx,ry,rz,yaw],i)=>add(x,z,rx*1.25,rz*1.25,-yaw,i<NKOP?.35:.5,3));
+  BOULD.concat(PRF).forEach(([x,z,rx,ry,rz,yaw],i)=>add(x,z,rx*1.25,rz*1.25,-yaw,i<BOULD.length?.5:.35,3));
   add(CARCASS[0],CARCASS[1],1,.7,-CARCASS[2],.3,3);
   for(const[x,z,s0]of PLAINROCK)add(x,z,s0*1.9,s0*1.7,x*5,.45,2);
   for(const[x,z,k]of DEADWOOD)add(x,z,k===0?1.6:1,k===0?.5:.4,x*3,.25,3);
@@ -2357,20 +2497,25 @@ SPECIES.roller=()=>{const L=.3,S=.55,R=flyRig({L,S});
    boulders and — for all but the lions — the tops of the kopje's granite. An animal of radius r may stand wherever that
    distance is at least r; paths are A* over those cells, pulled straight wherever the line between two points is clear. */
 const NAV={x0:-26,z0:-21,d:.5,nx:105,nz:85};
-NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
+NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.gnd=new Uint8Array(NAV.n);NAV.dist=new Float32Array(NAV.n);NAV.distL=new Float32Array(NAV.n);NAV.wl=null;
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
   const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h,k])=>[x,z,h*(k===1?.8:.55)]),[CARCASS[0],CARCASS[1],.7],...BURROWS.map(([x,z])=>[x,z,.5]),...PLAINROCK.filter(r=>r[2]>.2).map(([x,z,s])=>[x,z,s*1.3]),
     ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
   /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
-  const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz||!RK.fp[fj*RK.nx+fi])return 0;
+  /* the ground at the foot of a face higher than a bound is rock too, so the wall is never a single cell a path slips through */
+  const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return 0;
+    if(!RK.fp[fj*RK.nx+fi]){const g=gH(x,z);for(let a=0;a<8;a++)if(rkH(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)>g+.8)return 1;return 0}
     const h=rkH(x,z);if(h<gH(x,z)+.08)return 1;let st=0;
     for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)-h));return st>.8?1:2};
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d,k=j*nx+i;let f=0;
-    if(!inIsland(x,z,1.5))f=1;
-    else{for(const[ox,oz,r]of OB)if((x-ox)**2+(z-oz)**2<r*r){f=1;break}
-      if(!f)f=kop(x,z);
-      if(!f&&gN(x,z,_v).y<.8)f=1}
-    NAV.fix[k]=f}})();
+  /* the ground animals walk under the pride rock's overhang wherever its roof clears an elephant and no stone stands */
+  const open=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return true;
+    const k=fj*RK.nx+fi;return!RK.fp[k]||!RK.sol[k]&&RK.rf[k]>gH(x,z)+3.2};
+  /* fix: what a lion meets (0 ground, 1 blocked, 2 the rock's top); gnd: whether any other animal is kept out */
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*d,z=z0+j*d,k=j*nx+i;let f=0,g=0;
+    if(!inIsland(x,z,1.5))f=g=1;
+    else{for(const[ox,oz,r]of OB)if((x-ox)**2+(z-oz)**2<r*r){f=g=1;break}
+      if(!f){const st=gN(x,z,_v).y<.8;g=st||!open(x,z)?1:0;f=kop(x,z);if(!f&&st)f=1}}
+    NAV.fix[k]=f;NAV.gnd[k]=g}})();
 function chamfer(D){const{nx,nz,d}=NAV,a=d,b=d*1.4142;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i;let v=D[k];if(!v)continue;
     if(i>0)v=Math.min(v,D[k-1]+a);if(j>0){v=Math.min(v,D[k-nx]+a);if(i>0)v=Math.min(v,D[k-nx-1]+b);if(i<nx-1)v=Math.min(v,D[k-nx+1]+b)}D[k]=v}
@@ -2378,7 +2523,7 @@ function chamfer(D){const{nx,nz,d}=NAV,a=d,b=d*1.4142;
     if(i<nx-1)v=Math.min(v,D[k+1]+a);if(j<nz-1){v=Math.min(v,D[k+nx]+a);if(i<nx-1)v=Math.min(v,D[k+nx+1]+b);if(i>0)v=Math.min(v,D[k+nx-1]+b)}D[k]=v}}
 function navWater(){const{x0,z0,d,nx,nz}=NAV,wl=POND.wy;NAV.wl=wl;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*d,z=z0+j*d,f=NAV.fix[k],wet=pondD(x,z)<1&&gH(x,z)<wl+.04;
-    NAV.dist[k]=f||wet?0:99;NAV.distL[k]=f===1||wet?0:99}
+    NAV.dist[k]=NAV.gnd[k]||wet?0:99;NAV.distL[k]=f===1||wet?0:99}
   chamfer(NAV.dist);chamfer(NAV.distL)}
 navWater();
 UPD.push(()=>{if(Math.abs(POND.wy-NAV.wl)>.04)navWater()});
@@ -2657,7 +2802,7 @@ function mdVia(D,key,dt){const prev=D.r.cur,V=D.via;
   if(prev&&prev!=="sit"&&(prev==="lie")!==(key==="lie")&&D.C.clips.sit){const up=prev==="lie";D.via={t:0,T:up?.7:.6,up};return["sit",up?.7:.6]}
   /* with no sit to go by (the buffalo) the body folds down or rises over a slower blend */
   return[key,key===prev?0:prev==="sit"&&key==="lie"?.7:prev==="sit"?.6:prev&&(prev==="lie")!==(key==="lie")?1.1:.45]}
-function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
+function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?1e9:-1e9;
   const[key0,ts]=mdClip(a),prev=D.r.cur,low=k=>k==="graze"||k==="browse";
   const[key,fade]=D.C.clips.lie?mdVia(D,key0,dt):[key0,key0===prev?0:.45];
   if(D.rig)mdUnbend(D.rig);
@@ -2681,7 +2826,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
   mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
-  mdBlobs()}
+  RKY=1e9;mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
 let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
@@ -2692,8 +2837,8 @@ function mdBlobs(){if(!MD.T3)return;
     /* black lambert: unlit black, still fogged with the ground */
     const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
-  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;
-    _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
+    _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);RKY=1e9;_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
     _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
   _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
 /* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
@@ -3459,7 +3604,7 @@ function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false,dt);
   for(const a of AG)steer(a,dt);separate();
-  for(const a of AG){perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}
+  for(const a of AG){RKY=a.lion?1e9:-1e9;perform(a,dt,t);const g=bodyPose(a,dt,t);legsPose(a,dt,g);headPose(a,dt,t);trunkPose(a,dt,t);tailPose(a,dt,t);if(!a.md)a.P.upload()}RKY=1e9;
   mdUpdate(dt);grassPush()}
 UPD.push(animalsUpdate);
 /* the pond's mirror: an animal is drawn into it only if some point of it, seen in the water from the eye E (island metres),
@@ -3509,7 +3654,7 @@ BUILD.push(async()=>{
   mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.clear=(x,z,l)=>clear(x,z,!!l);QX.capGap=(i,j)=>capGap(AG[i],AG[j]).g;QX.inIsland=inIsland;QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
+QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.NAV=NAV;QX.LION_BEDS=LION_BEDS;QX.navPath=navPath;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.clear=(x,z,l)=>clear(x,z,!!l);QX.capGap=(i,j)=>capGap(AG[i],AG[j]).g;QX.inIsland=inIsland;QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
 
 /* ---------------- dust: puffs kicked up where a hoof strikes the ground faster than a walk ----------------
    A ring of soft sprites drawn by the main camera only: each puff is let go at the struck spot, drifts back and up, swells

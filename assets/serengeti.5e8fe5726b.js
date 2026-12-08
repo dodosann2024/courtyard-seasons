@@ -2417,33 +2417,36 @@ const unreserve=ag=>{const i=DRINK.findIndex(o=>o.ag===ag);if(i>=0)DRINK.splice(
    couple: how far the body's own speed is drawn toward the pace its clip is held at, where that pace is clamped (the lions'
    gallop covers ground faster than their chase).
    splay: the drinking stance of a model whose clips have none: the body pitched down by [0] radians about the hind feet,
-   the forefeet set [1] metres out to each side (56f-feet.js) */
+   the forefeet set [1] metres out to each side (56f-feet.js).
+   kn: which joint of each chain (fore, hind) is the knee the walk bends, where the most even split is the wrong one (the
+   giraffe's carpus and hock, the buffalo's hock); tail, ears: the root bones the walk swings (56h-loco.js); reskin: the
+   rump and tail weights an auto-rig gave a hind leg handed back to the body and tail (56f-feet.js) */
 const MODELS={
   elephant:{file:"ser_elephant",clips:{idle:"01_Idle",walk:"02_Walk",run:"03_Run",graze:"04_Eating",display:"05_Attack"},
     /* AnimalAnimator: 1.25 m/s walk, about 4 m/s run, for a 3.2 m bull */
-    walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,feet:["DEF-pad_hindL","DEF-pad_hindR","DEF-pad_foreL","DEF-pad_foreR"],hind:2,head:"DEF-head"},
+    walkV:1.25,runV:4,len:2.4,legs:/^DEF-(femur|humerus)\.?[LR]$/,feet:["DEF-pad_hindL","DEF-pad_hindR","DEF-pad_foreL","DEF-pad_foreR"],hind:2,head:"DEF-head",tail:"DEF-tail_01",ears:["DEF-ear_rootL","DEF-ear_rootR"]},
   giraffe:{file:"ser_giraffe",clips:{idle:"idle",walk:"walk",graze:"graze",browse:"browse"},len:2.6,
     legs:["tripo0_Left_Limb_1","tripo0_Right_Limb_0","bone_33","tripo1_Right_Limb_0"],
-    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]},splay:[.15,.34]},
+    feet:["bone_37","tripo1_Right_Limb_4","tripo0_Left_Limb_5","tripo0_Right_Limb_4"],hind:2,head:"tripoHead_5",mix:{walk:["idle",.2]},splay:[.15,.34],kn:[1,1],tail:"tripo1_Left_Limb_0",reskin:1},
   /* gwalk: the zebras drift on as they graze, so the walk is drawn half in the graze pose then, head down */
   zebra:{file:"ser_zebra",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk"},len:1.6,
     legs:["bone_6","tripo0_Left_Limb_0","tripo1_Left_Limb_0","tripo0_Right_Limb_0"],
-    feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]}},
+    feet:["tripo1_Left_Limb_3","tripo0_Right_Limb_3","bone_9","tripo0_Left_Limb_3"],hind:2,head:"tripoHead_3",mix:{graze:["idle",.14],gwalk:["graze",.5]},tail:"tripo1_Right_Limb_0"},
   /* the lions: lie (sphinx, breathing) for rest, sit for watching, roar for the male */
   lionM:{file:"ser_lion_male",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.8,couple:.25,
     legs:["tripo0_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Left_Limb_0","tripo1_Right_Limb_0"],
-    feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3"},
+    feet:["tripo1_Left_Limb_4","tripo1_Right_Limb_4","tripo0_Left_Limb_3","tripo0_Right_Limb_3"],hind:2,head:"tripoHead_3",tail:"bone_28"},
   lionF:{file:"ser_lion_female",clips:{idle:"idle",walk:"walk",run:"run",lie:"lie",sit:"sit",roar:"roar"},len:1.6,couple:.25,
     legs:["tripo1_Left_Limb_0","tripo0_Right_Limb_0","tripo1_Right_Limb_0","hindL_0"],
-    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3"},
+    feet:["tripo1_Right_Limb_3","hindL_3","tripo1_Left_Limb_5","tripo0_Right_Limb_5"],hind:2,head:"tripoHead_3",tail:"tripoTail_0"},
   /* the buffalo (docs/buffalo/): they have no procedural body, so h is the standing height they are fitted to, and muz finds
      the mouth as the lowest, front-most point of the head on its midline (a bull's front-most is a horn tip). The cow's graze
      bends her neck so far it creases at the root: a share of the idle under it lifts it a little (the grass hides the muzzle).
      Their graze carries the muzzle further out than the procedural neck did, so they stand to drink further back (reach) */
   bufB:{file:"ser_buffalo_bull",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.6,muz:1,reach:1.42,
-    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_3","legFR_3"],hind:2,head:"Head",mix:{gwalk:["graze",.5]}},
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_3","legFR_3"],hind:2,head:"Head",mix:{gwalk:["graze",.5]},tail:"tail_0",kn:[1,1]},
   bufF:{file:"ser_buffalo_cow",clips:{idle:"idle",walk:"walk",run:"run",graze:"graze",gwalk:"walk",lie:"lie"},len:2.1,h:1.47,muz:1,reach:1.42,
-    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_4","legFR_4"],hind:2,head:"Head",mix:{graze:["idle",.12],gwalk:["graze",.5]}}};
+    legs:["legFL_0","legFR_0","legHL_0","legHR_0"],feet:["legHL_4","legHR_4","legFL_4","legFR_4"],hind:2,head:"Head",mix:{graze:["idle",.12],gwalk:["graze",.5]},tail:"tail_0",kn:[1,1]}};
 /* the calf is the cow's model (one download, one fit), shown at half size */
 MODELS.bufC=MODELS.bufF;
 const mdIsLeg=(C,n)=>Array.isArray(C.legs)?C.legs.includes(n):C.legs.test(n);
@@ -2607,8 +2610,11 @@ function mdW(r){const f=r.fd;if(!f)return;const e=ss(0,1,f.u);
 /* what the clip should be, from the behaviour: walking pace matched to the ground speed so the feet don't slide */
 function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*a.s;
   /* into the run above 1.35 times the walk, back out below 1.2, so a pace on the line does not flicker between them */
-  if(a.v>.12*a.s){const run=a.v>sp.walk*(D.r.cur==="run"?1.2:1.35)&&C.run;
-    if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
+  /* stepped by the walk (56h-loco.js), the clip holds the standing or grazing pose and the run takes over only at a trot */
+  const lo=locoOn(a,D);
+  if(a.v>.12*a.s){const run=!lo&&a.v>sp.walk*(D.r.cur==="run"?1.2:1.35)&&C.run;
+    if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return lo?["graze",1]:["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
+    if(lo)return["idle",D.gt?D.gt.f*.25+.75:1];
     /* the gallop covers ground faster than any flight here: it is held at half pace at least, slipping some, not floating */
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
   if(k==="roar"&&C.roar)return["roar",1];
@@ -2652,7 +2658,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;
   if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdGaitBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt)}
+  mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
   mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
@@ -2700,18 +2706,63 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
   const by=n=>inner.getObjectByName(n),R={feet:[],mod:[],w:0,dk:0,m:0,nk:null,tr:null};
   (C.feet||[]).forEach((n,i)=>{const F=by(n);if(!F)return;const ch=[F];let b=F.parent;
     while(b&&b!==inner&&!mdIsLeg(C,b.name)){ch.unshift(b);b=b.parent}if(!b||b===inner||ch.length<2)return;ch.unshift(b);
-    const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1;let k=1,bd=1e9;
+    const P=ch.map(x=>_kwp(x,new V3())),e=P.length-1,hind=i<(C.hind||0);let k=1,bd=1e9;
     for(let j=1;j<e;j++){const d=Math.abs(P[0].distanceTo(P[j])-P[j].distanceTo(P[e]));if(d<bd){bd=d;k=j}}
-    const lc=G.worldToLocal(P[e].clone());
-    R.hh=Math.min(R.hh||1e9,G.worldToLocal(P[0].clone()).y);
-    R.feet.push({A:ch[0],B:ch[k],F,h0:lc.y,side:Math.sign(lc.x)||1,hind:i<(C.hind||0),on:0,lw:0,re:0,L:new V3()})});
-  if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk}
+    if(C.kn)k=Math.min(e-1,C.kn[hind?1:0]);
+    const lc=G.worldToLocal(P[e].clone()),la=G.worldToLocal(P[0].clone());
+    R.hh=Math.min(R.hh||1e9,la.y);
+    /* ch, k: the chain and its knee, for the walk (56h-loco.js); hx, hz: where the foot stands in the body's frame; len: hip to foot */
+    /* lr, cd: hip to foot and the lower leg (the joint below the knee to the foot) as the body holds them standing; qF: the
+       hoof's turn to the body */
+    const lC=G.worldToLocal(P[k+1].clone()),lB=G.worldToLocal(P[k].clone()),qF=_kwq(G,new Q4()).invert().multiply(_kwq(F,new Q4()));
+    R.feet.push({A:ch[0],B:ch[k],F,ch,k,h0:lc.y,hx:lc.x,hz:lc.z,len:la.distanceTo(lc),lr:lc.clone().sub(la).normalize(),cd:lc.clone().sub(lC).normalize(),qF,tb:[lB.y-lC.y,lC.z-lB.z],
+      side:Math.sign(lc.x)||1,hind,on:0,lw:0,re:0,L:new V3()})});
+  /* which way the body faces along its own z, and the slope of each leg's segment above the lower leg, from upright (+ toward the head) */
+  const fo=R.feet.find(f=>!f.hind),hi=R.feet.find(f=>f.hind);R.fw=fo&&hi&&fo.hz<hi.hz?-1:1;
+  for(const f of R.feet)f.tb=Math.atan2(f.tb[1]*R.fw,f.tb[0]);
+  /* the neck, without any bone the legs hang from (the zebra's and lions' forelegs are carried by its root): turning or nodding
+     the head must not swing a planted foreleg */
+  const legUp=new Set();for(const f of R.feet)for(let b=f.A.parent;b&&b!==inner;b=b.parent)legUp.add(b);
+  if(D.head){const nk=[D.head];let b=D.head.parent;while(b&&/Head|neck/i.test(b.name)&&nk.length<8){nk.unshift(b);b=b.parent}R.nk=nk.filter(x=>!legUp.has(x));if(!R.nk.length)R.nk=null}
+  /* the trunk of the body between the hips and the shoulders, hindmost first: the bones above the forelegs the hind legs do not hang from */
+  const hUp=new Set();for(const f of R.feet)if(f.hind)for(let b=f.A.parent;b&&b!==inner;b=b.parent)hUp.add(b);
+  const fr=R.feet.find(f=>!f.hind);R.sp=[];if(fr)for(let b=fr.A.parent;b&&b!==inner&&!hUp.has(b);b=b.parent)R.sp.unshift(b);
+  if(C.tail){const tl=[];for(let b=by(C.tail);b&&tl.length<10;b=b.children.find(c=>c.isBone))tl.push(b);R.tl=tl}
+  if(C.reskin)_kSkin(G,R);
+  if(C.ears)R.ears=C.ears.map(by).filter(Boolean);
   const t0=by("DEF-trunk_01");if(t0){const tr=[];for(let b=t0;b;b=b.children.find(c=>/trunk_\d/.test(c.name)))tr.push(b);
     R.tr=tr;R.trTip=tr[tr.length-1].children.find(c=>/finger_up/.test(c.name))||tr[tr.length-1];R.lip=by("DEF-lip_lower")}
   return R}
-function _kSave(R,b){if(b.userData.kS)return;b.userData.kS=1;(b.userData.q0||(b.userData.q0=new Q4())).copy(b.quaternion);R.mod.push(b)}
+/* the auto-rigged giraffe's rump and tail are skinned in part to the thigh and shank of a hind leg, so a hind leg the walk
+   swings drags the rump and the tuft out behind it. As it stands when rigged, a vertex a hind leg holds that is nearer the
+   tail than that leg is given to the nearest tail bone, one on the midline (well inside the leg) beside the thigh to the bone
+   the leg hangs from (the model's left hind stands near the midline, so lower down that would take the leg itself), and any other is held by no bone of the leg below the one it stands beside (once per geometry) */
+function _kSkin(G,R){const lg=new Map();R.feet.forEach((f,n)=>{if(f.hind)f.ch.forEach(b=>lg.set(b,n))});G.updateMatrixWorld(true);
+  const wp=b=>_kwp(b,new V3()),tl=R.tl||[],tP=tl.map(wp),lP=R.feet.map(f=>f.ch.map(wp)),Gi=G.matrixWorld.clone().invert(),
+    lat=p=>_kE.copy(p).applyMatrix4(Gi).x,lX=R.feet.map(f=>lat(wp(f.B))),v=new V3(),ix={k:0};
+  const sd=(P,i)=>{let d=1e9;for(let k=0;k+1<P.length;k++){const a=P[k],ab=_kD.subVectors(P[k+1],a),t=cl(_kE.subVectors(v,a).dot(ab)/Math.max(1e-9,ab.lengthSq()),0,1);
+    const e=_kE.copy(a).addScaledVector(ab,t).distanceTo(v);if(e<d){d=e;if(i){i.k=t<.5?k:k+1;i.s=k}}}return d},jx={k:0,s:0};
+  G.traverse(m=>{const g=m.isSkinnedMesh&&m.geometry;if(!g||g.userData.tlFix)return;g.userData.tlFix=1;
+    const B=m.skeleton.bones,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight;if(!SI||!SW)return;let ch=0;
+    for(let i=0;i<SI.count;i++){let lw=0,n=-1,j0=-1;
+      for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)],w=SW.getComponent(i,j);if(b&&w&&lg.has(b)){lw+=w;n=lg.get(b);if(j0<0)j0=j}}
+      if(!lw)continue;m.getVertexPosition(i,v);m.localToWorld(v);
+      const dL=sd(lP[n],jx),dT=tP.length>1?sd(tP,ix):1e9,c=R.feet[n].ch;let t=-1,lo=null;
+      if(dT<.6*dL)t=B.indexOf(tl[ix.k]);else if(jx.s===0&&Math.abs(lat(v))<.45*Math.abs(lX[n]))t=B.indexOf(R.feet[n].A.parent);
+      else{t=B.indexOf(c[jx.s]);lo=new Set(c.slice(jx.s+1));lw=0;
+        for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)],w=SW.getComponent(i,j);if(b&&w&&lo.has(b)){lw+=w;if(lw===w)j0=j}}
+        if(!lw)continue}
+      if(t<0)continue;
+      for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)];if(b&&(lo?lo.has(b):lg.has(b)))SW.setComponent(i,j,0)}
+      let jt=-1;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===t&&SW.getComponent(i,j))jt=j;
+      if(jt<0){SI.setComponent(i,j0,t);SW.setComponent(i,j0,lw)}else SW.setComponent(i,jt,SW.getComponent(i,jt)+lw);
+      ch++}
+    if(ch){SW.needsUpdate=true;SI.needsUpdate=true}})}
+const _kD=new V3(),_kE=new V3();
+function _kSave(R,b){const u=b.userData;if(u.kS)return;u.kS=1;(u.q0||(u.q0=new Q4())).copy(b.quaternion);
+  (u.p0||(u.p0=new V3())).copy(b.position);(u.s0||(u.s0=new V3())).copy(b.scale);R.mod.push(b)}
 /* before the mixer writes the next pose: what this pass bent is put back as the mixer left it */
-function mdUnbend(R){for(const b of R.mod){b.quaternion.copy(b.userData.q0);b.userData.kS=0}R.mod.length=0}
+function mdUnbend(R){for(const b of R.mod){const u=b.userData;b.quaternion.copy(u.q0);b.position.copy(u.p0);b.scale.copy(u.s0);u.kS=0}R.mod.length=0}
 /* two-bone IK toward T (world): the knee stays on the side the clip bends it to */
 function _kIk(R,f,T){const A=f.A,B=f.B;_kwp(A,_kA);_kwp(B,_kB);_kwp(f.F,_kF);
   const l1=_kA.distanceTo(_kB),l2=_kB.distanceTo(_kF);_kU.subVectors(T,_kA);let d=_kU.length();if(d<1e-5||l1<1e-5||l2<1e-5)return;_kU.multiplyScalar(1/d);
@@ -2746,9 +2797,9 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
   /* drinking: the head (or trunk) is down at the water and the body faces it */
   const drink=A&&!a.path&&(A.k==="drink"||(A.k==="follow"&&a.mother&&a.mother.act&&a.mother.act.k==="drink"&&!a.mother.path)),
     dW=drink&&(R.tr?W2.tr>0:W2.mode===1)?1:0;R.dk+=(dW-R.dk)*Math.min(1,dt*2.2);if(R.dk<1e-3)R.dk=0;
-  const lie=D.r.cur==="lie"||D.via,wT=D.lv<2&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
+  const lw=D.lc?D.lc.w:0,lie=D.r.cur==="lie"||D.via,wT=D.lv<(lw?3:2)&&!lie?1:0;R.w+=(wT-R.w)*Math.min(1,dt*4);if(R.w<1e-3){R.w=0;for(const f of R.feet)f.on=f.lw=0}
   /* the far level (the overview) is left as the mixer posed it: too small there to show, and the herd is all at it */
-  if(D.lv>1||!R.w&&!R.dk)return;
+  if(D.lv>(lw?2:1)||!R.w&&!R.dk&&!lw)return;
   /* the giraffe's drinking stance: the chest dropped, pitched down about the hind feet, the forefeet set wide */
   const sp=C.splay&&R.dk?ss(0,1,R.dk):0;if(sp){const th=C.splay[0]*sp;G.rotation.x+=th;G.position.y-=Math.sin(th)*C.len*.5*s}
   /* the body is let down to the lowest foot's ground, but not below the rock it is over (56-models.js) */
@@ -2763,13 +2814,13 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     const fw=!f.hind&&sp;if(fw){_kT.x+=lx*f.side*C.splay[1]*sp*s;_kT.z+=lz*f.side*C.splay[1]*sp*s;f.on=0}
     /* stance: held where it landed; a foot let go by the stretch steps back under the hip: a real step, lifted clear of the
        ground and eased off and down again (smootherstep), the lift scaled with how far it has to go */
-    const con=!fw&&R.w>.5&&(f.on?h<ct*1.35:h<ct);
+    const con=!fw&&R.w>.5&&lw<.5&&(f.on?h<ct*1.35:h<ct);
     if(con&&!f.on&&f.lw<=0){f.on=1;f.re=0;f.L.copy(_kT);hoofDown(a,_kT.x,_kT.z)}
     if(f.on&&(!con||Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)>slip)){f.on=0;f.re=con?1:0;f.rh=cl(Math.hypot(f.L.x-_kT.x,f.L.z-_kT.z)/Math.max(.05,slip),.6,1.4)}
     f.lw=f.on?Math.min(1,f.lw+dt/.05):Math.max(0,f.lw-dt/(f.re?.16:.12));
     if(f.lw>0){const u=f.lw,e=f.re?u*u*u*(u*(u*6-15)+10):ss(0,1,u),ht=_kT.y-gSd(_kT.x,_kT.z,pr);_kT.x+=(f.L.x-_kT.x)*e;_kT.z+=(f.L.z-_kT.z)*e;
       _kT.y=gSd(_kT.x,_kT.z,pr)+ht+(f.re?Math.pow(Math.sin(Math.PI*u),1.5)*.06*f.rh*C.len*s:0)}
-    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);_kIk(R,f,_kP)}
+    _kT.applyMatrix4(W.matrixWorld);_kP.lerp(_kT,R.w);if(lw)locoFoot(a,D,f,_kP);else _kIk(R,f,_kP)}
   if(R.feet.length&&lo<1e8)R.m+=(cl(lo,-.25*C.len*s,.25*C.len*s)-R.m)*Math.min(1,dt*6);
   if(!R.dk)return;
   if(R.tr){/* the trunk to the water, then curled back up to the mouth */
@@ -2794,7 +2845,7 @@ function mdGaitBody(a,D,dt){const g=gaitInit(a,D),idle=D.r.cur==="idle"&&!a.path
 /* after the feet: the neck turned about the vertical through each of its joints, a share of the angle per bone, and the toss
    as a nod about the body's own side axis */
 function mdGaitHead(a,D,dt){const g=gaitInit(a,D),R=D.rig;if(!R||!R.nk||R.dk>.02||D.lv>1)return;
-  const A=a.act,k=A&&A.k,cur=D.r.cur,idle=cur==="idle"&&!a.path,walk=cur==="walk"||cur==="gwalk"||cur==="run";
+  const A=a.act,k=A&&A.k,cur=D.r.cur,idle=cur==="idle"&&!a.path,walk=cur==="walk"||cur==="gwalk"||cur==="run"||D.lc&&D.lc.w>.5;
   if(cur==="lie"||cur==="sit"&&!(k==="alert")||cur==="graze"||cur==="browse"||cur==="roar"||D.via){g.look+=(0-g.look)*Math.min(1,dt*3);g.lead=0;g.toss=0}
   else{
     if(idle&&(g.lt-=dt)<0){g.lt=rr(2.5,7)/g.f;g.tgt=rnd()<.3?0:rr(-.75,.75)}
@@ -2810,6 +2861,181 @@ function mdGaitHead(a,D,dt){const g=gaitInit(a,D),R=D.rig;if(!R||!R.nk||R.dk>.02
     _gq.setFromAxisAngle(_gU,yaw*sh);if(nod&&i>=n-2)_gq.multiply(_gw.setFromAxisAngle(_gA,nod*.5));
     b.parent.updateMatrixWorld(true);_kwq(b.parent,_gp);_kwq(b,_gw);_kSave(R,b);
     b.quaternion.copy(_gp.invert()).multiply(_gq.multiply(_gw));b.updateMatrixWorld(true)}}
+
+/* ---------------- animals VIII: the walk, foot by foot ----------------
+   The clips' walks are loops made on the spot: the Tripo ones set a foot down for a tenth to a half of the stride where a
+   walking animal stands on each foot for two thirds of it, bunch the four footfalls together, and step one hind foot shorter
+   than the other, so played at the body's pace the hooves skate. For each model nearer than its far level, walking (or
+   turning, or settling to a stop) below its run, the mixer holds the standing or grazing pose and the legs are stepped here
+   instead, at every pace, on one clock per animal:
+   - footfalls in the lateral sequence of a walking quadruped, left hind, left fore, right hind, right fore, the fore a limb
+     phase behind its hind (near a pace for the giraffe, whose legs of a side move almost together; a quarter of a stride for
+     the zebra and buffalo), drawn to the diagonal pairs of a trot as the pace rises (not the elephant's or giraffe's);
+   - stride length from Alexander's 2.3 h Fr^0.3 (h the hip height, Fr the Froude number v²/gh), so a faster pace is longer
+     strides as well as quicker ones, and the duty factor (the share of the stride a foot stands) falling with Fr;
+   - a foot in stance held where it landed; in swing it is aimed at where the body will carry its hip by the time it lands
+     (the turn too, so a turning animal steps round instead of spinning on its feet), half a stance ahead of it, lifted on an
+     arc, the lower leg folded (carpus back, hock forward) and the hoof or paw flipped at lift-off;
+   - the body bobbing at twice the stride, lowest as the hind feet land, rolling and swaying onto the side in stance, leaning
+     into a start and back from a stop; the shoulders riding up over a foreleg in stance (most in the lions); the trunk bent
+     into a turn and with the stride; the neck nodding (pumping from its base in the giraffe), the tail swinging behind the
+     hips, the elephant's ears flapping and its soles giving as they take its weight;
+   - the stalk: a hunting lion still far from its prey creeps low and slow, long in stance;
+   - the gallop, past a Froude number of its own for each (none for the elephant, which only ambles faster, never off all its
+     feet): the hind pair then the fore pair, transverse in the zebra and buffalo, rotary in the lion and giraffe, the stance
+     short enough for a flight, the body rocking and the back (most in the lion) gathering and stretching once a stride. Every
+     change of pace is a blend of the footfall timing, so the feet never jump from one gait to the next.
+   References: Hildebrand 1965 (walking footfall formulas); Alexander & Jayes 1983 (dynamic similarity, stride and duty factor
+   against Froude number); Hutchinson et al. 2006, J Exp Biol 209 (elephant gaits); Basu, Wilson & Hutchinson 2019, J Exp Biol
+   222 (giraffe walking: near-pace limb phase; the rotary gallop); Hildebrand 1977, Am Zool 17 (gallops); Rubenson et al. 2004, Proc R Soc B 271 (ostrich gaits). */
+/* lp: limb phase (strides from a hind footfall to its fore); dw: duty factor at an easy walk; lam: stride against Alexander's;
+   lift: swing clearance (of leg length); fold: the joint below the knee mid-swing, [fore, hind] (rad: + turns the lower leg
+   back, as the carpus and the elephant's ankle, − forward, as the hock); flip: the hoof or paw turned at lift-off (rad);
+   bob: rise and fall (of hip height); roll: hip roll (rad); sway: lateral shift (of hip height); flex: the trunk's bend with
+   the stride (rad); nod: the head's nod (rad), pump: its share at the neck's base; scap: the shoulders' rise over a foreleg in
+   stance (of leg length); tail: its swing (rad); trot: diagonal pairs at speed; pad: the soles' give; dmin: the least duty factor
+   (an elephant always has a foot down); gF: the Froude number the gallop begins at, rot: a rotary one, gflex: the back's flex in it */
+const LOCO={
+  elephant:{lp:.22,dw:.68,lam:.95,lift:.07,fold:[.45,.12],flip:.12,bob:.014,roll:.035,sway:.03,flex:.03,nod:.04,pump:.3,scap:.014,tail:.25,trot:0,pad:.09,dmin:.5},
+  giraffe:{lp:.11,dw:.66,lam:1,lift:.09,fold:[.7,-.55],flip:.4,bob:.01,roll:.03,sway:.035,flex:.02,nod:.06,pump:.8,scap:.01,tail:.35,trot:0,gF:.17,rot:1,gflex:.05},
+  zebra:{lp:.25,dw:.64,lam:1.15,lift:.1,fold:[.85,-.65],flip:.5,bob:.018,roll:.035,sway:.014,flex:.03,nod:.09,pump:.3,scap:.012,tail:.28,trot:1,gF:1.6,gflex:.05},
+  buffalo:{lp:.26,dw:.66,lam:1.2,lift:.09,fold:[.8,-.55],flip:.45,bob:.016,roll:.035,sway:.016,flex:.03,nod:.07,pump:.3,scap:.012,tail:.28,trot:1,gF:1.3,gflex:.04},
+  lion:{lp:.27,dw:.64,lam:1.15,lift:.09,fold:[.95,-.6],flip:.75,bob:.012,roll:.03,sway:.012,flex:.05,nod:.03,pump:.2,scap:.04,tail:.22,trot:1,gF:.9,rot:1,gflex:.16}};
+let LOCO_ON=1;QX.loco=v=>{LOCO_ON=v?1:0};QX.LOCO=LOCO;
+const _lD=new V3(),_lV=new V3(),_lX=new V3(),_lH=new V3(),_lK={A:null,B:null,F:null},_lA=new V3(),_lU=new V3(),_lL=new V3(),_lS=new V3(),_lT=new V3(),_lq=new Q4(),_lp=new Q4(),_lw=new Q4(),_lI=new Q4(),_lN=new V3(),_lB=new V3();
+let _lFr=0;
+/* whether the walk is stepped here: near enough to see, walking below the run (or turning, or settling), not drinking */
+function locoOn(a,D){const P=LOCO_ON&&LOCO[a.k],R=D.rig;if(!P||!R||R.feet.length<4||D.lv>2||D.via||R.dk>.05)return 0;
+  const lc=D.lc;return a.v>.12*a.s||Math.abs(a.w)>.3||lc&&lc.w>0&&lc.set?1:0}
+/* a bone turned by q (world) about its own joint, written into its local rotation and saved to be put back */
+function _lTurn(R,b,q){_kwq(b.parent,_lp);_kwq(b,_lw);_kSave(R,b);b.quaternion.copy(_lp.invert()).multiply(_lq.copy(q).multiply(_lw))}
+const _lQ=new Q4();
+/* (its parent's world matrix current; its own is brought up to date before and after) */
+function _lAx(b,ax,ang,R){b.updateWorldMatrix(false,false);_lQ.setFromAxisAngle(ax,ang);_lTurn(R,b,_lQ);b.updateWorldMatrix(false,false)}
+/* the clock, the feet's steps and the body's motion; before the planting pass, which bends the legs to the feet */
+function locoBody(a,D,dt){const R=D.rig,P=LOCO[a.k];if(!P||!R||R.feet.length<4)return;
+  const lc=D.lc||(D.lc={w:0,ph:0,T:1,d:P.dw,lp:P.lp,tk:0,gk:0,vp:0,acc:0,cr:0,set:0,st:0,f:R.feet.map(()=>({P:new V3(),A:new V3(),B:new V3(),sw:0,q0:0,qp:0,u:0,td:9,far:0}))});
+  const on=locoOn(a,D)&&(D.r.cur==="idle"||D.r.cur==="graze"&&a.v>.12*a.s);
+  const w0=lc.w;lc.w=on?Math.min(1,lc.w+dt/.25):Math.max(0,lc.w-dt/.3);if(!lc.w){lc.set=0;return}
+  const s=a.s,G=D.G,hh=R.hh*s,mv=a.v>.12*a.s,walk=a.sp.walk,len=D.C.len*s;
+  const stalk=a.act&&a.act.stalk?1:0;lc.cr+=(stalk-lc.cr)*Math.min(1,dt*2);
+  /* the pace's stride and duty factor; on the spot (turning, settling) the last pace's clock runs on */
+  const ve=Math.max(a.v,Math.abs(a.w)*.35*len);
+  if(ve>.12*s){const Fr=ve*ve/(9.81*hh),lam=Math.max(.3*hh,P.lam*2.3*hh*Math.pow(Fr,.3));
+    const tk=P.trot?ss(.2,.45,Fr)*(1-lc.cr):0,d=Math.max(cl(P.dw+.1-.5*Math.sqrt(Fr),Math.max(P.dmin||0,.36-.1*lc.gk),.8),.8*lc.cr);
+    const k=Math.min(1,dt*4);lc.T+=(cl(lam/ve,.4,3.2)-lc.T)*k;lc.d+=(d-lc.d)*k;lc.tk+=(tk-lc.tk)*k;lc.lp=P.lp+(.5-P.lp)*lc.tk;
+    lc.gk+=((P.gF?ss(P.gF,P.gF*1.5,Fr)*(1-lc.cr):0)-lc.gk)*Math.min(1,dt*3)}
+  lc.st=mv?0:lc.st+dt;
+  /* the feet come under the body as it stops: each one away from its place steps there once, in turn */
+  const ys=a.yaw,cy=Math.cos(ys),sy=Math.sin(ys);_lFr++;
+  let nsw=0,far=0;for(let j=0;j<R.feet.length;j++){const f=R.feet[j],L=lc.f[j];
+    const hx=a.x+cy*f.hx*s+sy*f.hz*s,hz=a.z-sy*f.hx*s+cy*f.hz*s;
+    if(!w0){if(f.wl&&f.wlF===_lFr-1)L.P.copy(f.wl);else{_kwp(f.F,L.P).applyMatrix4(_kWi.copy(W.matrixWorld).invert())}L.sw=0;L.qp=-1;L.td=9}
+    L.far=!L.sw&&Math.hypot(L.P.x-hx,L.P.z-hz)>.1*len;if(L.sw)nsw++;if(L.far)far++}
+  lc.set=!mv&&(nsw||far&&lc.st<lc.T*1.2)?1:0;
+  if(mv||lc.set||nsw)lc.ph=(lc.ph+dt/lc.T)%1;
+  const d=lc.d,T=lc.T,S=a.v*d*T,pr=.05*D.C.len*s;
+  /* the hips come down as far as a stance this long needs of legs that stand nearly straight (a running animal runs lower) */
+  let lm=0;for(const f of R.feet)lm+=f.len*s/R.feet.length;
+  lc.dr=(lc.dr||0)+(Math.max(0,hh-Math.sqrt(Math.max(0,lm*lm*.96-S*S*.25)))-(lc.dr||0))*Math.min(1,dt*4);
+  for(let j=0;j<R.feet.length;j++){const f=R.feet[j],L=lc.f[j],q=(lc.ph-_lOff(P,lc,f)+3)%1;
+    if(L.sw){if(q<L.qp-.5||q>=1-1e-6){L.sw=0;L.td=0;L.P.copy(L.B);L.P.y=0;hoofDown(a,L.P.x,L.P.z)}}
+    else if(on&&L.qp>=0&&L.qp<d&&q>=d&&(mv||L.far)){L.sw=1;L.q0=d;L.A.copy(L.P)}
+    /* a foot left too far behind (the clock's timing shifted under it as the pace changed) is picked up now, not dragged */
+    else if(on&&mv&&q<.97&&Math.hypot(L.P.x-(a.x+cy*f.hx*s+sy*f.hz*s),L.P.z-(a.z-sy*f.hx*s+cy*f.hz*s))>.7*f.len*s){L.sw=1;L.q0=q;L.A.copy(L.P)}
+    L.qp=q;L.td+=dt;
+    if(L.sw){/* where the hip will be when this foot lands, and half a stance ahead of it */
+      const tl=(1-q)*T,yl=ys+a.w*tl,ym=ys+a.w*tl*.5,bx=a.x+Math.sin(ym)*a.v*tl,bz=a.z+Math.cos(ym)*a.v*tl,c=Math.cos(yl),sn=Math.sin(yl);
+      const ah=f.hz*s+S*(f.hind?.6:.5);L.B.set(bx+c*f.hx*s+sn*ah,0,bz-sn*f.hx*s+c*ah);L.u=cl((q-L.q0)/Math.max(.05,1-L.q0),0,1)}
+    L.q=q}
+  /* the body: bob, roll, sway, lean, the stalk's crouch */
+  const kk=lc.w*cl(ve/walk,.25,1.3),ph=lc.ph,lo=(1+d)/2,phb=lc.tk*d*.5;
+  const acc=(a.v-lc.vp)/Math.max(dt,1e-3);lc.vp=a.v;lc.acc+=(cl(acc,-3,3)-lc.acc)*Math.min(1,dt*4);
+  /* at the gallop the body rises and falls, and rocks, once a stride (over the fore lead, after the hind pair has driven) */
+  const gk=lc.gk,wk=1-gk;
+  G.position.y-=P.bob*hh*kk*(wk*(.5+.5*Math.cos(TAU*2*(ph-phb)))+gk*1.8*(.5+.5*Math.cos(TAU*(ph-.62))))+.2*hh*lc.cr*lc.w+lc.dr*lc.w;
+  G.rotation.x+=(P.bob*hh/len)*kk*Math.sin(TAU*2*(ph-phb-lc.lp*.5))*2*wk+.07*gk*kk*Math.sin(TAU*(ph-.3))+cl(lc.acc*.025,-.05,.05)*lc.w+.04*lc.cr*lc.w;
+  let sk=0;for(let j=0;j<R.feet.length;j++){const f=R.feet[j],L=lc.f[j];if(!f.hind&&!L.sw)sk+=_lScap(P,L,lc,f.len*s,kk)*.5}G.position.y-=sk;
+  const sw=Math.cos(TAU*(ph-lo))*(1-lc.tk*.6)*(1-gk*.7);G.rotation.z-=P.roll*kk*sw;
+  const sx=-P.sway*hh*kk*sw;G.position.x+=cy*sx;G.position.z-=sy*sx;
+  /* the trunk bent into the turn and with the stride, a share per bone */
+  if(R.sp.length){R.sp[0].parent.updateWorldMatrix(true,false);_lU.set(0,1,0).transformDirection(G.matrixWorld);
+    const n=R.sp.length,b=(cl(a.w*.22,-.22,.22)+P.flex*kk*wk*Math.sin(TAU*(ph-lo+.25)))*lc.w/n;
+    /* and at the gallop flexed and stretched along the back: gathered as the hind feet reach under, open in the flight */
+    const fx=(P.gflex||0)*gk*kk*Math.sin(TAU*(ph-.2))/n;_lL.set(1,0,0).transformDirection(G.matrixWorld);
+    for(const x of R.sp){_lAx(x,_lU,b,R);if(fx)_lAx(x,_lL,fx,R)}}}
+/* each foot's place in the stride: the walk's lateral sequence (the fore a limb phase behind its hind, the right half a stride
+   behind the left), drawn to the trot's diagonals by lc.lp, and at the gallop the hind pair then the fore pair, a tenth of a
+   stride apart — the fore lead on the hind lead's side (transverse: zebra, buffalo) or across from it (rotary: lion, giraffe) */
+function _lOff(P,lc,f){const w=(f.hind?0:lc.lp)+(f.side>0?0:.5);if(!lc.gk)return w;
+  const g=f.hind?(f.side>0?0:.1):(f.side>0)===!P.rot?.5:.6;return w+(g-w)*lc.gk}
+const _lScap=(P,L,lc,ln,kk)=>P.scap*ln*kk*Math.sin(Math.PI*cl(L.q/Math.max(.1,lc.d),0,1))*(1+lc.cr);
+/* one foot, in the planting pass (which leaves the leg to it): T (world) drawn toward the stepped foot, and the leg bent to it
+   as three segments: the lower leg (the cannon, or the elephant's foot) kept at its standing slope turned with the leg's
+   sweep (most of it in front, where the carpus stays locked; half behind, the hock parallel to the hip), folded in swing; the knee solved to the joint above it; the hoof held at its standing angle
+   through the stance so the sole stays flat, flipped at lift-off. The shoulder rides up over a foreleg in stance */
+function locoFoot(a,D,f,T){const lc=D.lc,P=LOCO[a.k],R=D.rig,j=R.feet.indexOf(f),L=lc.f[j],s=a.s,w=lc.w;
+  const ln=f.len*s,pr=.05*D.C.len*s,h0=f.h0*s,kk=w*cl(Math.max(a.v,Math.abs(a.w)*.35*D.C.len*s)/a.sp.walk,.4,1.2);
+  if(L.sw){/* up before it goes forward, over the spot before it comes down */
+    const u=L.u,ue=cl((u-.1)/.78,0,1),e=ue*ue*(3-2*ue),gA=gSd(L.A.x,L.A.z,pr),gB=gSd(L.B.x,L.B.z,pr);
+    _lT.set(L.A.x+(L.B.x-L.A.x)*e,gA+(gB-gA)*e+h0+P.lift*ln*(1+lc.cr*.4)*(.75+.25*Math.min(1.6,a.v/a.sp.walk))*Math.sin(Math.PI*Math.pow(u,.8))+.025*ln*kk*(1-ss(0,.35,u)),L.A.z+(L.B.z-L.A.z)*e)}
+  /* late in stance the heel peels off the ground, the toe last (and the lower leg starts to fold, below) */
+  const pk=L.sw?0:ss(.7,1,L.q/Math.max(.1,lc.d))*kk*(a.v>.12*s?1:0);
+  if(!L.sw)_lT.set(L.P.x,gSd(L.P.x,L.P.z,pr)+h0+.025*ln*pk,L.P.z);
+  if(!(f.wl))f.wl=new V3();f.wl.copy(_lT);f.wlF=_lFr;
+  _lT.applyMatrix4(W.matrixWorld);T.lerp(_lT,w);
+  /* the hand-over to the planting pass as the walk fades: the foot held where it stands */
+  if(w<.5&&!L.sw&&!f.on){f.on=1;f.lw=1;f.re=0;f.L.copy(f.wl)}
+  const G=D.G,C=f.ch[f.k+1];_lL.set(1,0,0).transformDirection(G.matrixWorld);f.A.updateMatrixWorld(true);
+  const u=L.u,fo=(L.sw?Math.pow(Math.sin(Math.PI*Math.min(1,(u+.1)*1.05)),1.2):.3*pk)*(f.hind?P.fold[1]:P.fold[0])*(1+lc.cr*.3+lc.gk*.3),
+    fl=(L.sw?Math.sin(Math.PI*Math.min(1,(u+.12)*1.55)):.5*pk)*P.flip*(f.hind?.6:1);
+  /* the lower leg's direction: its standing slope, turned by half the angle the leg has swept from standing, and the fold */
+  _kwp(f.A,_lA);_lD.copy(f.lr).transformDirection(G.matrixWorld);_lV.subVectors(T,_lA);
+  const sw=Math.atan2(_lL.dot(_lX.crossVectors(_lD,_lV)),_lD.dot(_lV)-_lL.dot(_lD)*_lL.dot(_lV));
+  _kwp(C,_lS);_kwp(f.F,_lV);const lc2=_lS.distanceTo(_lV);
+  if(f.hind&&P.fold[1]<0)_lHock(f,G,R,T,lc2);else _lD.copy(f.cd).transformDirection(G.matrixWorld).applyAxisAngle(_lL,sw*(f.hind?.5:.85)+fo);
+  _kwp(C,_lS);_lV.sub(_lS).normalize();_lD.lerp(_lV,1-w).normalize();
+  _lH.copy(T).addScaledVector(_lD,-lc2);
+  /* the shoulder over a foreleg in stance stays up as the trunk sinks between the forelegs (locoBody), so the blade rides
+     above the back; a leg too short for its foot is helped by the joint sliding toward it (the scapula's glide, a little at
+     the hip) */
+  _lU.set(0,!f.hind&&!L.sw&&P.scap?_lScap(P,L,lc,ln,kk):0,0);
+  _kwp(f.B,_lS);const l1=_lA.distanceTo(_lS),l2=_lS.distanceTo(_kwp(C,_lT));_lA.add(_lU);
+  const dd=_lA.distanceTo(_lH),mx=(l1+l2)*.985;
+  if(dd>mx){_lT.subVectors(_lH,_lA).normalize();_lU.addScaledVector(_lT,Math.min(dd-mx,(f.hind?.07:.14)*ln*w))}
+  if(_lU.lengthSq()>1e-10){_kwq(f.A.parent,_lp);_lU.applyQuaternion(_lp.invert());f.A.parent.matrixWorld.decompose(_lS,_lw,_lA);_lU.divide(_lA);
+    _kSave(R,f.A);f.A.position.add(_lU);f.A.updateMatrixWorld(true)}
+  _lK.A=f.A;_lK.B=f.B;_lK.F=C;_kIk(R,_lK,_lH);f.A.updateMatrixWorld(true);
+  _kwp(C,_lS);_kwp(f.F,_lV);_lV.sub(_lS).normalize();_lQ.setFromUnitVectors(_lV,_lD);_lTurn(R,C,_lQ);C.updateMatrixWorld(true);
+  /* the hoof: its standing angle to the body, flipped by fl, as much as the walk has the leg */
+  _kwq(G,_lp);_lw.copy(_lp).multiply(f.qF);_lQ.setFromAxisAngle(_lL,fl);_lw.premultiply(_lQ);
+  _kwq(f.F.parent,_lp);_lp.invert().multiply(_lw);_kSave(R,f.F);f.F.quaternion.slerp(_lp,w);
+  /* the elephant's soles spread as they take the weight, and come back */
+  if(P.pad&&!L.sw&&L.td<.6){const c=P.pad*w*Math.sin(Math.PI*Math.min(1,L.td/.6))*Math.exp(-L.td*3);f.F.scale.set(1+c*.6,1-c,1+c*.6)}}
+/* a hind leg with a hock: the cannon's slope is the one that, with the stifle bent forward between hip and hock, keeps the
+   tibia sloping back as it stands, turned a little with the leg's sweep (the stifle and hock flex together, so the hock
+   never comes ahead of the stifle); solved in the body's upright plane through the hip. Leaves the cannon's direction in _lD */
+function _lHock(f,G,R,T,l3){_lU.set(0,1,0).transformDirection(G.matrixWorld);_lN.set(0,0,R.fw).transformDirection(G.matrixWorld);
+  _kwp(f.B,_lB);const l1=_lA.distanceTo(_lB),l2=_lB.distanceTo(_lS);
+  _lV.subVectors(T,_lA);const ty=_lV.dot(_lU),tz=_lV.dot(_lN),pt=f.tb+.5*(Math.atan2(tz,-ty)-Math.atan2(f.lr.z*R.fw,-f.lr.y));
+  let th=Math.atan2(f.cd.z*R.fw,-f.cd.y);
+  for(let i=0;i<6;i++){const hy=ty+l3*Math.cos(th),hz=tz-l3*Math.sin(th),d0=Math.max(1e-6,Math.hypot(hy,hz)),
+      d=cl(d0,Math.abs(l1-l2)+1e-4,(l1+l2)*.999),ny=hy/d0,nz=hz/d0,e=(l1*l1-l2*l2+d*d)/(2*d),g=Math.sqrt(Math.max(0,l1*l1-e*e)),
+      ky=e*ny+g*nz,kz=e*nz-g*ny;
+    th=cl(th+(Math.atan2(hz-kz,ky-hy)-pt),-.9,.6)}
+  _lD.copy(_lU).multiplyScalar(-Math.cos(th)).addScaledVector(_lN,Math.sin(th)).addScaledVector(_lL,f.cd.x).normalize()}
+/* after the head is turned: the neck's nod, the tail's swing, the ears */
+function locoHead(a,D,dt){const lc=D.lc,P=LOCO[a.k],R=D.rig;if(!lc||!lc.w||!P)return;
+  const ph=lc.ph,kk=lc.w*cl(Math.max(a.v,Math.abs(a.w)*.35*D.C.len*a.s)/a.sp.walk,.25,1.3),G=D.G;
+  _lL.set(1,0,0).transformDirection(G.matrixWorld);_lU.set(0,1,0).transformDirection(G.matrixWorld);
+  if(R.nk&&R.dk<.02){const n=R.nk.length,nod=P.nod*kk*(Math.cos(TAU*2*(ph-lc.lp-lc.d*.5))*(1-lc.tk*.5)*(1-lc.gk)+1.4*lc.gk*Math.cos(TAU*(ph-.45)))+.12*lc.cr*lc.w;let sm=0;
+    const wt=i=>P.pump*(n-i)+(1-P.pump)*(i+1);for(let i=0;i<n;i++)sm+=wt(i);
+    for(let i=0;i<n;i++)_lAx(R.nk[i],_lL,nod*wt(i)/sm,R)}
+  if(R.tl&&R.tl.length){const n=R.tl.length,yi=-cl(a.w*.25,-.3,.3)*lc.w;
+    for(let i=0;i<n;i++){const b=R.tl[i],sh=(i+1)/n;
+      _lAx(b,_lU,(P.tail*kk*Math.sin(TAU*(ph-.15)-i*.6)+yi)*sh/n*2,R)}}
+  if(R.ears)for(const e of R.ears){const sd=e.position.x>0?1:-1;
+    _lAx(e,_lU,sd*kk*(.06*Math.sin(TAU*2*ph)+.1*Math.pow(Math.max(0,Math.sin(ph*TAU+(sd>0?0:1.4))),4)),R)}}
 
 /* ---------------- animals IV: bodies in motion, and what moves them ----------------
    Each animal carries hunger, thirst, fatigue and alertness that rise and fall with what it does. Every half second it
@@ -2891,7 +3117,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else setAct(a,"stand",{dur:rr(3,8)})}
 function think(a,dt){const sp=a.sp;
   a.hun=cl(a.hun+dt*.0045,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK())),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
-  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>.25&&!(L.act&&L.act.k==="rest");
+  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>(L.act&&L.act.stalk?.6:.25)&&!(L.act&&L.act.k==="rest");
     const thr=moving&&d<sp.alertD?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
     /* buffalo bulls turn and face a lion rather than run; cows and calves bolt only a short way */
     const bull=a.k==="buffalo"&&a.male;
@@ -2989,7 +3215,7 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
 const _lieF=new V3(),_cdF=new V3(),_lC=new V3(),_lF=new V3(),_rF=new V3(),_pl=new V3();
 function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.biped?OFF.bi:a.v>sp.walk*1.35?OFF.trot:sp.pace?OFF.pace:OFF.walk;
   const moving=a.v>.06,vel=_b3.set(f.x*a.v,0,f.z*a.v),per=g.per,duty=sp.duty,rx=f.z,rz=-f.x;
-  if(moving)a.ph=(a.ph+dt/per)%1;
+  if(moving)a.ph=(a.ph+dt/per)%1;a.gp=per;
   let anySw=0;for(const L of a.legs)if(L.sw)anySw++;
   M.legs.forEach((lg,i)=>{const L=a.legs[i];
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
@@ -3033,6 +3259,9 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
   /* the head nods with the stride: down as each forefoot takes the weight */
   if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
+  /* the ostrich's head-bob: each step the head is held back against the body's motion (a share of it), then thrust ahead */
+  if(a.v>.05&&a.sp.biped){const u=(a.ph*2)%1,h=.7,Ts=a.v*.5*(a.gp||1.3),k=.3*cl(a.v/a.sp.walk,0,1.2),
+      o=k*Ts*(u<h?h/2-u:-h/2+h*(u-h)/(1-h));T0.addScaledVector(f,o).addScaledVector(_up,u<h?0:-.03*s*k*Math.sin(Math.PI*(u-h)/(1-h)))}
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   /* now and then a fly: a quick shake of the head about its own length (grazers and browsers, not while running) */
@@ -3107,7 +3336,9 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   case"roll":if(A.t>A.dur){const b=A.back;a.act=b}break;
   case"stretch":a.down=Math.max(0,a.down-dt);W2.lp=.15;break;
   case"roar":if(!A.snd){A.snd=1;lionRoarSnd(a)}W2.ly=0;W2.lp=A.t>.6&&A.t<2.4?.35:0;break;
-  case"hunt":{const P=A.prey;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sp.chase)}W2.ly=0;
+  /* the stalk: low and slow while the prey is further than a rush (up to 10 s, not counted against the hunt), then the chase */
+  case"hunt":{const P=A.prey,dP=Math.hypot(P.x-a.x,P.z-a.z),sk=!A.ch&&dP>9&&(A.sk=(A.sk||0)+dt)<10;if(sk)A.dur+=dt;else A.ch=1;
+      if(!sk!==!A.stalk)A.rt=0;A.stalk=sk?1:0;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sk?sp.walk*.55:sp.chase)}W2.ly=0;
       if(A.t>A.dur||Math.hypot(P.x-a.x,P.z-a.z)<2.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
   case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
       W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;
@@ -3192,7 +3423,7 @@ BUILD.push(async()=>{
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
+QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.clear=(x,z,l)=>clear(x,z,!!l);QX.inIsland=inIsland;QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
 
 /* ---------------- dust: puffs kicked up where a hoof strikes the ground faster than a walk ----------------
    A ring of soft sprites drawn by the main camera only: each puff is let go at the struck spot, drifts back and up, swells

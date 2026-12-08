@@ -109,8 +109,6 @@ export const SHOTS = {
   bufrest: {an: [11, 6, 2, 1, .4], solo: [6, 7, 8, 9, 10, 11, 12], multi: [[6, "rest"], [7, "rest"], [8, "rest"], [9, "rest"], [10, "rest"], [11, "rest"]], sim: 12, tod: "sunset"},
   lion: {an: [13, 4.5, 1.6, 1.2, .5], solo: [13, 14], tod: "sunset"},
   lioness: {an: [14, 4, 1.4, 1, .5], solo: [14], tod: "sunset"},
-  impala: {an: [15, 3.6, 1.2, .7, 1.3], solo: [15, 16], tod: "sunset"},
-  crane: {an: [17, 2.6, .9, .45, 1.2], solo: [17, 18], tod: "sunset"},
   // fb: [flying-bird index, distance, height above it, angle]
   roller: {fb: [2, 1.3, -.2, 1.2], tod: "day"},
   vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
@@ -206,7 +204,7 @@ export const SHOTS = {
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
 const POR = {ele: [0, 9.5, 2.3, 1.7, 4.2, -.75], gir: [2, 11, 3.4, 2.9, -1.8], zeb: [3, 4.4, 1.35, .95, 1.4], buf: [6, 5, 1.5, 1, 1.7],
-  bufcow: [9, 4.6, 1.4, .9, 1.6], lion: [13, 4, 1.05, .7, 1.1], lioness: [14, 3.6, 1, .65, 1], impala: [15, 3.2, 1, .7, .9], crane: [17, 2.2, .75, .45, .9]};
+  bufcow: [9, 4.6, 1.4, .9, 1.6], lion: [13, 4, 1.05, .7, 1.1], lioness: [14, 3.6, 1, .65, 1]};
 for (const [k, [i, d, h, th, hd, ang = .75]] of Object.entries(POR)) {
   SHOTS["q_" + k] = {an: [i, d, h * 1.15, ang, th], hy: 1, act: "stand", solo: [i], tod: "day"};
   SHOTS["h_" + k] = {hq: [i, Math.abs(hd), Math.sign(hd) * .62, Math.abs(hd) * .12], an0: i, act: "stand", solo: [i], tod: "day"};

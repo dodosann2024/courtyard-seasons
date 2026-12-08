@@ -15,9 +15,9 @@
       c.copy(soil).lerp(soilD,fbm2(x*.5,z*.5,3));const w=1-ss(-.2,1.6,pd);c.lerp(mud,w);c.multiplyScalar(1-.12*cl(-rel*6,0,1)*e);Cc.push(c.r,c.g,c.b);K.push(1,w,0)}}
   for(let ia=0;ia<NA;ia++){const ib=(ia+1)%NA;for(let j=0;j<NR-1;j++){const a=ia*NR+j,b=ib*NR+j;I.push(a,a+1,b,b,a+1,b+1)}}
   const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}}),ms=new T.Mesh(g,terM);ms.receiveShadow=true;ms.userData.L5=1;W.add(ms)})();
-/* kinds: 0 a horse's (zebra) hoof, 1 a cloven hoof (buffalo, impala, giraffe), 2 an elephant's pad, 3 a lion's paw, 4 a
-   crane's three toes; the size of each species' fore foot, in metres */
-const HP_K={zebra:0,buffalo:1,impala:1,giraffe:1,elephant:2,lion:3,crane:4},HP_SZ={zebra:.15,buffalo:.19,impala:.08,giraffe:.26,elephant:.5,lion:.16,crane:.15};
+/* kinds: 0 a horse's (zebra) hoof, 1 a cloven hoof (buffalo, giraffe), 2 an elephant's pad, 3 a lion's paw; the size of each
+   species' fore foot, in metres */
+const HP_K={zebra:0,buffalo:1,giraffe:1,elephant:2,lion:3},HP_SZ={zebra:.15,buffalo:.19,giraffe:.26,elephant:.5,lion:.16};
 const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
   const U={uE:{value:0},uLd:{value:new V3(0,1,0)}};
   const m=new T.SM({transparent:true,depthWrite:false,side:2,blending:5,blendSrc:208,blendDst:202,blendSrcAlpha:200,blendDstAlpha:201,
@@ -41,10 +41,8 @@ const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
           /* the cracked sole printed in the mud, and the toenails' notches along the front */
           float ck=smoothstep(.06,0.,abs(dn2(p*5.+vSd*3.)-.5))*smoothstep(.95,.5,q);h+=.25*ck;
           for(int i=0;i<4;i++){float a=(float(i)-1.5)*.42;vec2 d=p-vec2(sin(a)*.8,cos(a)*.82);h-=.5*exp(-dot(d,d)*55.);}return h*.9;}
-        if(k<3.5){float pd=el(p,vec2(0.,-.3),vec2(.48,.36));float h=cup(pd)*.9;
-          for(int i=0;i<4;i++){float a=(float(i)-1.5)*.5;vec2 c=vec2(sin(a)*.52,.28+cos(a)*.3);h=min(h,cup(el(p,c,vec2(.17,.21))));}return h;}
-        float h=0.;for(int i=0;i<4;i++){float a=i==3?3.1416:(float(i)-1.)*.6;vec2 d=vec2(sin(a),cos(a));float L=i==3?.35:.85;
-          float t=clamp(dot(p,d),0.,L);float r=length(p-d*t)/.085;h=min(h,-smoothstep(1.,.4,r));}return h;}
+        float pd=el(p,vec2(0.,-.3),vec2(.48,.36));float h=cup(pd)*.9;
+        for(int i=0;i<4;i++){float a=(float(i)-1.5)*.5;vec2 c=vec2(sin(a)*.52,.28+cos(a)*.3);h=min(h,cup(el(p,c,vec2(.17,.21))));}return h;}
       void main(){float k=floor(vK.x+.001),age=uE-vK.y,a=clamp(vK.z,0.,1.)*exp(-max(age,0.)/70.);if(a<.01)discard;
         vec2 p=vQ;float e=.02,h0=hgt(p,k),hx=hgt(p+vec2(e,0.),k),hz=hgt(p+vec2(0.,e),k);
         float s=.42*a;vec3 n=normalize(vec3(-(hx-h0)/e*s,1.,-(hz-h0)/e*s)),L=normalize(vec3(dot(uLd,vAx),max(uLd.y,.05),dot(uLd,vAz)));
@@ -59,7 +57,7 @@ const HP=(()=>{const N=MOB?220:480,geo=new T.Plane(1,1).rotateX(-Math.PI/2);
 function hoofPrint(a,x,z){const k=HP_K[a.k];if(k==null||rkH(x,z)>-90||gH(x,z)<POND.wy-.03)return;
   const pd=pondD(x,z),tr=GM.at(x,z,0),bare=GM2.at(x,z,0),dep=Math.max(1-ss(.3,1.9,pd),tr,bare*.8,.3*ss(.3,.9,kopF(x,z)),.22)*(.75+.25*a.s);
   const P=HP,i=P.i;P.i=(i+1)%P.N;gN(x,z,P.n);P.q2.setFromUnitVectors(_yAx,P.n);P.q.setFromAxisAngle(_yAx,a.yaw+(rnd()-.5)*.25).premultiply(P.q2);
-  const s=HP_SZ[a.k]*a.s*1.15;P.s.set(s*(k===2?1:k>3?1:.85)*(rnd()<.5?-1:1),1,s);P.m4.compose(_v.set(x,gH(x,z)+.006,z),P.q,P.s);P.im.setMatrixAt(i,P.m4);
+  const s=HP_SZ[a.k]*a.s*1.15;P.s.set(s*(k===2?1:.85)*(rnd()<.5?-1:1),1,s);P.m4.compose(_v.set(x,gH(x,z)+.006,z),P.q,P.s);P.im.setMatrixAt(i,P.m4);
   P.im.setColorAt(i,P.c.setRGB(k,P.E,dep));P.im.instanceMatrix.needsUpdate=true;P.im.instanceColor.needsUpdate=true}
 const _hpM3=new T.M4();
 /* an animal whose feet are not being planted (the far level of detail) still prints its track at its pace: diagonal pairs

@@ -10,16 +10,14 @@ const SPP={
   giraffe:{acc:.85,r:.8,walk:1,trot:2.6,stW:2.7,stT:3.6,duty:.65,turn:.9,lift:.3,bob:.02,lie:0,alertD:12,gr:1.9,reach:2.2,pace:1},
   zebra:{r:.6,walk:1.05,trot:3.1,stW:1.45,stT:2.4,duty:.64,turn:1.6,lift:.14,bob:.022,lie:.5,alertD:14,gr:.95,reach:1.15},
   buffalo:{r:.78,walk:.9,trot:2.5,stW:1.4,stT:2.2,duty:.66,turn:1.1,lift:.13,bob:.02,lie:.58,alertD:12,gr:1.05,reach:1.1},
-  lion:{acc:1.3,r:.55,walk:.9,trot:2.3,chase:4,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95},
-  /* stG: the impala's bounding stride, its flight a transverse gallop */
-  impala:{acc:1.1,r:.42,walk:.95,trot:3.4,stW:1.05,stT:1.9,stG:3.1,duty:.62,turn:2.2,lift:.1,bob:.018,lie:.36,alertD:16,gr:.68,reach:.82},
-  crane:{acc:.8,r:.28,walk:.45,trot:1.4,stW:.5,stT:.8,duty:.6,turn:2,lift:.07,bob:.012,biped:1,lie:0,alertD:10,gr:.3,reach:.4}};
+  lion:{acc:1.3,r:.55,walk:.9,trot:2.3,chase:4,stW:1.25,stT:2,duty:.66,turn:1.6,lift:.1,bob:.012,lie:.4,alertD:0,gr:.8,reach:.95}};
+
 /* limb phases, legs in the order FL, HL, FR, HR: the lateral-sequence walk, the diagonal trot, the near-pace, the transverse
-   gallop (hinds a beat apart, then the fores), and a biped's alternation */
-const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],gal:[.55,0,.65,.1],bi:[0,.5]};
+   gallop (hinds a beat apart, then the fores) */
+const OFF={walk:[.25,0,.75,.5],trot:[0,.5,.5,0],pace:[.05,0,.55,.5],gal:[.55,0,.65,.1]};
 const _offs=[0,0,0,0],_pD=(a,b)=>((b-a)%1+1.5)%1-.5;
 const GEO={},SPD={},AG=[];
-const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],impala:[-6,-3,6],crane:[7,8,3],lion:[14.6,2.7,2.2]};
+const HOME={herd:[2,-5,7],buf:[5.5,-2.5,6.5],ele:[-6,4,6],gir:[-10,-4,7],lion:[14.6,2.7,2.2]};
 /* each body is meshed four times, all sharing bones and skin weights: at its own cell, with its hair, for close views, at 2.3x (a fifth of
    the triangles) further out, at 3x for the default overview; and at 3.8x, with coarser leg tubes, as the stand-in the shadow
    map and the pond's mirror draw instead of the body itself. The lower legs are rigid tubes in every one of them, so no level
@@ -76,27 +74,26 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
     /* the lioness hunts as the light goes, and only once she is hungry again (a hunt leaves her sated) */
     if(a.male)opts.push(["roar",.08+.3*nd]);else opts.push(["hunt",(.1+.75*nd)*ss(.4,.85,a.hun)])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.03],["rest",a.fat*.6+.25*dayK()],["stand",.22]);
-  else{const cr=k==="crane";opts.push([cr?"forage":"graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",cr?.025:.02],["rest",a.fat*.85+(sp.lie?night*.45:0)+(cr?0:.3*dayK())]);
-    if(cr)opts.push(["display",.04]);else opts.push(["stand",.2+.15*(1-a.hun)])}
+  else opts.push(["graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.02],["rest",a.fat*.85+(sp.lie?night*.45:0)+.3*dayK()],["stand",.2+.15*(1-a.hun)]);
   const cx=H[0],cz=H[1];if(!a.lion&&Math.hypot(a.x-cx,a.z-cz)>H[2]*2)opts.push(["home",.9]);
-  let best=null,bs=-1;for(const[o,u]of opts){const v=u*(.85+.3*rnd())+(a.act&&a.act.k===o?(/graze|forage|browse|rest|stand/.test(o)?.08:-.15):0);if(v>bs){bs=v;best=o}}
+  let best=null,bs=-1;for(const[o,u]of opts){const v=u*(.85+.3*rnd())+(a.act&&a.act.k===o?(/graze|browse|rest|stand/.test(o)?.08:-.15):0);if(v>bs){bs=v;best=o}}
   startAct(a,best)}
 function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   /* grazing on from where it stood, more often than not; else a short, slow walk to a fresh patch near the herd */
   if(k==="graze"&&!a.lion){const was=a.act&&/graze|stand|rest/.test(a.act.k),dh=Math.hypot(a.x-H[0],a.z-H[1]);setAct(a,"graze",{dur:rr(60,170)});
     if(was&&dh<H[2]*.85&&rnd()<.65)return;const[x,z,yaw]=grazeSpot(a);goTo(a,x,z,sp.walk*.6,yaw)}
   /* a wander is a few metres, drawn back toward the middle of its range; home is the way back from beyond it */
-  else if(k==="graze"||k==="forage"||k==="wander"||k==="home"){const far=k==="home",dh=Math.hypot(a.x-H[0],a.z-H[1]),pull=far?1:cl(dh/H[2],0,1)*.6;
+  else if(k==="graze"||k==="wander"||k==="home"){const far=k==="home",dh=Math.hypot(a.x-H[0],a.z-H[1]),pull=far?1:cl(dh/H[2],0,1)*.6;
     const[x,z]=randAround(mix(a.x,H[0],pull),mix(a.z,H[1],pull),far?H[2]*.6:k==="wander"?4:Math.min(H[2],6),a.r,a.lion,.9);
-    setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(50,140)});goTo(a,x,z,sp.walk*(k==="graze"||k==="forage"?.6:k==="wander"?.7:.85))}
+    setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(50,140)});goTo(a,x,z,sp.walk*(k==="graze"?.6:k==="wander"?.7:.85))}
   else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(14,28),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk*.75,sdk.yaw)}
   else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.2,.2))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
-  /* a short rush at the nearest zebra, impala or buffalo calf within reach (a lone lioness leaves grown buffalo alone), the calf
+  /* a short rush at the nearest zebra or buffalo calf within reach (a lone lioness leaves grown buffalo alone), the calf
      counted nearer than it is; it runs (its flight is its own), and the lioness gives up and watches */
-  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(o.k!=="zebra"&&o.k!=="impala"&&!(o.k==="buffalo"&&o.mother))continue;const d=Math.hypot(o.x-a.x,o.z-a.z)*(o.mother?.8:1);if(d<bd){bd=d;P=o}}
+  else if(k==="hunt"){let P=null,bd=26;for(const o of AG){if(o.k!=="zebra"&&!(o.k==="buffalo"&&o.mother))continue;const d=Math.hypot(o.x-a.x,o.z-a.z)*(o.mother?.8:1);if(d<bd){bd=d;P=o}}
     if(!P){setAct(a,"stand",{dur:rr(3,6)});return}setAct(a,"hunt",{dur:rr(5,8),prey:P,rt:0})}
   /* a slow round of two or three marks below the kopje, and back up to the ledges */
   else if(k==="patrol"){const P=[[11.2,-.6],[13.2,7.6],[8.4,4.4],[7.6,1.6],[17.6,7.2],[17.8,-1]],i=rnd()*P.length|0;
@@ -107,12 +104,11 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
       /* stand off the leaf's own side of the canopy, facing in toward it */
       const ox=c.x+dx/dl*st,oz=c.z+dz/dl*st;if(clear(ox,oz,false)>=a.r)L={x:c.x,y:c.y,z:c.z,sx:ox,sz:oz,yaw:Math.atan2(-dx,-dz)}}
     if(!L){startAct(a,"stand");return}setAct(a,"browse",{dur:rr(50,140),leaf:L});goTo(a,L.sx,L.sz,sp.walk*.7,L.yaw)}
-  else if(k==="display")setAct(a,"display",{dur:rr(4,7)});
   /* standing about: dozing, chewing the cud, ears and tail at the flies */
-  else if(k==="stand")setAct(a,"stand",{dur:rr(35,110),cud:/buffalo|impala|giraffe/.test(a.k)});
+  else if(k==="stand")setAct(a,"stand",{dur:rr(35,110),cud:/buffalo|giraffe/.test(a.k)});
   else setAct(a,"stand",{dur:rr(3,8)})}
 function think(a,dt){const sp=a.sp;
-  a.hun=cl(a.hun+dt*.003,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK()))*(a.lion?.12:a.k==="crane"?.3:.4),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
+  a.hun=cl(a.hun+dt*.003,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK()))*(a.lion?.12:.4),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
   if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>(L.act&&L.act.stalk?.6:.25)&&!(L.act&&L.act.k==="rest");
     /* a lion passing at a distance is watched (the grazing head-ups); one close, or walking their way, alarms them */
     const tw=moving&&((a.x-L.x)*Math.sin(L.yaw)+(a.z-L.z)*Math.cos(L.yaw))>d*.6,thr=moving&&(d<sp.alertD*.6||tw&&d<sp.alertD)?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
@@ -154,7 +150,7 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   const err=wrapA(yd-a.yaw),wMax=sp.turn*(a.v>sp.walk*1.3?1.4:1);const wT=cl(err*2.2,-wMax,wMax);a.w+=(wT-a.w)*Math.min(1,dt*4);a.yaw=wrapA(a.yaw+a.w*dt);
   /* a model lion is on its feet once its sit has its forequarters up; it may set off then, while the hind legs come under it */
   const dn=a.lion&&a.md?.3:.05,up=a.md&&a.md.via&&a.md.via.up&&a.md.via.t<a.md.via.T*.85;
-  spd*=1-.72*ss(.45,1.3,Math.abs(err));if(a.down>dn||up||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>dn||up?0:Math.min(spd,.3);
+  spd*=1-.72*ss(.45,1.3,Math.abs(err));if(a.down>dn||up||(a.act&&/rest|stretch|alert/.test(a.act.k)&&!a.path))spd=a.down>dn||up?0:Math.min(spd,.3);
   if(a.md&&a.md.C.couple&&a.md.vc!=null&&spd>sp.walk*.5)spd+=(a.md.vc-spd)*a.md.C.couple;
   /* a flight from a rushing lion bursts away */
   a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4)*(sp.acc||1)*(a.act&&a.act.k==="flee"?2.5:1));
@@ -195,39 +191,38 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
   _qy.setFromAxisAngle(_yAx,a.yaw);
   let pitch=0,gy;
   let roll=0;
-  if(!sp.biped){const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gS(a.x+f.x*hz,a.z+f.z*hz),gs=gS(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
+  {const hz=M.hipP.z*s,sz=M.shP.z*s,gh=gS(a.x+f.x*hz,a.z+f.z*hz),gs=gS(a.x+f.x*sz,a.z+f.z*sz);pitch=cl(-Math.atan2(gs-gh,sz-hz),-.32,.32);gy=(gh+gs)/2;
     /* across a slope the downhill feet must still reach: sit lower, and lean a little into the hill */
     const w=M.legs[0].toe.x*s*1.6,rx=f.z,rz=-f.x,gl=gS(a.x+rx*w,a.z+rz*w),gr=gS(a.x-rx*w,a.z-rz*w);let lo=gy;
     for(const L of a.legs)if(L.init)lo=Math.min(lo,L.F.y-(L.sw?sp.lift*s:0));gy=Math.min(gy,mix(gy,lo,.8)+.02*s);roll=cl(Math.atan2(gl-gr,2*w)*.6,-.2,.2)}
-  else{gy=gS(a.x,a.z);let lo=gy;for(const L of a.legs)if(L.init&&!L.sw)lo=Math.min(lo,L.F.y);gy=mix(gy,lo,.7)}
   a.gRoll=(a.gRoll==null?roll:a.gRoll+(roll-a.gRoll)*Math.min(1,dt*5));
   a.pitch=(a.pitch==null?pitch:a.pitch+(pitch-a.pitch)*Math.min(1,dt*6));
   /* walk into trot, trot into gallop (where the species has one), blended over a band of speed so the stride never snaps */
-  const vr=a.v/sp.walk,kT=sp.biped?0:ss(1.15,1.5,vr),kG=sp.stG?ss(2.1,2.7,vr):0,gait=kG>.5?"gal":kT>.5?"trot":"walk",
+  const vr=a.v/sp.walk,kT=ss(1.15,1.5,vr),kG=sp.stG?ss(2.1,2.7,vr):0,gait=kG>.5?"gal":kT>.5?"trot":"walk",
     per=mix(mix(sp.stW,sp.stT,kT),sp.stG||sp.stT,kG)*s/Math.max(a.v,.05);
   const bob=a.v>.05?-sp.bob*s*(1-Math.cos(a.ph*TAU*2))*.5*cl(a.v/sp.walk,0,1.5):0;
   /* the hips roll toward the leg in stance and the body sways a little over it, once per stride */
-  const gk=a.v>.05?cl(a.v/sp.walk,0,1.2):0,sway=Math.sin(a.ph*TAU)*gk,swR=sway*(sp.biped?.05:.028);
+  const gk=a.v>.05?cl(a.v/sp.walk,0,1.2):0,sway=Math.sin(a.ph*TAU)*gk,swR=sway*.028;
   /* lying: the hips sink to sp.lie·s, the body may roll onto its side (lions) */
   const hipH=M.hipP.y*s,lieDrop=sp.lie?(hipH-sp.lie*s)*ss(0,1,a.down):0;
   const breath=Math.sin(t*(a.down>.5?1.1:1.6)+a.tw)*.004*s;
   /* standing, the weight drifts slowly from one side to the other, the way a resting animal eases each leg in turn */
-  const still=sp.biped?0:ss(.15,.02,a.v)*(1-ss(.1,.6,a.down)),wsh=Math.sin(t*.31+a.tw*2)*.6+Math.sin(t*.13+a.tw)*.4;
+  const still=ss(.15,.02,a.v)*(1-ss(.1,.6,a.down)),wsh=Math.sin(t*.31+a.tw*2)*.6+Math.sin(t*.13+a.tw)*.4;
   _qp.setFromAxisAngle(_xAx,a.pitch+(a.act&&a.act.k==="stretch"?.22*Math.sin(Math.min(1,a.act.t/a.act.dur)*Math.PI):0));_qr.setFromAxisAngle(_zAx,a.roll+a.gRoll+swR+wsh*still*.018);
   _qt.copy(_qy).multiply(_qp).multiply(_qr);
   const root=_b1.set(a.x,gy+bob-lieDrop+breath,a.z).add(_b2.copy(M.hipP).multiplyScalar(s).applyQuaternion(_qt));
   if(a.roll>.02)root.y+=Math.sin(a.roll)*.08*s;
-  root.addScaledVector(_b2.set(f.z,0,-f.x),(sway*(sp.biped?.025:.012)+wsh*still*.012)*s);
+  root.addScaledVector(_b2.set(f.z,0,-f.x),(sway*.012+wsh*still*.012)*s);
   P.root(0,root,_qt);
   /* the spine: it bends into a turn, flexes and extends with each stride at the trot, and arches as the head goes down */
   const bend=cl(a.w*.18,-.2,.2),gk2=a.v>sp.walk*1.35?cl((a.v-sp.walk)/sp.walk,0,1):0,
-    flex=Math.sin(a.ph*TAU*2)*.045*gk2*(1-kG)+Math.sin(a.ph*TAU)*.11*kG+(a.want.mode===1&&a.want.M.y<gy+.5*s?.05:0)*(sp.biped?0:1);
+    flex=Math.sin(a.ph*TAU*2)*.045*gk2*(1-kG)+Math.sin(a.ph*TAU)*.11*kG+(a.want.mode===1&&a.want.M.y<gy+.5*s?.05:0);
   a.flex=(a.flex==null?flex:a.flex+(flex-a.flex)*Math.min(1,dt*5));
   _qi.setFromAxisAngle(_yAx,bend);_qp.setFromAxisAngle(_xAx,a.flex);_qi.multiply(_qp);P.loc(1,_qi);
   return{gait,per,gy,kT,kG}}
 const _lieF=new V3(),_cdF=new V3(),_lC=new V3(),_lF=new V3(),_rF=new V3(),_pl=new V3();
-function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);let offs=OFF.bi;
-  if(!sp.biped){const W0=sp.pace?OFF.pace:OFF.walk;for(let i=0;i<4;i++){let o=W0[i]+_pD(W0[i],OFF.trot[i])*g.kT;o+=_pD(o,OFF.gal[i])*g.kG;_offs[i]=(o+1)%1}offs=_offs}
+function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);const offs=_offs;
+  {const W0=sp.pace?OFF.pace:OFF.walk;for(let i=0;i<4;i++){let o=W0[i]+_pD(W0[i],OFF.trot[i])*g.kT;o+=_pD(o,OFF.gal[i])*g.kG;_offs[i]=(o+1)%1}}
   /* the feet spend less of the stride on the ground the faster it goes */
   const moving=a.v>.06,vel=_b3.set(f.x*a.v,0,f.z*a.v),per=g.per,duty=sp.duty-.16*g.kT-.2*g.kG,rx=f.z,rz=-f.x;
   if(moving)a.ph=(a.ph+dt/per)%1;a.gp=per;
@@ -244,7 +239,7 @@ function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);let offs=
     else L.F.y=gS(L.F.x,L.F.z);
     /* the cannon: its rest slope carried by the body; it folds back as the foot swings */
     const cb=a.D.R.B[lg.c];_cdF.copy(cb.dir).applyQuaternion(_qy);
-    if(L.sw){const u=Math.min(1,L.u),fl=Math.sin(Math.PI*u)*(sp.biped?.6:lg.front?1.15:.55);_cdF.applyAxisAngle(_b4.set(rx,0,rz),fl)}
+    if(L.sw){const u=Math.min(1,L.u),fl=Math.sin(Math.PI*u)*(lg.front?1.15:.55);_cdF.applyAxisAngle(_b4.set(rx,0,rz),fl)}
     let F=L.F,cd=_cdF;
     if(a.down>.01&&sp.lie){/* folded under the body (or, for a lion, the forepaws stretched out in front) */
       const lion=a.lion,front=lg.front;let lz=front?(lion?M.shP.z+.32:M.shP.z-.02):(lion?M.hipP.z+.3:M.hipP.z+.28),lx=lg.toe.x*(lion?1.05:1.2);
@@ -273,14 +268,11 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   const T0=_b4.copy(a.hT).applyQuaternion(_qy).add(base);
   let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
   /* the head nods with the stride: down as each forefoot takes the weight */
-  if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
-  /* the crane's head-bob: each step the head is held back against the body's motion (a share of it), then thrust ahead */
-  if(a.v>.05&&a.sp.biped){const u=(a.ph*2)%1,h=.7,Ts=a.v*.5*(a.gp||1.3),k=.3*cl(a.v/a.sp.walk,0,1.2),
-      o=k*Ts*(u<h?h/2-u:-h/2+h*(u-h)/(1-h));T0.addScaledVector(f,o).addScaledVector(_up,u<h?0:-.03*s*k*Math.sin(Math.PI*(u-h)/(1-h)))}
+  if(a.v>.05)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   /* now and then a fly: a quick shake of the head about its own length (grazers and browsers, not while running) */
-  if(!a.lion&&a.k!=="elephant"&&!a.sp.biped){if((a.hsT=(a.hsT==null?rr(3,14):a.hsT)-dt)<0){a.hsT=rr(8,22);a.hsU=a.v<.5?0:1}
+  if(!a.lion&&a.k!=="elephant"){if((a.hsT=(a.hsT==null?rr(3,14):a.hsT)-dt)<0){a.hsT=rr(8,22);a.hsU=a.v<.5?0:1}
     if(a.hsU<1){a.hsU=Math.min(1,a.hsU+dt/.75);_qi.setFromAxisAngle(_zAx,Math.sin(a.hsU*TAU*3)*.28*Math.sin(a.hsU*Math.PI));P.Q[M.head].multiply(_qi)}}
   if(M.jaw>=0){_qi.setFromAxisAngle(_xAx,a.jaw);P.loc(M.jaw,_qi)}
   M.ears.forEach((e,i)=>{const sd=i?-1:1;let ang=0;
@@ -312,14 +304,13 @@ function trunkPose(a,dt,t){const P=a.P,M=a.M,s=a.s;if(!M.tr)return;const W2=a.wa
   if(W2.tr===1&&a.trP.length){const tip=a.trP[n];if(Math.abs(tip.y-POND.wy)<.12&&pondD(tip.x,tip.z)<0&&(a.rpT=(a.rpT||0)-dt)<0){a.rpT=rr(.25,.6);ripple(tip.x,tip.z,.8)}}}
 function tailPose(a,dt,t){const P=a.P,M=a.M,n=M.tl.length;const k=a.k,sw=k==="lion"?.25:k==="elephant"?.18:.35;
   /* a swat at a fly: the whole tail thrown hard to one flank and back, every few seconds */
-  if(!a.sp.biped&&(a.swT=(a.swT==null?rr(1,6):a.swT)-dt)<0){a.swT=rr(3.5,11)*(k==="lion"?2:1);a.swU=0;a.swS=rnd()<.5?1:-1}
+  if((a.swT=(a.swT==null?rr(1,6):a.swT)-dt)<0){a.swT=rr(3.5,11)*(k==="lion"?2:1);a.swU=0;a.swS=rnd()<.5?1:-1}
   let swat=0;if(a.swU!=null&&a.swU<1){a.swU=Math.min(1,a.swU+dt/(k==="elephant"?1.3:.85));swat=Math.sin(a.swU*Math.PI)*a.swS}
   for(let i=0;i<n;i++){const ph=t*(k==="lion"?1.1:2.2)+a.tw-i*.7,flick=Math.max(0,Math.sin(t*.5+a.tw*3))**4;
     _qi.setFromAxisAngle(_yAx,(Math.sin(ph)*sw*(.4+.6*flick)+swat*(k==="lion"?.45:.7)*Math.sin(Math.min(1,a.swU*1.6+i*.15)*Math.PI*.5+.2))*(i+1)/n);
     if(k==="lion"&&i===n-1)_qp.setFromAxisAngle(_xAx,-.6-.3*Math.sin(ph));else _qp.setFromAxisAngle(_xAx,(a.down>.5?-.2:0)+(a.act&&a.act.k==="flee"?-.35/n:0));
     _qi.multiply(_qp);P.loc(M.tl[i],_qi)}
-  if(M.wings)M.wings.forEach((w,i)=>{const sd=i?-1:1,disp=a.act&&a.act.k==="display"?ss(0,.6,a.act.t)*ss(a.act.dur,a.act.dur-.6,a.act.t):0;
-    const fl=(a.v>a.sp.walk*1.4?.35:0)+disp*1.2;_qi.setFromAxisAngle(_zAx,sd*(fl+disp*.25*Math.sin(t*6)));P.loc(w,_qi)})}
+}
 /* ---------- what each behaviour does with the body once it is there ---------- */
 function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.M;if(!A)return;A.t+=dt;
   const arrived=!a.path;W2.mode=0;W2.tr=0;W2.fast=false;
@@ -332,14 +323,14 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
   /* heads down, then up to look round: sooner and for longer with a lion about, and then toward it */
-  case"graze":case"forage":if(arrived){A.pt-=dt;const[Ln,dl]=a.sp.alertD?nearestLion(a):[null,99],wary=Ln?ss(26,10,dl):0;
-      if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(1-.45*wary)*(a.k==="crane"?.35:1):rr(1.5,3.5)*(1+.8*wary)}
+  case"graze":if(arrived){A.pt-=dt;const[Ln,dl]=a.sp.alertD?nearestLion(a):[null,99],wary=Ln?ss(26,10,dl):0;
+      if(A.pt<0){A.ph=(A.ph+1)%2;A.pt=A.ph?rr(4,9)*(1-.45*wary):rr(1.5,3.5)*(1+.8*wary)}
       if(!A.ph&&wary>.2){const ang=wrapA(Math.atan2(Ln.x-a.x,Ln.z-a.z)-a.yaw);a.lkY=cl(ang,-1.1,1.1);a.lkP=.16}
       if(A.ph){if(a.k==="elephant"){const c=(A.t%4.2)/4.2;W2.tr=c<.6?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
-        else{const cr=a.k==="crane",peck=cr?Math.max(0,Math.sin(t*5+a.tw))*.06*s:0;mouthDown(sp.gr*s,null,cr?.6:.35);W2.M.y+=peck;W2.fast=cr}
+        else mouthDown(sp.gr*s,null,.35);
         a.hun=Math.max(0,a.hun-dt*.035);
         /* a step or two on, the way the herd is grazing */
-        if((A.st=(A.st==null?rr(6,20):A.st)-dt)<0){A.st=a.k==="crane"?rr(4,9):rr(14,34);let hx=f.x,hz=f.z;for(const o of AG)if(o!==a&&o.k===a.k&&o.home===a.home&&o.act&&o.act.k==="graze"&&Math.hypot(o.x-a.x,o.z-a.z)<8){hx+=Math.sin(o.yaw)*.5;hz+=Math.cos(o.yaw)*.5}
+        if((A.st=(A.st==null?rr(6,20):A.st)-dt)<0){A.st=rr(14,34);let hx=f.x,hz=f.z;for(const o of AG)if(o!==a&&o.k===a.k&&o.home===a.home&&o.act&&o.act.k==="graze"&&Math.hypot(o.x-a.x,o.z-a.z)<8){hx+=Math.sin(o.yaw)*.5;hz+=Math.cos(o.yaw)*.5}
           const hl=Math.hypot(hx,hz)||1,[x,z]=randAround(a.x+hx/hl*.8,a.z+hz/hl*.8,.6,a.r,a.lion);if(Math.hypot(x-a.home[0],z-a.home[1])<a.home[2])goTo(a,x,z,sp.walk*.28)}}}
     break;
   /* the time at the water is counted from the waterline (the walk there, up to 40 s, is not) */
@@ -375,9 +366,8 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
       /* alert, it turns to face the lion if it is behind; at the end of its run it stops and turns to watch it */
       if(A.k==="alert"&&!a.path)a.fy=L&&!a.lion&&Math.abs(wrapA(Math.atan2(L.x-a.x,L.z-a.z)-a.yaw))>1.1?Math.atan2(L.x-a.x,L.z-a.z):null;
       if(A.k==="flee"&&!a.path){if(L&&!a.mother)setAct(a,"alert",{dur:rr(4,7),from:L});else A.t=A.dur+1}}break;
-  case"display":W2.lp=.2*Math.sin(t*5);break;
   /* standing: the head carried a little low, now and then raised to look round; a ruminant's jaw working on the cud */
-  case"stand":if(arrived){if(!a.sp.biped&&a.lkP>-.02)a.lkP=-.1;if(A.cud&&M.jaw>=0)a.jaw=.05+.05*Math.sin(t*7.5+a.tw)}break;
+  case"stand":if(arrived){if(a.lkP>-.02)a.lkP=-.1;if(A.cud&&M.jaw>=0)a.jaw=.05+.05*Math.sin(t*7.5+a.tw)}break;
   case"follow":{const Mo=a.mother;if(Mo&&Mo.act&&a.v<.2){if(Mo.act.k==="drink"&&!Mo.path&&M.tr){const sk=_b1.set(Math.sin(Mo.yaw),0,Math.cos(Mo.yaw));
         W2.tr=((A.t%6)/6<.5)?1:2;W2.T.set(a.x+sk.x*(sp.reach*s+.4),POND.wy-.05,a.z+sk.z*(sp.reach*s+.4));if(pondD(W2.T.x,W2.T.z)>0)W2.tr=0;a.fy=Mo.yaw}
       else if(Mo.act.k==="graze"&&M.tr){W2.tr=((A.t%5)/5<.6)?1:2;W2.T.set(a.x+f.x*sp.gr*s,gS(a.x+f.x*sp.gr*s,a.z+f.z*sp.gr*s)+.05,a.z+f.z*sp.gr*s)}
@@ -392,7 +382,8 @@ let _aiT=0;
    a small one near by sheds what no pixel shows. An animal 50 px tall or more is drawn whole (LOD0, LOD1), the mid level from
    16 px, LOD2 below; the proxy only ever draws into the shadow map and the mirror. T: the heights above which each finer level
    is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera */
-/* a phone's procedural bodies (impala, cranes) take the overview level below 36 px: a smaller screen, the same detail per pixel */
+/* on a phone a procedural body (a stand-in before its model lands) takes the overview level below 36 px: a smaller screen, the
+   same detail per pixel */
 const LOD_H=[200,48,16],LOD_HP=MOB?[48,36]:[48,16];
 const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
 const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
@@ -437,8 +428,7 @@ function mkBuffalo(H){const n=BUF.length,out=[];
 /* ---------- build: one mesh per species (and sex where they differ), then the herds ---------- */
 BUILD.push(async()=>{
   const list=[["elephant",()=>SPECIES.elephant()],["giraffe",()=>SPECIES.giraffe()],["zebra",()=>SPECIES.zebra()],["bufB",()=>SPECIES.buffalo()],
-    ["bufF",()=>SPECIES.buffalo()],["bufC",()=>SPECIES.buffalo()],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)],
-    ["impalaM",()=>SPECIES.impala(true)],["impalaF",()=>SPECIES.impala(false)],["crane",()=>SPECIES.crane()]];
+    ["bufF",()=>SPECIES.buffalo()],["bufC",()=>SPECIES.buffalo()],["lionM",()=>SPECIES.lion(true)],["lionF",()=>SPECIES.lion(false)]];
   for(const[k,f]of list){mkGeo(k,f());await yieldT()}
   const H=HOME;
   /* a cow and her calf, one giraffe, a small loose group of zebra, a buffalo herd between the plain and the pond: few
@@ -453,9 +443,6 @@ BUILD.push(async()=>{
   ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3).forEach(([x,z],i)=>mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04),tint:ZT[i]}));
   mkBuffalo(H.buf);
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
-  /* a ram and a ewe of impala at the woodland's edge, and a pair of crowned cranes on the wet grass by the pond */
-  mkAgent("impala","impalaM",{x:H.impala[0]-1.2,z:H.impala[1],home:H.impala,s:1.02,male:true});mkAgent("impala","impalaF",{x:H.impala[0]+1.4,z:H.impala[1]+1.1,home:H.impala,s:.97});
-  mkAgent("crane","crane",{x:H.crane[0],z:H.crane[1],home:H.crane});mkAgent("crane","crane",{x:H.crane[0]+1,z:H.crane[1]+.8,home:H.crane,s:.95});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.NAV=NAV;QX.LION_BEDS=LION_BEDS;QX.navPath=navPath;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.clear=(x,z,l)=>clear(x,z,!!l);QX.capGap=(i,j)=>capGap(AG[i],AG[j]).g;QX.inIsland=inIsland;QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

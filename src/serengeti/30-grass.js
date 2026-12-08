@@ -5,15 +5,16 @@
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
-  uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
+  uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
+uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
 attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;
 ${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
   vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
   float h=aB.x;vB=aB;vIC=instanceColor;vS=aS;
+  vRA=1.;if(uRAb.z>0.){vec2 rq=(instanceMatrix[3].xz-uRAb.xy)/uRAb.zw;if(rq.x>0.&&rq.y>0.&&rq.x<1.&&rq.y<1.)vRA=texture2D(uRA,rq).r;}
   /* the under-sward (instance colour z lifted by 2) thins out over the far side of whatever the camera looks at: a tuft whose
      colour z is past the share kept at its distance shrinks away (grassLod stops drawing those wholly gone) */
   float ul=step(1.5,vIC.z),fo=1.,cf=0.;vIC.z-=2.*ul;
@@ -53,7 +54,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
     .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       /* olive to soft green savanna, the broad sweeps of straw and gold only accents on it; the season sets the balance:
          fresh green in the long rains, olive with gold tips as the dry season comes on, straw and gold by its end */
@@ -74,12 +75,12 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif
-      c*=1.-.3*uWet;
+      c*=(1.-.3*uWet)*mix(vRA,sqrt(vRA),vB.x);
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
        #ifdef USE_MAP
-       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22)*(1.-uNt);
+       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22*vRA)*(1.-uNt);
        #else
        totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
        #endif

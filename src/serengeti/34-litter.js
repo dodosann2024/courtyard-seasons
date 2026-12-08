@@ -158,7 +158,7 @@ const BONES=[];
     add(t.x,t.z,tr*9,tr*9,0,.55,4);add(t.x,t.z,t.r*.75,t.r*.68,t.s,.16,5)}
   for(const[x,z,s]of SHRUBS)add(x,z,s*1.05,s*.95,x,.42,3);
   for(const[x,z,h,k]of TERMITE)add(x,z,h*(k===1?1.6:1.05),h*(k===1?1.5:1),z,.45,4);
-  BOULD.concat(PRF).forEach(([x,z,rx,ry,rz,yaw],i)=>add(x,z,rx*1.25,rz*1.25,-yaw,i<BOULD.length?.5:.35,3));
+  BOULD.forEach(([x,z,rx,ry,rz,yaw])=>add(x,z,rx*1.25,rz*1.25,-yaw,.5,3));
   add(CARCASS[0],CARCASS[1],1,.7,-CARCASS[2],.3,3);
   for(const[x,z,s0]of PLAINROCK)add(x,z,s0*1.9,s0*1.7,x*5,.45,2);
   for(const[x,z,k]of DEADWOOD)add(x,z,k===0?1.6:1,k===0?.5:.4,x*3,.25,3);

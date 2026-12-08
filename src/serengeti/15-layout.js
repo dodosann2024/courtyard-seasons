@@ -38,7 +38,9 @@ const PRS=[
   {k:"pil",s:6.9,u:-.55,s1:5.3,u1:-.25,w:1,d:1.2,sd:6},
   {k:"blk",s:7.6,u:3.2,a:.9,l:1.15,w:.85,h:.62,tl:.32,sd:7},{k:"blk",s:7.3,u:-2.35,a:2.1,l:.95,w:.7,h:.55,tl:-.28,sd:8},
   {k:"blk",s:5.6,u:4.1,a:.4,l:.75,w:.6,h:.42,tl:.2,sd:9},{k:"blk",s:9.2,u:-2.6,a:1.7,l:.62,w:.5,h:.36,tl:-.35,sd:10},
-  {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11}];
+  {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11},
+  /* slabs fallen from the nose and the flank, lying tilted at the foot */
+  {k:"blk",s:10.9,u:.9,a:1.25,l:1.9,w:1.3,h:.5,tl:.22,sd:12},{k:"blk",s:9.7,u:2.7,a:.45,l:1.4,w:1,h:.38,tl:-.26,sd:13}];
 for(const p of PRS){for(const k of["s","l","s1"])if(p[k]!=null)p[k]*=PRL;for(const k of["u","l0","l1","w","d","u1"])if(p[k]!=null)p[k]*=PRB;
   for(const k of["h","t0","t1","lip"])if(p[k]!=null)p[k]*=PRV;if(p.tl!=null)p.tl*=PRV/PRL}
 /* a piece's heading, and its point at fraction t along it, in island x,z */

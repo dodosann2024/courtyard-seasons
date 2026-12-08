@@ -155,6 +155,10 @@ export const SHOTS = {
   prposter: {cam: [2.6, 1.5, 12.6, 10.8, 4.9, 2.2], an0: 13, act: "stand", yaw: -1.05, tod: "sunset"},
   prclose: {cam: [12.6, 2.3, 6.6, 15.6, 2.4, 1.2], solo: [99], tod: "day"},
   prtip: {cam: [10.2, 3.1, 4.8, 14.2, 1.9, 1.3], tod: "day"},
+  // the rock alone: close up on the tip and the overhang, from the plain some 10 m off, and from behind across its beds
+  prnear: {cam: [11.2, 1.5, 4.9, 15.2, 1.1, 1.2], solo: [99], tod: "day", season: 0},
+  prmid: {cam: [7.2, 2.4, 10.2, 15.6, 1, 1.2], solo: [99], tod: "day", season: 0},
+  prback: {cam: [21.5, 2.3, 4.8, 15.5, .9, .9], solo: [99], tod: "day", season: 0},
   // the rock beside the male standing out on its tip, for scale
   prscale: {cam: [7.5, 2.6, 11.5, 17, 1, .6], an0: 13, act: "stand", yaw: -1.05, tod: "day", season: 0},
   kopwide: {cam: [5, 9, 15, 14.5, 0, 1.5], solo: [99], tod: "day"},

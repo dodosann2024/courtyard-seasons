@@ -6,14 +6,14 @@ import {serve, open, sleep} from "./ser-lib.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const argv = process.argv.slice(2);
-// --iphone: the user's own phone (430 x 932 at 3x), a phone like --mobile; --w/--h: a desktop window of that size
+// --iphone: the user's own phone (430 x 932 at 3x), a phone like --mobile; --ih N: its page height (744 is Safari with both bars); --w/--h: a desktop window of that size
 const iphone = argv.includes("--iphone"), mobile = iphone || argv.includes("--mobile");
 const wi = argv.indexOf("--w"), hi = argv.indexOf("--h"), W = wi >= 0 ? +argv[wi + 1] : 1280, H = hi >= 0 ? +argv[hi + 1] : 720;
 // --lv N: every model-drawn animal held at that level (0 LOD0 … 3 LOD2), to compare a level against the one it would pick
 const li = argv.indexOf("--lv"), LV = li >= 0 ? +argv[li + 1] : null;
 const oi = argv.indexOf("--out");
 const OUT = oi >= 0 ? argv[oi + 1] : "/tmp/sershots";
-const want = argv.filter((a, i) => !a.startsWith("--") && !["--out", "--lv", "--w", "--h"].includes(argv[i - 1]));
+const want = argv.filter((a, i) => !a.startsWith("--") && !["--out", "--lv", "--w", "--h", "--ih"].includes(argv[i - 1]));
 fs.mkdirSync(OUT, {recursive: true});
 
 // cam: [eye x,y,z, target x,y,z] in island metres, or null for the default orbit view
@@ -80,6 +80,8 @@ export const SHOTS = {
   // the blue hour: the sun gone, the sunset blend half way to night
   blue: {cam: null, tod: "sunset", hour: 19.55},
   day: {cam: null, tod: "day"},
+  // the user's phone framing of 2026-12-08 (--iphone --ih 744): the island from some 90 m out over the pond, the baobab behind it, the kopje right
+  userip: {cam: [-40, 50, 76, 5, 0, -2], tod: "day"},
   night: {cam: null, tod: "night"},
   rain: {cam: null, tod: "day", weather: "hrain", season: 1},
   dry: {cam: null, tod: "day", season: 3},
@@ -109,8 +111,6 @@ export const SHOTS = {
   bufrest: {an: [11, 6, 2, 1, .4], solo: [6, 7, 8, 9, 10, 11, 12], multi: [[6, "rest"], [7, "rest"], [8, "rest"], [9, "rest"], [10, "rest"], [11, "rest"]], sim: 12, tod: "sunset"},
   lion: {an: [13, 4.5, 1.6, 1.2, .5], solo: [13, 14], tod: "sunset"},
   lioness: {an: [14, 4, 1.4, 1, .5], solo: [14], tod: "sunset"},
-  impala: {an: [15, 3.6, 1.2, .7, 1.3], solo: [15, 16], tod: "sunset"},
-  crane: {an: [17, 2.6, .9, .45, 1.2], solo: [17, 18], tod: "sunset"},
   // fb: [flying-bird index, distance, height above it, angle]
   roller: {fb: [2, 1.3, -.2, 1.2], tod: "day"},
   vulture: {fb: [0, 7, 1.5, 1.6], tod: "sunset"},
@@ -206,7 +206,7 @@ export const SHOTS = {
 // front three-quarter portraits of each species, standing with the head up: q_ is the whole animal, h_ the head, framed
 // from where the head itself points (hq: [animal index, distance, angle from the head's facing, height above it])
 const POR = {ele: [0, 9.5, 2.3, 1.7, 4.2, -.75], gir: [2, 11, 3.4, 2.9, -1.8], zeb: [3, 4.4, 1.35, .95, 1.4], buf: [6, 5, 1.5, 1, 1.7],
-  bufcow: [9, 4.6, 1.4, .9, 1.6], lion: [13, 4, 1.05, .7, 1.1], lioness: [14, 3.6, 1, .65, 1], impala: [15, 3.2, 1, .7, .9], crane: [17, 2.2, .75, .45, .9]};
+  bufcow: [9, 4.6, 1.4, .9, 1.6], lion: [13, 4, 1.05, .7, 1.1], lioness: [14, 3.6, 1, .65, 1]};
 for (const [k, [i, d, h, th, hd, ang = .75]] of Object.entries(POR)) {
   SHOTS["q_" + k] = {an: [i, d, h * 1.15, ang, th], hy: 1, act: "stand", solo: [i], tod: "day"};
   SHOTS["h_" + k] = {hq: [i, Math.abs(hd), Math.sign(hd) * .62, Math.abs(hd) * .12], an0: i, act: "stand", solo: [i], tod: "day"};
@@ -219,7 +219,7 @@ for (const [k, [i, d]] of Object.entries({lion: [13, 66], lioness: [14, 56], zeb
 for (const k of ["zeb", "ele"]) {SHOTS["w_" + k] = {...SHOTS["q_" + k], wet: k === "ele" ? .9 : .45};SHOTS["d_" + k] = {...SHOTS["w_" + k], dry: 30}}
 
 const srv = await serve(ROOT);
-const {browser, page, msgs} = await open(`${srv.url}/serengeti/?debug=1`, {mobile, iphone, w: W, h: H, noglb: argv.includes("--noglb")});
+const {browser, page, msgs} = await open(`${srv.url}/serengeti/?debug=1`, {mobile, iphone, w: W, h: H, noglb: argv.includes("--noglb"), ih: argv.includes("--ih") ? +argv[argv.indexOf("--ih") + 1] : 0});
 const t0 = Date.now();
 await Promise.race([page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 1200000, polling: 500}),
   new Promise((_, no) => {const iv = globalThis.__errIv = setInterval(() => {const e = msgs.find(m => /pageerror/.test(m));if (e) {clearInterval(iv);no(new Error(e))}}, 500)})]);

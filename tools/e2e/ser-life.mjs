@@ -2,7 +2,7 @@
 // Runs the animals through dawn, day, dusk and night (a quarter each) faster than real time and reports, per species, what
 // they spent the time doing, how fast and how far they went, how close they came to the island's edge, a rock or tree
 // (the walkable grid's clearance against their radius), how often two bodies overlapped, the herds' spacing and facing,
-// head-ups while grazing, rest in tree shade by day, the lions on the kopje and every hunt; and the pace: the share of time
+// head-ups while grazing, rest in tree shade by day, each lion's rest on its own bed on the rock and every hunt; and the pace: the share of time
 // each species walks (from .2 m/s until it drops under .1) and goes faster than a walk outside a hunt or flight, its still and walking bouts, and
 // how many animals are on the move at once. --video also films it from
 // the overview orbit (one frame every --every sim seconds) to <out>/life.mp4.
@@ -39,7 +39,9 @@ await page.evaluate(() => {const Q = window.__serQA();Q.freeze(false);
       const e = (() => {for (let d = 0; d < 6; d += .25) {if (!Q.inIsland(a.x + Math.sin(a.yaw) * d, a.z + Math.cos(a.yaw) * d, 1.5)) return d}return 6})();o.edge = Math.min(o.edge, e);
       if ((k === "graze" || k === "forage") && !a.path) {o.grazeT += dt;if (L.ph === 1 && a.act.ph === 0) o.ups++;L.ph = a.act.ph}
       if (k === "rest" && day > .5 && !a.lion) {o.restDay += dt;if (Q.TREES.some(t => Math.hypot(a.x - t.x, a.z - t.z) < t.r * .85)) o.shade += dt}
-      if (a.lion) {o.lionT += dt;if (k === "rest" && !a.path && Q.rkH && Q.rkH(a.x, a.z) > Q.gS(a.x, a.z) - 5 && Math.hypot(a.x - 15, a.z - 2.5) < 3.5) o.bed += dt}
+      if (a.lion) {o.lionT += dt;const own = Q.LION_BEDS ? Q.LION_BEDS[a.male ? 0 : 1] : null, atBed = own ? Q.LION_BEDS.some(b => Math.hypot(a.x - b[0], a.z - b[1]) < 1.2) : Q.rkH && Q.rkH(a.x, a.z) > Q.gS(a.x, a.z) - 5 && Math.hypot(a.x - 15, a.z - 2.5) < 3.5;
+        if (k === "rest" && !a.path && atBed) o.bed += dt;const LB = S.lb = S.lb || {};const m = LB[a.male ? "male" : "lioness"] = LB[a.male ? "male" : "lioness"] || {t: 0, rest: 0, restOwnBed: 0, restAnyBed: 0};
+        m.t += dt;if (k === "rest") {m.rest += dt;if (!a.path && atBed) m.restAnyBed += dt;if (!a.path && own && Math.hypot(a.x - own[0], a.z - own[1]) < 1.2) m.restOwnBed += dt}}
       if (a.lion && k === "hunt" && L.act !== a.act) S.hunts.push({t: +S.t.toFixed(1), prey: a.act.prey.k + (a.act.prey.mother ? "-calf" : ""), d0: +Math.hypot(a.x - a.act.prey.x, a.z - a.act.prey.z).toFixed(1), out: null, vMax: 0, preyV: 0});
       if (a.lion && L.act && L.act.k === "hunt" && L.act !== a.act) {const h = S.hunts[S.hunts.length - 1];if (h && h.out == null) {const P = L.act.prey;h.out = Math.hypot(a.x - P.x, a.z - P.z) < 2.4 ? "caught" : "escaped"}}
       if (a.lion && k === "hunt") {const h = S.hunts[S.hunts.length - 1];if (h) {h.vMax = +Math.max(h.vMax, a.v).toFixed(2);h.preyV = +Math.max(h.preyV, a.act.prey.v).toFixed(2)}}
@@ -67,7 +69,7 @@ for (const ph of phases) {
       await page.screenshot({path: path.join(OUT, "f", String(fr++).padStart(5, "0") + ".jpg"), type: "jpeg", quality: 88})}
   }
 }
-const R = await page.evaluate(() => {const Q = window.__serQA(), med = A => {if (!A.length) return null;const B = [...A].sort((x, y) => x - y);return +B[B.length >> 1].toFixed(1)}, S = window.__life, out = {sec: +S.t.toFixed(0), species: {}, overlapSec: +S.ov.toFixed(1), overlapMaxCm: Math.round(S.ovMax * 100), overlapPairs: Object.fromEntries(Object.entries(S.ovP || {}).map(([k, v]) => [k, +v.toFixed(1)])), herd: {}, hunts: S.hunts};
+const R = await page.evaluate(() => {const Q = window.__serQA(), med = A => {if (!A.length) return null;const B = [...A].sort((x, y) => x - y);return +B[B.length >> 1].toFixed(1)}, S = window.__life, out = {sec: +S.t.toFixed(0), species: {}, overlapSec: +S.ov.toFixed(1), overlapMaxCm: Math.round(S.ovMax * 100), overlapPairs: Object.fromEntries(Object.entries(S.ovP || {}).map(([k, v]) => [k, +v.toFixed(1)])), herd: {}, hunts: S.hunts, lions: Object.fromEntries(Object.entries(S.lb || {}).map(([k, m]) => [k, {restPct: Math.round(m.rest / m.t * 100), restOnOwnBedPct: Math.round(m.restOwnBed / Math.max(1e-6, m.rest) * 100), restOnAnyBedPct: Math.round(m.restAnyBed / Math.max(1e-6, m.rest) * 100)}]))};
   for (const [k, o] of Object.entries(S.sp)) {const T = S.t * o.n, act = {};for (const [a, v] of Object.entries(o.act)) act[a] = +(v / T * 100).toFixed(1);
     out.species[k] = {n: o.n, actPct: act, mPerMin: +(o.dist / o.n / S.t * 60).toFixed(1), pushedPct: Math.round(Math.max(0, o.dist - o.vDist) / Math.max(1e-6, o.dist) * 100), vMean: +(o.vSum / o.samp).toFixed(2), vMax: +o.vMax.toFixed(2), clearMinCm: Math.round(o.clrMin * 100), clipSec: +o.clip.toFixed(1), edgeAheadMin: o.edge,
       headUpsPerMin: o.grazeT ? +(o.ups / o.grazeT * 60 / 1).toFixed(1) : null, shadePct: o.restDay ? Math.round(o.shade / o.restDay * 100) : null, restDaySec: Math.round(o.restDay / o.n), bedPct: o.lionT ? Math.round(o.bed / o.lionT * 100) : null,

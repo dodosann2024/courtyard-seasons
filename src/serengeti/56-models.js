@@ -211,7 +211,7 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
   /* stepped by the walk (56h-loco.js), the clip holds the standing or grazing pose and the run takes over only at a trot */
   const lo=locoOn(a,D);
   if(a.v>.12*a.s){const run=!lo&&a.v>sp.walk*(D.r.cur==="run"?1.2:1.35)&&C.run;
-    if(!run&&C.gwalk&&(k==="graze"||k==="forage")&&a.v<sp.walk*.9)return lo?["graze",1]:["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
+    if(!run&&C.gwalk&&k==="graze"&&a.v<sp.walk*.9)return lo?["graze",1]:["gwalk",cl(a.v/(D.C.gwalkV*sz),.3,1.8)];
     if(lo)return["idle",D.gt?D.gt.f*.25+.75:1];
     /* the gallop covers ground faster than any flight here: it is held at half pace at least, slipping some, not floating */
     return[run?"run":"walk",cl(a.v/((run?D.C.runV:D.C.walkV)*sz),run?.5:.3,1.8)]}
@@ -222,7 +222,7 @@ function mdClip(a){const D=a.md,C=D.C.clips,sp=a.sp,A=a.act,k=A&&A.k,sz=D.fit.k*
   if(k==="alert"&&C.sit)return["sit",1];
   if(k==="display"&&C.display)return["display",1];
   if(k==="browse"&&C.browse)return["browse",1];
-  if((k==="graze"||k==="forage"||k==="browse"||k==="drink")&&C.graze)return["graze",1];
+  if((k==="graze"||k==="browse"||k==="drink")&&C.graze)return["graze",1];
   return["idle",D.gt?D.gt.f*.25+.75:1]}
 /* where the hind hooves stand, in the animal's own frame (metres before its scale) */
 function mdHind(D,out){out.set(0,0,0);D.G.updateMatrixWorld(true);for(const f of D.hind)out.add(D.G.worldToLocal(_mdA.setFromMatrixPosition(f.matrixWorld)));return out.multiplyScalar(1/D.hind.length)}

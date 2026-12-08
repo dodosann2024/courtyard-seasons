@@ -16,8 +16,7 @@ const VIEWS = opt("--views", "side-near,q34-near,side-mid,q34-mid").split(","), 
 const VAL = ["--out", "--sec", "--fps", "--w", "--h", "--views", "--mode", "--set"];
 // animal index in the herd (57-agents.js build order), the ones shown with it (a calf at its mother's side), and the one walked
 const SP = {ele: {i: 0, solo: [0, 1]}, calf: {i: 1, solo: [0, 1], walk: 0}, gir: {i: 2}, zeb: {i: 3}, bufB: {i: 6}, bufF: {i: 8},
-  bufC: {i: 12, solo: [9, 12], walk: 9}, lion: {i: 13}, lioness: {i: 14},
-  imp: {i: 15}, impF: {i: 16}, crane: {i: 17, solo: [17, 18]}};
+  bufC: {i: 12, solo: [9, 12], walk: 9}, lion: {i: 13}, lioness: {i: 14}};
 const want = argv.filter((a, i) => !a.startsWith("--") && !VAL.includes(argv[i - 1]));
 const list = want.length ? want : Object.keys(SP);
 fs.mkdirSync(OUT, {recursive: true});

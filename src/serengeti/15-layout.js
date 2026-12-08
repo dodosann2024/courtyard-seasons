@@ -14,10 +14,10 @@ const SHRUBS=[[-16.5,-6.5,1.2],[-10.5,-3.2,.9],[-6.6,-13.2,1.1],[-19.2,1.4,.8],[
 const TERMITE=[[-4.6,-6.4,2.1,0]];
 /* a wildebeest the lions killed a season ago, picked clean and bleaching: [x,z,yaw] */
 const CARCASS=[.6,-4.7,.7];
-/* last season's fires: [x,z,radius] of the burnt ground, the ash already pricked with green */
-const BURNS=[[-9.2,12.4,2.7],[6.2,-10.2,2.4]];
-/* burrows [x,z,yaw]: an aardvark's dug into the mound's flank, warthogs' in the open */
-const BURROWS=[[-3.54,-5.41,.75],[-6.6,-5.2,2.3],[-12.8,6.1,-.6],[14.8,9.6,3.6]];
+/* last season's fires: [x,z,radius] of the burnt ground; none this year, so the plain stands as one unbroken sward */
+const BURNS=[];
+/* burrows [x,z,yaw]: none, their dark mouths read as holes in the plain */
+const BURROWS=[];
 /* lone granite boulders out on the plain, the size of a hut: [x,z,rx,ry,rz,yaw,crown,lift] (crown flattens the top above that
    height in the boulder's own radii, lift sets one onto another). The kopje's boulders gave way to the pride rock below */
 const NKOP=0;

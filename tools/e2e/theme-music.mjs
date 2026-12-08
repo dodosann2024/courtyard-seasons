@@ -170,8 +170,8 @@ try {
   /* thunder over the savanna: the song dips under it. The savanna decodes its thunder on first use (a strike before that is
      silent) and delays the roll by the strike's distance on its own clock, so strikes keep coming until one is heard. */
   const k0 = await page.evaluate(() => window.__sound.themeDucks || 0);
-  /* the song's level, undipped: .85 x music volume squared */
-  const b0 = await page.evaluate(() => .85 * window.__sound.bgmVol ** 2), entry = (await snd()).bus / b0;
+  /* the song's level, undipped: .9 x music volume squared, as for 曲一-四 */
+  const b0 = await page.evaluate(() => .9 * window.__sound.bgmVol ** 2), entry = (await snd()).bus / b0;
   check(entry > .95, "entering the savanna does not dip the song (its ambience starting is not a burst)", {level: +entry.toFixed(2)});
   let dip = 1, ambMax = 0;
   for (let t0 = Date.now(); Date.now() - t0 < 30000 && dip > .7;) {

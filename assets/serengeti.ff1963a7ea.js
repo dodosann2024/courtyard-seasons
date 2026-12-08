@@ -3296,7 +3296,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
     const[x,z]=randAround(mix(a.x,H[0],pull),mix(a.z,H[1],pull),far?H[2]*.6:k==="wander"?4:Math.min(H[2],6),a.r,a.lion,.9);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(50,140)});goTo(a,x,z,sp.walk*(k==="graze"||k==="forage"?.6:k==="wander"?.7:.85))}
   else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(14,28),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk*.75,sdk.yaw)}
-  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.7,b[2]+rr(-.2,.2))}}
+  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.2,.2))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
@@ -3318,7 +3318,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else if(k==="stand")setAct(a,"stand",{dur:rr(35,110),cud:/buffalo|impala|giraffe/.test(a.k)});
   else setAct(a,"stand",{dur:rr(3,8)})}
 function think(a,dt){const sp=a.sp;
-  a.hun=cl(a.hun+dt*.003,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK()))*(a.lion?.25:a.k==="crane"?.3:.4),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
+  a.hun=cl(a.hun+dt*.003,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK()))*(a.lion?.12:a.k==="crane"?.3:.4),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
   if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>(L.act&&L.act.stalk?.6:.25)&&!(L.act&&L.act.k==="rest");
     /* a lion passing at a distance is watched (the grazing head-ups); one close, or walking their way, alarms them */
     const tw=moving&&((a.x-L.x)*Math.sin(L.yaw)+(a.z-L.z)*Math.cos(L.yaw))>d*.6,thr=moving&&(d<sp.alertD*.6||tw&&d<sp.alertD)?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
@@ -3326,11 +3326,11 @@ function think(a,dt){const sp=a.sp;
        lion breaks into its rush */
     const bull=a.k==="buffalo"&&a.male;
     const chase=L&&L.act&&L.act.k==="hunt"&&L.act.ch;
-    if(L&&moving&&!bull&&(d<sp.alertD*.45||chase&&d<sp.alertD)&&(!a.act||a.act.k!=="flee")){const fd=chase?12:a.k==="buffalo"?6:10,ay=Math.atan2(a.x-L.x,a.z-L.z);
+    if(L&&moving&&!bull&&(d<sp.alertD*.45||chase&&d<sp.alertD)&&(!a.act||a.act.k!=="flee")){const fd=chase?18:a.k==="buffalo"?6:10,ay=Math.atan2(a.x-L.x,a.z-L.z);
       setAct(a,"flee",{dur:8,from:L});a.down=Math.min(a.down,.6);
       /* straight away if it can, else veering off the line (round the water, along the edge) */
       for(const da of[0,.6,-.6,1.2,-1.2,1.8,-1.8]){let tx=a.x+Math.sin(ay+da)*fd,tz=a.z+Math.cos(ay+da)*fd;[tx,tz]=navSnap(tx,tz,a.r+.8,false);
-        if(Math.hypot(tx-L.x,tz-L.z)>Math.hypot(a.x-L.x,a.z-L.z)+2&&goTo(a,tx,tz,sp.trot))break}return}
+        if(Math.hypot(tx-L.x,tz-L.z)>Math.hypot(a.x-L.x,a.z-L.z)+2&&goTo(a,tx,tz,sp.trot*(chase?1.2:1)))break}return}
     if(a.alert>.55&&a.act&&!/flee|alert/.test(a.act.k)&&!a.mother){setAct(a,"alert",{dur:rr(3,6),from:L});return}}
   if(!a.act||a.act.t>a.act.dur)decide(a)}
 /* ---------- locomotion ---------- */
@@ -3362,10 +3362,13 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   const dn=a.lion&&a.md?.3:.05,up=a.md&&a.md.via&&a.md.via.up&&a.md.via.t<a.md.via.T*.85;
   spd*=1-.72*ss(.45,1.3,Math.abs(err));if(a.down>dn||up||(a.act&&/rest|stretch|alert|display/.test(a.act.k)&&!a.path))spd=a.down>dn||up?0:Math.min(spd,.3);
   if(a.md&&a.md.C.couple&&a.md.vc!=null&&spd>sp.walk*.5)spd+=(a.md.vc-spd)*a.md.C.couple;
-  a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4)*(sp.acc||1));
-  if(a.v>.01){const f=fwd(a),nx=a.x+f.x*a.v*dt,nz=a.z+f.z*a.v*dt;
-    if(clear(nx,nz,a.lion)>=a.r*.8){a.x=nx;a.z=nz;if(a.stN&&a.v>.3)a.stN=0}
-    else{let ok=false;for(const da of[.5,-.5,1,-1]){const ya=a.yaw+da,mx=a.x+Math.sin(ya)*a.v*dt,mz=a.z+Math.cos(ya)*a.v*dt;if(clear(mx,mz,a.lion)>=a.r*.8){a.x=mx;a.z=mz;a.yaw=wrapA(a.yaw+da*dt*2);ok=true;break}}
+  /* a flight from a rushing lion bursts away */
+  a.v+=(spd-a.v)*Math.min(1,dt*(spd>a.v?1.4:2.4)*(sp.acc||1)*(a.act&&a.act.k==="flee"?2.5:1));
+  /* closer than that, a lion (whose paths squeeze between the rocks) or an animal in flight (bolting from the water's edge) is
+     let through by any step that gains room */
+  if(a.v>.01){const f=fwd(a),nx=a.x+f.x*a.v*dt,nz=a.z+f.z*a.v*dt,cm=a.lion||a.act&&a.act.k==="flee"?Math.min(a.r*.8,clear(a.x,a.z,a.lion)+.002):a.r*.8;
+    if(clear(nx,nz,a.lion)>=cm){a.x=nx;a.z=nz;if(a.stN&&a.v>.3)a.stN=0}
+    else{let ok=false;for(const da of[.5,-.5,1,-1]){const ya=a.yaw+da,mx=a.x+Math.sin(ya)*a.v*dt,mz=a.z+Math.cos(ya)*a.v*dt;if(clear(mx,mz,a.lion)>=cm){a.x=mx;a.z=mz;a.yaw=wrapA(a.yaw+da*dt*2);ok=true;break}}
       /* blocked: the way planned again, and after the third time it gives up on that and thinks again (a neighbour at the water) */
       if(!ok){a.v*=.3;a.stuck+=dt;if(a.stuck>2&&a.path){const g=a.path[a.path.length-1];a.stN=(a.stN||0)+1;if(a.stN<3)goTo(a,g[0],g[1],a.spd,a.fy);else a.path=null;
         if(!a.path){a.stN=0;a.act&&(a.act.t=a.act.dur+1)}}}}}}
@@ -3530,7 +3533,7 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   if((a.lkT=(a.lkT||0)-dt)<0){a.lkT=rr(2,6);a.lkY=rr(-.8,.8)*(a.v>.3?.3:1);a.lkP=rr(-.15,.12)}
   W2.ly+=(a.lkY-W2.ly)*Math.min(1,dt*2);W2.lp+=((a.trD?-.32:a.lkP)-W2.lp)*Math.min(1,dt*2);
   const mouthDown=(ahead,dropY,fb)=>{const px=a.x+f.x*ahead,pz=a.z+f.z*ahead;W2.mode=1;W2.M.set(px,dropY==null?gS(px,pz)+.04*s:dropY,pz);W2.f.copy(f).multiplyScalar(fb==null?.35:fb).addScaledVector(_up,-1)};
-  a.down+=(((A.k==="rest"&&sp.lie&&arrived)||(A.k==="follow"&&sp.lie&&a.mother.down>.8&&a.v<.1)?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:a.lion&&a.md?3:1.4));
+  a.down+=(((A.k==="rest"&&sp.lie&&arrived)||(A.k==="follow"&&sp.lie&&a.mother.down>.8&&a.v<.1)?1:0)-a.down)*Math.min(1,dt*(A.k==="rest"?.7:A.k==="flee"?4:a.lion&&a.md?3:1.4));
   a.roll+=(((A.k==="rest"&&a.lion&&A.pose===1&&a.down>.9)?.95:(A.k==="roll"?2.1:0))-a.roll)*Math.min(1,dt*.9);
   a.jaw+=(((A.k==="rest"&&a.lion&&((A.t+a.tw*7)%23)<1.6&&a.down>.9)||(A.k==="roar"&&A.t>.6&&A.t<2.4)?.75:0)-a.jaw)*Math.min(1,dt*3);
   switch(A.k){
@@ -3561,9 +3564,16 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   case"stretch":a.down=Math.max(0,a.down-dt);W2.lp=.15;break;
   case"roar":if(!A.snd){A.snd=1;lionRoarSnd(a)}W2.ly=0;W2.lp=A.t>.6&&A.t<2.4?.35:0;break;
   /* the stalk: low and slow while the prey is further than a rush (up to 10 s, not counted against the hunt), then the chase */
-  case"hunt":{const P=A.prey,dP=Math.hypot(P.x-a.x,P.z-a.z),sk=!A.ch&&dP>9&&(A.sk=(A.sk||0)+dt)<10;if(sk)A.dur+=dt;else A.ch=1;
-      if(!sk!==!A.stalk)A.rt=0;A.stalk=sk?1:0;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sk?sp.walk*.55:sp.chase)}W2.ly=0;
-      if(A.t>A.dur||Math.hypot(P.x-a.x,P.z-a.z)<2.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
+  /* down off the rock and across the grass at a walk, the crouched stalk from 14 m, the rush from 9 m (or once the stalk has
+     gone on 12 s, or at once if the prey bolts within 12 m); only the rush is timed. It ends with the catch, the prey clear by
+     22 m, a rush with no way through, a stalk given up when the prey bolts from further off, or 100 s gone (the way down off the ledge is long) */
+  case"hunt":{const P=A.prey,dP=Math.hypot(P.x-a.x,P.z-a.z);
+      const bolt=P.act&&P.act.k==="flee";if(!A.ch&&bolt&&dP>12){a.hun*=.6;setAct(a,"alert",{dur:rr(4,7),from:P});break}
+      if(!A.ch){const ap=dP>14;if(!ap)A.sk=(A.sk||0)+dt;if(!ap&&(dP<=9||A.sk>12)||bolt)A.ch=1;else A.dur+=dt}
+      A.np=A.ch&&!a.path?(A.np||0)+dt:0;
+      const md=A.ch?0:dP>14?2:1;if(md!==A.md){A.md=md;A.rt=0}A.stalk=md===1?1:0;
+      if((A.rt-=dt)<0){A.rt=.5;const[px,pz]=navSnap(P.x,P.z,a.r+.2,true);goTo(a,px,pz,md===0?sp.chase:md===1?sp.walk*.55:sp.walk)}W2.ly=0;
+      if(A.t>A.dur||dP<2.2||A.t>100||A.ch&&dP>22||A.np>1.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
   case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
       W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;
   case"patrol":if(!a.path){if(A.wp>=A.pts.length)A.t=A.dur+1;else{const p=A.pts[A.wp++];goTo(a,p[0],p[1],sp.walk)}}W2.ly=0;break;

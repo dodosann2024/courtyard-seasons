@@ -1,5 +1,5 @@
 // Gait proof for the model animals: node ser-gait.mjs [species ...] [--out dir] [--sec 2.5] [--fps 24] [--w 640] [--h 360]
-//   [--views side-near,q34-mid,...] [--metric] [--mode walk|trot|stalk|run] [--nograss] [--noloco] [--bone]
+//   [--views side-near,q34-mid,...] [--metric] [--mode walk|trot|stalk|run] [--nograss] [--noloco] [--bone] [--set json]
 // Each animal is set walking a clear straight line on the plain (the others hidden). --metric runs it without drawing and
 // reports, from the feet bones themselves, every stance: how far the foot drifts on the ground while it bears weight (cm), the
 // footfall order and limb phase, and the duty factor. Without --metric it records each view as an mp4 (and a gif): side and
@@ -13,7 +13,7 @@ const ROOT = process.env.ROOT || path.resolve(path.dirname(new URL(import.meta.u
 const argv = process.argv.slice(2), opt = (k, d) => {const i = argv.indexOf(k);return i >= 0 ? argv[i + 1] : d};
 const OUT = opt("--out", "/tmp/sergait"), SEC = +opt("--sec", 2), FPS = +opt("--fps", 15), W = +opt("--w", 480), H = +opt("--h", 270);
 const VIEWS = opt("--views", "side-near,q34-near,side-mid,q34-mid").split(","), MODE = opt("--mode", "walk"), METRIC = argv.includes("--metric");
-const VAL = ["--out", "--sec", "--fps", "--w", "--h", "--views", "--mode"];
+const VAL = ["--out", "--sec", "--fps", "--w", "--h", "--views", "--mode", "--set"];
 // animal index in the herd (57-agents.js build order), the ones shown with it (a calf at its mother's side), and the one walked
 const SP = {ele: {i: 0, solo: [0, 1]}, calf: {i: 1, solo: [0, 1], walk: 0}, gir: {i: 2}, zeb: {i: 3}, bufB: {i: 6}, bufF: {i: 8},
   bufC: {i: 12, solo: [9, 12], walk: 9}, lion: {i: 13}, lioness: {i: 14}, ost: {i: 15}};
@@ -32,6 +32,9 @@ await page.evaluate(() => {const gl = document.querySelector("canvas").getContex
 const frames = async n => {const f0 = await page.evaluate(() => window.__fr);await page.waitForFunction(f => window.__fr >= f, {timeout: 600000, polling: 50}, f0 + n)};
 await sleep(1500);
 // --noloco: the clips' own walk, as before the stepped walk (56h-loco.js)
+// --set '{"giraffe":{"lam":.9}}': the stepped walk's parameters (56h-loco.js) changed for this run, to try them without a build
+if (argv.includes("--bones")) await page.evaluate(() => {window.__bones = 1});
+if (opt("--set", null)) await page.evaluate(j => {const L = window.__serQA().LOCO, o = JSON.parse(j);for (const k in o) Object.assign(L[k], o[k])}, opt("--set", null));
 if (argv.includes("--noloco")) await page.evaluate(() => window.__serQA().loco(0));
 
 // page side: put the walker at the start of the longest clear straight line near it and set it off along it
@@ -46,15 +49,20 @@ const setup = (cfg, mode, nograss) => {
   for (const c of Q.GRASS.chunks) c.visible = !nograss;
   const spd = mode === "run" ? a.sp.chase || a.sp.trot : a.sp.walk * (mode === "trot" ? 1.9 : mode === "stalk" ? .55 : 1);
   // long enough for the warm-up and the measure (or the clip) at this pace, short of the slowing at its end
-  const r = a.r + .35, L = Math.max((a.k === "elephant" || a.k === "giraffe" ? 11 : 9) * Math.max(.7, s), spd * (mode === "run" ? (a.k === "elephant" || a.k === "giraffe" ? 6 : 4) : 7.5) + 1.5);
+  const r = a.r + .35;let L = Math.max((a.k === "elephant" || a.k === "giraffe" ? 11 : 9) * Math.max(.7, s), spd * (mode === "run" ? (a.k === "elephant" || a.k === "giraffe" ? 6 : 4) : 7.5) + 1.5);
   const keep = cfg.solo || [cfg.i], oth = Q.AG.filter((b, j) => !keep.includes(j));
-  const ok = (x0, z0, h) => {for (let d = 0; d <= L + 2; d += .4) {const x = x0 + Math.sin(h) * d, z = z0 + Math.cos(h) * d;if (Q.clear(x, z, a.lion) < r || oth.some(b => Math.hypot(b.x - x, b.z - z) < b.r + r + 2.5)) return false}return true};
+  // the others are hidden but still stand where they stood, so the line keeps clear of them (a little less if the island is short of room)
+  let gap = 2.5;
+  const ok = (x0, z0, h) => {for (let d = 0; d <= L + 2; d += .4) {const x = x0 + Math.sin(h) * d, z = z0 + Math.cos(h) * d;if (Q.clear(x, z, a.lion) < r || oth.some(b => Math.hypot(b.x - x, b.z - z) < b.r + r + gap)) return false}return true};
   let best = null;
   if (!window.__gl) window.__gl = {};
   best = window.__gl[wi + mode];
+  const L0 = L;
+  for (const [lk, g] of [[1, 2.5], [.8, 1], [.62, .5]]) {if (best) break;L = Math.max(L0 * lk, spd * 3.2 + 1.5);gap = g;
   for (let rr = 0; rr < 45 && !best; rr += 1.5) for (let k = 0; k < 24 && !best; k++) {const an = k / 24 * Math.PI * 2, x0 = a.x + Math.cos(an) * rr, z0 = a.z + Math.sin(an) * rr;
-    for (let j = 0; j < 16; j++) {const h = j / 16 * Math.PI * 2;if (ok(x0, z0, h)) {best = [x0, z0, h];break}}}
+    for (let j = 0; j < 16; j++) {const h = j / 16 * Math.PI * 2;if (ok(x0, z0, h)) {best = [x0, z0, h, L];break}}}}
   if (!best) return "no line";
+  L = best[3];
   window.__gl[wi + mode] = best;
   const [x0, z0, h] = best;
   const start = (b, dx, dz) => {b.x = x0 + dx;b.z = z0 + dz;b.yaw = h;b.down = 0;b.roll = 0;b.v = spd;b.w = 0};
@@ -104,10 +112,12 @@ const measure = (cfg, sec) => {
         v2.set(0, -rf.h0 * sG / a.s * a.s, 0).applyQuaternion(qc.copy(rf.qF).invert()).applyQuaternion(qa);
         v.setFromMatrixPosition(f.b.matrixWorld);if (!BONE) v.add(v2);W.worldToLocal(v);x = v.x;y = v.y;z = v.z;on = y - Q.gS(x, z) < (BONE ? f.h0 : 0) + tol}
       else {x = f.L.F.x;z = f.L.F.z;on = !f.L.sw}
+      if (f.b) {const rf = D.rig.feet.find(r => r.F === f.b), C = rf.ch[rf.k + 1], ang = (p, q) => {p.updateMatrixWorld(true);v.setFromMatrixPosition(p.matrixWorld);v2.setFromMatrixPosition(q.matrixWorld);
+          W.worldToLocal(v);W.worldToLocal(v2);return Math.acos(Math.max(-1, Math.min(1, (v.y - v2.y) / Math.max(1e-6, v.distanceTo(v2))))) * 57.3};
+        f.tib = Math.max(f.tib || 0, ang(rf.B, C));f.can = Math.max(f.can || 0, ang(C, rf.F))}
       if (on) f.c = (f.c || 0) + 1;
       // skate: ground covered by a foot while it is on the ground, against the ground the body covers
       if (on && f.pon) f.sk = (f.sk || 0) + Math.hypot(x - f.px, z - f.pz);f.pon = on;f.px = x;f.pz = z;
-      if (f.b) {const rf = D.rig.feet.find(r => r.F === f.b);const lf = D.lc && D.lc.w > .9 && D.lc.f[D.rig.feet.indexOf(rf)];if (rf && rf.wl && lf && !lf.sw) {f.e = (f.e || 0) + Math.hypot(x - rf.wl.x, y - rf.wl.y, z - rf.wl.z);f.en = (f.en || 0) + 1}}
       if (on) {if (!f.seg) {f.seg = {x, z, m: 0, n: 0};f.td.push(n * dt)}f.seg.m = Math.max(f.seg.m, Math.hypot(x - f.seg.x, z - f.seg.z));f.seg.n++}
       else if (f.seg) {if (f.seg.n > 3) f.drift.push(f.seg.m);f.seg = null}}}
   const T = a.md ? a.md.lc && a.md.lc.T : null;
@@ -123,7 +133,7 @@ const measure = (cfg, sec) => {
   const vm = vs.reduce((p, q) => p + q, 0) / vs.length;
   return {sp: a.geo, act: a.act && a.act.k, v: +vm.toFixed(2), stride: P && +P.toFixed(2), strideLen: P && +(P * vm).toFixed(2), order, phase,
     driftCm: {mean: all.length ? +(all.reduce((p, q) => p + q, 0) / all.length * 100).toFixed(1) : null, p90: srt.length ? +(srt[Math.floor(srt.length * .9)] * 100).toFixed(1) : null, max: srt.length ? +(srt[srt.length - 1] * 100).toFixed(1) : null, n: all.length},
-    perFoot: Object.fromEntries(feet.map(f => [name(f), {cm: f.drift.length ? +(Math.max(...f.drift) * 100).toFixed(1) : null, steps: f.td.length, duty: +((f.c || 0) / N).toFixed(2), ikCm: f.en ? +(f.e / f.en * 100).toFixed(1) : null}])), T,
+    perFoot: Object.fromEntries(feet.map(f => [name(f), {cm: f.drift.length ? +(Math.max(...f.drift) * 100).toFixed(1) : null, steps: f.td.length, duty: +((f.c || 0) / N).toFixed(2), tibDeg: f.tib && Math.round(f.tib), canDeg: f.can && Math.round(f.can)}])), T,
     skate: +(feet.reduce((p, f) => p + (f.sk || 0), 0) / feet.length / Math.max(.01, Math.hypot(a.x - x0, a.z - z0)) * 100).toFixed(1)};
 };
 
@@ -143,9 +153,17 @@ for (const k of list) {
         const Q = window.__serQA(), a = Q.AG[cfg.i], w = Q.AG[cfg.walk != null ? cfg.walk : cfg.i];
         if (!first) {Q.step(1, dt);w.path = [[r0.x0 + Math.sin(r0.h) * r0.L, r0.z0 + Math.cos(r0.h) * r0.L]];w.pi = 0}
         // a still eye beside the middle of the walk (side) or ahead of it at 40 degrees (q34), panning to keep the body centred
-        const [ex, ez] = window.__eyeAt(r0, side, dist);
+        // at the run the eye travels with the body (a tracking shot), level with it, rather than letting it run out of the frame
+        const rt = r0.spd > a.sp.walk * 1.6 ? {...r0, x0: a.x - Math.sin(r0.h) * r0.L * .32, z0: a.z - Math.cos(r0.h) * r0.L * .32} : r0;
+        const [ex, ez] = window.__eyeAt(rt, side, dist);
         const ty = Q.gS(a.x, a.z) + r0.len * .32;
-        Q.lookAt(ex, Q.gS(ex, ez) + r0.len * (dist === "near" ? .3 : .45), ez, a.x, ty, a.z);Q.lod && Q.lod()}, cfg, r0, side, dist, n === 0, 1 / FPS);
+        Q.lookAt(ex, Q.gS(ex, ez) + r0.len * (dist === "near" ? .3 : .45), ez, a.x, ty, a.z);Q.lod && Q.lod();
+        // --bones: each leg's chain drawn over the frame (left hind red, right hind orange, left fore blue, right fore cyan)
+        if (window.__bones && a.md) {let c = document.getElementById("__bc");if (!c) {c = document.createElement("canvas");c.id = "__bc";c.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;z-index:99";document.body.appendChild(c)}
+          c.width = innerWidth;c.height = innerHeight;const g = c.getContext("2d"), V = Q.De.position.constructor;a.md.G.updateMatrixWorld(true);Q.De.updateMatrixWorld(true);
+          const pr = b => {const v = new V().setFromMatrixPosition(b.matrixWorld).project(Q.De);return [(v.x + 1) / 2 * c.width, (1 - v.y) / 2 * c.height]};
+          for (const f of a.md.rig.feet) {g.strokeStyle = f.hind ? (f.side > 0 ? "#f00" : "#f90") : (f.side > 0 ? "#00f" : "#0ff");g.lineWidth = 2;g.beginPath();
+            [...f.ch, f.F].forEach((b, i) => {const [x, y] = pr(b);i ? g.lineTo(x, y) : g.moveTo(x, y)});g.stroke()}}}, cfg, r0, side, dist, n === 0, 1 / FPS);
       await frames(1);
       await page.screenshot({path: path.join(dir, String(n).padStart(4, "0") + ".png")});
     }

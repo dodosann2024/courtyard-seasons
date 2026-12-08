@@ -45,8 +45,8 @@ function mdRig(D){const C=D.C,G=D.G,inner=D.inner;G.updateMatrixWorld(true);
   return R}
 /* the auto-rigged giraffe's rump and tail are skinned in part to the thigh and shank of a hind leg, so a hind leg the walk
    swings drags the rump and the tuft out behind it. As it stands when rigged, a vertex a hind leg holds that is nearer the
-   tail than that leg is given to the nearest tail bone, one on the midline (well inside the leg) to the bone the leg hangs
-   from, and any other is held by no bone of the leg below the one it stands beside (once per geometry) */
+   tail than that leg is given to the nearest tail bone, one on the midline (well inside the leg) beside the thigh to the bone
+   the leg hangs from (the model's left hind stands near the midline, so lower down that would take the leg itself), and any other is held by no bone of the leg below the one it stands beside (once per geometry) */
 function _kSkin(G,R){const lg=new Map();R.feet.forEach((f,n)=>{if(f.hind)f.ch.forEach(b=>lg.set(b,n))});G.updateMatrixWorld(true);
   const wp=b=>_kwp(b,new V3()),tl=R.tl||[],tP=tl.map(wp),lP=R.feet.map(f=>f.ch.map(wp)),Gi=G.matrixWorld.clone().invert(),
     lat=p=>_kE.copy(p).applyMatrix4(Gi).x,lX=R.feet.map(f=>lat(wp(f.B))),v=new V3(),ix={k:0};
@@ -58,7 +58,7 @@ function _kSkin(G,R){const lg=new Map();R.feet.forEach((f,n)=>{if(f.hind)f.ch.fo
       for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)],w=SW.getComponent(i,j);if(b&&w&&lg.has(b)){lw+=w;n=lg.get(b);if(j0<0)j0=j}}
       if(!lw)continue;m.getVertexPosition(i,v);m.localToWorld(v);
       const dL=sd(lP[n],jx),dT=tP.length>1?sd(tP,ix):1e9,c=R.feet[n].ch;let t=-1,lo=null;
-      if(dT<.6*dL)t=B.indexOf(tl[ix.k]);else if(Math.abs(lat(v))<.45*Math.abs(lX[n]))t=B.indexOf(R.feet[n].A.parent);
+      if(dT<.6*dL)t=B.indexOf(tl[ix.k]);else if(jx.s===0&&Math.abs(lat(v))<.45*Math.abs(lX[n]))t=B.indexOf(R.feet[n].A.parent);
       else{t=B.indexOf(c[jx.s]);lo=new Set(c.slice(jx.s+1));lw=0;
         for(let j=0;j<4;j++){const b=B[SI.getComponent(i,j)],w=SW.getComponent(i,j);if(b&&w&&lo.has(b)){lw+=w;if(lw===w)j0=j}}
         if(!lw)continue}

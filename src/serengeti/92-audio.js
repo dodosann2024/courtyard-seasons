@@ -2,14 +2,14 @@
    The savanna reuses the desert's CC0 field recordings (docs/desert-audio.md) for what the two places share: the open-plain
    air and the gusting wind, the rain beds and thunder, crickets in the grass and frogs at the water. The animals' voices are
    made here: an elephant's rumble (a low harmonic stack round 20 Hz), a lion's roar and the grunts after it, a zebra's
-   barking "kwa-ha", a buffalo's low grunting bellow and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
+   barking "kwa-ha", a buffalo's low grunting bellow, a crane's two-note honk and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
    camera's right axis and dulls with distance; all of it plays through the site's master (volume, tap to start). */
 const SQ={dWnd:"@a:dWnd",dCalm:"@a:dCalm",dRn:"@a:dRn",dRn2:"@a:dRn2",dTh1:"@a:dTh1",dTh2:"@a:dTh2",dTh3:"@a:dTh3",dTh4:"@a:dTh4",dTh5:"@a:dTh5",
   dOk1:"@a:dOk1",dOk2:"@a:dOk2",dOk3:"@a:dOk3",dOk4:"@a:dOk4",dOc1:"@a:dOc1",dOc2:"@a:dOc2",dOc3:"@a:dOc3",
   dFr1:"@a:dFr1",dFr2:"@a:dFr2",dFr3:"@a:dFr3",dFr4:"@a:dFr4",dFr5:"@a:dFr5",dFr6:"@a:dFr6"};
 /* loop lengths of the recorded beds (each file has 0.5 s of padding either side of its loop) */
 const SL={dWnd:22,dCalm:36,dRn:22,dRn2:17};
-const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),buf:rr(6,14),crk:1,frog:2}};
+const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),buf:rr(6,14),crane:rr(15,35),crk:1,frog:2}};
 const SXs=()=>window.__sndX||null;
 const sOK=()=>{const x=SXs();return!!(x&&x.on&&x.s&&x.s.state==="running"&&root.visible)};
 const sAmb=()=>{const x=SXs();return!!(x&&x.amb)};
@@ -52,6 +52,9 @@ const SYS={
     n=a.length+4*(b.length+Math.round(.07*R)),o=new Float32Array(n);o.set(a);let at=a.length;for(let k=0;k<4;k++){const g=1-k*.18;for(let i=0;i<b.length;i++)o[at+i]=b[i]*g;at+=b.length+Math.round(.07*R)}return o},
   /* buffalo: a low, drawn-out grunting bellow, rough in the throat */
   sBuf:R=>voiced(R,.75,u=>82-22*u,envAD(.2,1.1),[[210,95,1],[460,150,.45],[900,260,.15]],.42,29),
+  /* grey crowned crane: a two-note honk, "o-wahng" */
+  sCrane:R=>{const a=voiced(R,.22,u=>420+60*u,envAD(.2,.6),[[900,300,1],[1800,500,.5]],.15,31),b=voiced(R,.42,u=>560-90*u,envAD(.1,.9),[[1100,350,1],[2200,600,.5]],.15,37),
+    o=new Float32Array(a.length+b.length+Math.round(.05*R));o.set(a);o.set(b,a.length+Math.round(.05*R));return o},
   /* lilac-breasted roller: a harsh "chak" */
   sChak:R=>{const n=Math.round(.11*R),o=new Float32Array(n),rn=slcg(41);let b1=0,b2=0;
     for(let i=0;i<n;i++){const t=i/R,w=rn()*2-1;b1+=(w-b1)*.6;b2+=(b1-b2)*.3;o[i]=((b1-b2)*1.6+.35*Math.sin(TAU*1250*t))*Math.min(1,t/.003)*Math.exp(-t/.035)}return o},
@@ -88,6 +91,7 @@ function audioUpdate(dt,t){
     if(a&&(nt>.4||(LK.sunset||0)+(LK.sunrise||0)>.4||rnd()<.25))lionRoarSnd(a,1)}
   if(T.zeb<0){T.zeb=rr(10,30);const Z=AG.filter(o=>o.k==="zebra"),a=Z.length&&(Z.find(o=>o.act&&/alert|flee/.test(o.act.k))||pick(Z));if(a&&nt<.7)sShot("sZeb",.7,near(a),9,rr(.95,1.08))}
   if(T.buf<0){T.buf=rr(7,18);const G=AG.filter(o=>o.k==="buffalo"),a=G.length&&pick(G);if(a)sShot("sBuf",.6,near(a),8,a.mother?1.7:a.male?rr(.85,.95):rr(.95,1.08))}
+  if(T.crane<0){T.crane=rr(25,60);const C=AG.filter(o=>o.k==="crane");if(C.length&&nt<.6){sShot("sCrane",.6,near(C[0]),9,1);if(C[1])sLater(.7,()=>sShot("sCrane",.5,near(C[1]),9,1.06))}}
   /* rollers call as they fly from tree to tree */
   for(const b of FB)if(b.k==="roller"&&b.mode==="flyto"&&b.u<.1&&!b.called){b.called=1;sShot("sChak",.5,b.pos,6,rr(.95,1.1))}else if(b.mode!=="flyto")b.called=0;
   /* crickets in the grass at dusk and through the night; frogs at the water in the rains and after a shower */

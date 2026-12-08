@@ -43,7 +43,7 @@ await page.evaluate(() => {const Q = window.__serQA();Q.freeze(false);
       if (a.lion && k === "hunt") {const h = S.hunts[S.hunts.length - 1];if (h) {h.vMax = +Math.max(h.vMax, a.v).toFixed(2);h.preyV = +Math.max(h.preyV, a.act.prey.v).toFixed(2)}}
       L.act = a.act}
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {const a = AG[i], b = AG[j];if (a.mother === b || b.mother === a) continue;
-      if (Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 4) continue;const g = Q.capGap(i, j);if (g < -.08) {S.ov += dt;S.ovMax = Math.max(S.ovMax, -g)}}
+      if (Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 4) continue;const g = Q.capGap(i, j);if (g < -.08) {S.ov += dt;S.ovMax = Math.max(S.ovMax, -g);const pk = key(a) + i + "/" + key(b) + j, P = S.ovP = S.ovP || {};P[pk] = (P[pk] || 0) + dt}}
     for (const k of ["zebra", "buffalo"]) {const G = AG.filter(a => a.k === k && !a.mother);const gr = G.filter(a => a.act && a.act.k === "graze" && !a.path);
       let s = 0;for (const a of G) {let m = 99;for (const b of G) if (b !== a) m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z));s += m}
       const N = S.nn[k] = S.nn[k] || {s: 0, n: 0, min: 99, max: 0};const mean = s / G.length;N.s += mean * dt;N.n += dt;N.min = Math.min(N.min, mean);N.max = Math.max(N.max, mean);
@@ -62,7 +62,7 @@ for (const ph of phases) {
       await page.screenshot({path: path.join(OUT, "f", String(fr++).padStart(5, "0") + ".jpg"), type: "jpeg", quality: 88})}
   }
 }
-const R = await page.evaluate(() => {const S = window.__life, out = {sec: +S.t.toFixed(0), species: {}, overlapSec: +S.ov.toFixed(1), overlapMaxCm: Math.round(S.ovMax * 100), herd: {}, hunts: S.hunts};
+const R = await page.evaluate(() => {const S = window.__life, out = {sec: +S.t.toFixed(0), species: {}, overlapSec: +S.ov.toFixed(1), overlapMaxCm: Math.round(S.ovMax * 100), overlapPairs: Object.fromEntries(Object.entries(S.ovP || {}).map(([k, v]) => [k, +v.toFixed(1)])), herd: {}, hunts: S.hunts};
   for (const [k, o] of Object.entries(S.sp)) {const T = S.t * o.n, act = {};for (const [a, v] of Object.entries(o.act)) act[a] = +(v / T * 100).toFixed(1);
     out.species[k] = {n: o.n, actPct: act, mPerMin: +(o.dist / o.n / S.t * 60).toFixed(1), pushedPct: Math.round(Math.max(0, o.dist - o.vDist) / Math.max(1e-6, o.dist) * 100), vMean: +(o.vSum / o.samp).toFixed(2), vMax: +o.vMax.toFixed(2), clearMinCm: Math.round(o.clrMin * 100), clipSec: +o.clip.toFixed(1), edgeAheadMin: o.edge,
       headUpsPerMin: o.grazeT ? +(o.ups / o.grazeT * 60 / 1).toFixed(1) : null, shadePct: o.restDay ? Math.round(o.shade / o.restDay * 100) : null, restDaySec: Math.round(o.restDay / o.n), bedPct: o.lionT ? Math.round(o.bed / o.lionT * 100) : null}}

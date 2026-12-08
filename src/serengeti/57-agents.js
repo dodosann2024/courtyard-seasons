@@ -106,8 +106,11 @@ function think(a,dt){const sp=a.sp;
        lion breaks into its rush */
     const bull=a.k==="buffalo"&&a.male;
     const chase=L&&L.act&&L.act.k==="hunt"&&L.act.ch;
-    if(L&&moving&&!bull&&(d<sp.alertD*.45||chase&&d<sp.alertD)&&(!a.act||a.act.k!=="flee")){const dx=a.x-L.x,dz=a.z-L.z,dl=Math.hypot(dx,dz)||1,fd=a.k==="buffalo"?6:10;let tx=a.x+dx/dl*fd,tz=a.z+dz/dl*fd;[tx,tz]=navSnap(tx,tz,a.r+.8,false);
-      setAct(a,"flee",{dur:8,from:L});a.down=Math.min(a.down,.6);goTo(a,tx,tz,sp.trot);return}
+    if(L&&moving&&!bull&&(d<sp.alertD*.45||chase&&d<sp.alertD)&&(!a.act||a.act.k!=="flee")){const fd=chase?12:a.k==="buffalo"?6:10,ay=Math.atan2(a.x-L.x,a.z-L.z);
+      setAct(a,"flee",{dur:8,from:L});a.down=Math.min(a.down,.6);
+      /* straight away if it can, else veering off the line (round the water, along the edge) */
+      for(const da of[0,.6,-.6,1.2,-1.2,1.8,-1.8]){let tx=a.x+Math.sin(ay+da)*fd,tz=a.z+Math.cos(ay+da)*fd;[tx,tz]=navSnap(tx,tz,a.r+.8,false);
+        if(Math.hypot(tx-L.x,tz-L.z)>Math.hypot(a.x-L.x,a.z-L.z)+2&&goTo(a,tx,tz,sp.trot))break}return}
     if(a.alert>.55&&a.act&&!/flee|alert/.test(a.act.k)&&!a.mother){setAct(a,"alert",{dur:rr(3,6),from:L});return}}
   if(!a.act||a.act.t>a.act.dur)decide(a)}
 /* ---------- locomotion ---------- */
@@ -118,7 +121,8 @@ function steer(a,dt){const sp=a.sp;let tx=null,tz=null,spd=0;
   /* at its mother's flank; while she stands (turning to graze or look round) it keeps the spot it has unless she has moved off from it */
   if(a.act&&a.act.k==="follow"&&a.mother){const M=a.mother,mf=fwd(M,_b0),rx=mf.z,rz=-mf.x;tx=M.x-mf.x*1.4*M.s+rx*1.8*M.s;tz=M.z-mf.z*1.4*M.s+rz*1.8*M.s;
     const fs=a.fs||(a.fs=[tx,tz]);if(M.v>.2||Math.hypot(fs[0]-M.x,fs[1]-M.z)>3.4*M.s||capGap(a,M).g<.05){fs[0]=tx;fs[1]=tz}else{tx=fs[0];tz=fs[1]}
-    const d=Math.hypot(tx-a.x,tz-a.z);spd=d<.4?0:Math.min(sp.trot*.7,M.v*1.05+d*.6);if(d<.4)tx=null}
+    /* near enough, it stands (beside a mother who stands, within a turn's width of the spot, so it never circles it) parallel to her */
+    const d=Math.hypot(tx-a.x,tz-a.z),near=d<(M.v<.15?.9:.4);spd=near?0:Math.min(sp.trot*(M.act&&M.act.k==="flee"?1.15:.7),M.v*1.05+d*.6);if(near){tx=null;if(M.v<.15)a.fy=M.yaw}else a.fy=null}
   let dx=0,dz=0;if(tx!=null){dx=tx-a.x;dz=tz-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l}
   /* the others: keep a body's width apart, herd-mates a little more (measured between the bodies, not their centres), and on
      the way somewhere, pass wide of whoever stands or walks across the line ahead */

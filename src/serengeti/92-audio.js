@@ -2,14 +2,16 @@
    The savanna reuses the desert's CC0 field recordings (docs/desert-audio.md) for what the two places share: the open-plain
    air and the gusting wind, the rain beds and thunder, crickets in the grass and frogs at the water. The animals' voices are
    made here: an elephant's rumble (a low harmonic stack round 20 Hz), a lion's roar and the grunts after it, a zebra's
-   barking "kwa-ha", a buffalo's low grunting bellow and a roller's harsh "chak", and the whoosh and flutter of the quelea flock. Every placed sound pans from the
+   barking "kwa-ha", a buffalo's low grunting bellow and a roller's harsh "chak", and the whoosh and flutter of the quelea flock.
+   Vultures are near silent on the wing: a hiss, a guttural grunt or a dry cackle as they come down and settle on a tree
+   or sit together there, a faint one now and then from high over the island, and the slow whoosh of their wings close by. Every placed sound pans from the
    camera's right axis and dulls with distance; all of it plays through the site's master (volume, tap to start). */
 const SQ={dWnd:"@a:dWnd",dCalm:"@a:dCalm",dRn:"@a:dRn",dRn2:"@a:dRn2",dTh1:"@a:dTh1",dTh2:"@a:dTh2",dTh3:"@a:dTh3",dTh4:"@a:dTh4",dTh5:"@a:dTh5",
   dOk1:"@a:dOk1",dOk2:"@a:dOk2",dOk3:"@a:dOk3",dOk4:"@a:dOk4",dOc1:"@a:dOc1",dOc2:"@a:dOc2",dOc3:"@a:dOc3",
   dFr1:"@a:dFr1",dFr2:"@a:dFr2",dFr3:"@a:dFr3",dFr4:"@a:dFr4",dFr5:"@a:dFr5",dFr6:"@a:dFr6"};
 /* loop lengths of the recorded beds (each file has 0.5 s of padding either side of its loop) */
 const SL={dWnd:22,dCalm:36,dRn:22,dRn2:17};
-const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),buf:rr(6,14),crk:1,frog:2}};
+const SA={b:{},pd:{},lp:{},bus:null,q:[],t:{ele:rr(8,20),lion:rr(20,40),zeb:rr(6,14),buf:rr(6,14),vul:rr(40,80),crk:1,frog:2}};
 const SXs=()=>window.__sndX||null;
 const sOK=()=>{const x=SXs();return!!(x&&x.on&&x.s&&x.s.state==="running"&&root.visible)};
 const sAmb=()=>{const x=SXs();return!!(x&&x.amb)};
@@ -65,6 +67,21 @@ const SYS={
     const f=2*Math.sin(Math.PI*900/R);let lo=0,bd=0,pk=1e-6;
     for(let i=0;i<n;i++){const t=i/R,u=i/n,hi=rn()*2-1-lo-1.1*bd;bd+=f*hi;lo+=f*bd;let a=0;for(const[fr,ph,g]of Wb)a+=g*Math.max(0,Math.sin(TAU*fr*t+ph))**6;
       o[i]=(bd*.8+lo*.3)*a*Math.min(1,u*6)*Math.pow(1-u,1.3);pk=Math.max(pk,Math.abs(o[i]))}
+    for(let i=0;i<n;i++)o[i]*=.5/pk;return o},
+  /* vultures have no song, only the sounds a syrinx without muscles makes: a breathy hiss forced through the open bill,
+     rasped by the throat; a low guttural grunt; a dry cackle of quick rough pulses (Rüppell's at a squabble); and the
+     downstroke of a 2 m wing, a soft low rush of air */
+  sVHiss:R=>{const n=Math.round(.62*R),o=new Float32Array(n),rn=slcg(61);let lo=0,bd=0,pk=1e-6;const f=2*Math.sin(Math.PI*3200/R);
+    for(let i=0;i<n;i++){const u=i/n,t=i/R,hi=rn()*2-1-lo-.55*bd;bd+=f*hi;lo+=f*bd;
+      o[i]=bd*(.7+.3*Math.sin(TAU*38*t+2*Math.sin(TAU*7*t)))*Math.min(1,u/.08)*Math.pow(1-u,1.4);pk=Math.max(pk,Math.abs(o[i]))}
+    for(let i=0;i<n;i++)o[i]*=.45/pk;return o},
+  sVGrunt:R=>{const a=voiced(R,.34,u=>96-30*u,envAD(.1,1.6),[[380,170,1],[850,260,.45],[1700,500,.15]],.85,67);
+    for(let i=0;i<a.length;i++)a[i]*=.65+.35*Math.sin(TAU*24*i/R);return a},
+  sVCroak:R=>{const P=voiced(R,.075,u=>300-90*u,envAD(.12,1.2),[[700,260,1],[1500,420,.5],[2600,600,.2]],.9,71),gap=Math.round(.062*R),k=4+(R%3),
+    o=new Float32Array(k*(P.length+gap));for(let j=0;j<k;j++){const g=(1-j*.13)*(j%2?.85:1);for(let i=0;i<P.length;i++)o[j*(P.length+gap)+i]=P[i]*g}return o},
+  sVWing:R=>{const n=Math.round(.75*R),o=new Float32Array(n),rn=slcg(73);let lo=0,bd=0,pk=1e-6;
+    for(let i=0;i<n;i++){const u=i/n,fc=180+520*Math.sin(Math.PI*u),f=2*Math.sin(Math.PI*fc/R),hi=rn()*2-1-lo-1.2*bd;bd+=f*hi;lo+=f*bd;
+      o[i]=(bd+.4*lo)*Math.sin(Math.PI*Math.min(1,u*1.25))**1.8;pk=Math.max(pk,Math.abs(o[i]))}
     for(let i=0;i<n;i++)o[i]*=.5/pk;return o}};
 
 /* thunder from the weather's lightning: the crack first when the strike is near, the roll later and duller when it is far */
@@ -90,10 +107,25 @@ function audioUpdate(dt,t){
   if(T.buf<0){T.buf=rr(7,18);const G=AG.filter(o=>o.k==="buffalo"),a=G.length&&pick(G);if(a)sShot("sBuf",.6,near(a),8,a.mother?1.7:a.male?rr(.85,.95):rr(.95,1.08))}
   /* rollers call as they fly from tree to tree */
   for(const b of FB)if(b.k==="roller"&&b.mode==="flyto"&&b.u<.1&&!b.called){b.called=1;sShot("sChak",.5,b.pos,6,rr(.95,1.1))}else if(b.mode!=="flyto")b.called=0;
+  vultureSnd(dt,nt);
   /* crickets in the grass at dusk and through the night; frogs at the water in the rains and after a shower */
   if(T.crk<0){const on=Math.max(nt,(LK.sunset||0)*.7)*(1-r);T.crk=on>.2?rr(.4,1.6)/on:3;
     if(on>.2){const a=rnd()*TAU,d=rr(3,16);sShot(pick(["dOk1","dOk2","dOk3","dOk4","dOc1","dOc2","dOc3"]),.35*on,_sP.set(_cl.x+Math.cos(a)*d,gH(_cl.x,_cl.z),_cl.z+Math.sin(a)*d),5,rr(.95,1.05))}}
   if(T.frog<0){const on=cl(Math.max(nt*.8,WX.wet*.7)*(.4+.6*SEA.wl),0,1);T.frog=on>.15?rr(.8,3)/on:4;
     if(on>.15){const a=rnd()*TAU,s=shoreAt(a);sShot(pick(["dFr1","dFr2","dFr3","dFr4","dFr5","dFr6"]),.45*on,_sP.set(s[0],POND.wy,s[1]),6,rr(.95,1.05))}}}
+/* the vultures: a call as one drops low to a tree, and as it lands (more often when another already sits near); now and then
+   from a perch; a faint one from the thermal high over the island; and each wingbeat heard within about 16 m, or the air
+   of a close glide going past */
+const vS=(k,g,p,ref,rate)=>{if(window.__vs)window.__vs.push([+st.t.toFixed(1),k,+p.distanceTo(_cl).toFixed(1)]);sShot(k,g,p,ref,rate)},
+  vCall=(b,g)=>vS(pick(["sVHiss","sVGrunt","sVGrunt","sVCroak"]),g,b.pos,6,rr(.9,1.08));
+function vultureSnd(dt,nt){for(const b of FB){if(b.k!=="vulture")continue;const d=b.pos.distanceTo(_cl),m=b.mode;
+    if(m==="flyto"&&b.u>.45&&b.pos.y-b.to.y<4&&!b.sw){b.sw=1;if(rnd()<.35)vCall(b,.55)}
+    if(m==="perch"&&b.pm!=="perch"){const pal=FB.some(o=>o!==b&&o.k==="vulture"&&o.mode==="perch"&&o.pos.distanceTo(b.pos)<7);
+      if(rnd()<(pal?.8:.5))sLater(rr(.2,.6),()=>{vCall(b,.6);if(pal&&rnd()<.5)sLater(rr(.5,1.2),()=>vS("sVCroak",.5,b.pos,6,rr(.95,1.1)))});b.vt=rr(20,50)}
+    if(m==="perch"&&(b.vt=(b.vt||30)-dt)<0){b.vt=rr(25,60);if(nt<.5&&rnd()<.5)vCall(b,.45)}
+    if(m!=="flyto")b.sw=0;b.pm=m;
+    const fi=Math.floor(b.flap);if(b.fA>.3&&d<16&&fi!==b.fi)vS("sVWing",.55*b.fA,b.pos,5,rr(.85,1.05));b.fi=fi;
+    if(m!=="perch"&&b.fA<.3&&d<7&&!b.ps&&b.vel.length()>1.5){b.ps=1;vS("sVWing",.4,b.pos,4,rr(.6,.75))}else if(d>11)b.ps=0}
+  if(SA.t.vul<0){SA.t.vul=rr(45,110);const V=FB.filter(o=>o.k==="vulture"&&o.mode==="soar");if(V.length&&nt<.5&&rnd()<.6)vS(pick(["sVGrunt","sVCroak"]),.35,pick(V).pos,6,rr(.9,1.05))}}
 UPD.push(audioUpdate);
 HIDE.push(on=>{const x=SXs();if(!on&&SA.bus&&x&&x.s){SA.bus.gain.setTargetAtTime(0,x.s.currentTime,.25);const L=SA.lp;SA.lp={};setTimeout(()=>{for(const k in L)try{L[k].s.stop()}catch(e){}},1500)}});

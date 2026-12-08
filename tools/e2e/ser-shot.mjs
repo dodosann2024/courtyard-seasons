@@ -72,6 +72,12 @@ export const SHOTS = {
   flowers2: {cam: [15.6, .8, -1.2, 14.2, .2, -3.6], solo: [99], tod: "day", season: 0},
   mid: {cam: [0, 6, 21, 0, 0, 4], solo: [99], tod: "day"},
   treebase: {cam: [-6.9, 1.1, -8.1, -8.4, .3, -9.6], solo: [99], tod: "day"},
+  // the big umbrella thorn and the baobab from about 11, 30 and 65 m (near, mid, far), and the acacia against the sun
+  trnear: {cam: [-5, 3.2, 6, -14.2, 4.8, -1.2], solo: [99], tod: "day"},
+  trmid: {cam: [10, 7, 17, -10, 4, -4], solo: [99], tod: "day"},
+  trfar: {cam: [32, 16, 46, -6, 3, -5], solo: [99], tod: "day"},
+  baonear: {cam: [3, 3.5, -2, 12.6, 6.5, -10.8], solo: [99], tod: "day"},
+  trback: {cam: [-24, 3, -10, -14.2, 5, -1.2], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
   // the user's own phone shots (--iphone): the pride from a low orbit some 60 m out, the pond to the left and the baobab
   // behind (the lions some 70-150 px tall on the 3x screen), and the same pride from close by on the kopje

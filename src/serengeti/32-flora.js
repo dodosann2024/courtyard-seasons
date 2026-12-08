@@ -28,15 +28,22 @@ const LEAF_BV=`{float lf=aL.w<.5?uLf:aL.w<1.5?uLfB:uLfS;vKeep=lf-aL.y;vAo=aL.x;
   transformed.y+=sin(ph*1.7+position.z)*s*.25;}`;
 const leafM=new T.LAM({map:leafTex,alphaTest:.45,side:2,vertexColors:true});
 leafM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,trU);
+  /* each card turns its own way off the crown's skin (a fixed tilt drawn from its seed), so a crown is shaded leaf cluster by
+     leaf cluster, not as one smooth blob */
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+LEAF_VS).replace("#include <begin_vertex>","#include <begin_vertex>\n"+LEAF_BV)
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(objectNormal+.95*(fract(sin(vec3(aL.y*91.7+aL.z*3.1,aL.y*47.3+aL.z*7.7,aL.z*13.9+aL.y*29.))*43758.5)-.5));")
 
   sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);")
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),3.),nl=dot(normal,uSunV);
        /* light through the leaves: seen against the sun, the crown's sunward skin glows yellow-green, its inside stays dark */
-       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.12,.62)*uSunC*bk*(.35+.9*vAo)*(.55+.45*smoothstep(-.4,.4,-nl))*(1.-uNt)+diffuseColor.rgb*(.06+.06*vAo)*(1.-uNt);}`)
+       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.12,.62)*uSunC*bk*(.35+.9*vAo)*(.55+.45*smoothstep(-.4,.4,-nl))*(1.-uNt)+diffuseColor.rgb*(.04+.08*vAo)*(1.-uNt);
+       /* soft wrap: light scattered through the leaves reaches a little past the terminator, more out at the crown's rim */
+       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*(max(0.,(nl+.6)/1.6)-max(0.,nl))*(.12+.3*vAo)*(1.-uNt);}`)
     .replace("#include <common>","#include <common>\nuniform float uG,uNt;uniform vec3 uSunV,uSunC;varying float vKeep;varying float vAo;")
-    .replace("#include <map_fragment>","if(vKeep<0.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.25,.95,.45),vec3(1.),uG);")};
+    .replace("#include <map_fragment>","if(vKeep<0.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.25,.95,.45),vec3(1.),uG);")
+    /* the thorn's fine leaves are a dusty olive and grey-green, never a pure saturated green */
+    .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.72)*vec3(1.02,1.,.94);")};
 withSoft(leafM,"serLeafS");coverage(leafM,MOB?256:512);
 const leafDepthM=new T.SM({uniforms:Object.assign({map:{value:leafTex}},trU),side:2,
   vertexShader:`${LEAF_VS}varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${LEAF_BV}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
@@ -61,7 +68,7 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       float fi=dn3(vec3(p.x*11.,p.y*1.3,p.z*11.)),fi2=dn3(vec3(p.x*27.,p.y*3.,p.z*27.)),pl=dn3(p*vec3(5.,1.,5.)),pe=dn3(p*vec3(9.,2.2,9.));
       float tr=dn3(p*4.5),ru=dn3(vec3(p.x*16.,p.y*2.5,p.z*16.));
       float crk=smoothstep(.38,.22,fi)*fd(px,.06),crk2=smoothstep(.34,.2,fi2)*fd(px,.025),lch=smoothstep(.62,.7,dn3(p*3.8+4.)+.25*(fi2-.5))*fd(px,.3);
-      vec3 ac=diffuseColor.rgb*(.72+.55*pl)*(1.+.25*smoothstep(.55,.8,pe));
+      vec3 ac=diffuseColor.rgb*(.64+.72*pl)*(1.+.25*smoothstep(.55,.8,pe))*(.82+.36*dn3(p*vec3(1.4,.35,1.4)+6.))*mix(vec3(1.),vec3(1.08,1.02,.95),smoothstep(.5,.75,dn3(p*.8+11.)));
       ac=mix(ac,vec3(.075,.08,.066)*(.8+.4*fi2),lch*.5);
       ac=mix(ac,mix(vec3(.05,.035,.03),vec3(.3,.15,.08),.35*smoothstep(.3,.36,fi)),max(crk*.85,crk2*.5));
       float wr=smoothstep(.36,.5,abs(fract(p.y*3.4+dn3(p*vec3(1.6,.6,1.6))*2.4)-.5))*smoothstep(.45,.7,dn3(p*vec3(2.,4.,2.)))*fd(px,.08),str=dn3(vec3(p.x*7.,p.y*.45,p.z*7.));
@@ -73,11 +80,12 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       tc*=(.86+.28*tg*fd(px,.015))*(1.-.45*tpk)*(.88+.2*trn);tc=mix(tc,vec3(dot(tc,vec3(.36,.4,.24))),.06);
       vec3 dc0=diffuseColor.rgb;diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);
       /* the baobab itself, found by where it stands: satin grey-bronze bark in fine vertical folds (laid out on a cylinder
-         round the trunk's axis, so they run up it), darker in their hollows; short broken skin creases across them; old
+         round the trunk's axis, so they run up it; at the crown they switch to the branches' own coordinates outright, as a
+         blend of the two smears the folds into stripes), darker in their hollows; short broken skin creases across them; old
          scars with a raised lip; patches where the grey skin has peeled to the smoother coppery bark under it; rain streaks */
       float bR=0.,bRg=1.,bH=0.;
       {vec3 q=p-vec3(${BAO.x},0.,${BAO.z});float dh=length(q.xz);
-       float tw=smoothstep(${BAO.ty}+.5,${BAO.ty}-.2,p.y)*smoothstep(3.4,2.8,dh)*step(${BAO.y0}-1.5,p.y),bw=step(${BAO.ty}-.7,p.y)*smoothstep(8.5,7.5,dh);
+       float tw=step(p.y,${BAO.ty}+.1)*step(dh,3.1)*step(${BAO.y0}-1.5,p.y),bw=step(${BAO.ty}-.7,p.y)*smoothstep(8.5,7.5,dh);
        bR=max(tw,bw)*smoothstep(.05,.08,dc0.r)*(1.-tm);
        if(bR>0.){vec3 c=mix(p,vec3(q.x/max(dh,.01)*2.3,p.y,q.z/max(dh,.01)*2.3),tw);
         float wp=dn3(c*vec3(1.4,.6,1.4));
@@ -106,7 +114,9 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
        float hb=-wr*.004+(str-.5)*.006*fd(px,.05)+(dn3(p*vec3(5.,16.,5.))-.5)*.004*fd(px,.04);
        float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);${DBUMP}}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,bRg,bR);")};
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,bRg,bR);")
+    /* bark and clay are dull: even rough, the standard model leaves a Fresnel sheen on their edges, which reads as plastic */
+    .replace("#include <aomap_fragment>","reflectedLight.directSpecular*=mix(.15,.6,bR);reflectedLight.indirectSpecular*=mix(.2,.6,bR);\n#include <aomap_fragment>")};
 withSoft(barkM,"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[],N:[]},BROWSE=[],PERCH=[],TWIGS=[];
 /* the crown the next cards belong to (centre, radius across, half height): each card is lit as a patch of that crown's
@@ -115,7 +125,7 @@ const CROWN={x:0,y:0,z:0,rx:1,ry:1},_crR=lcg(4242);
 function card(cx,cy,cz,sz,tilt,yaw,col,lw){const o=LEAF.P.length/3,ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st2=Math.sin(tilt);
   const ux=ca*sz,uz=sa*sz,vx=-sa*sz*ct,vy=st2*sz,vz=ca*sz*ct,C=CROWN;
   let nx=(cx-C.x)/C.rx,ny=(cy-C.y)/C.ry,nz=(cz-C.z)/C.rx;const dd=Math.hypot(nx,ny,nz)||1;nx/=dd;ny=ny/dd+1.1;nz/=dd;const nl=Math.hypot(nx,ny,nz);nx/=nl;ny/=nl;nz/=nl;
-  const ao=(.7+.3*ss(.25,1,dd))*(.84+.16*ss(.2,.9,ny)),h=_crR()-.5,l=.88+.24*_crR(),cc=[col[0]*ao*l*(1+.16*h),col[1]*ao*l,col[2]*ao*l*(1-.22*h)];
+  const ao=(.55+.45*ss(.2,1,dd))*(.76+.24*ss(.2,.9,ny)),h=_crR()-.5,l=.88+.24*_crR(),cc=[col[0]*ao*l*(1+.16*h),col[1]*ao*l,col[2]*ao*l*(1-.22*h)];
   for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){LEAF.P.push(cx+(ux*a+vx*b)*.5,cy+vy*b*.5,cz+(uz*a+vz*b)*.5);LEAF.U.push((a+1)/2,(b+1)/2);LEAF.C.push(cc[0],cc[1],cc[2]);LEAF.L.push(...lw);LEAF.N.push(nx,ny,nz)}
   LEAF.I.push(o,o+1,o+2,o,o+2,o+3)}
 const barkC=(r,g,b)=>{const c=sC(r,g,b);return[c.r,c.g,c.b]};
@@ -124,7 +134,7 @@ function branch(pts,r0,r1,col,m){const rad=pts.map((_,i)=>mix(r0,r1,i/(pts.lengt
   if(r1<.05)TWTH.push([o,m,rad])}
 function bez(a,b,c,n,jit,r){const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;const p=new V3(a.x*u*u+2*b.x*u*t+c.x*t*t,a.y*u*u+2*b.y*u*t+c.y*t*t,a.z*u*u+2*b.z*u*t+c.z*t*t);
   if(jit&&i>0&&i<n){p.x+=(r()-.5)*jit;p.y+=(r()-.5)*jit*.6;p.z+=(r()-.5)*jit}o.push(p)}return o}
-function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.24,.2,.17),colL=barkC(.3,.25,.2);
+function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.25,.215,.19),colL=barkC(.3,.26,.22);
   const la=r()*TAU,lean=.06+.08*r(),fork=new V3(t.x+Math.cos(la)*h*lean,y0+h*(.26+.1*r()),t.z+Math.sin(la)*h*lean);
   const tr=.03*h+.04;
   branch(bez(new V3(t.x,y0-.3,t.z),new V3(t.x,y0+h*.12,t.z),fork,6,.05,r),tr*1.25,tr*.8,col,MOB?7:9);
@@ -145,11 +155,18 @@ function acacia(t){const r=lcg(t.s*7919),y0=gH(t.x,t.z),h=t.h,R=t.r,col=barkC(.2
         const tw=[e2,new V3(mix(e2.x,e3.x,.5),mix(e2.y,e3.y,.6)+.05,mix(e2.z,e3.z,.5)),e3];branch(tw,tr*.1,.012,colL,MOB?4:5);tips.push(e3);TWIGS.push({p:tw,r0:tr*.1,r1:.012,t,w:1})}}}
   /* the canopy: flat tiers over the branch tips, the top tier widest, a thinner one below, lower toward the rim */
   const nc=Math.round(R*R*(MOB?7:12)),top=y0+h;Object.assign(CROWN,{x:t.x,y:top-.55,z:t.z,rx:R,ry:.75});
-  for(let i=0;i<nc;i++){const a=r()*TAU,u=Math.sqrt(r()),rad=R*u*(.92+.12*Math.sin(a*3+t.s)),tier=r()<.28?1:0;
-    const x=t.x+Math.cos(a)*rad,z=t.z+Math.sin(a)*rad*.9,y=top-.12-.5*u*u-tier*(.75+.3*r())+(r()-.5)*.22;
-    const g=.72+.32*r(),c=sC(.8*g,.86*g,.55*g);card(x,y,z,1.1+.6*r(),(r()-.5)*.55,r()*TAU,[c.r,c.g,c.b],[.35+.65*u,r()*.85,t.s+a,0]);
+  /* the tiers are not one sheet: the leaves gather in clumps at the ends of the branchlets, sky showing between them, each
+     clump a little dome with its own height, tone and value, its core shaded by its own leaves */
+  const CL=[];let ca=0;
+  for(let k=0;k<400&&ca<.86*Math.PI*R*R;k++){const a=r()*TAU,u=Math.sqrt(r())*.96,cr=Math.max(.5,R*(.17+.13*r())),
+      cx=t.x+Math.cos(a)*R*u*(.92+.12*Math.sin(a*3+t.s)),cz=t.z+Math.sin(a)*R*u*.9;
+    if(CL.some(o=>Math.hypot(o.x-cx,o.z-cz)<(o.r+cr)*.8))continue;CL.push({x:cx,z:cz,r:cr,w:ca,tier:r()<.28?1:0,dy:(r()-.5)*.34,v:.8+.34*r(),h:r()-.5});ca+=Math.PI*cr*cr}
+  for(let i=0;i<nc;i++){let w=r()*ca,C=CL[0];for(const o of CL)if(o.w<=w)C=o;
+    const a=r()*TAU,q=Math.sqrt(r()),x=C.x+Math.cos(a)*C.r*q,z=C.z+Math.sin(a)*C.r*q*.9,u=Math.min(1,Math.hypot(x-t.x,(z-t.z)/.9)/R);
+    const y=top-.12-.5*u*u-C.tier*.75+C.dy+.14*(1-q*q)+(r()-.5)*.14;
+    const g=C.v*(.9+.16*r())*(.8+.2*ss(.15,.95,q)),c=sC((.78+.12*C.h)*g,.84*g,(.54-.1*C.h)*g);card(x,y,z,.95+.5*r(),(r()-.5)*.6,r()*TAU,[c.r,c.g,c.b],[.35+.65*u,r()*.85,t.s+a,0]);
     if(y<y0+5.1&&y>y0+3.2&&u>.55)BROWSE.push({x,y,z,t});
-    if(tier===0&&u<.75&&i%Math.max(1,nc>>2)===0)PERCH.push({x,y:y+.18,z,t})}
+    if(C.tier===0&&u<.75&&i%Math.max(1,nc>>2)===0)PERCH.push({x,y:y+.18,z,t})}
   /* bare dead sprigs poking up through the crown, where a weaver flock perches in the open */
   if(h>4){const q=lcg(t.s*6007+11),ns=Math.round(R*2.6);
     for(let i=0;i<ns;i++){const a=q()*TAU,u=.25+.7*Math.sqrt(q()),rad=R*u,x=t.x+Math.cos(a)*rad,z=t.z+Math.sin(a)*rad*.9,y=top-.3-.5*u*u;
@@ -176,7 +193,7 @@ function baobab(t){const r=lcg(t.s*104729),y0=gH(t.x,t.z),h=t.h,rb=t.r*.4,top=h*
     branch(bez(st0,c,e,5,.3,r),.42,.14,col,8);
     for(let j=0;j<3;j++){const a2=a+(r()-.5)*1.6,l2=1+1.2*r(),e2=new V3(e.x+Math.cos(a2)*l2,e.y+.4+.9*r(),e.z+Math.sin(a2)*l2);
       branch(bez(e,new V3(mix(e.x,e2.x,.5),e2.y,mix(e.z,e2.z,.5)),e2,3,.2,r),.14,.04,col,6);if(j===0)PERCH.push({x:e2.x,y:e2.y+.05,z:e2.z,t});
-      for(let k=0;k<(MOB?5:8);k++){const g=.8+.3*r(),cc=sC(.62*g,.8*g,.42*g);card(e2.x+(r()-.5)*1.6,e2.y+(r()-.3)*.8,e2.z+(r()-.5)*1.6,1+.5*r(),(r()-.5)*.9,r()*TAU,[cc.r,cc.g,cc.b],[.6,r()*.9,a,1])}}}}
+      for(let k=0;k<(MOB?5:8);k++){const g=.78+.4*r(),cc=sC(.68*g,.78*g,.44*g);card(e2.x+(r()-.5)*2.1,e2.y+(r()-.3)*1,e2.z+(r()-.5)*2.1,1+.5*r(),(r()-.5)*.9,r()*TAU,[cc.r,cc.g,cc.b],[.6,r()*.9,a,1])}}}}
 /* shrubs, three kinds: a rounded, dense raisin bush (Grewia), dark green; a young umbrella thorn, spreading and flat-topped
    on a few leaning stems; an upright, many-stemmed croton, grey-green. Each grows from a clump of stems at the ground that
    curve out and fork into twigs, and its leaves sit in clusters at the twig ends, so it is open and dark underneath */

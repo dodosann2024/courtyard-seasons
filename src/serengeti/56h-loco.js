@@ -33,7 +33,7 @@
    (an elephant always has a foot down); gF: the Froude number the gallop begins at, rot: a rotary one, gflex: the back's flex in it */
 const LOCO={
   elephant:{lp:.22,dw:.68,lam:.95,lift:.07,fold:[.45,.12],flip:.12,bob:.014,roll:.035,sway:.03,flex:.03,nod:.04,pump:.3,scap:.014,tail:.25,trot:0,pad:.09,dmin:.5},
-  giraffe:{lp:.11,dw:.66,lam:1,lift:.09,fold:[.7,-.55],flip:.4,bob:.01,roll:.03,sway:.035,flex:.02,nod:.06,pump:.8,scap:.01,tail:.35,trot:0,gF:.22,rot:1,gflex:.05},
+  giraffe:{lp:.11,dw:.66,lam:1,lift:.09,fold:[.7,-.55],flip:.4,bob:.01,roll:.03,sway:.035,flex:.02,nod:.06,pump:.8,scap:.01,tail:.35,trot:0,gF:.17,rot:1,gflex:.05},
   zebra:{lp:.25,dw:.64,lam:1.15,lift:.1,fold:[.85,-.65],flip:.5,bob:.018,roll:.035,sway:.014,flex:.03,nod:.09,pump:.3,scap:.012,tail:.28,trot:1,gF:1.6,gflex:.05},
   buffalo:{lp:.26,dw:.66,lam:1.2,lift:.09,fold:[.8,-.55],flip:.45,bob:.016,roll:.035,sway:.016,flex:.03,nod:.07,pump:.3,scap:.012,tail:.28,trot:1,gF:1.3,gflex:.04},
   lion:{lp:.27,dw:.64,lam:1.15,lift:.09,fold:[.95,-.6],flip:.75,bob:.012,roll:.03,sway:.012,flex:.05,nod:.03,pump:.2,scap:.04,tail:.22,trot:1,gF:.9,rot:1,gflex:.16}};

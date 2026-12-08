@@ -157,7 +157,8 @@ for (const k of list) {
         const rt = r0.spd > a.sp.walk * 1.6 ? {...r0, x0: a.x - Math.sin(r0.h) * r0.L * .32, z0: a.z - Math.cos(r0.h) * r0.L * .32} : r0;
         const [ex, ez] = window.__eyeAt(rt, side, dist);
         const ty = Q.gS(a.x, a.z) + r0.len * .32;
-        Q.lookAt(ex, Q.gS(ex, ez) + r0.len * (dist === "near" ? .3 : .45), ez, a.x, ty, a.z);Q.lod && Q.lod();
+        const ey = rt === r0 ? Q.gS(ex, ez) + r0.len * (dist === "near" ? .3 : .45) : Math.max(Q.gS(ex, ez), Q.gS(a.x, a.z)) + r0.len * .42;
+        Q.lookAt(ex, ey, ez, a.x, ty, a.z);Q.lod && Q.lod();
         // --bones: each leg's chain drawn over the frame (left hind red, right hind orange, left fore blue, right fore cyan)
         if (window.__bones && a.md) {let c = document.getElementById("__bc");if (!c) {c = document.createElement("canvas");c.id = "__bc";c.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;z-index:99";document.body.appendChild(c)}
           c.width = innerWidth;c.height = innerHeight;const g = c.getContext("2d"), V = Q.De.position.constructor;a.md.G.updateMatrixWorld(true);Q.De.updateMatrixWorld(true);

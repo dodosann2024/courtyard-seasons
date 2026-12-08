@@ -43,7 +43,7 @@ await page.evaluate(() => {const Q = window.__serQA();Q.freeze(false);
       if (a.lion && k === "hunt") {const h = S.hunts[S.hunts.length - 1];if (h) {h.vMax = +Math.max(h.vMax, a.v).toFixed(2);h.preyV = +Math.max(h.preyV, a.act.prey.v).toFixed(2)}}
       L.act = a.act}
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {const a = AG[i], b = AG[j];if (a.mother === b || b.mother === a) continue;
-      if (Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 4) continue;const g = Q.capGap(i, j);if (g < -.08) {S.ov += dt;S.ovMax = Math.max(S.ovMax, -g);const pk = key(a) + i + "/" + key(b) + j, P = S.ovP = S.ovP || {};P[pk] = (P[pk] || 0) + dt}}
+      if (Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r + 4) continue;const g = Q.capGap ? Q.capGap(i, j) : 1;if (g < -.08) {S.ov += dt;S.ovMax = Math.max(S.ovMax, -g);const pk = key(a) + i + "/" + key(b) + j, P = S.ovP = S.ovP || {};P[pk] = (P[pk] || 0) + dt}}
     for (const k of ["zebra", "buffalo"]) {const G = AG.filter(a => a.k === k && !a.mother);const gr = G.filter(a => a.act && a.act.k === "graze" && !a.path);
       let s = 0;for (const a of G) {let m = 99;for (const b of G) if (b !== a) m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z));s += m}
       const N = S.nn[k] = S.nn[k] || {s: 0, n: 0, min: 99, max: 0};const mean = s / G.length;N.s += mean * dt;N.n += dt;N.min = Math.min(N.min, mean);N.max = Math.max(N.max, mean);

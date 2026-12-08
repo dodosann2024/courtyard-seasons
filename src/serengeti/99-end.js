@@ -4,6 +4,8 @@ const READY=(async()=>{window.__serBusy=1;
   onSer(root);
   window.__serBusy=0;window.__serReady=true})();
 const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
+  /* a season through the site's own control, eased in at once */
+  season:i=>{window.__set&&window.__set({season:i});SEA.set=false},
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},
   eye(){const p=W.worldToLocal(De.position.clone());return{x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2)}},
   tod(p){st.tod=p||null;const ph=phaseNow();for(const k in LK)LK[k]=k===ph?1:0;applyLighting(0)},

@@ -230,7 +230,7 @@ function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r(
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
 /* two small bushes rooted in cracks on the pride rock's top, off the lions' way up */
-for(const[i,t,u,s]of[[0,.3,-1.3,.34],[1,.42,.95,.3]]){const p=PRS[i],[x,z]=prAt(p,t,u);shrub(x,z,s,prTop(p,t)-.06)}
+for(const[i,t,u,s]of[[0,.3,-1.3,.34],[1,.42,.95,.3]]){const p=PRS[i],[x,z]=prAt(p,t,u*PRB);shrub(x,z,s,prTop(p,t)-.06)}
 for(const[x,z,h,k]of TERMITE)termite(x,z,h,k);
 /* deadwood: limbs the elephants broke or the wind brought down, lying in the grass under the acacias and out on the plain.
    Heavy limbs with a fork or two and a splintered butt, one end often propped up on a fork; lighter thorn branches with
@@ -413,7 +413,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   /* round the section: the top, one side, the underside, the other side; the underside is flat and mostly in the ground,
      so it takes a few points only */
   const sqP=(q,b)=>{const s=(1-b)/2-.24;return q<.24?[-1+q/.12,1]:q<.24+s?[1,1-2*(q-.24)/s]:q<.24+s+b?[1-2*(q-.24-s)/b,-1]:[-1,-1+2*(q-.24-s-b)/s]};
-  const slab=(p,t)=>{const[cx,cz]=prAt(p,t,0),[hx,hz]=prH(p),top=prTop(p,t),tn=1-1.7/p.l;
+  const slab=(p,t)=>{const[cx,cz]=prAt(p,t,0),[hx,hz]=prH(p),top=prTop(p,t),tn=1-1.7*PRL/p.l;
     let hw=mix(p.l0,p.l1,t)*.5*(1+.1*fb(t*3,0,0,p.sd*7)),th=mix(p.t0,p.t1,ss(.2,1,t))*(1+.25*fb(t*4,1,0,p.sd*3));
     if(t>tn){const q=(t-tn)/(1-tn),k=Math.sqrt(Math.max(0,1-q*q));hw*=.18+.82*Math.pow(k,.8);th*=.55+.45*k}
     const g=Math.min(gH(cx,cz),gH(cx+hz*hw,cz-hx*hw),gH(cx-hz*hw,cz+hx*hw))-.45,k=ss(p.c0,p.c1,t),bot=mix(g,top-th,1-(1-k)**2);

@@ -142,17 +142,20 @@ const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.ata
    west over the plain toward the pond, its tip out over the grass. PR is its frame: the root where the slab leaves the ground,
    its heading d (to the pond) and n across it (toward the default view); prW gives the island x,z of a point s along, u across */
 const PR={x:18.5,z:.15,dx:-.966,dz:.259};PR.nx=PR.dz;PR.nz=-PR.dx;
+/* the rock stands only a little over the grass: every piece is drawn at PRV of its height, PRL of its length and PRB of its
+   breadth (a little broader than the rest, so a lion still lies on the tops) */
+const PRV=.4,PRL=.5,PRB=.72;
 const prW=(s,u)=>[PR.x+PR.dx*s+PR.nx*u,PR.z+PR.dz*s+PR.nz*u];
 /* kopF is its skirt: the low swell the back of the rock sits in and the coarse grit weathered off it, thinning the grass */
-const KOP=(([x,z])=>({x,z}))(prW(2.4,.3));
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.3,2.3)+.5*G2(x,z,...prW(6.4,-.4),1.6,1.4));
+const KOP=(([x,z])=>({x,z}))(prW(2.4*PRL,.3*PRB));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.3*PRL,2.3*PRL)+.5*G2(x,z,...prW(6.4*PRL,-.4*PRB),1.6*PRL,1.4*PRL));
 /* the plain is smooth and broad: long low swells a few tens of metres across, the land rising softly at the back and in two
    easy rises toward the pride rock, nothing shorter than a stride or so to pit it */
 function groundRaw(x,z){
   let h=.5*(fbm2(x*.042+3.1,z*.042+7.3,2)-.5)*2+.1*Math.sin(x*.19+z*.08+1.3)*Math.sin(z*.15-x*.05+.4);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,7,6);
-  h+=.3*G2(x,z,6,-6,6.5,5)+.24*G2(x,z,KOP.x,KOP.z,3.75,3);
+  h+=.3*G2(x,z,6,-6,6.5,5)+.24*PRV*G2(x,z,KOP.x,KOP.z,3.75*PRL,3*PRL);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
@@ -250,8 +253,8 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g,br=gm.b*(1.-step(.5,vK.z));
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
-      float gS=clamp(.15+.55*uGreen-(sweep(vWp.xz)-.5)*1.25+(n-.5)*.08,0.,1.),fw=length(fwidth(vWp.xz));
-      vec3 thB=mix(vec3(.15,.1,.03),vec3(.045,.065,.014),gS),thT=mix(vec3(.6,.45,.17),vec3(.18,.22,.05),gS);
+      float gS=clamp(-.06+1.08*uGreen-(sweep(vWp.xz)-.5)*.85+(n-.5)*.08,0.,1.),fw=length(fwidth(vWp.xz));
+      vec3 thB=mix(vec3(.15,.1,.03),vec3(.034,.062,.017),gS),thT=mix(vec3(.6,.45,.17),mix(vec3(.135,.215,.062),vec3(.115,.25,.045),smoothstep(.8,1.,uGreen)),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       vec4 gm2=texture2D(uGM2,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tq=1.-step(.5,vK.z),bare=gm2.r*tq,brn=gm2.g*tq,dug=gm2.b*tq;
       /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
@@ -350,7 +353,7 @@ const NKOP=0;
 const BOULD=[[-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
 /* the blocks split down a joint into two halves with a crevice between: {index:[angle of the joint in the block's frame, gap]} */
 const KSPLIT={};
-/* the pride rock, in its frame (PR, 10-terrain.js): s metres along its heading, u across, a turned from the heading toward n.
+/* the pride rock, in its frame (PR, 10-terrain.js), laid out at full size and scaled by PRV, PRL and PRB: s metres along its heading, u across, a turned from the heading toward n.
    slab: a bedded plate whose top climbs from the ground to h metres over its length l, l0..l1 wide, t0..t1 thick; its
    underside lies in the ground up to the fraction c0 of its length and sweeps up under the overhang by c1; lip turns its
    tip up. The main slab is the promontory the male stands out on; the low one beside it toward the view is the lioness's
@@ -365,6 +368,8 @@ const PRS=[
   {k:"blk",s:7.6,u:3.2,a:.9,l:1.15,w:.85,h:.62,tl:.32,sd:7},{k:"blk",s:7.3,u:-2.35,a:2.1,l:.95,w:.7,h:.55,tl:-.28,sd:8},
   {k:"blk",s:5.6,u:4.1,a:.4,l:.75,w:.6,h:.42,tl:.2,sd:9},{k:"blk",s:9.2,u:-2.6,a:1.7,l:.62,w:.5,h:.36,tl:-.35,sd:10},
   {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11}];
+for(const p of PRS){for(const k of["s","l","s1"])if(p[k]!=null)p[k]*=PRL;for(const k of["u","l0","l1","w","d","u1"])if(p[k]!=null)p[k]*=PRB;
+  for(const k of["h","t0","t1","lip"])if(p[k]!=null)p[k]*=PRV;if(p.tl!=null)p.tl*=PRV/PRL}
 /* a piece's heading, and its point at fraction t along it, in island x,z */
 const prH=p=>{const c=Math.cos(p.a||0),s=Math.sin(p.a||0);return[PR.dx*c+PR.nx*s,PR.dz*c+PR.nz*s]};
 const prAt=(p,t,u)=>{const[o0,o1]=prW(p.s,p.u),[hx,hz]=prH(p),L=p.l||0;return[o0+hx*L*t+hz*(u||0),o1+hz*L*t-hx*(u||0)]};
@@ -382,7 +387,7 @@ const inBould=(x,z,m)=>BOULD.concat(PRF).some(([bx,bz,rx,,rz,yaw])=>{const dx=x-
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.72])];
 /* where the lions rest, each looking out the way the rock points: the male out on the tip of the promontory, the lioness on
    the end of her ledge, and a third place halfway up the slab */
-const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});
+const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3*PRB),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});
 
 /* ---------------- the ground's own wear: game trails, leaf litter ----------------
    The game trails are the paths the herds have beaten from where they graze to the water: a strip of bare, packed soil a
@@ -459,7 +464,7 @@ const SKY_TILE=Math.PI*.5,SKY_HOR=-16*D2R,VD_DROP=200*Math.tan(-SKY_HOR);
 const skyU={map:{value:null},uYaw0:{value:168*D2R},uTile:{value:SKY_TILE},uVspan:{value:SKY_TILE*(576/1024)},uHor:{value:SKY_HOR},
   uSkyK:{value:1.45},uSunDir:{value:new V3()},uSunVis:{value:1},uExpo:{value:1},uCon:{value:1.08},
   uK:{value:new T.V4(1,0,0,0)},uMoonW:{value:new V3(0,.3,-1)},uMoonL:{value:1},uT:{value:0},
-  uCov:{value:0},uDark:{value:0},uHg:{value:0},uDust:{value:0},uDustC:{value:new C3("#a77a4a")},uRain:{value:0},uShaft:{value:0},
+  uCov:{value:0},uDark:{value:0},uHg:{value:0},uDust:{value:0},uDustC:{value:new C3("#c09a6c")},uRain:{value:0},uShaft:{value:0},
   uBolt:{value:0},uBoltA:{value:0},uIc:{value:0},uIcA:{value:0},uBoltS:{value:0},uBoltE:{value:0},uRb:{value:0},uRbDir:{value:new V3(0,-1,0)},
   uVdSun:{value:new V3(0,1,0)},top:jt.top,bot:jt.bot,uGlowC:jt.uGlowC,uGlowA:jt.uGlowA,uSunDisk:jt.uSunDisk};
 const skyM=new T.SM({uniforms:skyU,side:1,depthWrite:false,depthTest:true,fog:false,toneMapped:false,transparent:true,premultipliedAlpha:true,
@@ -628,6 +633,8 @@ let _shMask=null,_shR=null,_shT=null;
 /* ---------------- weather ----------------
    晴 clear (scattered/towering/cirrus), 阴 overcast, 雾 morning mist, 雨 rain (light/moderate/heavy/thunderstorm). The long
    rains come in the wet season; a shower soaks the grass, swells the pond and leaves the air washed and a rainbow behind. */
+/* the late dry season's dust in the air, 0..1, set by the season pass */
+let SEADU=0;
 const WX={fog:0,fb:0,fa:0,clr:0,nb:3,rain:0,ovc:0,dark:0,wet:0,after:0,shel:0,flash:0,bolt:0,boltA:0,boltS:0,boltE:0,bAge:9,icF:0,icA:0,ic:4,rb:0,shaft:0,sunK:1};
 const FOGLV=[0,.55,.8,1];
 const WXT={sun:[0,0,0],cloud:[.86,.25,.2],lrain:[.42,.22,.55],mrain:[.62,.4,.7],hrain:[.86,.62,.9],storm:[.95,.8,1]};
@@ -702,7 +709,7 @@ function applyLighting(dt){
     if(jt.moonDir){const ma=moonAzL+YAW,me=24*D2R;jt.moonDir.value.set(Math.cos(me)*Math.sin(ma),Math.sin(me),Math.cos(me)*Math.cos(ma))}
     if(jt.flash)jt.flash.value=WX.flash*.5;if(jt.uMist){jt.uMist.value=WX.fa*(1-.5*nk);jt.uMistC.value=WX.clr}}
   skyU.uK.value.set(LK.sunset,LK.day,LK.night,LK.sunrise);skyU.uSunVis.value=sunVis;skyU.uExpo.value=Cn?Cn.toneMappingExposure:1;skyU.uCon.value=mix(1.06,1.1,LK.sunset);
-  skyU.uCov.value=WX.ovc;skyU.uDark.value=WX.dark;skyU.uHg.value=0;skyU.uDust.value=0;skyU.uRain.value=WX.rain;skyU.uShaft.value=WX.shaft;skyU.uRb.value=WX.rb;
+  skyU.uCov.value=WX.ovc;skyU.uDark.value=WX.dark;skyU.uHg.value=0;skyU.uDust.value=.3*SEADU*(1-WX.ovc)*(1-LK.night);skyU.uRain.value=WX.rain;skyU.uShaft.value=WX.shaft;skyU.uRb.value=WX.rb;
   {const ma=moonAzL+YAW;skyU.uMoonW.value.set(Math.sin(ma),.3,Math.cos(ma));skyU.uMoonL.value=jt&&jt.uMoonVis?cl(jt.uMoonVis.value*1.2,.25,1):1}
   skyU.uBolt.value=WX.bolt;skyU.uBoltA.value=WX.boltA;skyU.uBoltS.value=WX.boltS;skyU.uBoltE.value=WX.boltE;
   skyU.uIc.value=WX.icF*(.6+.4*Math.sin(st.t*47));skyU.uIcA.value=WX.icA;
@@ -711,14 +718,14 @@ function applyLighting(dt){
      back in the air (a few per cent on the near bank, under a tenth on the far one from the overview); close views keep a
      long span and stay clear. Rain and mist bring their own, nearer fog in over it */
   if(Jt.fog){const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),hn=cdw*.8,hf=hn+Math.max(cdw*2.4,140);
-    const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf),fk=.72*WX.fa;
+    const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf)*(1-.4*SEADU),fk=.72*WX.fa;
     Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(Math.min(far*.45,hn),cdw*.4,fk);
-    _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9).lerp(_c2.set("#e6d6bc"),.35*LK.day*(1-WX.ovc));Jt.fog.color.copy(_c1)}
+    _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9).lerp(_c2.set("#e6d6bc"),.35*LK.day*(1-WX.ovc)).lerp(_c2.set("#d6bc94"),.45*SEADU*LK.day*(1-WX.ovc));Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
   {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);
    g.uBH.value=cl(4*lo*LK.night,0,1)*(1-.6*WX.ovc);g.uSat.value*=1-.12*g.uBH.value}
   g.uTint.value.set(0,0,0);for(const p in LK){const t=LIT[p].tint;g.uTint.value.x+=t[0]*LK[p];g.uTint.value.y+=t[1]*LK[p];g.uTint.value.z+=t[2]*LK[p]}
-  g.uTint.value.lerp(_v.set(.97,.99,1.03),.5*WX.ovc).lerp(_v.set(1.05,.99,.9),.45*WX.clr);
+  g.uTint.value.lerp(_v.set(1.05,1,.9),.5*SEADU*(1-WX.ovc)).lerp(_v.set(.97,.99,1.03),.5*WX.ovc).lerp(_v.set(1.05,.99,.9),.45*WX.clr);
   g.uAsp.value=innerWidth/Math.max(1,innerHeight)}
 const _sp=new V3();
 function sunScreen(){
@@ -729,17 +736,19 @@ function sunScreen(){
 
 /* ---------------- seasons: the East African rains, not four temperate seasons ----------------
    The site's four season buttons read here as 短雨 short rains (Nov–Dec: the grass flushes green, flowers come out),
-   长雨 long rains (Mar–May: tall green grass, the pond full), 旱季 dry season (Jun–Oct: golden grass, the water drawing back)
-   and 深旱 late dry (brown, grazed short, cracked mud round a shrunken pond). Every quantity eases over half a minute or so,
-   so a change of season is a continuous turn of colour, height and water level, never a cut. */
-const SEAT=[{g:.78,h:.82,fl:.85,wl:.62,lf:.85},{g:1,h:1,fl:.45,wl:1,lf:1},{g:.22,h:.92,fl:.08,wl:.38,lf:.55},{g:0,h:.62,fl:0,wl:0,lf:.18}];
-const SEA={g:.22,h:.92,fl:.08,wl:.38,lf:.55,set:false};
-function seasonUpdate(dt){const T=SEAT[cl(Ct.season|0,0,3)]||SEAT[2],k=!SEA.set||dt<=0?1:ease(.07,dt);SEA.set=true;
-  for(const q of["g","h","fl","wl","lf"])SEA[q]+=(T[q]-SEA[q])*k;
+   长雨 long rains (Mar–May: tall green grass, the pond full), 旱季 dry season (Jun–Oct: olive grass with gold tips, the water drawing back)
+   and 深旱 late dry (straw and gold, grazed short and thin, dust in the air, cracked mud round a shrunken pond). Every quantity
+   eases over ten seconds or so, so a change of season is a continuous turn of colour, height and water level, never a cut. */
+/* g green, h height, fl flowers, wl water level, lf leaves, td gold on the tips, sp share of tufts grazed away, du dust in the air */
+const SEAT=[{g:.8,h:.84,fl:.85,wl:.62,lf:.9,td:.08,sp:0,du:0},{g:1,h:1,fl:.45,wl:1,lf:1,td:0,sp:0,du:0},
+  {g:.5,h:.94,fl:.06,wl:.4,lf:.62,td:.8,sp:.05,du:.3},{g:.04,h:.64,fl:0,wl:0,lf:.2,td:1,sp:.32,du:1}];
+const SEA={...SEAT[2],set:false};
+function seasonUpdate(dt){const T=SEAT[cl(Ct.season|0,0,3)]||SEAT[2],k=!SEA.set||dt<=0?1:ease(.3,dt);SEA.set=true;
+  for(const q of["g","h","fl","wl","lf","td","sp","du"])SEA[q]+=(T[q]-SEA[q])*k;
   /* a long shower greens the grass a little and raises the pond, whatever the season */
   const wetB=.25*WX.wet;SEA.gE=Math.min(1,SEA.g+wetB*(1-SEA.g));
   POND.wy=mix(POND.wDry,POND.wWet,Math.min(1,SEA.wl+.35*WX.wet));
-  terU.uGreen.value=SEA.gE;terU.uWet.value=Math.max(WX.wet,.3*SEA.wl);terU.uWL.value=POND.wy}
+  terU.uGreen.value=SEA.gE;terU.uWet.value=Math.max(WX.wet,.3*SEA.wl);terU.uWL.value=POND.wy;SEADU=SEA.du*(1-WX.wet)}
 /* wind: a prevailing easterly that swings slowly, with gust fronts running across the grass */
 const WIND={a:2.6,x:Math.cos(2.6),z:Math.sin(2.6),ph:0,gt:0,d:.35};
 function windUpdate(dt){WIND.d+=(st.wn-WIND.d)*Math.min(1,dt*.5);WIND.ph+=dt*(.01+.03*WIND.d);
@@ -751,11 +760,11 @@ UPD.push(dt=>{seasonUpdate(dt);windUpdate(dt)});
    cannot see. The vertex shader bends every blade along the wind with gust fronts rolling across the plain, and pushes it
    aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
-const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
+const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
   uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
+uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
 attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;
 ${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
@@ -784,7 +793,9 @@ const GR_BEND=`
     if(k>0.){vec2 n=L>1e-3?d/L:vec2(1.,0.);off.xz+=n*k*hh*.9;off.y-=k*h*.35;}}
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
-  transformed+=transpose(IR)*off/s2;transformed*=fo;`;
+  transformed+=transpose(IR)*off/s2;transformed*=fo;
+  /* the late dry season grazes a share of the tufts down to nothing */
+  transformed*=1.-smoothstep(-.04,0.,uSp-fract(vIC.x*13.7+vIC.y*7.1));`;
 /* far tufts are two crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
    camera the field reads denser than the blades it stands in for. The clump is full: a skirt of short blades packed along
    the foot (no floor shows through it), the tall ones over it, darker toward the back so it has depth */
@@ -799,13 +810,15 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
     .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
-      /* golden to olive savanna in broad sweeps (the season shifts the balance, the rains never turn it lawn green), a
-         little spread from tuft to tuft, the tips paler where they catch the sun */
-      float g=clamp(.15+.55*uG-(vSw-.5)*1.25+(vIC.x-.5)*.12,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
-      vec3 gB=vec3(.045,.065,.014),gT=vec3(.18,.22,.05),yB=vec3(.15,.1,.03),yT=vec3(.6,.45,.17),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
+      /* olive to soft green savanna, the broad sweeps of straw and gold only accents on it; the season sets the balance:
+         fresh green in the long rains, olive with gold tips as the dry season comes on, straw and gold by its end */
+      float g=clamp(-.06+1.08*uG-(vSw-.5)*.85+(vIC.x-.5)*.12,0.,1.),br=.35*(1.-smoothstep(0.,.12,uG+(vIC.x-.5)*.1)),fr=smoothstep(.8,1.,uG);
+      vec3 gB=mix(vec3(.034,.062,.017),vec3(.028,.07,.012),fr),gT=mix(vec3(.135,.215,.062),vec3(.115,.25,.045),fr),yB=vec3(.15,.1,.03),
+        yT=mix(vec3(.6,.45,.17),vec3(.66,.55,.29),.6*uDu),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
+      tip=mix(tip,yT*1.05,uTd*smoothstep(.35,.95,vB.x)*(.55+.45*vIC.y));
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y*.5)*(1.+.28*smoothstep(.7,1.,vB.x))*(1.+.14*vWv);
       #ifdef USE_MAP
       /* a card across a few pixels: its dark foot, the tuft-to-tuft spread and the blades' own light and dark only sparkle
@@ -940,7 +953,7 @@ function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chu
     const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
     const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
     if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
-UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});
 
@@ -1176,7 +1189,7 @@ function roots(x,z,n,len,sd){const r=lcg(sd);for(let i=0;i<n;i++){const px=x+(r(
 for(const t of TREES){if(t.k==="acacia")acacia(t);else baobab(t);roots(t.x,t.z,t.k==="baobab"?9:Math.round(t.h*.8),t.k==="baobab"?5:3.2,t.s)}
 for(const[x,z,s]of SHRUBS)shrub(x,z,s);
 /* two small bushes rooted in cracks on the pride rock's top, off the lions' way up */
-for(const[i,t,u,s]of[[0,.3,-1.3,.34],[1,.42,.95,.3]]){const p=PRS[i],[x,z]=prAt(p,t,u);shrub(x,z,s,prTop(p,t)-.06)}
+for(const[i,t,u,s]of[[0,.3,-1.3,.34],[1,.42,.95,.3]]){const p=PRS[i],[x,z]=prAt(p,t,u*PRB);shrub(x,z,s,prTop(p,t)-.06)}
 for(const[x,z,h,k]of TERMITE)termite(x,z,h,k);
 /* deadwood: limbs the elephants broke or the wind brought down, lying in the grass under the acacias and out on the plain.
    Heavy limbs with a fork or two and a splintered butt, one end often propped up on a fork; lighter thorn branches with
@@ -1359,7 +1372,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   /* round the section: the top, one side, the underside, the other side; the underside is flat and mostly in the ground,
      so it takes a few points only */
   const sqP=(q,b)=>{const s=(1-b)/2-.24;return q<.24?[-1+q/.12,1]:q<.24+s?[1,1-2*(q-.24)/s]:q<.24+s+b?[1-2*(q-.24-s)/b,-1]:[-1,-1+2*(q-.24-s-b)/s]};
-  const slab=(p,t)=>{const[cx,cz]=prAt(p,t,0),[hx,hz]=prH(p),top=prTop(p,t),tn=1-1.7/p.l;
+  const slab=(p,t)=>{const[cx,cz]=prAt(p,t,0),[hx,hz]=prH(p),top=prTop(p,t),tn=1-1.7*PRL/p.l;
     let hw=mix(p.l0,p.l1,t)*.5*(1+.1*fb(t*3,0,0,p.sd*7)),th=mix(p.t0,p.t1,ss(.2,1,t))*(1+.25*fb(t*4,1,0,p.sd*3));
     if(t>tn){const q=(t-tn)/(1-tn),k=Math.sqrt(Math.max(0,1-q*q));hw*=.18+.82*Math.pow(k,.8);th*=.55+.45*k}
     const g=Math.min(gH(cx,cz),gH(cx+hz*hw,cz-hx*hw),gH(cx-hz*hw,cz+hx*hw))-.45,k=ss(p.c0,p.c1,t),bot=mix(g,top-th,1-(1-k)**2);
@@ -2459,12 +2472,13 @@ NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.gnd=new Uint8Array(NAV.n);
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
   const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h,k])=>[x,z,h*(k===1?.8:.55)]),[CARCASS[0],CARCASS[1],.7],...BURROWS.map(([x,z])=>[x,z,.5]),...PLAINROCK.filter(r=>r[2]>.2).map(([x,z,s])=>[x,z,s*1.3]),
     ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
-  /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
+  /* on the kopje a lion may go wherever the rock 20 cm round is no more than a bound up or down (a top barely wider than a
+     cell still holds one); the flanks under the tops are rock */
   /* the ground at the foot of a face higher than a bound is rock too, so the wall is never a single cell a path slips through */
   const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return 0;
     if(!RK.fp[fj*RK.nx+fi]){const g=gH(x,z);for(let a=0;a<8;a++)if(rkH(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)>g+.8)return 1;return 0}
     const h=rkH(x,z);if(h<gH(x,z)+.08)return 1;let st=0;
-    for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)-h));return st>.8?1:2};
+    for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*.2,z+Math.sin(a*TAU/8)*.2)-h));return st>.32?1:2};
   /* the ground animals walk under the pride rock's overhang wherever its roof clears an elephant and no stone stands */
   const open=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return true;
     const k=fj*RK.nx+fi;return!RK.fp[k]||!RK.sol[k]&&RK.rf[k]>gH(x,z)+3.2};
@@ -4292,6 +4306,8 @@ const READY=(async()=>{window.__serBusy=1;
   onSer(root);
   window.__serBusy=0;window.__serReady=true})();
 const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
+  /* a season through the site's own control, eased in at once */
+  season:i=>{window.__set&&window.__set({season:i});SEA.set=false},
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},
   eye(){const p=W.worldToLocal(De.position.clone());return{x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2)}},
   tod(p){st.tod=p||null;const ph=phaseNow();for(const k in LK)LK[k]=k===ph?1:0;applyLighting(0)},

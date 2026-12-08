@@ -14,7 +14,7 @@ function mdGaitBody(a,D,dt){const g=gaitInit(a,D),idle=D.r.cur==="idle"&&!a.path
 /* after the feet: the neck turned about the vertical through each of its joints, a share of the angle per bone, and the toss
    as a nod about the body's own side axis */
 function mdGaitHead(a,D,dt){const g=gaitInit(a,D),R=D.rig;if(!R||!R.nk||R.dk>.02||D.lv>1)return;
-  const A=a.act,k=A&&A.k,cur=D.r.cur,idle=cur==="idle"&&!a.path,walk=cur==="walk"||cur==="gwalk"||cur==="run";
+  const A=a.act,k=A&&A.k,cur=D.r.cur,idle=cur==="idle"&&!a.path,walk=cur==="walk"||cur==="gwalk"||cur==="run"||D.lc&&D.lc.w>.5;
   if(cur==="lie"||cur==="sit"&&!(k==="alert")||cur==="graze"||cur==="browse"||cur==="roar"||D.via){g.look+=(0-g.look)*Math.min(1,dt*3);g.lead=0;g.toss=0}
   else{
     if(idle&&(g.lt-=dt)<0){g.lt=rr(2.5,7)/g.f;g.tgt=rnd()<.3?0:rr(-.75,.75)}

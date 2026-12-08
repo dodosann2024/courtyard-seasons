@@ -78,7 +78,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else setAct(a,"stand",{dur:rr(3,8)})}
 function think(a,dt){const sp=a.sp;
   a.hun=cl(a.hun+dt*.0045,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK())),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
-  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>.25&&!(L.act&&L.act.k==="rest");
+  if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>(L.act&&L.act.stalk?.6:.25)&&!(L.act&&L.act.k==="rest");
     const thr=moving&&d<sp.alertD?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
     /* buffalo bulls turn and face a lion rather than run; cows and calves bolt only a short way */
     const bull=a.k==="buffalo"&&a.male;
@@ -176,7 +176,7 @@ function bodyPose(a,dt,t){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0);
 const _lieF=new V3(),_cdF=new V3(),_lC=new V3(),_lF=new V3(),_rF=new V3(),_pl=new V3();
 function legsPose(a,dt,g){const P=a.P,M=a.M,s=a.s,sp=a.sp,f=fwd(a,_b0),offs=sp.biped?OFF.bi:a.v>sp.walk*1.35?OFF.trot:sp.pace?OFF.pace:OFF.walk;
   const moving=a.v>.06,vel=_b3.set(f.x*a.v,0,f.z*a.v),per=g.per,duty=sp.duty,rx=f.z,rz=-f.x;
-  if(moving)a.ph=(a.ph+dt/per)%1;
+  if(moving)a.ph=(a.ph+dt/per)%1;a.gp=per;
   let anySw=0;for(const L of a.legs)if(L.sw)anySw++;
   M.legs.forEach((lg,i)=>{const L=a.legs[i];
     const nx=a.x+(f.x*lg.toe.z+rx*lg.toe.x)*s,nz=a.z+(f.z*lg.toe.z+rz*lg.toe.x)*s;
@@ -220,6 +220,9 @@ function headPose(a,dt,t){const P=a.P,M=a.M,s=a.s,W2=a.want,f=fwd(a,_b0);
   let L=0;for(const i of M.nk)L+=a.D.R.B[i].len*s;const dl=T0.distanceTo(base);if(dl>L*.995)T0.sub(base).multiplyScalar(L*.995/dl).add(base);
   /* the head nods with the stride: down as each forefoot takes the weight */
   if(a.v>.05&&!a.sp.biped)T0.addScaledVector(_up,-.018*s*(1-Math.cos(a.ph*TAU*2))*cl(a.v/a.sp.walk,0,1.2));
+  /* the ostrich's head-bob: each step the head is held back against the body's motion (a share of it), then thrust ahead */
+  if(a.v>.05&&a.sp.biped){const u=(a.ph*2)%1,h=.7,Ts=a.v*.5*(a.gp||1.3),k=.3*cl(a.v/a.sp.walk,0,1.2),
+      o=k*Ts*(u<h?h/2-u:-h/2+h*(u-h)/(1-h));T0.addScaledVector(f,o).addScaledVector(_up,u<h?0:-.03*s*k*Math.sin(Math.PI*(u-h)/(1-h)))}
   P.chain(M.nk,T0,a.nkP,null,M.nk.length>2?6:3);
   P.fp(M.head);P.Q[M.head].copy(_qy).multiply(a.hQ);
   /* now and then a fly: a quick shake of the head about its own length (grazers and browsers, not while running) */
@@ -294,7 +297,9 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   case"roll":if(A.t>A.dur){const b=A.back;a.act=b}break;
   case"stretch":a.down=Math.max(0,a.down-dt);W2.lp=.15;break;
   case"roar":if(!A.snd){A.snd=1;lionRoarSnd(a)}W2.ly=0;W2.lp=A.t>.6&&A.t<2.4?.35:0;break;
-  case"hunt":{const P=A.prey;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sp.chase)}W2.ly=0;
+  /* the stalk: low and slow while the prey is further than a rush (up to 10 s, not counted against the hunt), then the chase */
+  case"hunt":{const P=A.prey,dP=Math.hypot(P.x-a.x,P.z-a.z),sk=!A.ch&&dP>9&&(A.sk=(A.sk||0)+dt)<10;if(sk)A.dur+=dt;else A.ch=1;
+      if(!sk!==!A.stalk)A.rt=0;A.stalk=sk?1:0;if((A.rt-=dt)<0){A.rt=.5;goTo(a,P.x,P.z,sk?sp.walk*.55:sp.chase)}W2.ly=0;
       if(A.t>A.dur||Math.hypot(P.x-a.x,P.z-a.z)<2.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
   case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
       W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;
@@ -379,4 +384,4 @@ BUILD.push(async()=>{
   mkAgent("ostrich","ostrichM",{x:H.ost[0],z:H.ost[1],home:H.ost,male:true});
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
-QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};
+QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.clear=(x,z,l)=>clear(x,z,!!l);QX.inIsland=inIsland;QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

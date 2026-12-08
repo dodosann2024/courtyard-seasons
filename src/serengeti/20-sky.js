@@ -13,7 +13,7 @@ const SKY_TILE=Math.PI*.5,SKY_HOR=-16*D2R,VD_DROP=200*Math.tan(-SKY_HOR);
 const skyU={map:{value:null},uYaw0:{value:168*D2R},uTile:{value:SKY_TILE},uVspan:{value:SKY_TILE*(576/1024)},uHor:{value:SKY_HOR},
   uSkyK:{value:1.45},uSunDir:{value:new V3()},uSunVis:{value:1},uExpo:{value:1},uCon:{value:1.08},
   uK:{value:new T.V4(1,0,0,0)},uMoonW:{value:new V3(0,.3,-1)},uMoonL:{value:1},uT:{value:0},
-  uCov:{value:0},uDark:{value:0},uHg:{value:0},uDust:{value:0},uDustC:{value:new C3("#a77a4a")},uRain:{value:0},uShaft:{value:0},
+  uCov:{value:0},uDark:{value:0},uHg:{value:0},uDust:{value:0},uDustC:{value:new C3("#c09a6c")},uRain:{value:0},uShaft:{value:0},
   uBolt:{value:0},uBoltA:{value:0},uIc:{value:0},uIcA:{value:0},uBoltS:{value:0},uBoltE:{value:0},uRb:{value:0},uRbDir:{value:new V3(0,-1,0)},
   uVdSun:{value:new V3(0,1,0)},top:jt.top,bot:jt.bot,uGlowC:jt.uGlowC,uGlowA:jt.uGlowA,uSunDisk:jt.uSunDisk};
 const skyM=new T.SM({uniforms:skyU,side:1,depthWrite:false,depthTest:true,fog:false,toneMapped:false,transparent:true,premultipliedAlpha:true,
@@ -182,6 +182,8 @@ let _shMask=null,_shR=null,_shT=null;
 /* ---------------- weather ----------------
    晴 clear (scattered/towering/cirrus), 阴 overcast, 雾 morning mist, 雨 rain (light/moderate/heavy/thunderstorm). The long
    rains come in the wet season; a shower soaks the grass, swells the pond and leaves the air washed and a rainbow behind. */
+/* the late dry season's dust in the air, 0..1, set by the season pass */
+let SEADU=0;
 const WX={fog:0,fb:0,fa:0,clr:0,nb:3,rain:0,ovc:0,dark:0,wet:0,after:0,shel:0,flash:0,bolt:0,boltA:0,boltS:0,boltE:0,bAge:9,icF:0,icA:0,ic:4,rb:0,shaft:0,sunK:1};
 const FOGLV=[0,.55,.8,1];
 const WXT={sun:[0,0,0],cloud:[.86,.25,.2],lrain:[.42,.22,.55],mrain:[.62,.4,.7],hrain:[.86,.62,.9],storm:[.95,.8,1]};
@@ -256,7 +258,7 @@ function applyLighting(dt){
     if(jt.moonDir){const ma=moonAzL+YAW,me=24*D2R;jt.moonDir.value.set(Math.cos(me)*Math.sin(ma),Math.sin(me),Math.cos(me)*Math.cos(ma))}
     if(jt.flash)jt.flash.value=WX.flash*.5;if(jt.uMist){jt.uMist.value=WX.fa*(1-.5*nk);jt.uMistC.value=WX.clr}}
   skyU.uK.value.set(LK.sunset,LK.day,LK.night,LK.sunrise);skyU.uSunVis.value=sunVis;skyU.uExpo.value=Cn?Cn.toneMappingExposure:1;skyU.uCon.value=mix(1.06,1.1,LK.sunset);
-  skyU.uCov.value=WX.ovc;skyU.uDark.value=WX.dark;skyU.uHg.value=0;skyU.uDust.value=0;skyU.uRain.value=WX.rain;skyU.uShaft.value=WX.shaft;skyU.uRb.value=WX.rb;
+  skyU.uCov.value=WX.ovc;skyU.uDark.value=WX.dark;skyU.uHg.value=0;skyU.uDust.value=.3*SEADU*(1-WX.ovc)*(1-LK.night);skyU.uRain.value=WX.rain;skyU.uShaft.value=WX.shaft;skyU.uRb.value=WX.rb;
   {const ma=moonAzL+YAW;skyU.uMoonW.value.set(Math.sin(ma),.3,Math.cos(ma));skyU.uMoonL.value=jt&&jt.uMoonVis?cl(jt.uMoonVis.value*1.2,.25,1):1}
   skyU.uBolt.value=WX.bolt;skyU.uBoltA.value=WX.boltA;skyU.uBoltS.value=WX.boltS;skyU.uBoltE.value=WX.boltE;
   skyU.uIc.value=WX.icF*(.6+.4*Math.sin(st.t*47));skyU.uIcA.value=WX.icA;
@@ -265,14 +267,14 @@ function applyLighting(dt){
      back in the air (a few per cent on the near bank, under a tenth on the far one from the overview); close views keep a
      long span and stay clear. Rain and mist bring their own, nearer fog in over it */
   if(Jt.fog){const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),hn=cdw*.8,hf=hn+Math.max(cdw*2.4,140);
-    const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf),fk=.72*WX.fa;
+    const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf)*(1-.4*SEADU),fk=.72*WX.fa;
     Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(Math.min(far*.45,hn),cdw*.4,fk);
-    _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9).lerp(_c2.set("#e6d6bc"),.35*LK.day*(1-WX.ovc));Jt.fog.color.copy(_c1)}
+    _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9).lerp(_c2.set("#e6d6bc"),.35*LK.day*(1-WX.ovc)).lerp(_c2.set("#d6bc94"),.45*SEADU*LK.day*(1-WX.ovc));Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
   {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);
    g.uBH.value=cl(4*lo*LK.night,0,1)*(1-.6*WX.ovc);g.uSat.value*=1-.12*g.uBH.value}
   g.uTint.value.set(0,0,0);for(const p in LK){const t=LIT[p].tint;g.uTint.value.x+=t[0]*LK[p];g.uTint.value.y+=t[1]*LK[p];g.uTint.value.z+=t[2]*LK[p]}
-  g.uTint.value.lerp(_v.set(.97,.99,1.03),.5*WX.ovc).lerp(_v.set(1.05,.99,.9),.45*WX.clr);
+  g.uTint.value.lerp(_v.set(1.05,1,.9),.5*SEADU*(1-WX.ovc)).lerp(_v.set(.97,.99,1.03),.5*WX.ovc).lerp(_v.set(1.05,.99,.9),.45*WX.clr);
   g.uAsp.value=innerWidth/Math.max(1,innerHeight)}
 const _sp=new V3();
 function sunScreen(){

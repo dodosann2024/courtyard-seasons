@@ -8,12 +8,13 @@ NAV.n=NAV.nx*NAV.nz;NAV.fix=new Uint8Array(NAV.n);NAV.gnd=new Uint8Array(NAV.n);
 (function navStatic(){const{x0,z0,d,nx,nz}=NAV;
   const OB=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?t.r*.48:.45]),...SHRUBS.map(([x,z,s])=>[x,z,s*.75]),...TERMITE.map(([x,z,h,k])=>[x,z,h*(k===1?.8:.55)]),[CARCASS[0],CARCASS[1],.7],...BURROWS.map(([x,z])=>[x,z,.5]),...PLAINROCK.filter(r=>r[2]>.2).map(([x,z,s])=>[x,z,s*1.3]),
     ...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.95])];
-  /* on the kopje a lion may go wherever no neighbouring cell is more than a bound up or down; the flanks under the tops are rock */
+  /* on the kopje a lion may go wherever the rock 20 cm round is no more than a bound up or down (a top barely wider than a
+     cell still holds one); the flanks under the tops are rock */
   /* the ground at the foot of a face higher than a bound is rock too, so the wall is never a single cell a path slips through */
   const kop=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return 0;
     if(!RK.fp[fj*RK.nx+fi]){const g=gH(x,z);for(let a=0;a<8;a++)if(rkH(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)>g+.8)return 1;return 0}
     const h=rkH(x,z);if(h<gH(x,z)+.08)return 1;let st=0;
-    for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*d,z+Math.sin(a*TAU/8)*d)-h));return st>.8?1:2};
+    for(let a=0;a<8;a++)st=Math.max(st,Math.abs(gS(x+Math.cos(a*TAU/8)*.2,z+Math.sin(a*TAU/8)*.2)-h));return st>.32?1:2};
   /* the ground animals walk under the pride rock's overhang wherever its roof clears an elephant and no stone stands */
   const open=(x,z)=>{const fi=Math.round((x-RK.x0)/RK.d),fj=Math.round((z-RK.z0)/RK.d);if(fi<0||fj<0||fi>=RK.nx||fj>=RK.nz)return true;
     const k=fj*RK.nx+fi;return!RK.fp[k]||!RK.sol[k]&&RK.rf[k]>gH(x,z)+3.2};

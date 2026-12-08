@@ -72,6 +72,12 @@ export const SHOTS = {
   flowers2: {cam: [15.6, .8, -1.2, 14.2, .2, -3.6], solo: [99], tod: "day", season: 0},
   mid: {cam: [0, 6, 21, 0, 0, 4], solo: [99], tod: "day"},
   treebase: {cam: [-6.9, 1.1, -8.1, -8.4, .3, -9.6], solo: [99], tod: "day"},
+  // the big umbrella thorn and the baobab from about 11, 30 and 65 m (near, mid, far), and the acacia against the sun
+  trnear: {cam: [-5, 3.2, 6, -14.2, 4.8, -1.2], solo: [99], tod: "day"},
+  trmid: {cam: [10, 7, 17, -10, 4, -4], solo: [99], tod: "day"},
+  trfar: {cam: [32, 16, 46, -6, 3, -5], solo: [99], tod: "day"},
+  baonear: {cam: [3, 3.5, -2, 12.6, 6.5, -10.8], solo: [99], tod: "day"},
+  trback: {cam: [-24, 3, -10, -14.2, 5, -1.2], solo: [99], tod: "day"},
   dusk: {cam: null, tod: "sunset", hour: 18.6},
   // the user's own phone shots (--iphone): the pride from a low orbit some 60 m out, the pond to the left and the baobab
   // behind (the lions some 70-150 px tall on the 3x screen), and the same pride from close by on the kopje
@@ -82,6 +88,11 @@ export const SHOTS = {
   day: {cam: null, tod: "day"},
   // the user's phone framing of 2026-12-08 (--iphone --ih 744): the island from some 90 m out over the pond, the baobab behind it, the kopje right
   userip: {cam: [-40, 50, 76, 5, 0, -2], tod: "day"},
+  // the same view in each of the four seasons (the site's season buttons: short rains, long rains, dry, late dry)
+  userip0: {cam: [-40, 50, 76, 5, 0, -2], tod: "day", season: 0},
+  userip1: {cam: [-40, 50, 76, 5, 0, -2], tod: "day", season: 1},
+  userip2: {cam: [-40, 50, 76, 5, 0, -2], tod: "day", season: 2},
+  userip3: {cam: [-40, 50, 76, 5, 0, -2], tod: "day", season: 3},
   night: {cam: null, tod: "night"},
   rain: {cam: null, tod: "day", weather: "hrain", season: 1},
   dry: {cam: null, tod: "day", season: 3},
@@ -149,7 +160,13 @@ export const SHOTS = {
   prwide: {cam: [1.5, 6.5, 17, 14, 2.4, 1.6], tod: "day"},
   prposter: {cam: [2.6, 1.5, 12.6, 10.8, 4.9, 2.2], an0: 13, act: "stand", yaw: -1.05, tod: "sunset"},
   prclose: {cam: [12.6, 2.3, 6.6, 15.6, 2.4, 1.2], solo: [99], tod: "day"},
-  prtip: {cam: [8.6, 6.4, 6.2, 10.9, 5.3, 2.2], tod: "day"},
+  prtip: {cam: [10.2, 3.1, 4.8, 14.2, 1.9, 1.3], tod: "day"},
+  // the rock alone: close up on the tip and the overhang, from the plain some 10 m off, and from behind across its beds
+  prnear: {cam: [11.2, 1.5, 4.9, 15.2, 1.1, 1.2], solo: [99], tod: "day", season: 0},
+  prmid: {cam: [7.2, 2.4, 10.2, 15.6, 1, 1.2], solo: [99], tod: "day", season: 0},
+  prback: {cam: [21.5, 2.3, 4.8, 15.5, .9, .9], solo: [99], tod: "day", season: 0},
+  // the rock beside the male standing out on its tip, for scale
+  prscale: {cam: [7.5, 2.6, 11.5, 17, 1, .6], an0: 13, act: "stand", yaw: -1.05, tod: "day", season: 0},
   kopwide: {cam: [5, 9, 15, 14.5, 0, 1.5], solo: [99], tod: "day"},
   koptop: {cam: [14.9, 19, 8.5, 14.9, 0, 1.8], solo: [99], tod: "day"},
   kopside: {cam: [8.6, 1.7, -3.2, 15, 1.1, 1.6], solo: [99], tod: "day"},
@@ -244,7 +261,6 @@ for (const n of names) {
   await page.evaluate(s => {
     const Q = window.__serQA(), C = window.__cy || null;Q.freeze(false);Q.lvCap = s.LV;
     window.__set && window.__set({weather: s.weather || "sun", ct: "scattered"});
-    if (s.season != null && window.__setSeason) window.__setSeason(s.season);
     Q.tod(s.tod || null);Q.hour(s.hour == null ? null : s.hour);
     if (s.act) {const i = s.an ? s.an[0] : s.an0;Q.act(i, s.act);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
     Q.solo(s.solo || null);

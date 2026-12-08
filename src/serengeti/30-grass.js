@@ -3,17 +3,18 @@
    cannot see. The vertex shader bends every blade along the wind with gust fronts rolling across the plain, and pushes it
    aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
-const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},
+const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
-  uCam:terU.uCam,uFd:{value:new T.V2(60,100)}};
+  uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16];
+uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
 attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;
 ${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
   vec3 ip=instanceMatrix[3].xyz;mat3 IR=mat3(instanceMatrix);float s2=dot(IR[0],IR[0]);
   float h=aB.x;vB=aB;vIC=instanceColor;vS=aS;
+  vRA=1.;if(uRAb.z>0.){vec2 rq=(instanceMatrix[3].xz-uRAb.xy)/uRAb.zw;if(rq.x>0.&&rq.y>0.&&rq.x<1.&&rq.y<1.)vRA=texture2D(uRA,rq).r;}
   /* the under-sward (instance colour z lifted by 2) thins out over the far side of whatever the camera looks at: a tuft whose
      colour z is past the share kept at its distance shrinks away (grassLod stops drawing those wholly gone) */
   float ul=step(1.5,vIC.z),fo=1.,cf=0.;vIC.z-=2.*ul;
@@ -36,7 +37,9 @@ const GR_BEND=`
     if(k>0.){vec2 n=L>1e-3?d/L:vec2(1.,0.);off.xz+=n*k*hh*.9;off.y-=k*h*.35;}}
   float lo=length(off.xz);off.y-=lo*lo*.35;
   transformed*=vec3(1.,mix(.55,1.,uH),1.);
-  transformed+=transpose(IR)*off/s2;transformed*=fo;`;
+  transformed+=transpose(IR)*off/s2;transformed*=fo;
+  /* the late dry season grazes a share of the tufts down to nothing */
+  transformed*=1.-smoothstep(-.04,0.,uSp-fract(vIC.x*13.7+vIC.y*7.1));`;
 /* far tufts are two crossed cards carrying a painted clump of blades: a fortieth of the triangles, and from the orbit
    camera the field reads denser than the blades it stands in for. The clump is full: a skirt of short blades packed along
    the foot (no floor shows through it), the tall ones over it, darker toward the back so it has depth */
@@ -51,13 +54,15 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
     .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
-      /* golden to olive savanna in broad sweeps (the season shifts the balance, the rains never turn it lawn green), a
-         little spread from tuft to tuft, the tips paler where they catch the sun */
-      float g=clamp(.15+.55*uG-(vSw-.5)*1.25+(vIC.x-.5)*.12,0.,1.),br=1.-smoothstep(0.,.22,uG+(vIC.x-.5)*.2);
-      vec3 gB=vec3(.045,.065,.014),gT=vec3(.18,.22,.05),yB=vec3(.15,.1,.03),yT=vec3(.6,.45,.17),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
+      /* olive to soft green savanna, the broad sweeps of straw and gold only accents on it; the season sets the balance:
+         fresh green in the long rains, olive with gold tips as the dry season comes on, straw and gold by its end */
+      float g=clamp(-.06+1.08*uG-(vSw-.5)*.85+(vIC.x-.5)*.12,0.,1.),br=.35*(1.-smoothstep(0.,.12,uG+(vIC.x-.5)*.1)),fr=smoothstep(.8,1.,uG);
+      vec3 gB=mix(vec3(.034,.062,.017),vec3(.028,.07,.012),fr),gT=mix(vec3(.135,.215,.062),vec3(.115,.25,.045),fr),yB=vec3(.15,.1,.03),
+        yT=mix(vec3(.6,.45,.17),vec3(.66,.55,.29),.6*uDu),bB=vec3(.075,.05,.025),bT=vec3(.27,.19,.09);
       vec3 base=mix(mix(yB,gB,g),bB,br),tip=mix(mix(yT,gT,g),bT,br);
+      tip=mix(tip,yT*1.05,uTd*smoothstep(.35,.95,vB.x)*(.55+.45*vIC.y));
       tip=mix(tip,tip*vec3(1.1,.95,.8),vIC.y*.5)*(1.+.28*smoothstep(.7,1.,vB.x))*(1.+.14*vWv);
       #ifdef USE_MAP
       /* a card across a few pixels: its dark foot, the tuft-to-tuft spread and the blades' own light and dark only sparkle
@@ -70,12 +75,12 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif
-      c*=1.-.3*uWet;
+      c*=(1.-.3*uWet)*mix(vRA,sqrt(vRA),vB.x);
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
        #ifdef USE_MAP
-       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22)*(1.-uNt);
+       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22*vRA)*(1.-uNt);
        #else
        totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
        #endif
@@ -192,6 +197,6 @@ function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chu
     const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
     const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
     if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
-UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
+UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});

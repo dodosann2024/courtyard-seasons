@@ -24,7 +24,7 @@ const NKOP=0;
 const BOULD=[[-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
 /* the blocks split down a joint into two halves with a crevice between: {index:[angle of the joint in the block's frame, gap]} */
 const KSPLIT={};
-/* the pride rock, in its frame (PR, 10-terrain.js): s metres along its heading, u across, a turned from the heading toward n.
+/* the pride rock, in its frame (PR, 10-terrain.js), laid out at full size and scaled by PRV, PRL and PRB: s metres along its heading, u across, a turned from the heading toward n.
    slab: a bedded plate whose top climbs from the ground to h metres over its length l, l0..l1 wide, t0..t1 thick; its
    underside lies in the ground up to the fraction c0 of its length and sweeps up under the overhang by c1; lip turns its
    tip up. The main slab is the promontory the male stands out on; the low one beside it toward the view is the lioness's
@@ -38,7 +38,11 @@ const PRS=[
   {k:"pil",s:6.9,u:-.55,s1:5.3,u1:-.25,w:1,d:1.2,sd:6},
   {k:"blk",s:7.6,u:3.2,a:.9,l:1.15,w:.85,h:.62,tl:.32,sd:7},{k:"blk",s:7.3,u:-2.35,a:2.1,l:.95,w:.7,h:.55,tl:-.28,sd:8},
   {k:"blk",s:5.6,u:4.1,a:.4,l:.75,w:.6,h:.42,tl:.2,sd:9},{k:"blk",s:9.2,u:-2.6,a:1.7,l:.62,w:.5,h:.36,tl:-.35,sd:10},
-  {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11}];
+  {k:"blk",s:-.7,u:3.2,a:2.6,l:.8,w:.65,h:.45,tl:.25,sd:11},
+  /* slabs fallen from the nose and the flank, lying tilted at the foot */
+  {k:"blk",s:10.9,u:.9,a:1.25,l:1.9,w:1.3,h:.5,tl:.22,sd:12},{k:"blk",s:9.7,u:2.7,a:.45,l:1.4,w:1,h:.38,tl:-.26,sd:13}];
+for(const p of PRS){for(const k of["s","l","s1"])if(p[k]!=null)p[k]*=PRL;for(const k of["u","l0","l1","w","d","u1"])if(p[k]!=null)p[k]*=PRB;
+  for(const k of["h","t0","t1","lip"])if(p[k]!=null)p[k]*=PRV;if(p.tl!=null)p.tl*=PRV/PRL}
 /* a piece's heading, and its point at fraction t along it, in island x,z */
 const prH=p=>{const c=Math.cos(p.a||0),s=Math.sin(p.a||0);return[PR.dx*c+PR.nx*s,PR.dz*c+PR.nz*s]};
 const prAt=(p,t,u)=>{const[o0,o1]=prW(p.s,p.u),[hx,hz]=prH(p),L=p.l||0;return[o0+hx*L*t+hz*(u||0),o1+hz*L*t-hx*(u||0)]};
@@ -56,4 +60,4 @@ const inBould=(x,z,m)=>BOULD.concat(PRF).some(([bx,bz,rx,,rz,yaw])=>{const dx=x-
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.72])];
 /* where the lions rest, each looking out the way the rock points: the male out on the tip of the promontory, the lioness on
    the end of her ledge, and a third place halfway up the slab */
-const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});
+const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3*PRB),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});

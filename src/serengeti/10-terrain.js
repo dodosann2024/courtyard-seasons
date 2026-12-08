@@ -14,17 +14,20 @@ const pondD=(x,z)=>{const dx=(x-POND.x)/POND.rx,dz=(z-POND.z)/POND.rz,a=Math.ata
    west over the plain toward the pond, its tip out over the grass. PR is its frame: the root where the slab leaves the ground,
    its heading d (to the pond) and n across it (toward the default view); prW gives the island x,z of a point s along, u across */
 const PR={x:18.5,z:.15,dx:-.966,dz:.259};PR.nx=PR.dz;PR.nz=-PR.dx;
+/* the rock stands only a little over the grass: every piece is drawn at PRV of its height, PRL of its length and PRB of its
+   breadth (a little broader than the rest, so a lion still lies on the tops) */
+const PRV=.4,PRL=.5,PRB=.72;
 const prW=(s,u)=>[PR.x+PR.dx*s+PR.nx*u,PR.z+PR.dz*s+PR.nz*u];
 /* kopF is its skirt: the low swell the back of the rock sits in and the coarse grit weathered off it, thinning the grass */
-const KOP=(([x,z])=>({x,z}))(prW(2.4,.3));
-const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.3,2.3)+.5*G2(x,z,...prW(6.4,-.4),1.6,1.4));
+const KOP=(([x,z])=>({x,z}))(prW(2.4*PRL,.3*PRB));
+const kopF=(x,z)=>ss(.35,.9,G2(x,z,KOP.x,KOP.z,3.3*PRL,2.3*PRL)+.5*G2(x,z,...prW(6.4*PRL,-.4*PRB),1.6*PRL,1.4*PRL));
 /* the plain is smooth and broad: long low swells a few tens of metres across, the land rising softly at the back and in two
    easy rises toward the pride rock, nothing shorter than a stride or so to pit it */
 function groundRaw(x,z){
   let h=.5*(fbm2(x*.042+3.1,z*.042+7.3,2)-.5)*2+.1*Math.sin(x*.19+z*.08+1.3)*Math.sin(z*.15-x*.05+.4);
   h+=.55*ss(-3,-15,z)*(1-.5*ss(6,18,x));
   h+=.25*G2(x,z,-13.5,-1.5,7,6);
-  h+=.3*G2(x,z,6,-6,6.5,5)+.24*G2(x,z,KOP.x,KOP.z,3.75,3);
+  h+=.3*G2(x,z,6,-6,6.5,5)+.24*PRV*G2(x,z,KOP.x,KOP.z,3.75*PRL,3*PRL);
   const pd=pondD(x,z);
   const bank=POND.wWet+.07;
   if(pd<0)h=bank-1.25*ss(-.15,3.6,-pd)-.12*ss(0,1.2,-pd)+.05*(fbm2(x*.6,z*.6,2)-.5);
@@ -111,19 +114,21 @@ let TER=null;
   const Ic=[];for(let ia=0;ia<NA;ia+=2){const ib=(ia+2)%NA;for(let k=0;k<J.length-1;k++){const a=ia*NJ+J[k],b=ib*NJ+J[k],a1=ia*NJ+J[k+1],b1=ib*NJ+J[k+1];Ic.push(a,b,a1,b,b1,a1)}}
   const gc=new T.BG();for(const k in g.attributes)gc.setAttribute(k,g.attributes[k]);gc.setIndex(Ic);gc.computeBoundingSphere();
   TER={g,gc,NA,NJ,NT}})();
-const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null},uGM2:{value:null}};
+const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null},uGM2:{value:null},
+  /* the pride rock's shade on the ground and the grass round its foot (32-flora.js), over its raster's rectangle */
+  uRA:{value:null},uRAb:{value:new T.V4(0,0,0,0)}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT+SWEEP_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2,uRA;uniform vec4 uRAb;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT+SWEEP_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g,br=gm.b*(1.-step(.5,vK.z));
       /* under the tufts: a low thatch of the same blades (their base and tip colours for the season), streaked along two
          lies of the grass, so the field reads as one sward; a few patches of bare earth stay open */
-      float gS=clamp(.15+.55*uGreen-(sweep(vWp.xz)-.5)*1.25+(n-.5)*.08,0.,1.),fw=length(fwidth(vWp.xz));
-      vec3 thB=mix(vec3(.15,.1,.03),vec3(.045,.065,.014),gS),thT=mix(vec3(.6,.45,.17),vec3(.18,.22,.05),gS);
+      float gS=clamp(-.06+1.08*uGreen-(sweep(vWp.xz)-.5)*.85+(n-.5)*.08,0.,1.),fw=length(fwidth(vWp.xz));
+      vec3 thB=mix(vec3(.15,.1,.03),vec3(.034,.062,.017),gS),thT=mix(vec3(.6,.45,.17),mix(vec3(.135,.215,.062),vec3(.115,.25,.045),smoothstep(.8,1.,uGreen)),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       vec4 gm2=texture2D(uGM2,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tq=1.-step(.5,vK.z),bare=gm2.r*tq,brn=gm2.g*tq,dug=gm2.b*tq;
       /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
@@ -134,6 +139,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec3 fc=mix(thB,thT,.24+.1*smoothstep(.45,.78,pz))*mix(vec3(.95,1.04,.95),vec3(1.05,.99,.92),smoothstep(.3,.72,pz2))*(.92+.1*dn2(vWp.xz*2.6+.4));
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.12*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr)*(1.-.9*br)*(1.-.92*brn)*(1.-dug));
       diffuseColor.rgb*=mix(.86+.28*n2+.2*(n-.5),.95+.1*n2,vK.x*(1.-tr));
+      if(uRAb.z>0.){vec2 rq=(vWp.xz-uRAb.xy)/uRAb.zw;if(rq.x>0.&&rq.y>0.&&rq.x<1.&&rq.y<1.)diffuseColor.rgb*=mix(1.,texture2D(uRA,rq).r,.9);}
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
       float pb=smoothstep(.7,.8,dn2(vWp.xz*13.))*fd(fw,.08);

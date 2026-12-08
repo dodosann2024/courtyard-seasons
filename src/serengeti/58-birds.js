@@ -91,4 +91,4 @@ BUILD.push(async()=>{mkGeo("vulture",SPECIES.vulture());await yieldT();mkGeo("ro
   buildButterflies();BF.im.userData.L5=1;
   for(let i=0;i<30;i++)birdsUpdate(1/30,i/30);
   for(const b of FB)onSer(b.m);onSer(BF.im)});
-QX.FB=FB;
+QX.FB=FB;QX.PERCH=PERCH;

@@ -73,7 +73,7 @@ for (const pg of PAGES) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), "wkp-"));
   for (const mode of MODES) {
     const tag = `${pg}_${mode}`, dir = path.join(OUT, tag), vid = path.join(OUT, "vid-" + tag); fs.rmSync(dir, {recursive: true, force: true}); fs.mkdirSync(dir, {recursive: true});
-    const ctx = await webkit.launchPersistentContext(prof, {...devices["iPhone 13"], ignoreHTTPSErrors: true, ...(process.env.TZID ? {timezoneId: process.env.TZID} : {}), recordVideo: {dir: vid, size: {width: 390, height: 844}}});
+    const ctx = await webkit.launchPersistentContext(prof, {...devices["iPhone 13"], ignoreHTTPSErrors: true, ...(process.env.TZID ? {timezoneId: process.env.TZID} : {}), recordVideo: {dir: vid, size: devices["iPhone 13"].viewport}});
     const page = ctx.pages()[0] || await ctx.newPage(); const logs = [];
     page.on("console", m => { if (m.type() === "error" || m.type() === "warning") logs.push(m.type() + ": " + m.text().slice(0, 300)); });
     page.on("pageerror", e => logs.push("pageerror: " + String(e).slice(0, 300)));

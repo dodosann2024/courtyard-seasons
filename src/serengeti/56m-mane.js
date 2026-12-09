@@ -14,9 +14,9 @@ const windGust=(x,z)=>_mjn(x*.09-WIND.x*WIND.gt*.9,z*.09-WIND.z*WIND.gt*.9)*1.25
 const MANE_GLSL=`
   if(aMn>0.){float w=aMn,lk=dn3(position*3.5);
     vec3 wd=vec3(uMnW.x,0.,uMnW.y),sd=vec3(-uMnW.y,0.,uMnW.x),wo=normalize(uMnM*wd+vec3(1e-4));
-    float ph=uMnF.x*uMnF.z-dot(position,wo)*7.+lk*2.4;
+    float ph=uMnF.x*uMnF.z-dot(position,wo)*15.+lk*3.;
     vec3 off=uMnL*w*(.8+.4*lk)+uMnI*w;
-    off+=(wd*sin(ph)*.6+sd*sin(ph*1.31+1.7)*.45+vec3(0.,.3,0.)*sin(ph*.77+2.))*uMnF.y*w*(.6+.4*lk);
+    off+=(wd*sin(ph)*.6+sd*sin(ph*1.31+1.7)*.45)*uMnF.y*w*(.6+.4*lk);
     transformed+=uMnM*off;}
 `;
 /* the weight: along the neck from the withers to the head bone (t 0..1, a little either side) and out from it (d, file

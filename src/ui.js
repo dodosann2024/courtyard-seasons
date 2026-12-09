@@ -39,7 +39,10 @@ async function ldLift(){const l=$("#ld");if(!l){window.__firstFrame=performance.
   for(const t=performance.now();cur==="desert"&&wkM&&dcUp()&&performance.now()-t<6e4;)await sleep(100);
   await raf();await raf();
   if(!l.isConnected)return;clearInterval(ldI);ldBar&&ldSet(1);
-  window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");setTimeout(()=>l.remove(),1100)}
+  /* the scene holds the frame on the screen while the screen fades (__cyFade): a next frame of seconds on a slow GPU would hold
+     the fade's own frames off the screen, and the fade would be a cut */
+  window.__cyFade=1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");
+  setTimeout(()=>{l.remove();if(!(cur==="desert"&&dcUp()))window.__cyFade=0},1100)}
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
    models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight

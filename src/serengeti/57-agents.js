@@ -70,9 +70,9 @@ function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
   const opts=[];
   /* most of an animal's day is spent on the spot: grazing, chewing the cud, dozing or lying up; it walks only to a fresh patch,
      the water or the shade. Whatever it is doing it tends to go on doing */
-  if(k==="lion"){const nd=Math.min(1,night+dusk);opts.push(["rest",.35+.7*(1-nd)+a.fat],["patrol",.05+.25*nd],["drink",a.thr*1.2-.1]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.35]);
+  if(k==="lion"){const nd=Math.min(1,night+dusk);opts.push(["rest",.6+.7*(1-nd)+a.fat],["patrol",.02+.1*nd],["drink",a.thr*1.5-.6]);if(a.act&&a.act.k==="rest")opts.push(["stretch",.2]);
     /* the lioness hunts as the light goes, and only once she is hungry again (a hunt leaves her sated) */
-    if(a.male)opts.push(["roar",.08+.3*nd]);else opts.push(["hunt",(.1+.75*nd)*ss(.4,.85,a.hun)])}
+    if(a.male)opts.push(["roar",.05+.6*nd]);else opts.push(["hunt",(.1+1.1*nd)*ss(.5,.9,a.hun)])}
   else if(k==="giraffe")opts.push(["browse",a.hun*1.1+.25],["wander",.03],["rest",a.fat*.6+.25*dayK()],["stand",.22]);
   else opts.push(["graze",a.hun*1.05+.18],["drink",a.thr*1.25-.08],["wander",.02],["rest",a.fat*.85+(sp.lie?night*.45:0)+.3*dayK()],["stand",.2+.15*(1-a.hun)]);
   const cx=H[0],cz=H[1];if(!a.lion&&Math.hypot(a.x-cx,a.z-cz)>H[2]*2)opts.push(["home",.9]);
@@ -87,7 +87,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
     const[x,z]=randAround(mix(a.x,H[0],pull),mix(a.z,H[1],pull),far?H[2]*.6:k==="wander"?4:Math.min(H[2],6),a.r,a.lion,.9);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(50,140)});goTo(a,x,z,sp.walk*(k==="graze"?.6:k==="wander"?.7:.85))}
   else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(14,28),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk*.75,sdk.yaw)}
-  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];a.act.bed=b;goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.06,.06))}}
+  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(90,200)*(1.5-.5*Math.min(1,nightK()+duskK())):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];a.act.bed=b;goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.06,.06))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
@@ -108,7 +108,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
   else if(k==="stand")setAct(a,"stand",{dur:rr(35,110),cud:/buffalo|giraffe/.test(a.k)});
   else setAct(a,"stand",{dur:rr(3,8)})}
 function think(a,dt){const sp=a.sp;
-  a.hun=cl(a.hun+dt*.003,0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK()))*(a.lion?.12:.4),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
+  a.hun=cl(a.hun+dt*(a.lion?.0018:.003),0,1);a.thr=cl(a.thr+dt*.0032*(1+.6*(1-nightK()))*(a.lion?.12:.4),0,1);a.fat=cl(a.fat+dt*.0022*(1+2*(a.v/Math.max(.1,sp.walk)-1>0?1:0)),0,1);
   if(sp.alertD){const[L,d]=nearestLion(a);const moving=L&&L.v>(L.act&&L.act.stalk?.6:.25)&&!(L.act&&L.act.k==="rest");
     /* a lion passing at a distance is watched (the grazing head-ups); one close, or walking their way, alarms them */
     const tw=moving&&((a.x-L.x)*Math.sin(L.yaw)+(a.z-L.z)*Math.cos(L.yaw))>d*.6,thr=moving&&(d<sp.alertD*.6||tw&&d<sp.alertD)?1:0;a.alert+=((thr?1:0)-a.alert)*Math.min(1,dt*1.5);
@@ -355,14 +355,15 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
   /* the stalk: low and slow while the prey is further than a rush (up to 10 s, not counted against the hunt), then the chase */
   /* down off the rock and across the grass at a walk, the crouched stalk from 14 m, the rush from 9 m (or once the stalk has
      gone on 12 s, or at once if the prey bolts within 12 m); only the rush is timed. It ends with the catch, the prey clear by
-     22 m, a rush with no way through, a stalk given up when the prey bolts from further off, or 100 s gone (the way down off the ledge is long) */
+     22 m, a rush with no way through, a way that holds her up 3 s, a stalk given up when the prey bolts from further off, or 100 s gone (the way down off the ledge is long) */
   case"hunt":{const P=A.prey,dP=Math.hypot(P.x-a.x,P.z-a.z);
       const bolt=P.act&&P.act.k==="flee";if(!A.ch&&bolt&&dP>12){a.hun*=.6;setAct(a,"alert",{dur:rr(4,7),from:P});break}
       if(!A.ch){const ap=dP>14;if(!ap)A.sk=(A.sk||0)+dt;if(!ap&&(dP<=9||A.sk>12)||bolt)A.ch=1;else A.dur+=dt}
       A.np=A.ch&&!a.path?(A.np||0)+dt:0;
       const md=A.ch?0:dP>14?2:1;if(md!==A.md){A.md=md;A.rt=0}A.stalk=md===1?1:0;
       if((A.rt-=dt)<0){A.rt=.5;const[px,pz]=navSnap(P.x,P.z,a.r+.2,true);goTo(a,px,pz,md===0?sp.chase:md===1?sp.walk*.55:sp.walk)}W2.ly=0;
-      if(A.t>A.dur||dP<2.2||A.t>100||A.ch&&dP>22||A.np>1.2){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
+      A.sl=a.v<.1&&A.t>4?(A.sl||0)+dt:0;
+      if(A.t>A.dur||dP<2.2||A.t>100||A.ch&&dP>22||A.np>1.2||A.sl>3){a.hun=0;setAct(a,"alert",{dur:rr(4,7),from:P})}}break;
   case"browse":if(arrived&&A.leaf){a.fy=A.leaf.yaw;const L=A.leaf,chew=Math.sin(t*4.5)*.03*s;W2.mode=1;W2.M.set(L.x+Math.sin(L.yaw)*-.15+chew,L.y-.05,L.z+Math.cos(L.yaw)*-.15);
       W2.f.set(Math.sin(a.yaw),.45,Math.cos(a.yaw));a.hun=Math.max(0,a.hun-dt*.03)}break;
   case"patrol":if(!a.path){if(A.wp>=A.pts.length)A.t=A.dur+1;else{const p=A.pts[A.wp++];goTo(a,p[0],p[1],sp.walk)}}W2.ly=0;break;
@@ -447,6 +448,8 @@ BUILD.push(async()=>{
   ring(H.herd[0]-4.5,H.herd[1]+.5,3,2.2,.3).forEach(([x,z],i)=>mkAgent("zebra","zebra",{x,z,home:H.herd,s:rr(.95,1.04),tint:ZT[i]}));
   mkBuffalo(H.buf);
   mkAgent("lion","lionM",{x:LION_BEDS[0][0],z:LION_BEDS[0][1],yaw:LION_BEDS[0][2],home:H.lion,male:true,lie:true});mkAgent("lion","lionF",{x:LION_BEDS[1][0],z:LION_BEDS[1][1],yaw:LION_BEDS[1][2],home:H.lion,lie:true});
+  /* the pride is found lying up on its rock, neither hungry nor thirsty yet */
+  for(const a of AG)if(a.lion){a.hun=rr(.1,.45);a.thr=rr(0,.2);startAct(a,"rest")}
   for(const a of AG){if(a.lion)setAct(a,"rest",{dur:rr(40,90),pose:a.male?0:1});}
   for(let i=0;i<40;i++)animalsUpdate(1/30,i/30);onSer(W)});
 QX.AG=AG;QX.gS=gS;QX.rkH=rkH;QX.NAV=NAV;QX.LION_BEDS=LION_BEDS;QX.navPath=navPath;QX.GEO=GEO;QX.lod=()=>animalLod(true);QX.BOULD=BOULD;QX.TREES=TREES;QX.SHRUBS=SHRUBS;QX.TERMITE=TERMITE;QX.act=(i,k)=>{const a=AG[i];if(a)startAct(a,k)};QX.clear=(x,z,l)=>clear(x,z,!!l);QX.capGap=(i,j)=>capGap(AG[i],AG[j]).g;QX.inIsland=inIsland;QX.solo=l=>{for(let i=0;i<AG.length;i++)AG[i].m.visible=AG[i].mp.visible=!l||l.includes(i)};

@@ -58,7 +58,8 @@ const PRF=PRS.map(p=>{const[hx,hz]=prH(p),yaw=Math.atan2(-hz,hx);
 const inBould=(x,z,m)=>BOULD.concat(PRF).some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.72])];
-/* where the lions rest on the level top of the promontory, looking out the way the rock points: the male forward on one side
-   (his head short of the nose), the lioness a body's length back on the other, so each body lies wholly on the stone and
-   their bodies' circles (a lion's .55 m) stay apart; and a third place halfway up the slab */
-const LION_BEDS=[[...prAt(PRS[0],.72,-.41),0],[...prAt(PRS[0],.625,.56),0],[...prAt(PRS[0],.5,0),0]].map(b=>{const[hx,hz]=prH(PRS[0]);b[2]=Math.atan2(hx,hz);return b});
+/* where the lions rest, head up the rock the way it points: the male up on the promontory's top, the lioness below him on the
+   low ledge; each body, head to tail, lies a hand's breadth or more inside the stone's edges, and each bed is far enough in for
+   a lion's walking room (.55 m), so it gets up and walks off by the way it came rather than stopping at an edge; and a third
+   place halfway up the slab */
+const LION_BEDS=[[PRS[0],.625,.1,-.2],[PRS[1],.45,.2,-.1],[PRS[0],.5,0,0]].map(([p,t,u,d])=>{const[hx,hz]=prH(p);return[...prAt(p,t,u),Math.atan2(hx,hz)+d]});

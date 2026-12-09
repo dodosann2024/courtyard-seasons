@@ -2,6 +2,9 @@
 // framed tight from four sides, at the start, middle and end of every clip (and the bind pose), once from directory A and once
 // from directory B. Reports, per model, how many pixels differ at all and the largest channel difference.
 // Usage: A=/tmp/main/assets/models B=assets/models MODELS=camel_v4b,ser_elephant OUT=/tmp/glbdiff node tools/e2e/glb-diff.mjs
+// A model may name what the scene takes from it (model:mode), both files then compared through it: "nomr" drawn without
+// roughness and metalness maps (the desert's coat materials drop them), "emis" only the first emissive map found, drawn flat
+// (the UV scorpion's glow, the one thing desert.js reads from that file).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/local/bin/google-chrome"].find(p => fs.existsSync(p));
 const ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--disable-gpu-watchdog"];
 const A = path.resolve(process.env.A), B = path.resolve(process.env.B), OUT = process.env.OUT || "/tmp/glbdiff", S = +(process.env.SIZE || 512);
-const MODELS = process.env.MODELS.split(",");
+const MODELS = process.env.MODELS.split(",").map(x => x.split(":"));
 fs.mkdirSync(OUT, {recursive: true});
 const TYPES = {".js": "text/javascript", ".wasm": "application/wasm", ".glb": "model/gltf-binary", ".html": "text/html"};
 const page0 = `<!doctype html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"/v/three.module.min.js"}}</script>
@@ -23,7 +26,12 @@ const S=${S},r=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:tr
 const k=new KTX2Loader().setTranscoderPath("/v/").detectSupport(r),ld=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(k);
 const sc=new THREE.Scene();sc.background=new THREE.Color(.5,.55,.6);sc.add(new THREE.HemisphereLight(0xffffff,0x443322,1.2));const dl=new THREE.DirectionalLight(0xffffff,2.5);dl.position.set(3,5,4);sc.add(dl);
 const cam=new THREE.PerspectiveCamera(30,1,.001,1e4);
-window.run=async(dir,name)=>{await MeshoptDecoder.ready;const g=await ld.loadAsync("/"+dir+"/"+name+".glb");const root=g.scene;sc.add(root);
+window.run=async(dir,name,mode)=>{await MeshoptDecoder.ready;const g=await ld.loadAsync("/"+dir+"/"+name+".glb");let root=g.scene;
+  if(mode==="nomr")root.traverse(o=>{for(const m of o.material?[].concat(o.material):[]){m.roughnessMap=null;m.metalnessMap=null;m.needsUpdate=true}});
+  if(mode==="emis"){let t=null;root.traverse(o=>{if(!t&&o.material&&o.material.emissiveMap)t=o.material.emissiveMap});
+    const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:t}));const oc=new THREE.OrthographicCamera(-1,1,1,-1,0,2);q.position.z=-1;
+    const s2=new THREE.Scene();s2.add(q);r.render(s2,oc);return[r.domElement.toDataURL("image/png")]}
+  sc.add(root);
   root.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
   const mx=new THREE.AnimationMixer(root),poses=[null];for(const c of g.animations)for(const f of [0,.5,1])poses.push([c,f]);
   const shots=[];for(const p of poses){mx.stopAllAction();if(p){const a=mx.clipAction(p[0]);a.play();mx.setTime(0);mx.update(p[1]*p[0].duration*.999)}else mx.setTime(0);
@@ -40,10 +48,10 @@ const srv = await new Promise(res => { const s = http.createServer((q, w) => {
   s.listen(0, "127.0.0.1", () => res(`http://127.0.0.1:${s.address().port}/`)); });
 const browser = await puppeteer.launch({executablePath: CHROME, headless: "new", protocolTimeout: 900000, args: ARGS});
 const res = {};
-for (const m of MODELS) {
+for (const [m, mode] of MODELS) {
   const shots = {};
   for (const d of ["A", "B"]) { const p = await browser.newPage(); await p.goto(srv); await p.waitForFunction(() => window.run);
-    shots[d] = await p.evaluate((d, m) => window.run(d, m), d, m); await p.close(); }
+    shots[d] = await p.evaluate((d, m, mode) => window.run(d, m, mode), d, m, mode || ""); await p.close(); }
   let diffPx = 0, maxD = 0, total = 0;
   for (let i = 0; i < shots.A.length; i++) {
     const a = PNG.decode(Buffer.from(shots.A[i].split(",")[1], "base64")), b = PNG.decode(Buffer.from(shots.B[i].split(",")[1], "base64"));

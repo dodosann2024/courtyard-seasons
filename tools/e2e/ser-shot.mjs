@@ -4,7 +4,7 @@ import path from "node:path";
 import fs from "node:fs";
 import {serve, open, sleep} from "./ser-lib.mjs";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const ROOT = process.env.ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const argv = process.argv.slice(2);
 // --iphone: the user's own phone (430 x 932 at 3x), a phone like --mobile; --ih N: its page height (744 is Safari with both bars); --w/--h: a desktop window of that size
 const iphone = argv.includes("--iphone"), mobile = iphone || argv.includes("--mobile");
@@ -88,6 +88,16 @@ export const SHOTS = {
   day: {cam: null, tod: "day"},
   // the user's phone framing of 2026-12-08 (--iphone --ih 744): the island from some 90 m out over the pond, the baobab behind it, the kopje right
   userip: {cam: [-40, 50, 76, 5, 0, -2], tod: "day"},
+  // the user's phone shots of 2026-12-09 (--iphone): down onto the pride rock from the east, the pond to the left; and from
+  // just under the south rim up past the cliff to the baobab, the pride rock to the right
+  usrlion: {cam: [34, 15, 5, 8, 0, 1.5], tod: "day"},
+  usrtree: {cam: [8, 1, 32, 11, 1.5, -8], tod: "day"},
+  // the pride at rest on the rock; the baobab from some 25 m; the cliff and underside from off the south rim
+  lionbed: {cam: [21, 4.5, 6, 15.5, 1.8, 1.6], tod: "day"},
+  lionrest: {cam: [21, 4.5, 6, 15.5, 1.8, 1.6], multi: [[13, "rest"], [14, "rest"]], sim: 40, tod: "day"},
+  usrlionrest: {cam: [34, 15, 5, 8, 0, 1.5], multi: [[13, "rest"], [14, "rest"]], sim: 40, tod: "day"},
+  baomid: {cam: [34, 8, 6, 12.6, 5, -10.8], solo: [99], tod: "day"},
+  cliff: {cam: [-6, -4, 38, 2, -3, 10], tod: "day"},
   // the same view in each of the four seasons (the site's season buttons: short rains, long rains, dry, late dry)
   userip0: {cam: [-40, 50, 76, 5, 0, -2], tod: "day", season: 0},
   userip1: {cam: [-40, 50, 76, 5, 0, -2], tod: "day", season: 1},

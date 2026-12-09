@@ -69,7 +69,7 @@ float terPit(vec2 p){vec2 c=floor(p),f=fract(p);float h=0.,dn=.25+.35*dn2(p*.09+
 let TER=null;
 (function buildTerrain(){
   /* the top's rings are spaced along the radius a little finer than its spokes are at the rim, so neither sets a coarser mesh */
-  const NA=MOB?200:264,NT=MOB?42:64,NS=14,NU=MOB?12:14,NJ=NT+NS+NU+1;
+  const NA=MOB?200:264,NT=MOB?42:64,NS=MOB?17:24,NU=MOB?12:14,NJ=NT+NS+NU+1;
   const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*3);
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),grus=sC(.58,.47,.36),rockD=sC(.33,.3,.27);
   const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
@@ -83,16 +83,24 @@ let TER=null;
         if(kp>.2){const w=ss(.2,.9,kp);c.lerp(grus,w*.4);c.lerp(rockD,.25*ss(.55,.8,fbm2(x*1.7,z*1.7,3))*w);k0=1-.55*w}
       }else if(j<NT+NS){const t=(j-NT)/(NS-1);
         const top=gH(ca*R*.985,sa*R*.985),bot=Math.min(top-2.4,underY(ca*R,sa*R,1)+.4);
-        /* the lip rounds over, then a near-vertical wall bulges out between the ledges */
-        const lip=ss(0,.28,t),rr2=R*(.985+.025*Math.sin(Math.min(1,t*3.2)*Math.PI*.5)-.035*ss(.5,1,t)+.02*Math.sin(t*9+a*3)*(1-lip*.3));
-        x=ca*rr2;z=sa*rr2;y=mix(top,bot,t<.28?(t/.28)*.12:.12+(t-.28)/.72*.88);
-        const n=fbm2(a*6,y*.9,3),b=st[Math.abs(Math.floor(y/1.1+n*1.2+11))%st.length];c.copy(b).multiplyScalar(.85+.3*n);
-        if(t<.12)c.lerp(soilD,.6);
+        y=mix(top,bot,t<.2?(t/.2)*.09:.09+(t-.2)/.8*.91);
+        /* the lip rounds over the dark soil and its roots, then a near-vertical wall of beds: the hard ones stand out as
+           ledges with a shadowed undercut below, the soft ones between are weathered back, and rain has cut gullies down it,
+           some 1-3 m apart, deepest a little under the lip and blurring out toward the underside */
+        const n=fbm2(a*6,y*.9,3),bp=y/1.1+n*1.2+11,bi=Math.floor(bp),bf=bp-bi,hard=fbm2(bi*1.7+a*2.1,3.3,2)>.47?1:0,dw=ss(.08,.2,t);
+        const led=hard*(ss(0,.18,bf)*(1-ss(.45,.75,bf)))*.32*dw,und=hard*ss(.75,.95,bf)*dw;
+        const gl=ss(.5,.78,fbm2(ca*9+3.1,sa*9+7.7,3)+.12*Math.sin(y*1.3+a*5))*ss(.1,.35,t)*(1-.5*ss(.7,1,t));
+        const lip=ss(0,.28,t),rr2=R*(.985+.025*Math.sin(Math.min(1,t*3.2)*Math.PI*.5)-.035*ss(.5,1,t)+.02*Math.sin(t*9+a*3)*(1-lip*.3))+led-.55*gl-.12*(1-hard)*dw;
+        x=ca*rr2;z=sa*rr2;
+        const b=st[Math.abs(bi)%st.length];c.copy(b).multiplyScalar((.85+.3*n)*(1-.32*gl)*(1-.3*und)*(1+.1*led/.32));
+        if(t<.12)c.lerp(soilD,.6*(1-ss(.06,.12,t)));if(t<.06)c.lerp(sC(.2,.14,.09),.5);
       }else{const t=(j-NT-NS)/NU,rho=1-t;x=ca*R*rho*.97;z=sa*R*rho*.97;y=underY(x,z,rho);
-        const n=fbm2(x*.3+a,y*.8,3),b=st[Math.abs(Math.floor(y/1.1+n*1.4+11))%st.length];c.copy(b).multiplyScalar(.62+.3*n);
+        /* knuckles of harder rock hang below the soft beds, a metre or two across, so the underside never draws a clean bowl */
+        const kn=ss(.6,.85,fbm2(x*.3+5.3,z*.3+9.1,3))*ss(.05,.35,t);y-=1.5*kn;
+        const n=fbm2(x*.3+a,y*.8,3),b=st[Math.abs(Math.floor(y/1.1+n*1.4+11))%st.length];c.copy(b).multiplyScalar((.62+.3*n)*(1-.18*kn));
       }
       if(j>=NT){/* overhangs and weathered pockets, pushed along the outward direction */
-        const n=fbm3(x*.22,y*.35,z*.22,3)-.5,rad=j<NT+NS?.9:1.6;x+=ca*n*rad;z+=sa*n*rad;y+=(j>=NT+NS?n*.8:0)}
+        const n=fbm3(x*.22,y*.35,z*.22,3)-.5+.45*(fbm3(x*.55+7,y*.7,z*.55+3,2)-.5)*ss(NT+2,NT+6,j),rad=j<NT+NS?.9:1.6;x+=ca*n*rad;z+=sa*n*rad;y+=(j>=NT+NS?n*.8:0)}
       const o=(ia*NJ+j)*3;P[o]=x;P[o+1]=y;P[o+2]=z;Cc[o]=c.r;Cc[o+1]=c.g;Cc[o+2]=c.b;K[(ia*NJ+j)*3]=k0;K[(ia*NJ+j)*3+1]=k1;K[(ia*NJ+j)*3+2]=j<NT?0:j<NT+NS?1:2}}
   const I=[];for(let ia=0;ia<NA;ia++){const ib=(ia+1)%NA;for(let j=0;j<NJ-1;j++){const a=ia*NJ+j,b=ib*NJ+j;I.push(a,b,a+1,b,b+1,a+1)}}
   const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}});
@@ -116,12 +124,14 @@ let TER=null;
   TER={g,gc,NA,NJ,NT}})();
 const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null},uGM2:{value:null},
   /* the pride rock's shade on the ground and the grass round its foot (32-flora.js), over its raster's rectangle */
-  uRA:{value:null},uRAb:{value:new T.V4(0,0,0,0)}};
+  uRA:{value:null},uRAb:{value:new T.V4(0,0,0,0)},
+  /* the pride rock's sandstone photographs (32-flora.js loads them), also laid on the cliff and underside */
+  uHasT:{value:0},uTs:{value:null},uNs:{value:null},uRs:{value:null}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
-  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
-    .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2,uRA;uniform vec4 uRAb;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT+SWEEP_GLSL)
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp,vON,vAX,vAY,vAZ;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;vON=normal;vAX=normalize(normalMatrix*vec3(1.,0.,0.));vAY=normalize(normalMatrix*vec3(0.,1.,0.));vAZ=normalize(normalMatrix*vec3(0.,0.,1.));");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2,uRA,uTs,uNs,uRs;uniform vec4 uRAb;uniform float uHasT,uWS,uGT,uWT;uniform vec2 uWD;varying vec3 vK;varying vec3 vWp,vON,vAX,vAY,vAZ;"+GLSL_NOISE+FD_GLSL+TER_PIT+SWEEP_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g,br=gm.b*(1.-step(.5,vK.z));
@@ -139,6 +149,9 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec3 fc=mix(thB,thT,.24+.1*smoothstep(.45,.78,pz))*mix(vec3(.95,1.04,.95),vec3(1.05,.99,.92),smoothstep(.3,.72,pz2))*(.92+.1*dn2(vWp.xz*2.6+.4));
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.12*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr)*(1.-.9*br)*(1.-.92*brn)*(1.-dug));
       diffuseColor.rgb*=mix(.86+.28*n2+.2*(n-.5),.95+.1*n2,vK.x*(1.-tr));
+      {vec2 q=vWp.xz,wd=normalize(uWD+vec2(1e-4,0.));float gu=(dn2(q*.09-uWD*uGT*.9)*1.25+dn2(q*.31+uWD*uGT*.4)*.35)*(.45+.75*min(uWS,1.));
+       float wv=smoothstep(.15,1.,sin(dot(q,wd)*.42-uWT*1.9+2.2*dn2(q*.05))),wb=clamp(.55*wv+.45*smoothstep(.35,1.3,gu)-.32,0.,1.)*vK.x*(1.-vK.y)*(1.-tr)*smoothstep(6.,30.,distance(vWp,uCam));
+       float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lu)*vec3(1.08,1.06,.96)*1.1,wb*.32)*(1.+.16*wb);}
       if(uRAb.z>0.){vec2 rq=(vWp.xz-uRAb.xy)/uRAb.zw;if(rq.x>0.&&rq.y>0.&&rq.x<1.&&rq.y<1.)diffuseColor.rgb*=mix(1.,texture2D(uRA,rq).r,.9);}
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -179,6 +192,20 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float ang=atan(vWp.z,vWp.x),jc=ang*38.+dn2(vec2(ang*9.,vWp.y*.3))*1.2,jt=smoothstep(.45,.5,abs(fract(jc)-.5))*step(.8,dn2(vec2(floor(jc),floor(sy*.5))))*fd(length(fwidth(vWp)),.9);
       float seep=smoothstep(.55,.85,dn2(vec2(ang*9.,vWp.y*.12+3.)))*(1.-smoothstep(-1.,1.,fract(sy*.25)*2.-1.));
       diffuseColor.rgb*=mix(1.,(.66+.6*bd)*(.88+.24*bd2)*(1.-.3*jt)*(1.-.35*seep),cf);
+      /* the photographed sandstone on the wall, at two scales so its pattern never repeats round the island: grain, pits
+         and fractures near, blocks and weathered faces from afar, all in the strata's own colours */
+      vec3 tNc=vec3(0.,1.,0.);float tRc=.96;
+      if(cf>.5&&uHasT>.5){vec3 on=normalize(vON),bw=pow(abs(on),vec3(4.));bw/=bw.x+bw.y+bw.z;vec3 sg=sign(on+1e-4),p=vWp;
+        vec2 uX=vec2(p.z*sg.x,-p.y)/3.,uZ=vec2(-p.x*sg.z,-p.y)/3.,uY=vec2(p.x*sg.y,p.z)/3.;
+        vec3 cs=texture2D(uTs,uX).rgb*bw.x+texture2D(uTs,uZ).rgb*bw.z+texture2D(uTs,uY).rgb*bw.y;
+        float lm=dot(texture2D(uTs,uX*.27+.31).rgb*bw.x+texture2D(uTs,uZ*.27+.53).rgb*bw.z+texture2D(uTs,uY*.27+.17).rgb*bw.y,vec3(.2126,.7152,.0722))/.1124;
+        vec3 rx=texture2D(uRs,uX).rgb*bw.x+texture2D(uRs,uZ).rgb*bw.z+texture2D(uRs,uY).rgb*bw.y;
+        float ls=dot(cs,vec3(.2126,.7152,.0722))/.1124;vec3 ds=mix(vec3(ls),cs/vec3(.216,.09,.03),.22);
+        diffuseColor.rgb*=clamp(ds,.2,2.4)*mix(1.,clamp(lm,.4,1.8),.55)*mix(1.,rx.r,.6);tRc=rx.g;
+        vec3 nX=texture2D(uNs,uX).xyz*2.-1.,nZ=texture2D(uNs,uZ).xyz*2.-1.,nY=texture2D(uNs,uY).xyz*2.-1.;
+        nX.x*=sg.x;nZ.x*=-sg.z;nY.x*=sg.y;nX.xy*=1.4;nZ.xy*=1.4;nY.xy*=1.4;
+        nX=vec3(nX.xy+on.zy,abs(nX.z)*on.x);nY=vec3(nY.xy+on.xz,abs(nY.z)*on.y);nZ=vec3(nZ.xy+on.xy,abs(nZ.z)*on.z);
+        tNc=normalize(nX.zyx*bw.x+nY.xzy*bw.y+nZ.xyz*bw.z);}
       /* the pond's margin: wet and dark just above the waterline, cracked pale mud higher up in the dry season */
       float above=vWp.y-uWL,wetB=vK.y*(1.-smoothstep(.02,.35,above));
       float crack=smoothstep(.42,.5,abs(fract(dn2(vWp.xz*1.6)*6.)-.5))*vK.y*smoothstep(.05,.3,above)*(1.-uWet);
@@ -194,10 +221,10 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
        else{float ang=atan(p.z,p.x),sy=p.y*4.2+dn2(p.xz*.35)*2.2;
          h=(dn2(vec2(sy,.37))-.5)*.07*fd(px,.24)+(dn2(vec2(sy*3.1,5.1))-.5)*.025*fd(px,.08)
           +(dn2(vec2(ang*160.,p.y*2.))-.5)*.012*fd(px,.06);
-}
+         if(uHasT>.5)normal=normalize(mat3(vAX,vAY,vAZ)*tNc);}
        vec3 sx=dFdx(-vViewPosition),sy2=dFdy(-vViewPosition),r1=cross(sy2,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;
        vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));roughnessFactor=mix(roughnessFactor,1.,tr*.6);")};
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));roughnessFactor=mix(roughnessFactor,1.,tr*.6);roughnessFactor=mix(roughnessFactor,clamp(tRc+.05,.8,1.),cf);")};
 withSoft(terM,"serTerS");
 const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.userData.L5=1;W.add(terMesh);
 const terProxy=new T.Mesh(TER.gc,terM);terProxy.receiveShadow=terProxy.castShadow=true;terProxy.userData.L6=1;W.add(terProxy);

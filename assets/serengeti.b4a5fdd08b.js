@@ -197,7 +197,7 @@ float terPit(vec2 p){vec2 c=floor(p),f=fract(p);float h=0.,dn=.25+.35*dn2(p*.09+
 let TER=null;
 (function buildTerrain(){
   /* the top's rings are spaced along the radius a little finer than its spokes are at the rim, so neither sets a coarser mesh */
-  const NA=MOB?200:264,NT=MOB?42:64,NS=14,NU=MOB?12:14,NJ=NT+NS+NU+1;
+  const NA=MOB?200:264,NT=MOB?42:64,NS=MOB?17:24,NU=MOB?12:14,NJ=NT+NS+NU+1;
   const P=new Float32Array(NA*NJ*3),Cc=new Float32Array(NA*NJ*3),K=new Float32Array(NA*NJ*3);
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),grus=sC(.58,.47,.36),rockD=sC(.33,.3,.27);
   const st=[sC(.66,.4,.24),sC(.52,.31,.19),sC(.74,.55,.36),sC(.45,.27,.17),sC(.6,.45,.31),sC(.37,.25,.17)];
@@ -211,16 +211,24 @@ let TER=null;
         if(kp>.2){const w=ss(.2,.9,kp);c.lerp(grus,w*.4);c.lerp(rockD,.25*ss(.55,.8,fbm2(x*1.7,z*1.7,3))*w);k0=1-.55*w}
       }else if(j<NT+NS){const t=(j-NT)/(NS-1);
         const top=gH(ca*R*.985,sa*R*.985),bot=Math.min(top-2.4,underY(ca*R,sa*R,1)+.4);
-        /* the lip rounds over, then a near-vertical wall bulges out between the ledges */
-        const lip=ss(0,.28,t),rr2=R*(.985+.025*Math.sin(Math.min(1,t*3.2)*Math.PI*.5)-.035*ss(.5,1,t)+.02*Math.sin(t*9+a*3)*(1-lip*.3));
-        x=ca*rr2;z=sa*rr2;y=mix(top,bot,t<.28?(t/.28)*.12:.12+(t-.28)/.72*.88);
-        const n=fbm2(a*6,y*.9,3),b=st[Math.abs(Math.floor(y/1.1+n*1.2+11))%st.length];c.copy(b).multiplyScalar(.85+.3*n);
-        if(t<.12)c.lerp(soilD,.6);
+        y=mix(top,bot,t<.2?(t/.2)*.09:.09+(t-.2)/.8*.91);
+        /* the lip rounds over the dark soil and its roots, then a near-vertical wall of beds: the hard ones stand out as
+           ledges with a shadowed undercut below, the soft ones between are weathered back, and rain has cut gullies down it,
+           some 1-3 m apart, deepest a little under the lip and blurring out toward the underside */
+        const n=fbm2(a*6,y*.9,3),bp=y/1.1+n*1.2+11,bi=Math.floor(bp),bf=bp-bi,hard=fbm2(bi*1.7+a*2.1,3.3,2)>.47?1:0,dw=ss(.08,.2,t);
+        const led=hard*(ss(0,.18,bf)*(1-ss(.45,.75,bf)))*.32*dw,und=hard*ss(.75,.95,bf)*dw;
+        const gl=ss(.5,.78,fbm2(ca*9+3.1,sa*9+7.7,3)+.12*Math.sin(y*1.3+a*5))*ss(.1,.35,t)*(1-.5*ss(.7,1,t));
+        const lip=ss(0,.28,t),rr2=R*(.985+.025*Math.sin(Math.min(1,t*3.2)*Math.PI*.5)-.035*ss(.5,1,t)+.02*Math.sin(t*9+a*3)*(1-lip*.3))+led-.55*gl-.12*(1-hard)*dw;
+        x=ca*rr2;z=sa*rr2;
+        const b=st[Math.abs(bi)%st.length];c.copy(b).multiplyScalar((.85+.3*n)*(1-.32*gl)*(1-.3*und)*(1+.1*led/.32));
+        if(t<.12)c.lerp(soilD,.6*(1-ss(.06,.12,t)));if(t<.06)c.lerp(sC(.2,.14,.09),.5);
       }else{const t=(j-NT-NS)/NU,rho=1-t;x=ca*R*rho*.97;z=sa*R*rho*.97;y=underY(x,z,rho);
-        const n=fbm2(x*.3+a,y*.8,3),b=st[Math.abs(Math.floor(y/1.1+n*1.4+11))%st.length];c.copy(b).multiplyScalar(.62+.3*n);
+        /* knuckles of harder rock hang below the soft beds, a metre or two across, so the underside never draws a clean bowl */
+        const kn=ss(.6,.85,fbm2(x*.3+5.3,z*.3+9.1,3))*ss(.05,.35,t);y-=1.5*kn;
+        const n=fbm2(x*.3+a,y*.8,3),b=st[Math.abs(Math.floor(y/1.1+n*1.4+11))%st.length];c.copy(b).multiplyScalar((.62+.3*n)*(1-.18*kn));
       }
       if(j>=NT){/* overhangs and weathered pockets, pushed along the outward direction */
-        const n=fbm3(x*.22,y*.35,z*.22,3)-.5,rad=j<NT+NS?.9:1.6;x+=ca*n*rad;z+=sa*n*rad;y+=(j>=NT+NS?n*.8:0)}
+        const n=fbm3(x*.22,y*.35,z*.22,3)-.5+.45*(fbm3(x*.55+7,y*.7,z*.55+3,2)-.5)*ss(NT+2,NT+6,j),rad=j<NT+NS?.9:1.6;x+=ca*n*rad;z+=sa*n*rad;y+=(j>=NT+NS?n*.8:0)}
       const o=(ia*NJ+j)*3;P[o]=x;P[o+1]=y;P[o+2]=z;Cc[o]=c.r;Cc[o+1]=c.g;Cc[o+2]=c.b;K[(ia*NJ+j)*3]=k0;K[(ia*NJ+j)*3+1]=k1;K[(ia*NJ+j)*3+2]=j<NT?0:j<NT+NS?1:2}}
   const I=[];for(let ia=0;ia<NA;ia++){const ib=(ia+1)%NA;for(let j=0;j<NJ-1;j++){const a=ia*NJ+j,b=ib*NJ+j;I.push(a,b,a+1,b,b+1,a+1)}}
   const g=geoFrom(P,null,Cc,I,{aK:{a:K,n:3}});
@@ -244,12 +252,14 @@ let TER=null;
   TER={g,gc,NA,NJ,NT}})();
 const terU={uCam:{value:new V3(0,30,60)},uWet:{value:0},uGreen:{value:.5},uT:{value:0},uWL:{value:POND.wWet},uGM:{value:null},uGM2:{value:null},
   /* the pride rock's shade on the ground and the grass round its foot (32-flora.js), over its raster's rectangle */
-  uRA:{value:null},uRAb:{value:new T.V4(0,0,0,0)}};
+  uRA:{value:null},uRAb:{value:new T.V4(0,0,0,0)},
+  /* the pride rock's sandstone photographs (32-flora.js loads them), also laid on the cliff and underside */
+  uHasT:{value:0},uTs:{value:null},uNs:{value:null},uRs:{value:null}};
 const terM=new T.MSM({vertexColors:true,roughness:.96,metalness:0});
 terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
-  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp;")
-    .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2,uRA;uniform vec4 uRAb;varying vec3 vK;varying vec3 vWp;"+GLSL_NOISE+FD_GLSL+TER_PIT+SWEEP_GLSL)
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aK;varying vec3 vK;varying vec3 vWp,vON,vAX,vAY,vAZ;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvK=aK;vWp=position;vON=normal;vAX=normalize(normalMatrix*vec3(1.,0.,0.));vAY=normalize(normalMatrix*vec3(0.,1.,0.));vAZ=normalize(normalMatrix*vec3(0.,0.,1.));");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uGreen,uWL;uniform vec3 uCam;uniform sampler2D uGM,uGM2,uRA,uTs,uNs,uRs;uniform vec4 uRAb;uniform float uHasT,uWS,uGT,uWT;uniform vec2 uWD;varying vec3 vK;varying vec3 vWp,vON,vAX,vAY,vAZ;"+GLSL_NOISE+FD_GLSL+TER_PIT+SWEEP_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       float n=dfbm(vWp.xz*.7),n2=dn2(vWp.xz*3.1);
       vec4 gm=texture2D(uGM,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tr=gm.r*(1.-step(.5,vK.z)),lt=gm.g,br=gm.b*(1.-step(.5,vK.z));
@@ -267,6 +277,9 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec3 fc=mix(thB,thT,.24+.1*smoothstep(.45,.78,pz))*mix(vec3(.95,1.04,.95),vec3(1.05,.99,.92),smoothstep(.3,.72,pz2))*(.92+.1*dn2(vWp.xz*2.6+.4));
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(thB,thT,.12+.34*th),fc,far)*vec3(1.1,.97,.82)*(1.-.12*far),vK.x*(1.-bare*mix(1.,.5,far))*(1.-vK.y)*mix(.55+.2*n,.92,far)*(1.-.85*tr)*(1.-.9*br)*(1.-.92*brn)*(1.-dug));
       diffuseColor.rgb*=mix(.86+.28*n2+.2*(n-.5),.95+.1*n2,vK.x*(1.-tr));
+      {vec2 q=vWp.xz,wd=normalize(uWD+vec2(1e-4,0.));float gu=(dn2(q*.09-uWD*uGT*.9)*1.25+dn2(q*.31+uWD*uGT*.4)*.35)*(.45+.75*min(uWS,1.));
+       float wv=smoothstep(.15,1.,sin(dot(q,wd)*.42-uWT*1.9+2.2*dn2(q*.05))),wb=clamp(.55*wv+.45*smoothstep(.35,1.3,gu)-.32,0.,1.)*vK.x*(1.-vK.y)*(1.-tr)*smoothstep(6.,30.,distance(vWp,uCam));
+       float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lu)*vec3(1.08,1.06,.96)*1.1,wb*.32)*(1.+.16*wb);}
       if(uRAb.z>0.){vec2 rq=(vWp.xz-uRAb.xy)/uRAb.zw;if(rq.x>0.&&rq.y>0.&&rq.x<1.&&rq.y<1.)diffuseColor.rgb*=mix(1.,texture2D(uRA,rq).r,.9);}
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -307,6 +320,20 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       float ang=atan(vWp.z,vWp.x),jc=ang*38.+dn2(vec2(ang*9.,vWp.y*.3))*1.2,jt=smoothstep(.45,.5,abs(fract(jc)-.5))*step(.8,dn2(vec2(floor(jc),floor(sy*.5))))*fd(length(fwidth(vWp)),.9);
       float seep=smoothstep(.55,.85,dn2(vec2(ang*9.,vWp.y*.12+3.)))*(1.-smoothstep(-1.,1.,fract(sy*.25)*2.-1.));
       diffuseColor.rgb*=mix(1.,(.66+.6*bd)*(.88+.24*bd2)*(1.-.3*jt)*(1.-.35*seep),cf);
+      /* the photographed sandstone on the wall, at two scales so its pattern never repeats round the island: grain, pits
+         and fractures near, blocks and weathered faces from afar, all in the strata's own colours */
+      vec3 tNc=vec3(0.,1.,0.);float tRc=.96;
+      if(cf>.5&&uHasT>.5){vec3 on=normalize(vON),bw=pow(abs(on),vec3(4.));bw/=bw.x+bw.y+bw.z;vec3 sg=sign(on+1e-4),p=vWp;
+        vec2 uX=vec2(p.z*sg.x,-p.y)/3.,uZ=vec2(-p.x*sg.z,-p.y)/3.,uY=vec2(p.x*sg.y,p.z)/3.;
+        vec3 cs=texture2D(uTs,uX).rgb*bw.x+texture2D(uTs,uZ).rgb*bw.z+texture2D(uTs,uY).rgb*bw.y;
+        float lm=dot(texture2D(uTs,uX*.27+.31).rgb*bw.x+texture2D(uTs,uZ*.27+.53).rgb*bw.z+texture2D(uTs,uY*.27+.17).rgb*bw.y,vec3(.2126,.7152,.0722))/.1124;
+        vec3 rx=texture2D(uRs,uX).rgb*bw.x+texture2D(uRs,uZ).rgb*bw.z+texture2D(uRs,uY).rgb*bw.y;
+        float ls=dot(cs,vec3(.2126,.7152,.0722))/.1124;vec3 ds=mix(vec3(ls),cs/vec3(.216,.09,.03),.22);
+        diffuseColor.rgb*=clamp(ds,.2,2.4)*mix(1.,clamp(lm,.4,1.8),.55)*mix(1.,rx.r,.6);tRc=rx.g;
+        vec3 nX=texture2D(uNs,uX).xyz*2.-1.,nZ=texture2D(uNs,uZ).xyz*2.-1.,nY=texture2D(uNs,uY).xyz*2.-1.;
+        nX.x*=sg.x;nZ.x*=-sg.z;nY.x*=sg.y;nX.xy*=1.4;nZ.xy*=1.4;nY.xy*=1.4;
+        nX=vec3(nX.xy+on.zy,abs(nX.z)*on.x);nY=vec3(nY.xy+on.xz,abs(nY.z)*on.y);nZ=vec3(nZ.xy+on.xy,abs(nZ.z)*on.z);
+        tNc=normalize(nX.zyx*bw.x+nY.xzy*bw.y+nZ.xyz*bw.z);}
       /* the pond's margin: wet and dark just above the waterline, cracked pale mud higher up in the dry season */
       float above=vWp.y-uWL,wetB=vK.y*(1.-smoothstep(.02,.35,above));
       float crack=smoothstep(.42,.5,abs(fract(dn2(vWp.xz*1.6)*6.)-.5))*vK.y*smoothstep(.05,.3,above)*(1.-uWet);
@@ -322,10 +349,10 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
        else{float ang=atan(p.z,p.x),sy=p.y*4.2+dn2(p.xz*.35)*2.2;
          h=(dn2(vec2(sy,.37))-.5)*.07*fd(px,.24)+(dn2(vec2(sy*3.1,5.1))-.5)*.025*fd(px,.08)
           +(dn2(vec2(ang*160.,p.y*2.))-.5)*.012*fd(px,.06);
-}
+         if(uHasT>.5)normal=normalize(mat3(vAX,vAY,vAZ)*tNc);}
        vec3 sx=dFdx(-vViewPosition),sy2=dFdy(-vViewPosition),r1=cross(sy2,normal),r2=cross(normal,sx);float det=dot(sx,r1)*faceDirection;
        vec3 gB=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);if(abs(det)>1e-12)normal=normalize(abs(det)*normal-gB);}`)
-    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));roughnessFactor=mix(roughnessFactor,1.,tr*.6);")};
+    .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,vK.y*(1.-smoothstep(.02,.3,vWp.y-uWL)));roughnessFactor=mix(roughnessFactor,1.,tr*.6);roughnessFactor=mix(roughnessFactor,clamp(tRc+.05,.8,1.),cf);")};
 withSoft(terM,"serTerS");
 const terMesh=new T.Mesh(TER.g,terM);terMesh.receiveShadow=true;terMesh.userData.L5=1;W.add(terMesh);
 const terProxy=new T.Mesh(TER.gc,terM);terProxy.receiveShadow=terProxy.castShadow=true;terProxy.userData.L6=1;W.add(terProxy);
@@ -390,9 +417,10 @@ const PRF=PRS.map(p=>{const[hx,hz]=prH(p),yaw=Math.atan2(-hz,hx);
 const inBould=(x,z,m)=>BOULD.concat(PRF).some(([bx,bz,rx,,rz,yaw])=>{const dx=x-bx,dz=z-bz,c=Math.cos(yaw),s=Math.sin(yaw),u=dx*c-dz*s,v=dx*s+dz*c;
   return(u/(rx+m))**2+(v/(rz+m))**2<1});
 const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map(([x,z,r,k])=>[x,z,r*(k===1?.85:.6)]),[CARCASS[0],CARCASS[1],.9],...BURROWS.map(([x,z])=>[x,z,.55]),...BOULD.slice(NKOP).map(b=>[b[0],b[1],Math.max(b[2],b[4])*.72])];
-/* where the lions rest, each looking out the way the rock points: the male out on the tip of the promontory, the lioness on
-   the end of her ledge, and a third place halfway up the slab */
-const LION_BEDS=[[...prAt(PRS[0],.845,0),0],[...prAt(PRS[1],.8,0),0],[...prAt(PRS[0],.66,.3*PRB),0]].map((b,i)=>{const[hx,hz]=prH(PRS[i===1?1:0]);b[2]=Math.atan2(hx,hz);return b});
+/* where the lions rest on the level top of the promontory, looking out the way the rock points: the male forward on one side
+   (his head short of the nose), the lioness a body's length back on the other, so each body lies wholly on the stone and
+   their bodies' circles (a lion's .55 m) stay apart; and a third place halfway up the slab */
+const LION_BEDS=[[...prAt(PRS[0],.72,-.41),0],[...prAt(PRS[0],.625,.56),0],[...prAt(PRS[0],.5,0),0]].map(b=>{const[hx,hz]=prH(PRS[0]);b[2]=Math.atan2(hx,hz);return b});
 
 /* ---------------- the ground's own wear: game trails, leaf litter ----------------
    The game trails are the paths the herds have beaten from where they graze to the water: a strip of bare, packed soil a
@@ -768,9 +796,11 @@ UPD.push(dt=>{seasonUpdate(dt);windUpdate(dt)});
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
   uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};
+/* the ground under the sward rolls with the same gusts and waves, so from afar the floor between the tufts moves with them */
+Object.assign(terU,{uWD:grU.uWD,uWS:grU.uWS,uGT:grU.uGT,uWT:grU.uT});
 const GR_VS=`
 uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
-attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv;
+attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv,vGu;
 ${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
 const GR_BEND=`
@@ -791,7 +821,10 @@ const GR_BEND=`
   float sway=sin(uT*(1.6+1.4*uWS)+dot(ip.xz,uWD)*.7+aB.y*6.28)*(.25+.35*uWS);
   /* waves rolling down the wind across the whole plain, some 15 m apart: the blades they bow show their paler sides */
   vec2 wd=normalize(uWD+vec2(1e-4,0.));float wv=smoothstep(.15,1.,sin(dot(ip.xz,wd)*.42-uT*1.9+2.2*dn2(ip.xz*.05)));vWv=wv;vSw=sweep(ip.xz);
-  float b=(.08+.7*uWS*gust+.12*sway+(.12+.22*uWS)*wv)*hh;
+  vGu=gust*(.45+.75*min(uWS,1.));
+  /* farther off the same bending is a few pixels, so the stands there bow further to stay visibly on the move */
+  float dc=distance(ip,uCam),bf=1.+.6*smoothstep(4.,14.,dc)+.9*smoothstep(14.,45.,dc);
+  float b=(.08+.7*uWS*gust+.12*sway+(.12+.22*uWS)*wv)*hh*bf;
   vec3 off=vec3(uWD.x*b,0.,uWD.y*b);
   off.x+=sin(uT*2.3+aB.y*17.)*.025*hh*(.3+uWS);off.z+=cos(uT*2.1+aB.y*11.)*.025*hh*(.3+uWS);
   off*=.35+.65*sqrt(s2);
@@ -816,7 +849,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
     .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv,vGu;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       /* olive to soft green savanna, the broad sweeps of straw and gold only accents on it; the season sets the balance:
          fresh green in the long rains, olive with gold tips as the dry season comes on, straw and gold by its end */
@@ -838,6 +871,10 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
       #endif
       c*=(1.-.3*uWet)*mix(vRA,sqrt(vRA),vB.x);
+      /* a gust or a wave bowing the sward turns the blades' paler, sheened backs to the eye, and the lulls between stay
+         darker: from the middle distance on that light running over the field is how the wind is seen */
+      {float wf=smoothstep(3.,25.,length(vViewPosition)),wb=.55*vWv+.45*smoothstep(.35,1.3,vGu)-.32,lu=dot(c,vec3(.3,.59,.11));
+       c=mix(c,mix(c,vec3(lu)*vec3(1.08,1.06,.96),.35)*1.06,clamp(wb,0.,1.)*(.2+.45*wf));c*=1.+wb*mix(.04,.19,wf)*(.5+.5*vB.x);}
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);
@@ -1023,11 +1060,14 @@ const BAO=(()=>{const t=TREES.find(t=>t.k==="baobab"),y0=gH(t.x,t.z),f=v=>v.toFi
 /* aTh: a twig's radius (0 for the rest of the wood). Drawn under about two pixels wide, a twig is folded onto its own axis (its
    normals point out from it): pixel-thin wires only crawl and read as hairs over the crown, and that far off the eye would
    not make them out against the sky */
-const barkU={uVH:{value:720}};
-barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;attribute float aTh;uniform float uVH;")
-    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;\nif(aTh>0.){vec4 mv_=modelViewMatrix*vec4(position,1.);float w_=length((modelViewMatrix*vec4(objectNormal*aTh,0.)).xyz)*2.*projectionMatrix[1][1]*.5*uVH/max(-mv_.z,1e-3);"+
+/* photographed CC0 barks (Poly Haven), triplanar on the wood: a grey fissured one for the thorns, a smooth grey-copper flaking
+   one for the baobab. They carry the grain from close up to across the plain, where the noise above has faded to its mean */
+const barkU={uVH:{value:720},uHB:{value:0},uBa:{value:null},uBb:{value:null}};
+Promise.all(["aca","bao"].map(k=>loadTex("assets/tex/ser_bark_"+k+"_c.jpg"))).then(([a,b])=>{barkU.uBa.value=a;barkU.uBb.value=b;barkU.uHB.value=1}).catch(()=>{});
+barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk,vBN;attribute float aTh;uniform float uVH;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vBN=objectNormal;\nif(aTh>0.){vec4 mv_=modelViewMatrix*vec4(position,1.);float w_=length((modelViewMatrix*vec4(objectNormal*aTh,0.)).xyz)*2.*projectionMatrix[1][1]*.5*uVH/max(-mv_.z,1e-3);"+
       "transformed-=objectNormal*aTh*(1.-smoothstep(.6,2.,w_));}");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk,vBN;uniform float uHB;uniform sampler2D uBa,uBb;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(1.8,1.95,vColor.r/max(vColor.g,.001)),bb=smoothstep(.16,.185,vColor.r)*(1.-tm);
       float fi=dn3(vec3(p.x*11.,p.y*1.3,p.z*11.)),fi2=dn3(vec3(p.x*27.,p.y*3.,p.z*27.)),pl=dn3(p*vec3(5.,1.,5.)),pe=dn3(p*vec3(9.,2.2,9.));
@@ -1036,6 +1076,9 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       vec3 ac=diffuseColor.rgb*(.64+.72*pl)*(1.+.25*smoothstep(.55,.8,pe))*(.82+.36*dn3(p*vec3(1.4,.35,1.4)+6.))*mix(vec3(1.),vec3(1.08,1.02,.95),smoothstep(.5,.75,dn3(p*.8+11.)));
       ac=mix(ac,vec3(.075,.08,.066)*(.8+.4*fi2),lch*.5);
       ac=mix(ac,mix(vec3(.05,.035,.03),vec3(.3,.15,.08),.35*smoothstep(.3,.36,fi)),max(crk*.85,crk2*.5));
+      /* once the fissures are finer than a pixel their dark stays as the bark's mean tone, not a smooth pale skin; and long
+         ridges and streaks a hand wide run up the stems, which still read from across the plain */
+      float acM=dn3(vec3(p.x*6.,p.y*.8,p.z*6.)+91.);ac*=(1.-.13*(1.-fd(px,.06))-.05*(1.-fd(px,.025)))*(.84+.3*acM)*(.9+.2*dn3(vec3(p.x*3.,p.y*.3,p.z*3.)+97.));
       float wr=smoothstep(.36,.5,abs(fract(p.y*3.4+dn3(p*vec3(1.6,.6,1.6))*2.4)-.5))*smoothstep(.45,.7,dn3(p*vec3(2.,4.,2.)))*fd(px,.08),str=dn3(vec3(p.x*7.,p.y*.45,p.z*7.));
       vec3 bc=diffuseColor.rgb*vec3(.92,.97,1.04)*(.86+.26*dn3(p*vec3(1.2,.5,1.2)))*(.84+.3*str)*(1.-.12*wr)*mix(vec3(1.),vec3(1.08,.97,.9),smoothstep(.5,.75,dn3(p*.7+2.)));
       bc=mix(bc,vec3(.2,.2,.19),.3*smoothstep(.62,.76,dn3(p*1.3+7.)));
@@ -1043,6 +1086,11 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       /* the clay: a crust of pellets the termites laid, pocked where they bored, runnelled by the rain, dusty */
       float tg=dn3(p*45.),tpk=smoothstep(.8,.87,dn3(p*6.5+2.))*fd(px,.05),trn=dn3(vec3(p.x*13.,p.y*1.1,p.z*13.));
       tc*=(.86+.28*tg*fd(px,.015))*(1.-.45*tpk)*(.88+.2*trn);tc=mix(tc,vec3(dot(tc,vec3(.36,.4,.24))),.06);
+      vec3 bw3=pow(abs(normalize(vBN)),vec3(4.));bw3/=bw3.x+bw3.y+bw3.z+1e-5;vec3 tAc=vec3(1.),tBc=vec3(1.);float tAl=1.,tBl=1.;
+      if(uHB>.5){tAc=texture2D(uBa,vec2(p.z,-p.y)/.7).rgb*bw3.x+texture2D(uBa,vec2(p.x,-p.y)/.7+.37).rgb*bw3.z+texture2D(uBa,p.xz/.7).rgb*bw3.y;
+        tBc=texture2D(uBb,vec2(p.z,-p.y)/1.3).rgb*bw3.x+texture2D(uBb,vec2(p.x,-p.y)/1.3+.41).rgb*bw3.z+texture2D(uBb,p.xz/1.3).rgb*bw3.y;
+        tAl=dot(tAc,vec3(.2126,.7152,.0722))/.202;tBl=dot(tBc,vec3(.2126,.7152,.0722))/.252;tAc/=vec3(.246,.194,.151);tBc/=vec3(.332,.238,.161);
+        ac*=mix(vec3(1.),clamp(mix(vec3(tAl),tAc,.3),.15,2.6),.8);bc*=mix(vec3(1.),clamp(mix(vec3(tBl),tBc,.3),.2,2.2),.7);}
       vec3 dc0=diffuseColor.rgb;diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);
       /* the baobab itself, found by where it stands: satin grey-bronze bark in fine vertical folds (laid out on a cylinder
          round the trunk's axis, so they run up it; at the crown they switch to the branches' own coordinates outright, as a
@@ -1072,16 +1120,23 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
         bs=mix(bs,dc0*vec3(1.12,.96,.8)*(.92+.14*pm)*(.96+.08*f4),peel*.9);
         float sl=dn3(c*vec3(30.,12.,30.)),sk=mix(.5,sl,fd(px,.03));
         bs=mix(bs,bs*vec3(.93,.9,.88),srim*.5);bs=mix(bs,dc0*vec3(.7,.62,.55)*(.8+.35*sk)*(.9+.2*f3e),scar*.9);
-        bRg=mix(mix(.8+.1*(f4-.5),.68,peel),.95,max(scar,srim*.5));
-        bH=(fo1-.5)*.006*(1.-.5*scar)+(fo2-.6)*.0025*(1.-.4*peel)+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.0006-peel*.0005-plip*.0002+srim*.0022*(.7+.6*sk)-scar*.0015+(sk-.5)*scar*.003;
+        /* the broad build of the trunk, for the middle distance and beyond where the folds above are under a pixel: ridges and
+           hollows a few hands wide running up it, swollen lobes, long dark rain streaks, grey and coppery patches */
+        float fM=dn3(vec3(c.x*2.4,c.y*.45+wp*.8,c.z*2.4)+51.),foM=smoothstep(.22,.78,fM),lb=dn3(vec3(c.x*1.1,c.y*.8,c.z*1.1)+61.);
+        float rs=smoothstep(.56,.8,dn3(vec3(c.x*3.2,c.y*.11,c.z*3.2)+71.))*(.6+.4*dn3(vec3(c.x*9.,c.y*.5,c.z*9.)));
+        bs*=(.8+.3*foM)*(.92+.14*lb)*(1.-.2*rs)*mix(.96,1.,fd(px,.1));
+        bs*=mix(vec3(1.),clamp(mix(vec3(tBl),tBc,.35),.2,2.2),.75);
+        bs=mix(bs,bs*vec3(1.07,.97,.86),.55*smoothstep(.48,.72,dn3(c*vec3(.6,.22,.6)+81.)));
+        bRg=mix(mix(.9+.06*(f4-.5),.8,peel),.97,max(scar,srim*.5));
+        bH=(fo1-.5)*.006*(1.-.5*scar)+(fo2-.6)*.0025*(1.-.4*peel)+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.0006-peel*.0005-plip*.0002+srim*.0022*(.7+.6*sk)-scar*.0015+(sk-.5)*scar*.003+(foM-.5)*.032*fd(px,.7)+(lb-.5)*.05*fd(px,1.6);
         diffuseColor.rgb=mix(diffuseColor.rgb,bs,bR);}}`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
+      {float ha=-crk*.022-crk2*.006+(acM-.5)*.02*fd(px,.5)+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
        float hb=-wr*.004+(str-.5)*.006*fd(px,.05)+(dn3(p*vec3(5.,16.,5.))-.5)*.004*fd(px,.04);
-       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);${DBUMP}}`)
+       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);h+=mix(mix((tAl-1.)*.006,(tBl-1.)*.004,max(bb,bR)),0.,tm)*fd(px,.012);${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,bRg,bR);")
     /* bark and clay are dull: even rough, the standard model leaves a Fresnel sheen on their edges, which reads as plastic */
-    .replace("#include <aomap_fragment>","reflectedLight.directSpecular*=mix(.15,.6,bR);reflectedLight.indirectSpecular*=mix(.2,.6,bR);\n#include <aomap_fragment>")};
+    .replace("#include <aomap_fragment>","reflectedLight.directSpecular*=mix(.15,.3,bR);reflectedLight.indirectSpecular*=mix(.2,.32,bR);\n#include <aomap_fragment>")};
 withSoft(barkM,"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[],N:[]},BROWSE=[],PERCH=[],TWIGS=[];
 /* the crown the next cards belong to (centre, radius across, half height): each card is lit as a patch of that crown's
@@ -1243,11 +1298,11 @@ const DEADWOOD=[];
       const m=new V3(mix(p.x,e.x,.5),mix(p.y,e.y,.5)+.03,mix(p.z,e.z,.5));branch([p,m,e],r0*.45,r0*.12,col,4);
       if(kind===1){const a3=a2+(r()-.5)*1.5,l3=.2+.25*r(),e3=new V3(e.x+Math.cos(a3)*l3,e.y+(up?.1:.02),e.z+Math.sin(a3)*l3);branch([m,e3],r0*.2,.004,col,3)}}})})();
 /* fine roots spilling over the lip and down the cliff face, laid on the wall itself (its vertices, pushed out a little) */
-(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=TER.NT,n=MOB?70:170;
-  for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*4),pts=[],rad=[];
+(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=TER.NT,n=MOB?80:200;
+  for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*6),w=r()<.25?1.6:1,pts=[],rad=[];
     for(let k=0;k<=L;k++){const v=ia*TER.NJ+NT-1+k;_v.fromBufferAttribute(P,v);_v2.fromBufferAttribute(Nn,v);
-      _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.25+.4*r();pts.push(_v.clone());rad.push(mix(.035,.008,k/L))}
-    tubeAcc(WOOD,pts,rad,3,()=>barkC(.19,.14,.1),true)}})();
+      _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.3+(r()<.3?1.1:.4)*r();pts.push(_v.clone());rad.push(mix(.045*w,.01,k/L))}
+    tubeAcc(WOOD,pts,rad,3,()=>barkC(.3,.22,.15),true)}})();
 /* the wood darkens where little sky reaches it: the foot of a trunk in the grass, and the limbs inside an acacia's crown */
 {const P=WOOD.P,C=WOOD.C;for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(!inIsland(x,z,0))continue;const g=gH(x,z);if(y<g-1)continue;
   let ao=.6+.4*ss(-.05,.8,y-g);for(const t of TREES){const d=Math.hypot(x-t.x,z-t.z);if(d>=t.r)continue;if(t.k==="baobab")ao=Math.max(ao,.9);else if(y>g+t.h*.55)ao*=.72+.28*ss(.4,1,d/t.r)}
@@ -1350,7 +1405,7 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
    piece's seed, how much sky it sees; aSb the bed it is in (whole beds of uneven thickness). Over the photographs: each bed
    its own tone, some rusted with iron oxide, grey weathered faces, dark damp joints, lichen and moss on the tops, dust blown
    onto the flats, sun-polished tops and rough dusty sides, and the dark varnish that stains the faces under an overhang */
-const prU={uWet:terU.uWet,uG:trU.uG,uHasT:{value:0},uTs:{value:null},uNs:{value:null},uRs:{value:null},uTt:{value:null},uNt:{value:null},uRt:{value:null}};
+const prU={uWet:terU.uWet,uG:trU.uG,uHasT:terU.uHasT,uTs:terU.uTs,uNs:terU.uNs,uRs:terU.uRs,uTt:{value:null},uNt:{value:null},uRt:{value:null}};
 {const K=[["uTs","side_c",1],["uNs","side_n",0],["uRs","side_r",0],["uTt","top_c",1],["uNt","top_n",0],["uRt","top_r",0]];
   Promise.all(K.map(([,f,s])=>loadTex("assets/tex/ser_rock_"+f+".jpg").then(t=>{if(!s){t.colorSpace="";t.needsUpdate=true}return t})))
     .then(ts=>{ts.forEach((t,i)=>prU[K[i][0]].value=t);prU.uHasT.value=1}).catch(()=>{})}
@@ -3360,7 +3415,7 @@ function shadeSpot(a){const H=a.home,taken=AG.filter(o=>o!==a&&o.act&&o.act.shad
     for(let i=0;i<10;i++){const an=rnd()*TAU,rd=t.r*rr(.3,.7),x=t.x+Math.cos(an)*rd,z=t.z+Math.sin(an)*rd;
       if(clear(x,z,false)<a.r+.5||taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<a.r*2+1.4))continue;const dd=Math.hypot(x-a.x,z-a.z);if(dd<bd){bd=dd;best=[x,z,Math.atan2(t.x-x,t.z-z)+Math.PI+rr(-.6,.6)]}}}
   return bd<24?best:null}
-function goTo(a,x,z,spd,yaw){const p=navPath(a.x,a.z,x,z,a.r,a.lion);a.path=p;a.pi=0;a.spd=spd;a.fy=yaw;a.stuck=0;return!!p}
+function goTo(a,x,z,spd,yaw){const p=navPath(a.x,a.z,x,z,a.r,a.lion);a.path=p&&p.length?p:p&&Math.hypot(x-a.x,z-a.z)>.15?[[x,z]]:null;a.pi=0;a.spd=spd;a.fy=yaw;a.stuck=0;return!!p}
 function setAct(a,k,o){if(a.act&&a.act.k==="drink")unreserve(a);a.act=Object.assign({k,t:0,ph:0,pt:0},o||{});a.path=null}
 function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
   if(a.mother){setAct(a,"follow",{dur:9e9});return}
@@ -3384,7 +3439,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
     const[x,z]=randAround(mix(a.x,H[0],pull),mix(a.z,H[1],pull),far?H[2]*.6:k==="wander"?4:Math.min(H[2],6),a.r,a.lion,.9);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(50,140)});goTo(a,x,z,sp.walk*(k==="graze"?.6:k==="wander"?.7:.85))}
   else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(14,28),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk*.75,sdk.yaw)}
-  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.2,.2))}}
+  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];a.act.bed=b;goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.06,.06))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
@@ -3638,7 +3693,11 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
           if((a.rpT=(a.rpT||0)-dt)<0){a.rpT=rr(.9,1.8);ripple(W2.M.x,W2.M.z,.45)}}}
         a.thr=Math.max(0,a.thr-dt*.06);if(a.thr<.02&&A.t>8)A.t=A.dur+1}}
     break;
-  case"rest":if(!sp.lie){W2.ly*=.5;W2.lp=-.12}if(a.down>.9&&a.lion&&A.pose===0&&((A.t+a.tw*5)%31)>27)W2.lp=.25;
+  case"rest":if(!sp.lie){W2.ly*=.5;W2.lp=-.12}
+    /* a lion's bed lies nearer the rock's edges than its walking clearance lets it go: it walks as near as it can, then
+       settles the last stretch onto the bed as it lies down, so its whole body is on the stone */
+    if(A.bed){const b=A.bed,dx=b[0]-a.x,dz=b[1]-a.z,d=Math.hypot(dx,dz);if(a.path&&a.stuck>.5&&d<1.5)a.path=null;
+      if(!a.path&&d<1.5){const k=Math.min(1,dt*1.2);a.x+=dx*k;a.z+=dz*k;let dy=b[2]-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));a.yaw+=dy*k}}if(a.down>.9&&a.lion&&A.pose===0&&((A.t+a.tw*5)%31)>27)W2.lp=.25;
     a.fat=Math.max(0,a.fat-dt*.012);
     if(a.lion&&a.down>.95&&A.pose===0&&!A.rolled&&A.t>A.dur*.5&&rnd()<dt*.02){A.rolled=1;setAct(a,"roll",{dur:4.5,back:A})}
     break;

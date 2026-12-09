@@ -63,7 +63,7 @@ function shadeSpot(a){const H=a.home,taken=AG.filter(o=>o!==a&&o.act&&o.act.shad
     for(let i=0;i<10;i++){const an=rnd()*TAU,rd=t.r*rr(.3,.7),x=t.x+Math.cos(an)*rd,z=t.z+Math.sin(an)*rd;
       if(clear(x,z,false)<a.r+.5||taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<a.r*2+1.4))continue;const dd=Math.hypot(x-a.x,z-a.z);if(dd<bd){bd=dd;best=[x,z,Math.atan2(t.x-x,t.z-z)+Math.PI+rr(-.6,.6)]}}}
   return bd<24?best:null}
-function goTo(a,x,z,spd,yaw){const p=navPath(a.x,a.z,x,z,a.r,a.lion);a.path=p;a.pi=0;a.spd=spd;a.fy=yaw;a.stuck=0;return!!p}
+function goTo(a,x,z,spd,yaw){const p=navPath(a.x,a.z,x,z,a.r,a.lion);a.path=p&&p.length?p:p&&Math.hypot(x-a.x,z-a.z)>.15?[[x,z]]:null;a.pi=0;a.spd=spd;a.fy=yaw;a.stuck=0;return!!p}
 function setAct(a,k,o){if(a.act&&a.act.k==="drink")unreserve(a);a.act=Object.assign({k,t:0,ph:0,pt:0},o||{});a.path=null}
 function decide(a){const sp=a.sp,k=a.k,night=nightK(),dusk=duskK(),H=a.home;
   if(a.mother){setAct(a,"follow",{dur:9e9});return}
@@ -87,7 +87,7 @@ function startAct(a,k){const sp=a.sp,H=a.home,s=a.s;
     const[x,z]=randAround(mix(a.x,H[0],pull),mix(a.z,H[1],pull),far?H[2]*.6:k==="wander"?4:Math.min(H[2],6),a.r,a.lion,.9);
     setAct(a,k==="home"?"wander":k,{dur:k==="wander"||k==="home"?rr(4,9):rr(50,140)});goTo(a,x,z,sp.walk*(k==="graze"?.6:k==="wander"?.7:.85))}
   else if(k==="drink"){const Mc=MODELS[a.geo],sdk=drinkSpot(a,(Mc&&Mc.reach||sp.reach)*s);if(!sdk){setAct(a,"wander",{dur:5});return}setAct(a,"drink",{dur:rr(14,28),spot:sdk});reserve(a,sdk);goTo(a,sdk.x,sdk.z,sp.walk*.75,sdk.yaw)}
-  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.2,.2))}}
+  else if(k==="rest"){setAct(a,"rest",{dur:a.lion?rr(60,140)*(1.8-nightK()-duskK()*.6):rr(90,240),pose:rnd()<.5?1:0});const sh=!a.lion&&dayK()>.5&&shadeSpot(a);if(sh){a.act.shade=sh;goTo(a,sh[0],sh[1],sp.walk*.65,sh[2])}if(a.lion){const b=LION_BEDS[AG.filter(o=>o.lion).indexOf(a)%LION_BEDS.length];a.act.bed=b;goTo(a,b[0],b[1],sp.walk*.85,b[2]+rr(-.06,.06))}}
   else if(k==="stretch")setAct(a,"stretch",{dur:3.2});
   else if(k==="roar")setAct(a,"roar",{dur:3});
   else if(k==="alert")setAct(a,"alert",{dur:rr(4,7)});
@@ -341,7 +341,11 @@ function perform(a,dt,t){const A=a.act,W2=a.want,s=a.s,sp=a.sp,f=fwd(a,_b0),M=a.
           if((a.rpT=(a.rpT||0)-dt)<0){a.rpT=rr(.9,1.8);ripple(W2.M.x,W2.M.z,.45)}}}
         a.thr=Math.max(0,a.thr-dt*.06);if(a.thr<.02&&A.t>8)A.t=A.dur+1}}
     break;
-  case"rest":if(!sp.lie){W2.ly*=.5;W2.lp=-.12}if(a.down>.9&&a.lion&&A.pose===0&&((A.t+a.tw*5)%31)>27)W2.lp=.25;
+  case"rest":if(!sp.lie){W2.ly*=.5;W2.lp=-.12}
+    /* a lion's bed lies nearer the rock's edges than its walking clearance lets it go: it walks as near as it can, then
+       settles the last stretch onto the bed as it lies down, so its whole body is on the stone */
+    if(A.bed){const b=A.bed,dx=b[0]-a.x,dz=b[1]-a.z,d=Math.hypot(dx,dz);if(a.path&&a.stuck>.5&&d<1.5)a.path=null;
+      if(!a.path&&d<1.5){const k=Math.min(1,dt*1.2);a.x+=dx*k;a.z+=dz*k;let dy=b[2]-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));a.yaw+=dy*k}}if(a.down>.9&&a.lion&&A.pose===0&&((A.t+a.tw*5)%31)>27)W2.lp=.25;
     a.fat=Math.max(0,a.fat-dt*.012);
     if(a.lion&&a.down>.95&&A.pose===0&&!A.rolled&&A.t>A.dur*.5&&rnd()<dt*.02){A.rolled=1;setAct(a,"roll",{dur:4.5,back:A})}
     break;

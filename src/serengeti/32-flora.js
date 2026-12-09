@@ -58,11 +58,14 @@ const BAO=(()=>{const t=TREES.find(t=>t.k==="baobab"),y0=gH(t.x,t.z),f=v=>v.toFi
 /* aTh: a twig's radius (0 for the rest of the wood). Drawn under about two pixels wide, a twig is folded onto its own axis (its
    normals point out from it): pixel-thin wires only crawl and read as hairs over the crown, and that far off the eye would
    not make them out against the sky */
-const barkU={uVH:{value:720}};
-barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;attribute float aTh;uniform float uVH;")
-    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;\nif(aTh>0.){vec4 mv_=modelViewMatrix*vec4(position,1.);float w_=length((modelViewMatrix*vec4(objectNormal*aTh,0.)).xyz)*2.*projectionMatrix[1][1]*.5*uVH/max(-mv_.z,1e-3);"+
+/* photographed CC0 barks (Poly Haven), triplanar on the wood: a grey fissured one for the thorns, a smooth grey-copper flaking
+   one for the baobab. They carry the grain from close up to across the plain, where the noise above has faded to its mean */
+const barkU={uVH:{value:720},uHB:{value:0},uBa:{value:null},uBb:{value:null}};
+Promise.all(["aca","bao"].map(k=>loadTex("assets/tex/ser_bark_"+k+"_c.jpg"))).then(([a,b])=>{barkU.uBa.value=a;barkU.uBb.value=b;barkU.uHB.value=1}).catch(()=>{});
+barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk,vBN;attribute float aTh;uniform float uVH;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vBN=objectNormal;\nif(aTh>0.){vec4 mv_=modelViewMatrix*vec4(position,1.);float w_=length((modelViewMatrix*vec4(objectNormal*aTh,0.)).xyz)*2.*projectionMatrix[1][1]*.5*uVH/max(-mv_.z,1e-3);"+
       "transformed-=objectNormal*aTh*(1.-smoothstep(.6,2.,w_));}");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;"+GLSL_NOISE+FD_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRk,vBN;uniform float uHB;uniform sampler2D uBa,uBb;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vRk;float px=length(fwidth(p)),tm=smoothstep(1.8,1.95,vColor.r/max(vColor.g,.001)),bb=smoothstep(.16,.185,vColor.r)*(1.-tm);
       float fi=dn3(vec3(p.x*11.,p.y*1.3,p.z*11.)),fi2=dn3(vec3(p.x*27.,p.y*3.,p.z*27.)),pl=dn3(p*vec3(5.,1.,5.)),pe=dn3(p*vec3(9.,2.2,9.));
@@ -71,6 +74,9 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       vec3 ac=diffuseColor.rgb*(.64+.72*pl)*(1.+.25*smoothstep(.55,.8,pe))*(.82+.36*dn3(p*vec3(1.4,.35,1.4)+6.))*mix(vec3(1.),vec3(1.08,1.02,.95),smoothstep(.5,.75,dn3(p*.8+11.)));
       ac=mix(ac,vec3(.075,.08,.066)*(.8+.4*fi2),lch*.5);
       ac=mix(ac,mix(vec3(.05,.035,.03),vec3(.3,.15,.08),.35*smoothstep(.3,.36,fi)),max(crk*.85,crk2*.5));
+      /* once the fissures are finer than a pixel their dark stays as the bark's mean tone, not a smooth pale skin; and long
+         ridges and streaks a hand wide run up the stems, which still read from across the plain */
+      float acM=dn3(vec3(p.x*6.,p.y*.8,p.z*6.)+91.);ac*=(1.-.13*(1.-fd(px,.06))-.05*(1.-fd(px,.025)))*(.84+.3*acM)*(.9+.2*dn3(vec3(p.x*3.,p.y*.3,p.z*3.)+97.));
       float wr=smoothstep(.36,.5,abs(fract(p.y*3.4+dn3(p*vec3(1.6,.6,1.6))*2.4)-.5))*smoothstep(.45,.7,dn3(p*vec3(2.,4.,2.)))*fd(px,.08),str=dn3(vec3(p.x*7.,p.y*.45,p.z*7.));
       vec3 bc=diffuseColor.rgb*vec3(.92,.97,1.04)*(.86+.26*dn3(p*vec3(1.2,.5,1.2)))*(.84+.3*str)*(1.-.12*wr)*mix(vec3(1.),vec3(1.08,.97,.9),smoothstep(.5,.75,dn3(p*.7+2.)));
       bc=mix(bc,vec3(.2,.2,.19),.3*smoothstep(.62,.76,dn3(p*1.3+7.)));
@@ -78,6 +84,11 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
       /* the clay: a crust of pellets the termites laid, pocked where they bored, runnelled by the rain, dusty */
       float tg=dn3(p*45.),tpk=smoothstep(.8,.87,dn3(p*6.5+2.))*fd(px,.05),trn=dn3(vec3(p.x*13.,p.y*1.1,p.z*13.));
       tc*=(.86+.28*tg*fd(px,.015))*(1.-.45*tpk)*(.88+.2*trn);tc=mix(tc,vec3(dot(tc,vec3(.36,.4,.24))),.06);
+      vec3 bw3=pow(abs(normalize(vBN)),vec3(4.));bw3/=bw3.x+bw3.y+bw3.z+1e-5;vec3 tAc=vec3(1.),tBc=vec3(1.);float tAl=1.,tBl=1.;
+      if(uHB>.5){tAc=texture2D(uBa,vec2(p.z,-p.y)/.7).rgb*bw3.x+texture2D(uBa,vec2(p.x,-p.y)/.7+.37).rgb*bw3.z+texture2D(uBa,p.xz/.7).rgb*bw3.y;
+        tBc=texture2D(uBb,vec2(p.z,-p.y)/1.3).rgb*bw3.x+texture2D(uBb,vec2(p.x,-p.y)/1.3+.41).rgb*bw3.z+texture2D(uBb,p.xz/1.3).rgb*bw3.y;
+        tAl=dot(tAc,vec3(.2126,.7152,.0722))/.202;tBl=dot(tBc,vec3(.2126,.7152,.0722))/.252;tAc/=vec3(.246,.194,.151);tBc/=vec3(.332,.238,.161);
+        ac*=mix(vec3(1.),clamp(mix(vec3(tAl),tAc,.3),.15,2.6),.8);bc*=mix(vec3(1.),clamp(mix(vec3(tBl),tBc,.3),.2,2.2),.7);}
       vec3 dc0=diffuseColor.rgb;diffuseColor.rgb=mix(mix(ac,bc,bb),tc,tm);
       /* the baobab itself, found by where it stands: satin grey-bronze bark in fine vertical folds (laid out on a cylinder
          round the trunk's axis, so they run up it; at the crown they switch to the branches' own coordinates outright, as a
@@ -107,16 +118,23 @@ barkM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,barkU);sh.vertexShader=sh.v
         bs=mix(bs,dc0*vec3(1.12,.96,.8)*(.92+.14*pm)*(.96+.08*f4),peel*.9);
         float sl=dn3(c*vec3(30.,12.,30.)),sk=mix(.5,sl,fd(px,.03));
         bs=mix(bs,bs*vec3(.93,.9,.88),srim*.5);bs=mix(bs,dc0*vec3(.7,.62,.55)*(.8+.35*sk)*(.9+.2*f3e),scar*.9);
-        bRg=mix(mix(.8+.1*(f4-.5),.68,peel),.95,max(scar,srim*.5));
-        bH=(fo1-.5)*.006*(1.-.5*scar)+(fo2-.6)*.0025*(1.-.4*peel)+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.0006-peel*.0005-plip*.0002+srim*.0022*(.7+.6*sk)-scar*.0015+(sk-.5)*scar*.003;
+        /* the broad build of the trunk, for the middle distance and beyond where the folds above are under a pixel: ridges and
+           hollows a few hands wide running up it, swollen lobes, long dark rain streaks, grey and coppery patches */
+        float fM=dn3(vec3(c.x*2.4,c.y*.45+wp*.8,c.z*2.4)+51.),foM=smoothstep(.22,.78,fM),lb=dn3(vec3(c.x*1.1,c.y*.8,c.z*1.1)+61.);
+        float rs=smoothstep(.56,.8,dn3(vec3(c.x*3.2,c.y*.11,c.z*3.2)+71.))*(.6+.4*dn3(vec3(c.x*9.,c.y*.5,c.z*9.)));
+        bs*=(.8+.3*foM)*(.92+.14*lb)*(1.-.2*rs)*mix(.96,1.,fd(px,.1));
+        bs*=mix(vec3(1.),clamp(mix(vec3(tBl),tBc,.35),.2,2.2),.75);
+        bs=mix(bs,bs*vec3(1.07,.97,.86),.55*smoothstep(.48,.72,dn3(c*vec3(.6,.22,.6)+81.)));
+        bRg=mix(mix(.9+.06*(f4-.5),.8,peel),.97,max(scar,srim*.5));
+        bH=(fo1-.5)*.006*(1.-.5*scar)+(fo2-.6)*.0025*(1.-.4*peel)+(fo4-.6)*.0009+(f3e-.5)*.0003-crs*.0006-peel*.0005-plip*.0002+srim*.0022*(.7+.6*sk)-scar*.0015+(sk-.5)*scar*.003+(foM-.5)*.032*fd(px,.7)+(lb-.5)*.05*fd(px,1.6);
         diffuseColor.rgb=mix(diffuseColor.rgb,bs,bR);}}`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      {float ha=-crk*.022-crk2*.006+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
+      {float ha=-crk*.022-crk2*.006+(acM-.5)*.02*fd(px,.5)+(pl-.5)*.012*fd(px,.15)+(pe-.5)*.006*fd(px,.06)+(dn3(p*40.)-.5)*.003*fd(px,.02);
        float hb=-wr*.004+(str-.5)*.006*fd(px,.05)+(dn3(p*vec3(5.,16.,5.))-.5)*.004*fd(px,.04);
-       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);${DBUMP}}`)
+       float h=mix(mix(ha,hb,bb),(tr-.5)*.05*fd(px,.18)+(ru-.5)*.012*fd(px,.05)+(dn3(p*28.)-.5)*.005*fd(px,.03)+(dn3(p*45.)-.5)*.004*fd(px,.015)-smoothstep(.8,.87,dn3(p*6.5+2.))*.012*fd(px,.05),tm);h=mix(h,bH,bR);h+=mix(mix((tAl-1.)*.006,(tBl-1.)*.004,max(bb,bR)),0.,tm)*fd(px,.012);${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,bRg,bR);")
     /* bark and clay are dull: even rough, the standard model leaves a Fresnel sheen on their edges, which reads as plastic */
-    .replace("#include <aomap_fragment>","reflectedLight.directSpecular*=mix(.15,.6,bR);reflectedLight.indirectSpecular*=mix(.2,.6,bR);\n#include <aomap_fragment>")};
+    .replace("#include <aomap_fragment>","reflectedLight.directSpecular*=mix(.15,.3,bR);reflectedLight.indirectSpecular*=mix(.2,.32,bR);\n#include <aomap_fragment>")};
 withSoft(barkM,"serBarkS");
 const WOOD=acc(),LEAF={P:[],U:[],C:[],L:[],I:[],N:[]},BROWSE=[],PERCH=[],TWIGS=[];
 /* the crown the next cards belong to (centre, radius across, half height): each card is lit as a patch of that crown's
@@ -278,11 +296,11 @@ const DEADWOOD=[];
       const m=new V3(mix(p.x,e.x,.5),mix(p.y,e.y,.5)+.03,mix(p.z,e.z,.5));branch([p,m,e],r0*.45,r0*.12,col,4);
       if(kind===1){const a3=a2+(r()-.5)*1.5,l3=.2+.25*r(),e3=new V3(e.x+Math.cos(a3)*l3,e.y+(up?.1:.02),e.z+Math.sin(a3)*l3);branch([m,e3],r0*.2,.004,col,3)}}})})();
 /* fine roots spilling over the lip and down the cliff face, laid on the wall itself (its vertices, pushed out a little) */
-(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=TER.NT,n=MOB?70:170;
-  for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*4),pts=[],rad=[];
+(function lipRoots(){const r=lcg(404),P=TER.g.attributes.position,Nn=TER.g.attributes.normal,NT=TER.NT,n=MOB?80:200;
+  for(let i=0;i<n;i++){const ia=Math.floor(r()*TER.NA),L=3+Math.floor(r()*6),w=r()<.25?1.6:1,pts=[],rad=[];
     for(let k=0;k<=L;k++){const v=ia*TER.NJ+NT-1+k;_v.fromBufferAttribute(P,v);_v2.fromBufferAttribute(Nn,v);
-      _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.25+.4*r();pts.push(_v.clone());rad.push(mix(.035,.008,k/L))}
-    tubeAcc(WOOD,pts,rad,3,()=>barkC(.19,.14,.1),true)}})();
+      _v.addScaledVector(_v2,.05+.02*k);_v.x+=(r()-.5)*.12;_v.z+=(r()-.5)*.12;if(k===L)_v.y-=.3+(r()<.3?1.1:.4)*r();pts.push(_v.clone());rad.push(mix(.045*w,.01,k/L))}
+    tubeAcc(WOOD,pts,rad,3,()=>barkC(.3,.22,.15),true)}})();
 /* the wood darkens where little sky reaches it: the foot of a trunk in the grass, and the limbs inside an acacia's crown */
 {const P=WOOD.P,C=WOOD.C;for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(!inIsland(x,z,0))continue;const g=gH(x,z);if(y<g-1)continue;
   let ao=.6+.4*ss(-.05,.8,y-g);for(const t of TREES){const d=Math.hypot(x-t.x,z-t.z);if(d>=t.r)continue;if(t.k==="baobab")ao=Math.max(ao,.9);else if(y>g+t.h*.55)ao*=.72+.28*ss(.4,1,d/t.r)}
@@ -385,7 +403,7 @@ const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
    piece's seed, how much sky it sees; aSb the bed it is in (whole beds of uneven thickness). Over the photographs: each bed
    its own tone, some rusted with iron oxide, grey weathered faces, dark damp joints, lichen and moss on the tops, dust blown
    onto the flats, sun-polished tops and rough dusty sides, and the dark varnish that stains the faces under an overhang */
-const prU={uWet:terU.uWet,uG:trU.uG,uHasT:{value:0},uTs:{value:null},uNs:{value:null},uRs:{value:null},uTt:{value:null},uNt:{value:null},uRt:{value:null}};
+const prU={uWet:terU.uWet,uG:trU.uG,uHasT:terU.uHasT,uTs:terU.uTs,uNs:terU.uNs,uRs:terU.uRs,uTt:{value:null},uNt:{value:null},uRt:{value:null}};
 {const K=[["uTs","side_c",1],["uNs","side_n",0],["uRs","side_r",0],["uTt","top_c",1],["uNt","top_n",0],["uRt","top_r",0]];
   Promise.all(K.map(([,f,s])=>loadTex("assets/tex/ser_rock_"+f+".jpg").then(t=>{if(!s){t.colorSpace="";t.needsUpdate=true}return t})))
     .then(ts=>{ts.forEach((t,i)=>prU[K[i][0]].value=t);prU.uHasT.value=1}).catch(()=>{})}

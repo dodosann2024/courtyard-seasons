@@ -29,8 +29,10 @@ if(cur==="serengeti")serPre();
    still on the GPU, an iPhone showed nothing but the page's background */
 const ldE=$("#ld"),ldBar=ldE&&ldE.querySelector(".bar i");let ldP=0,ldI=0;
 const ldSet=p=>{ldP=Math.max(ldP,Math.min(1,p));ldBar.style.transform="scaleX("+ldP.toFixed(3)+")"};
-function ldStage(){if(!window.__ready)return[.3,.42];if(ready)return[.88,.97];let f=null;
-  if(cur==="desert"){const s=desPreProg();if(s)f=s.p/.88}else if(cur==="serengeti"&&serPre.n)f=serPre.d/serPre.n;
+/* the desert goes on loading in place under its own pill once the screen is gone: the bar shows the pill's own number */
+const desNow=()=>{const g=window.__desProg;return g?g():desPreProg()};
+function ldStage(){if(cur==="desert"){const s=desNow();return s?[s.p,s.p]:[.04,.1]}
+  if(!window.__ready)return[.3,.42];if(ready)return[.88,.97];const f=cur==="serengeti"&&serPre.n?serPre.d/serPre.n:null;
   return[f==null?.45:.45+.4*Math.min(1,f),.86]}
 if(ldBar){const m=/matrix\(([-\d.e]+)/.exec(getComputedStyle(ldBar).transform);ldSet(m?+m[1]:.04);ldE.classList.add("js");
   ldI=setInterval(()=>{if(!ldE.isConnected){clearInterval(ldI);return}const[lo,hi]=ldStage();ldSet(Math.max(ldP,lo)+(hi-Math.max(ldP,lo))*.025)},120)}
@@ -38,7 +40,7 @@ async function ldLift(){const l=$("#ld");if(!l){window.__firstFrame=performance.
   if(window.__cyFence)await window.__cyFence(15e3);
   for(const t=performance.now();cur==="desert"&&wkM&&dcUp()&&performance.now()-t<6e4;)await sleep(100);
   await raf();await raf();
-  if(!l.isConnected)return;clearInterval(ldI);ldBar&&ldSet(1);
+  if(!l.isConnected)return;clearInterval(ldI);if(ldBar){const s=cur==="desert"&&desNow();ldSet(s&&!s.done?s.p:1)}
   /* the scene holds the frame on the screen while the screen fades (__cyFade): a next frame of seconds on a slow GPU would hold
      the fade's own frames off the screen, and the fade would be a cut */
   window.__cyFade=1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");

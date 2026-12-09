@@ -35,7 +35,7 @@ function ldStage(){if(!window.__ready)return[.3,.42];if(ready)return[.88,.97];le
 if(ldBar){const m=/matrix\(([-\d.e]+)/.exec(getComputedStyle(ldBar).transform);ldSet(m?+m[1]:.04);ldE.classList.add("js");
   ldI=setInterval(()=>{if(!ldE.isConnected){clearInterval(ldI);return}const[lo,hi]=ldStage();ldSet(Math.max(ldP,lo)+(hi-Math.max(ldP,lo))*.025)},120)}
 async function ldLift(){const l=$("#ld");if(!l){window.__firstFrame=performance.now();return}
-  if(window.__cyIdle)await window.__cyIdle(15e3);
+  if(window.__cyFence)await window.__cyFence(15e3);
   for(const t=performance.now();cur==="desert"&&wkM&&dcUp()&&performance.now()-t<6e4;)await sleep(100);
   await raf();await raf();
   if(!l.isConnected)return;clearInterval(ldI);ldBar&&ldSet(1);

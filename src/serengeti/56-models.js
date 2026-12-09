@@ -69,7 +69,11 @@ function mdLoad(sp){const C=MODELS[sp],file=C.file+(MOB?"_mobile":"");if(_mdF[fi
   return(_mdF[file]={st,p:null}).p=mdMod().then(({m,md})=>new Promise((res,rej)=>{
     if(!_mdLd){const k=new m.KTX2Loader().setTranscoderPath(ROOT()+"assets/vendor/").setWorkerLimit(MOB?1:2);k.workerConfig=mdKtx();
       _mdLd={ld:new m.GLTFLoader().setMeshoptDecoder(md).setKTX2Loader(k),k}}
-    _mdLd.ld.load(ROOT()+"assets/models/"+file+".glb",g=>{st.ms=Math.round(performance.now()-st.t0);res({m,g})},e=>{if(e&&e.loaded)st.bytes=e.loaded},rej)}))}
+    const url=ROOT()+"assets/models/"+file+".glb",ok=g=>{st.ms=Math.round(performance.now()-st.t0);res({m,g})},pre=window.__serPre&&window.__serPre[file];
+    const get=()=>_mdLd.ld.load(url,ok,e=>{if(e&&e.loaded)st.bytes=e.loaded},rej);
+    /* the page's own prefetch (ui.js serPre) */
+    if(!pre){get();return}delete window.__serPre[file];
+    pre.then(b=>{if(!b){get();return}st.bytes=b.byteLength;_mdLd.ld.parse(b,ROOT()+"assets/models/",ok,rej)})}))}
 /* the desert keeps its own KTX2 loader (and its transcoder workers) alive; this one only lives until the models are parsed,
    so three's advice against two active loaders is moot here and is the one message kept out of the console meanwhile */
 let _mdW=null;
@@ -283,5 +287,5 @@ BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
   const att=sp=>{if(!herds||!got[sp]||MD.ready[sp])return;const{m,g}=got[sp];mdAttach(sp,m,g);
     MD.st[sp].heapMB=performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null};
   mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
-  Promise.all(wait).then(()=>mdQuiet(false));
+  Promise.all(wait).then(()=>{mdQuiet(false);window.__serMd=1});
   BUILD.push(async()=>{herds=true;await Promise.race([Promise.all(wait),new Promise(r=>setTimeout(r,MOB?20000:12000))]);for(const sp in MODELS)att(sp)})});

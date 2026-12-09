@@ -198,9 +198,20 @@ try {
     /* hail: tortoises pull in */
     window.__set({weather: "hail", hailLv: 1}); q.sim(20, .1); r.ttHail = PA.tt.map(t => +t.P.wd.toFixed(2)); const shell = PA.tt.every(t => t.P.wd > .9);
     window.__set({weather: "sun", ct: "clear", hailLv: 1}); q.sim(240, .5);
-    /* noon heat: a tortoise digs into shade */
-    const T0 = PA.tt[0], s = q.torShade(T0); q.torPlace(T0, s.x + .4, s.z + .3, 0); T0.mode = "graze"; T0.t = 0; T0.inShade = 0; let dug = false;
-    for (let i = 0; i < 80 && !dug; i++) { q.WX.heat = 1; q.sim(3, .1); dug = T0.mode === "dig" || T0.mode === "pallet"; } r.ttHeat = T0.mode;
+    /* noon heat: a tortoise digs into shade. It picks its shade once per hot spell, so a fright on the way (a camel or ostrich
+       resting in that shade, the rattlesnake coiled there, the eagle down beside it) leaves it in its shell or grazing for the
+       rest of the noon. The shade used is one clear of all of them, and the tortoise is set off again when it was frightened
+       before it could dig */
+    const T0 = PA.tt[0], rsP = () => { const v = q.rs(); return v ? [v.head, v.tail] : []; };
+    const shadeClear = c => [...q.ANIM.camels, ...PA.os].every(b => Math.hypot(b.x - c.x, b.z - c.z) > 5) && rsP().every(p => Math.hypot(p[0] - c.x, p[1] - c.z) > 4) &&
+      !(q.ANIM.eagle && q.ANIM.eagle.pos && Math.hypot(q.ANIM.eagle.pos.x - c.x, q.ANIM.eagle.pos.z - c.z) < 5);
+    const heatShade = () => { const x0 = T0.x, z0 = T0.z, L = [[x0, z0], ...q.OBST.map(o => [o.x, o.z]), ...q.PALMS.map(p => [p.x, p.z])]; let s = null;
+      for (const [x, z] of L) { T0.x = x; T0.z = z; const c = q.torShade(T0); if (c && shadeClear(c)) { s = c; break; } } T0.x = x0; T0.z = z0; return s || q.torShade(T0); };
+    let dug = false; r.ttHeatTries = 0;
+    for (let k = 0; k < 3 && !dug; k++) { const s = heatShade(); r.ttHeatTries++;
+      q.torPlace(T0, s.x + .4, s.z + .3, 0); T0.mode = "graze"; T0.t = 0; T0.inShade = 0; T0.path = null; T0.then = null; let scared = false;
+      for (let i = 0; i < 80 && !dug && !scared; i++) { q.WX.heat = 1; q.sim(3, .1); dug = T0.mode === "dig" || T0.mode === "pallet"; scared = !dug && T0.mode === "shell"; } }
+    r.ttHeat = T0.mode;
     /* day: gerbils below, scorpions under their rocks */
     /* ...though now and then one puts its head up out of the hole for a look round (and ducks if something comes by); each burrow
        and scrape has its spoil heap */

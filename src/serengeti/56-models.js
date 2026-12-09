@@ -283,5 +283,5 @@ BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
   const att=sp=>{if(!herds||!got[sp]||MD.ready[sp])return;const{m,g}=got[sp];mdAttach(sp,m,g);
     MD.st[sp].heapMB=performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null};
   mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
-  Promise.all(wait).then(()=>mdQuiet(false));
+  Promise.all(wait).then(()=>{mdQuiet(false);window.__serMd=1});
   BUILD.push(async()=>{herds=true;await Promise.race([Promise.all(wait),new Promise(r=>setTimeout(r,MOB?20000:12000))]);for(const sp in MODELS)att(sp)})});

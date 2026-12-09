@@ -23,8 +23,11 @@ if(cur==="desert")desPre(1);
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
    models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
-   at the click would be downloaded a second time) */
-{const cn=navigator.connection||{},w=()=>(window.requestIdleCallback||setTimeout)(()=>{if(cur==="desert")return;if(busy){setTimeout(w,3e3);return}try{initGL()}catch{}if(cn.saveData)return;desWarm();
+   at the click would be downloaded a second time). On the savanna that waits for its own animals (__serMd): started beside
+   them, the desert's 30 MB took the line from the 16 MB the savanna was still waiting for */
+{const cn=navigator.connection||{},w0=performance.now(),w=()=>(window.requestIdleCallback||setTimeout)(()=>{if(cur==="desert")return;if(busy){setTimeout(w,3e3);return}
+    if(cur==="serengeti"&&!window.__serMd&&performance.now()-w0<9e4){setTimeout(w,2e3);return}
+    try{initGL()}catch{}if(cn.saveData)return;desWarm();
     if(/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent)||cn.effectiveType&&cn.effectiveType!=="4g")return;
     desPre(1)},{timeout:4e3});
   window.__cyIdleWarm=()=>setTimeout(w,2500)}
@@ -223,8 +226,9 @@ let desT=0,desWant=false;
 const desBusy=()=>!window.__desProg||!window.__desProg().done;
 /* the models are fetched the moment the desert is chosen, all at once and alongside the old scene's capture and the
    desert's start-up, instead of in stages once its script has run; desert.js parses these buffers (window.__desPre).
-   `warm` also pulls its script and loader modules into the cache (plain fetches: an unused <link rel=preload> warns) */
-function desWarm(){if(desWarm.d)return;desWarm.d=1;const u=[C.desert,...["des-gltf","three.module.min","GLTFLoader","SkeletonUtils","meshopt_decoder.module"].map(f=>"assets/vendor/"+f+".js")];
+   `warm` also pulls its script and loader modules into the cache (plain fetches: an unused <link rel=preload> warns), and
+   the Basis transcoder, which KTX2Loader otherwise requests only when the first model's textures are parsed */
+function desWarm(){if(desWarm.d)return;desWarm.d=1;const u=[C.desert,...["des-gltf","three.module.min","GLTFLoader","SkeletonUtils","meshopt_decoder.module","KTX2Loader","ktx-parse.module","zstddec.module","WorkerPool","basis_transcoder"].map(f=>"assets/vendor/"+f+".js"),"assets/vendor/basis_transcoder.wasm"];
   for(const f of u)if(f)fetch(C.root+f).then(r=>r.arrayBuffer()).catch(()=>{})}
 function desPre(warm){if(window.__desPre)return;const ms=C.ms||{},mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),P=window.__desPre={};
   if(warm)desWarm();

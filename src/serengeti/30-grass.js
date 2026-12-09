@@ -84,7 +84,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       /* a gust or a wave bowing the sward turns the blades' paler, sheened backs to the eye, and the lulls between stay
          darker: from the middle distance on that light running over the field is how the wind is seen */
       {float wf=smoothstep(3.,25.,length(vViewPosition)),wb=.55*vWv+.45*smoothstep(.35,1.3,vGu)-.32,lu=dot(c,vec3(.3,.59,.11));
-       c=mix(c,mix(c,vec3(lu)*vec3(1.08,1.06,.96),.35)*1.06,clamp(wb,0.,1.)*(.25+.55*wf));c*=1.+wb*mix(.05,.24,wf)*(.5+.5*vB.x);}
+       c=mix(c,mix(c,vec3(lu)*vec3(1.08,1.06,.96),.35)*1.06,clamp(wb,0.,1.)*(.2+.45*wf));c*=1.+wb*mix(.04,.19,wf)*(.5+.5*vB.x);}
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);

@@ -279,7 +279,7 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       diffuseColor.rgb*=mix(.86+.28*n2+.2*(n-.5),.95+.1*n2,vK.x*(1.-tr));
       {vec2 q=vWp.xz,wd=normalize(uWD+vec2(1e-4,0.));float gu=(dn2(q*.09-uWD*uGT*.9)*1.25+dn2(q*.31+uWD*uGT*.4)*.35)*(.45+.75*min(uWS,1.));
        float wv=smoothstep(.15,1.,sin(dot(q,wd)*.42-uWT*1.9+2.2*dn2(q*.05))),wb=clamp(.55*wv+.45*smoothstep(.35,1.3,gu)-.32,0.,1.)*vK.x*(1.-vK.y)*(1.-tr)*smoothstep(6.,30.,distance(vWp,uCam));
-       float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lu)*vec3(1.08,1.06,.96)*1.1,wb*.4)*(1.+.2*wb);}
+       float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lu)*vec3(1.08,1.06,.96)*1.1,wb*.32)*(1.+.16*wb);}
       if(uRAb.z>0.){vec2 rq=(vWp.xz-uRAb.xy)/uRAb.zw;if(rq.x>0.&&rq.y>0.&&rq.x<1.&&rq.y<1.)diffuseColor.rgb*=mix(1.,texture2D(uRA,rq).r,.9);}
       /* the soil itself: red laterite in drifts, darker humus, a scatter of pale grit and pebbles */
       float tp=1.-step(.5,vK.z),lat=smoothstep(.5,.78,dfbm(vWp.xz*.085+2.)),hum=smoothstep(.55,.8,dfbm(vWp.xz*.19+9.));
@@ -874,7 +874,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       /* a gust or a wave bowing the sward turns the blades' paler, sheened backs to the eye, and the lulls between stay
          darker: from the middle distance on that light running over the field is how the wind is seen */
       {float wf=smoothstep(3.,25.,length(vViewPosition)),wb=.55*vWv+.45*smoothstep(.35,1.3,vGu)-.32,lu=dot(c,vec3(.3,.59,.11));
-       c=mix(c,mix(c,vec3(lu)*vec3(1.08,1.06,.96),.35)*1.06,clamp(wb,0.,1.)*(.25+.55*wf));c*=1.+wb*mix(.05,.24,wf)*(.5+.5*vB.x);}
+       c=mix(c,mix(c,vec3(lu)*vec3(1.08,1.06,.96),.35)*1.06,clamp(wb,0.,1.)*(.2+.45*wf));c*=1.+wb*mix(.04,.19,wf)*(.5+.5*vB.x);}
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
       {vec3 vd=normalize(-vViewPosition);float bk=pow(max(dot(vd,uSunV),0.),5.);

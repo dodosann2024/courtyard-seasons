@@ -5420,7 +5420,7 @@ var CYdesCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
 function CYdesert(on){CYdesert.on=on;if(on&&!CYdesert.p&&(window.CY||{}).desert){CYdesert.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.desert||"");s.onload=()=>{try{window.__desInit&&window.__desInit(CYX)}catch(e){}res()};s.onerror=()=>{CYdesert.p=null;res()};document.head.appendChild(s)})}
 if(CYdesert.p)CYdesert.p.then(()=>window.__desShow&&window.__desShow(CYdesert.on));window.__desShow&&window.__desShow(on)}
 var CYserCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
-function CYser(on){CYser.on=on;if(on&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}Promise.resolve(w).then(res,res)};s.onerror=()=>{CYser.p=null;res()};document.head.appendChild(s)})}
+function CYser(on){CYser.on=on;if(on&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}const d=()=>{CYser.d=1;res()};Promise.resolve(w).then(d,d)};s.onerror=()=>{CYser.p=null;CYser.d=1;res()};document.head.appendChild(s)})}
 if(CYser.p)CYser.p.then(()=>window.__serShow&&window.__serShow(CYser.on));window.__serShow&&window.__serShow(on)}
 function CYsea(on){CYsea.on=on;if(on&&!CYsea.p&&(window.CY||{}).sea){CYsea.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.sea||"");s.onload=()=>{try{window.__seaInit&&window.__seaInit(CYX)}catch(e){}res()};s.onerror=()=>{CYsea.p=null;res()};document.head.appendChild(s)})}
 if(CYsea.p)CYsea.p.then(()=>window.__seaShow&&window.__seaShow(CYsea.on));window.__seaShow&&window.__seaShow(on)}
@@ -5488,8 +5488,10 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
     first(){if(!wk||!des||ok||gl.isContextLost())return;for(let i=0;i<2&&drawn();i++)good++;good>=2&&(ok=!0,ev("ok"));chk=0},
     /* on the way to the desert (its page before the switch is made, or its script still loading and building) the old yard is
        not drawn: the desert's cover or the page turn's snapshot is over it, and on a cold visit its first frames linked every
-       courtyard shader (tens of seconds on a slow GPU) ahead of the desert's script, which waited behind them */
-    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();window.__cyVeil&&window.__desA&&!window.__cyDF&&(window.__cyDF=CYpace.ok?-1:1);
+       courtyard shader (tens of seconds on a slow GPU) ahead of the desert's script, which waited behind them. The savanna's
+       page likewise draws nothing until its first build is done (CYser.d): the loading screen is over it until then */
+    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;
+      if((window.CY||{}).cur==="serengeti"&&!CYser.d)return;pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();window.__cyVeil&&window.__desA&&!window.__cyDF&&(window.__cyDF=CYpace.ok?-1:1);
       if(!wk||!des||gl.isContextLost())return;let n=performance.now();
       if(!dd&&window.__desProg&&window.__desProg().done){dd=!0,t0=n,arm(3e4);return}
       if(n<chk)return;

@@ -5447,6 +5447,8 @@ function CYgl(){try{return new qo({antialias:!0})}catch(e){document.dispatchEven
      a sheet seen edge-on), and a NaN alpha slips past `if(a<x)discard`. One such pixel in the scene target is spread by
      the bloom's down-sample and blur over most of the frame, and NaN shows as black. So every texture read in those
      passes turns a non-finite texel into 0 by its bits (isnan() can be compiled away under fast math).
+     Chrome on a Mac draws through Metal as well, and its desert went black the same way (a black block with the bloom's
+     stepped edge), so both of these are done in every browser with WebGL2; the checks below stay WebKit's.
    And while the desert shows, the output pass is drawn a second time (same program, triangle and input) into an 8x8
    target and five of its pixels are read back: every 250 ms until two good reads in a row confirm the picture after the
    yard is entered and again after its models are in, then every second, every 2 s once settled. Reading the screen itself
@@ -5473,7 +5475,7 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
       return hi>=60||hi-lo>12},
     rebuild=()=>{for(let p of Ta.passes)for(let k in p){let m=p[k];for(let x of Array.isArray(m)?m:[m])x&&x.isMaterial&&(x.needsUpdate=!0)}};
   let fs=0,pw=0;
-  if(wk&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext){const R0=Cn.render.bind(Cn),
+  if(typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext){const R0=Cn.render.bind(Cn),
       fin=m=>{m&&!m.__cyF&&m.isShaderMaterial&&(!m.isRawShaderMaterial||!m.glslVersion)&&(m.__cyF=1,m.isRawShaderMaterial&&(m.glslVersion="300 es"),m.__cyO=m.onBeforeCompile,m.onBeforeCompile=CYfin,m.needsUpdate=!0)};
     Cn.render=function(o,c){return fs&&o.isMesh&&(o.geometry!==ty&&(o.geometry=ty),fin(o.material)),R0(o,c)};
     pw=()=>{for(let p of Ta.passes)if(!p.__cyW&&!(p instanceof jl)){p.__cyW=1;let r=p.render;p.render=function(){fs++;try{return r.apply(this,arguments)}finally{fs--}}}}}

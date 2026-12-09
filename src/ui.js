@@ -21,6 +21,30 @@ let cur=C.cur,busy=false,pending=null,idx=0,ready=false;try{const s=history.stat
    yards they are pulled into the cache once the first scene is up and the browser is idle, so the page turn only waits for models */
 if(cur==="desert")desPre(1);
 if(cur==="serengeti")serPre();
+/* ---------- first-load screen ----------
+   Its bar follows the load's stages: the app's script, then the yard's own files (the desert's and the savanna's downloads as
+   they come in), the build, the first frame; within a stage it creeps on towards the next, so it never sits still. It lifts
+   only once the yard's first frame is done on the GPU and two page frames have gone by with it shown, and on the desert in
+   phone WebKit once its cover is down too (the cover is under it): lifted two page frames after the build, with that frame
+   still on the GPU, an iPhone showed nothing but the page's background */
+const ldE=$("#ld"),ldBar=ldE&&ldE.querySelector(".bar i");let ldP=0,ldI=0;
+const ldSet=p=>{ldP=Math.max(ldP,Math.min(1,p));ldBar.style.transform="scaleX("+ldP.toFixed(3)+")"};
+/* the desert goes on loading in place under its own pill once the screen is gone: the bar shows the pill's own number */
+const desNow=()=>{const g=window.__desProg;return g?g():desPreProg()};
+function ldStage(){if(cur==="desert"){const s=desNow();return s?[s.p,s.p]:[.04,.1]}
+  if(!window.__ready)return[.3,.42];if(ready)return[.88,.97];const f=cur==="serengeti"&&serPre.n?serPre.d/serPre.n:null;
+  return[f==null?.45:.45+.4*Math.min(1,f),.86]}
+if(ldBar){const m=/matrix\(([-\d.e]+)/.exec(getComputedStyle(ldBar).transform);ldSet(m?+m[1]:.04);ldE.classList.add("js");
+  ldI=setInterval(()=>{if(!ldE.isConnected){clearInterval(ldI);return}const[lo,hi]=ldStage();ldSet(Math.max(ldP,lo)+(hi-Math.max(ldP,lo))*.025)},120)}
+async function ldLift(){const l=$("#ld");if(!l){window.__firstFrame=performance.now();return}
+  if(window.__cyFence)await window.__cyFence(15e3);
+  for(const t=performance.now();cur==="desert"&&wkM&&dcUp()&&performance.now()-t<6e4;)await sleep(100);
+  await raf();await raf();
+  if(!l.isConnected)return;clearInterval(ldI);if(ldBar){const s=cur==="desert"&&desNow();ldSet(s&&!s.done?s.p:1)}
+  /* the scene holds the frame on the screen while the screen fades (__cyFade): a next frame of seconds on a slow GPU would hold
+     the fade's own frames off the screen, and the fade would be a cut */
+  window.__cyFade=1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");
+  setTimeout(()=>{l.remove();if(!(cur==="desert"&&dcUp()))window.__cyFade=0},1100)}
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
    models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
@@ -154,7 +178,7 @@ function pill(on,y){const p=tp();if(!p)return;clearTimeout(desT);cancelAnimation
    app.js reports (cy-gl events) no WebGL, a lost context, its return, and frames that never reach the screen; a context
    that is not given back, or none at all, leaves the yard's picture and a note instead of a black page */
 let glT=0;
-function fallback(t,m,retry){if($("#cyfb"))return;clearTimeout(glT);pill(0);cover(0);const l=$("#ld");if(l)l.remove();
+function fallback(t,m,retry){if($("#cyfb"))return;clearTimeout(glT);pill(0);cover(0);const l=$("#ld");if(l)l.remove();clearInterval(ldI);document.documentElement.classList.remove("ldg");
   const d=document.createElement("div");d.id="cyfb";d.style.setProperty("--th","url("+C.root+C.th[cur]+")");
   d.innerHTML='<div class="card" role="alert"><b></b><span></span>'+(retry?'<button type="button"></button>':"")+"</div>";
   d.querySelector("b").textContent=t;d.querySelector("span").textContent=m;
@@ -186,7 +210,7 @@ function cvLog(why){cvCap=true;const r={why,reshows:cvN,coverMs:Math.round(cvMs)
   (window.__cyCover||(window.__cyCover=[])).push(r);console.warn("[cy] desert cover cap",r)}
 function dcSet(on){clearTimeout(dcT);
   if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+C.th.desert+")");
-      const cv=sceneCanvas();cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");return}
+      const cv=sceneCanvas(),l=$("#ld");l?l.before(dc):cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");return}
   if(dc&&dc.isConnected&&!dc.classList.contains("out")){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
 const dcUp=()=>!!dc&&dc.isConnected&&!dc.classList.contains("out");
 /* a check that comes back good while the desert draws lifts the cover in WebKit: the desert stops drawing (__cyFade), the fade
@@ -235,9 +259,9 @@ function desWarm(){if(desWarm.d)return;desWarm.d=1;for(const f of [C.desert,...g
 /* the savanna's page likewise: its script and the loader modules beside app.js, then its animals' files (C.sm, the ones
    56-models.js names), which it parses from these buffers (window.__serPre) instead of requesting them once it is built */
 function serPre(){const sm=C.sm||[],mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),P=window.__serPre={};
-  const gate=Promise.all([C.serengeti,...gltfMods()].map(f=>f&&warmGet(f)));
-  for(const k of sm){if(/_mobile$/.test(k))continue;const f=k+(mob?"_mobile":"");if(!sm.includes(f))continue;
-    P[f]=gate.then(()=>fetch(C.root+"assets/models/"+f+".glb")).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)}}
+  const gate=Promise.all([C.serengeti,...gltfMods()].map(f=>f&&warmGet(f)));serPre.n=1;serPre.d=0;gate.then(()=>serPre.d++);
+  for(const k of sm){if(/_mobile$/.test(k))continue;const f=k+(mob?"_mobile":"");if(!sm.includes(f))continue;serPre.n++;
+    P[f]=gate.then(()=>fetch(C.root+"assets/models/"+f+".glb")).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);P[f].then(()=>serPre.d++)}}
 function desPre(warm){if(window.__desPre)return;const ms=C.ms||{},mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),P=window.__desPre={};
   if(warm)desWarm();
   /* on a phone the downloads go a few at a time, the landscape first, so the island fills in early and the
@@ -369,8 +393,7 @@ window.__cyLoad=()=>{if(swPend)return window.__serBusy?"work":"sw";if(!ready)ret
   panels();
   if(cur==="desert"){cover(1);window.__cyCheck&&window.__cyCheck();if(desBusy()){desWant=true;desLoad()}}
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    const l=$("#ld");if(l){l.classList.add("gone");setTimeout(()=>l.remove(),900)}
-    window.__firstFrame=performance.now();
+    ldLift();
     const idle=window.requestIdleCallback||(f=>setTimeout(f,1200));
     /* the page-curl context is made while nothing else is happening, not inside the first scene switch, and not while the
        desert streams in: a second WebGL context made then can leave the scene canvas black on screen in WebKit */

@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh-CN" data-yard="jp"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,">
 <title>日式庭院 · 天空之境 | Sky Haven</title><meta name="description" content="天空之境 | Sky Haven — 云端深处，听见四季的流转。"><meta name="application-name" content="天空之境"><meta name="apple-mobile-web-app-title" content="天空之境"><meta name="theme-color" content="#cfd6dc"><meta property="og:title" content="日式庭院 · 天空之境 | Sky Haven"><meta property="og:description" content="云端深处，听见四季的流转。"><meta property="og:type" content="website"><meta name="twitter:title" content="日式庭院 · 天空之境 | Sky Haven"><meta name="twitter:description" content="云端深处，听见四季的流转。">
-<script>window.CY={"p":"../","yard":"jp","app":"assets/app.7eebb8c0a9.js","sea":"assets/sea.be0922c5b9.js","desert":"assets/desert.2e3e9f91e1.js","serengeti":"assets/serengeti.94b52da86f.js","th":{"def":"assets/thumbs/def.81d03a6673.webp","jp":"assets/thumbs/jp.f47a498518.webp","cn":"assets/thumbs/cn.ee3d2450aa.webp","kr":"assets/thumbs/kr.f3a9e00359.webp","eu":"assets/thumbs/eu.5833743157.webp","sea":"assets/thumbs/sea.9ec97c1685.webp","desert":"assets/thumbs/desert.1382f4c8a1.webp","serengeti":"assets/thumbs/serengeti.9b80e6ddac.webp"},"ms":{"bactrian_v1":2263600,"bald_eagle_v1":1746060,"barrel_cactus_v3":1228036,"camel_v4b":2109464,"cholla_v2":954648,"crab_v6c":709404,"gerbil_v5b":2194376,"ostrich_v2ag":2777816,"pupfish_female_v3b":412776,"pupfish_male_v3b":435032,"rattlesnake_v1i":7846300,"rattlesnake_v1i_mobile":4604208,"saguaro_v3":3041396,"scorpion_uv_v2c":59968,"scorpion_v2c":1281356,"sinai_agama_v1c":1682172,"sinai_agama_v1c_blue":1692992,"tent":574668,"tortoise_v2h":816900,"trout_v3":1101176},"au":{"loop":"assets/audio/loop.3e59b4ad4b.mp3","pour":"assets/audio/pour.e6e23c4cbb.mp3","clack":"assets/audio/clack.ed21f72f61.mp3","fu":"assets/audio/fu.edf2ec5c8b.mp3"}};(()=>{const C=window.CY,Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],d=document.documentElement;
+<script>window.CY={"p":"../","yard":"jp","app":"assets/app.f107adba1d.js","sea":"assets/sea.be0922c5b9.js","desert":"assets/desert.2e3e9f91e1.js","serengeti":"assets/serengeti.94b52da86f.js","th":{"def":"assets/thumbs/def.81d03a6673.webp","jp":"assets/thumbs/jp.f47a498518.webp","cn":"assets/thumbs/cn.ee3d2450aa.webp","kr":"assets/thumbs/kr.f3a9e00359.webp","eu":"assets/thumbs/eu.5833743157.webp","sea":"assets/thumbs/sea.9ec97c1685.webp","desert":"assets/thumbs/desert.1382f4c8a1.webp","serengeti":"assets/thumbs/serengeti.9b80e6ddac.webp"},"ms":{"bactrian_v1":2263600,"bald_eagle_v1":1746060,"barrel_cactus_v3":1228036,"camel_v4b":2109464,"cholla_v2":954648,"crab_v6c":709404,"gerbil_v5b":2194376,"ostrich_v2ag":2777816,"pupfish_female_v3b":412776,"pupfish_male_v3b":435032,"rattlesnake_v1i":7846300,"rattlesnake_v1i_mobile":4604208,"saguaro_v3":3041396,"scorpion_uv_v2c":59968,"scorpion_v2c":1281356,"sinai_agama_v1c":1682172,"sinai_agama_v1c_blue":1692992,"tent":574668,"tortoise_v2h":816900,"trout_v3":1101176},"au":{"loop":"assets/audio/loop.3e59b4ad4b.mp3","pour":"assets/audio/pour.e6e23c4cbb.mp3","clack":"assets/audio/clack.ed21f72f61.mp3","fu":"assets/audio/fu.edf2ec5c8b.mp3"}};(()=>{const C=window.CY,Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],d=document.documentElement;
 C.names={def:"默认小院",jp:"日式庭院",cn:"中式小院",kr:"韩式小院",eu:"欧式小院",sea:"空中海洋",desert:"沙漠绿洲",serengeti:"塞伦盖蒂草原"};
 C.root=new URL(C.p||"./",location.href).href;
 C.url=k=>C.root+(k==="def"?"":k+"/");
@@ -13,10 +13,12 @@ C.cur=y;d.dataset.yard=y;
    relative asset URLs further down this document must still resolve against the original one. */
 C.canon=C.url(y);try{const st=history.state;history.replaceState({cy:y,i:st&&typeof st.i=="number"?st.i:0},"")}catch{}
 const h=new Date().getHours();if(h<6||h>=19)d.classList.add("ldn");
+/* the corner title waits under the loading screen's own (ldg), and comes in with the scene */
+d.classList.add("ldg");
 C.ld=()=>{const B=document.body;let sp=null,cl=null;try{sp=localStorage.getItem("cySoundPanel");cl=localStorage.getItem("cyCol")}catch{}
 if(innerWidth<=600&&cl!=="1"&&sp!=="0"){sp="0";try{localStorage.setItem("cySoundPanel","0")}catch{}}
 sp==="0"&&B.classList.add("snc");cl==="1"&&B.classList.add("col");
-const l=document.getElementById("ld");if(!l)return;l.querySelector(".bg").style.backgroundImage="url("+C.root+C.th[y]+")";l.querySelector(".nm").textContent=C.names[y]};
+const l=document.getElementById("ld");if(!l)return;l.querySelector(".nm").textContent=C.names[y]};
 /* Loading watchdog. It lives here, inline, because what it guards against includes ui.js itself being downloaded and never
    run. ui.js reports what is loading (window.__cyLoad: the app or a yard's script not run yet, the desert's progress,
    main-thread "work" that never counts; null once nothing is loading); with neither that nor the finished downloads
@@ -26,7 +28,7 @@ try{performance.setResourceTimingBufferSize&&performance.setResourceTimingBuffer
 const wB=location.href;let wsig="",wt=Date.now(),wl=wt,wdone=false;
 const wget=()=>{try{return sessionStorage.getItem("cyWd")}catch{return"x"}};
 /* through ui.js when it runs (it also stops the progress pill and lifts the desert cover); its own card when ui.js never ran */
-function wcard(){if(window.__cyStalled){window.__cyStalled();return}const t=document.getElementById("tp"),l=document.getElementById("ld");if(t)t.classList.remove("on");if(l)l.remove();
+function wcard(){if(window.__cyStalled){window.__cyStalled();return}const t=document.getElementById("tp"),l=document.getElementById("ld");if(t)t.classList.remove("on");if(l)l.remove();d.classList.remove("ldg");
   if(document.getElementById("cyfb"))return;const f=document.createElement("div");f.id="cyfb";f.style.setProperty("--th","url("+C.root+C.th[y]+")");
   f.innerHTML='<div class="card" role="alert"><b>载入停滞</b><span>网络较慢，或页面没能运行完。</span><button type="button">点击重试</button></div>';
   f.querySelector("button").addEventListener("click",()=>location.reload());
@@ -48,7 +50,7 @@ setInterval(()=>{if(wdone)return;const n=Date.now(),wl0=wl;wl=n;
   if(!again){try{sessionStorage.setItem("cyWd","1")}catch{}location.reload();return}
   wcard()},1000);
 })();</script>
-<link rel="preload" href="../assets/app.7eebb8c0a9.js" as="script"><script defer src="../assets/ui.947de50bac.js"></script>
+<link rel="preload" href="../assets/app.f107adba1d.js" as="script"><script defer src="../assets/ui.193d872974.js"></script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#cfd6dc;font-family:"Songti SC","Noto Serif SC","STSong",serif;color:#2d2a26}
 canvas{display:block}
@@ -171,19 +173,42 @@ button:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
  #snd{left:max(10px,var(--sa-l));right:max(10px,var(--sa-r));top:calc(max(12px,var(--sa-t)) + 66px)}
 }
 
-/* first-load placeholder */
-#ld{position:fixed;inset:0;overflow:hidden;background:#cfd6dc;transition:opacity .8s ease;pointer-events:none}
-#ld .bg{position:absolute;left:50%;top:50%;width:26%;height:26%;background:center/cover no-repeat;filter:blur(7px) saturate(1.1);transform:translate(-50%,-50%) scale(4.4);will-change:transform}
-html.ldn #ld{background:#1c2230}html.ldn #ld .bg{filter:blur(7px) brightness(.42) saturate(.75)}
-#ld .pill,#tp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;min-width:168px;padding:14px 24px 16px;border-radius:20px;text-align:center;color:#fff;font-size:15px;letter-spacing:.32em;text-shadow:0 1px 6px rgba(0,0,0,.35);
+/* the yard's sky, behind everything: what shows wherever the scene has not drawn yet is never a flat grey */
+html{--k0:#9db4c9;--k1:#cdd8e1;--k2:#ece4d8;background:var(--k1) linear-gradient(180deg,var(--k0),var(--k1) 56%,var(--k2)) no-repeat}
+html[data-yard=sea]{--k0:#86a9c6;--k1:#c3d4e1;--k2:#e6edf0}
+html[data-yard=desert]{--k0:#d79a86;--k1:#efbf9c;--k2:#c7a9b8}
+html[data-yard=serengeti]{--k0:#c98a62;--k1:#e9b88c;--k2:#bfa0a2}
+html body{background:transparent}
+/* first load: the yard's sky (nothing to download, no filter), the name and the load's real progress, from the first paint until
+   the scene's first frame is on the screen; then it fades into the scene as the corner title comes in. Always the day's sky:
+   every yard opens in its day light whatever the hour (the clock is only followed once 跟随时间 is chosen) */
+#ld{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,var(--k0),var(--k1) 56%,var(--k2));transition:opacity 1s ease}
+#ld::before,#ld::after{content:"";position:absolute;border-radius:50%;pointer-events:none;will-change:transform}
+#ld::before{left:-30%;top:50%;width:160%;height:72%;background:radial-gradient(closest-side,rgba(255,255,255,.5),rgba(255,255,255,0));animation:ldDrift 14s ease-in-out infinite alternate}
+#ld::after{left:-10%;top:6%;width:120%;height:42%;background:radial-gradient(closest-side,rgba(255,255,255,.2),rgba(255,255,255,0));animation:ldDrift 19s ease-in-out -7s infinite alternate-reverse}
+@keyframes ldDrift{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,-3%,0)}}
+#ld .mk{position:absolute;left:50%;top:25%;transform:translate(-50%,-50%);text-align:center;color:#fff;text-shadow:0 1px 16px rgba(40,30,40,.25);transition:transform 1.1s ease}
+#ld .h{display:block;margin-right:-.5em;font-weight:400;font-size:clamp(26px,7.2vw,40px);letter-spacing:.5em;animation:ldBr 3.2s ease-in-out infinite alternate}
+#ld .en{display:block;margin:10px -.6em 0 0;font-size:11px;letter-spacing:.6em;opacity:.82}
+#ld .nm{display:block;margin:22px -.36em 0 0;font-size:13px;letter-spacing:.36em;white-space:nowrap;opacity:.92}
+#ld .bar{position:relative;width:148px;height:2px;margin:12px auto 0;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+#ld .bar i{position:absolute;inset:0;border-radius:2px;background:#fff;transform-origin:0 50%;transform:scaleX(.04);animation:ldP 9s cubic-bezier(.15,.6,.3,1) forwards}
+#ld .bar::after{content:"";position:absolute;top:0;bottom:0;left:0;width:36%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));animation:ldSw 2.6s ease-in-out infinite}
+#ld.js .bar i{animation:none;transition:transform .7s cubic-bezier(.2,.7,.3,1)}
+@keyframes ldP{from{transform:scaleX(.04)}to{transform:scaleX(.3)}}
+@keyframes ldSw{from{transform:translateX(-100%)}to{transform:translateX(280%)}}
+@keyframes ldBr{from{opacity:.8}to{opacity:1}}
+#ld.gone{opacity:0}#ld.gone .mk{transform:translate(-50%,-50%) scale(1.04)}
+.t{transition:opacity 1s ease .15s}html.ldg .t,html.ldg #tp{opacity:0;transition:none}
+body.col #ld .mk{top:40%}
+@media (orientation:landscape){#ld .mk,body.col #ld .mk{top:44%}}
+#tp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;min-width:168px;padding:14px 24px 16px;border-radius:20px;text-align:center;color:#fff;font-size:15px;letter-spacing:.32em;text-shadow:0 1px 6px rgba(0,0,0,.35);
  background:rgba(30,32,38,.3);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.32);box-shadow:0 10px 30px rgba(0,0,0,.18)}
-#ld .nm{font-weight:400}
-#ld .bar,#tp .bar{margin-top:11px;height:2px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
-#ld .bar i,#tp .bar i{display:block;width:40%;height:100%;border-radius:2px;background:#fff;animation:cybar 1.15s ease-in-out infinite}
+#tp .bar{margin-top:11px;height:2px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
+#tp .bar i{display:block;width:40%;height:100%;border-radius:2px;background:#fff;animation:cybar 1.15s ease-in-out infinite}
 @keyframes cybar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
-#ld.gone{opacity:0}
 /* the scene cannot be shown: the yard's picture and a note */
-#cyfb{position:fixed;inset:0;overflow:hidden;background:#cfd6dc}
+#cyfb{position:fixed;inset:0;overflow:hidden;background:linear-gradient(180deg,var(--k0),var(--k1) 56%,var(--k2))}
 #cyfb::before{content:"";position:absolute;inset:-12px;background:var(--th) center/cover no-repeat;filter:blur(3px) saturate(1.05)}
 html.ldn #cyfb{background:#1c2230}html.ldn #cyfb::before{filter:blur(3px) brightness(.55) saturate(.8)}
 #cyfb .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(300px,calc(100vw - 48px));padding:20px 22px 22px;border-radius:20px;
@@ -206,17 +231,16 @@ html.ldn #cydc{background:linear-gradient(rgba(20,25,38,.48),rgba(20,25,38,.48))
 #turn{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;pointer-events:none;display:none}
 #turn.on{display:block}
 #tp{position:fixed;top:calc(max(14px,var(--sa-t)) + 150px);transform:translateX(-50%);z-index:8;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;padding:12px 22px 14px}
-#ld .nm{white-space:nowrap}
 #tp.on{opacity:1}
 /* landscape: the opening view's palm crowns sit right where the pill would; the top edge between title and sound button is open sky */
 @media (orientation:landscape){#tp{top:max(14px,var(--sa-t))}}
 #tp.pr{font-variant-numeric:tabular-nums}#tp.pr .bar i{width:var(--p,3%);animation:none;transition:none}
-@media (prefers-reduced-motion:reduce){.p,#fab,#snd,#sbtn{transition-duration:.01s!important}#ld .bar i,#tp .bar i{animation:none}}
+@media (prefers-reduced-motion:reduce){.p,#fab,#snd,#sbtn{transition-duration:.01s!important}#tp .bar i,#ld::before,#ld::after,#ld .h,#ld .bar::after{animation:none}#ld .bar i{animation-duration:.01s}}
 /* the desert, sea and savanna add their own theme song to the background playlist: it is picked from its own row above 曲一-四 */
 #sbgmth{display:none;grid-column:1/-1}
 html:is([data-yard=desert],[data-yard=sea],[data-yard=serengeti]) #sbgmth{display:block}
 </style></head><body>
-<div id="ld" aria-hidden="true"><div class="bg"></div><div class="pill"><b class="nm"></b><div class="bar"><i></i></div></div></div><script>CY.ld()</script>
+<div id="ld" aria-hidden="true"><div class="mk"><b class="h">天空之境</b><span class="en">SKY HAVEN</span><span class="nm"></span><div class="bar"><i></i></div></div></div><script>CY.ld()</script>
 <div class="t"><h1>天空之境</h1><div>SKY HAVEN</div><div class="tg">云端深处，听见四季的流转。</div></div>
 <div class="p" role="region" aria-label="场景设置">
  <div class="ph"><i class="grab"></i><button id="fold" title="缩小设置" aria-label="收起设置">⌄</button></div>

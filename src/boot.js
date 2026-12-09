@@ -11,10 +11,12 @@ C.cur=y;d.dataset.yard=y;
    relative asset URLs further down this document must still resolve against the original one. */
 C.canon=C.url(y);try{const st=history.state;history.replaceState({cy:y,i:st&&typeof st.i=="number"?st.i:0},"")}catch{}
 const h=new Date().getHours();if(h<6||h>=19)d.classList.add("ldn");
+/* the corner title waits under the loading screen's own (ldg), and comes in with the scene */
+d.classList.add("ldg");
 C.ld=()=>{const B=document.body;let sp=null,cl=null;try{sp=localStorage.getItem("cySoundPanel");cl=localStorage.getItem("cyCol")}catch{}
 if(innerWidth<=600&&cl!=="1"&&sp!=="0"){sp="0";try{localStorage.setItem("cySoundPanel","0")}catch{}}
 sp==="0"&&B.classList.add("snc");cl==="1"&&B.classList.add("col");
-const l=document.getElementById("ld");if(!l)return;l.querySelector(".bg").style.backgroundImage="url("+C.root+C.th[y]+")";l.querySelector(".nm").textContent=C.names[y]};
+const l=document.getElementById("ld");if(!l)return;l.querySelector(".nm").textContent=C.names[y]};
 /* Loading watchdog. It lives here, inline, because what it guards against includes ui.js itself being downloaded and never
    run. ui.js reports what is loading (window.__cyLoad: the app or a yard's script not run yet, the desert's progress,
    main-thread "work" that never counts; null once nothing is loading); with neither that nor the finished downloads
@@ -24,7 +26,7 @@ try{performance.setResourceTimingBufferSize&&performance.setResourceTimingBuffer
 const wB=location.href;let wsig="",wt=Date.now(),wl=wt,wdone=false;
 const wget=()=>{try{return sessionStorage.getItem("cyWd")}catch{return"x"}};
 /* through ui.js when it runs (it also stops the progress pill and lifts the desert cover); its own card when ui.js never ran */
-function wcard(){if(window.__cyStalled){window.__cyStalled();return}const t=document.getElementById("tp"),l=document.getElementById("ld");if(t)t.classList.remove("on");if(l)l.remove();
+function wcard(){if(window.__cyStalled){window.__cyStalled();return}const t=document.getElementById("tp"),l=document.getElementById("ld");if(t)t.classList.remove("on");if(l)l.remove();d.classList.remove("ldg");
   if(document.getElementById("cyfb"))return;const f=document.createElement("div");f.id="cyfb";f.style.setProperty("--th","url("+C.root+C.th[y]+")");
   f.innerHTML='<div class="card" role="alert"><b>载入停滞</b><span>网络较慢，或页面没能运行完。</span><button type="button">点击重试</button></div>';
   f.querySelector("button").addEventListener("click",()=>location.reload());

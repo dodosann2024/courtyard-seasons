@@ -135,9 +135,16 @@ def main():
     msz = {fn[:-4]: os.path.getsize(os.path.join(mdir, fn)) for fn in sorted(os.listdir(mdir))
            if fn.endswith(".glb") and '"%s"' % fn[:-4] in des_js} if os.path.isdir(mdir) else {}
 
+    # the savanna's animal files (56-models.js names each by file:"..."; phones load its _mobile twin), prefetched on its own page
+    ser_files = set(re.findall(r'file:"([\w-]+)"', ser_js))
+    ssm = [fn[:-4] for fn in sorted(os.listdir(mdir)) if fn.endswith(".glb") and
+           (fn[:-4] in ser_files or fn[:-4].endswith("_mobile") and fn[:-11] in ser_files)] if os.path.isdir(mdir) else []
+
     for y in [None] + YARDS[1:]:
         p = "" if y is None else "../"
         cy = {"p": p, "yard": y or "", "app": app_rel, "sea": sea_rel, "desert": desert_rel, "serengeti": serengeti_rel, "th": thumbs, "ms": msz, "au": {k: audio[k] for k in PREFETCH_AUDIO}}
+        if y == "serengeti":
+            cy["sm"] = ssm
         title = "天空之境 | Sky Haven" if y is None else f"{NAMES[y]} · 天空之境 | Sky Haven"
         html = tpl
         for k, v in {

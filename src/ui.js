@@ -20,6 +20,7 @@ let cur=C.cur,busy=false,pending=null,idx=0,ready=false;try{const s=history.stat
 /* on the desert page its script and loader modules come down beside app.js rather than after it has run; on the other
    yards they are pulled into the cache once the first scene is up and the browser is idle, so the page turn only waits for models */
 if(cur==="desert")desPre(1);
+if(cur==="serengeti")serPre();
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
    models are fetched then as well, into the same buffers a click on the desert would start (a <link rel=prefetch> still in flight
@@ -228,8 +229,15 @@ const desBusy=()=>!window.__desProg||!window.__desProg().done;
    desert's start-up, instead of in stages once its script has run; desert.js parses these buffers (window.__desPre).
    `warm` also pulls its script and loader modules into the cache (plain fetches: an unused <link rel=preload> warns), and
    the Basis transcoder, which KTX2Loader otherwise requests only when the first model's textures are parsed */
-function desWarm(){if(desWarm.d)return;desWarm.d=1;const u=[C.desert,...["des-gltf","three.module.min","GLTFLoader","SkeletonUtils","meshopt_decoder.module","KTX2Loader","ktx-parse.module","zstddec.module","WorkerPool","basis_transcoder"].map(f=>"assets/vendor/"+f+".js"),"assets/vendor/basis_transcoder.wasm"];
-  for(const f of u)if(f)fetch(C.root+f).then(r=>r.arrayBuffer()).catch(()=>{})}
+function gltfMods(){return[...["des-gltf","three.module.min","GLTFLoader","SkeletonUtils","meshopt_decoder.module","KTX2Loader","ktx-parse.module","zstddec.module","WorkerPool","basis_transcoder"].map(f=>"assets/vendor/"+f+".js"),"assets/vendor/basis_transcoder.wasm"]}
+function warmGet(f){return fetch(C.root+f).then(r=>r.arrayBuffer()).catch(()=>{})}
+function desWarm(){if(desWarm.d)return;desWarm.d=1;for(const f of [C.desert,...gltfMods()])if(f)warmGet(f)}
+/* the savanna's page likewise: its script and the loader modules beside app.js, then its animals' files (C.sm, the ones
+   56-models.js names), which it parses from these buffers (window.__serPre) instead of requesting them once it is built */
+function serPre(){const sm=C.sm||[],mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),P=window.__serPre={};
+  const gate=Promise.all([C.serengeti,...gltfMods()].map(f=>f&&warmGet(f)));
+  for(const k of sm){if(/_mobile$/.test(k))continue;const f=k+(mob?"_mobile":"");if(!sm.includes(f))continue;
+    P[f]=gate.then(()=>fetch(C.root+"assets/models/"+f+".glb")).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)}}
 function desPre(warm){if(window.__desPre)return;const ms=C.ms||{},mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),P=window.__desPre={};
   if(warm)desWarm();
   /* on a phone the downloads go a few at a time, the landscape first, so the island fills in early and the

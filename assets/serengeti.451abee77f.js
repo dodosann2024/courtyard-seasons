@@ -823,7 +823,7 @@ const GR_BEND=`
   vec2 wd=normalize(uWD+vec2(1e-4,0.));float wv=smoothstep(.15,1.,sin(dot(ip.xz,wd)*.42-uT*1.9+2.2*dn2(ip.xz*.05)));vWv=wv;vSw=sweep(ip.xz);
   vGu=gust*(.45+.75*min(uWS,1.));
   /* farther off the same bending is a few pixels, so the stands there bow further to stay visibly on the move */
-  float bf=1.+1.3*smoothstep(8.,45.,distance(ip,uCam));
+  float dc=distance(ip,uCam),bf=1.+.6*smoothstep(4.,14.,dc)+.9*smoothstep(14.,45.,dc);
   float b=(.08+.7*uWS*gust+.12*sway+(.12+.22*uWS)*wv)*hh*bf;
   vec3 off=vec3(uWD.x*b,0.,uWD.y*b);
   off.x+=sin(uT*2.3+aB.y*17.)*.025*hh*(.3+uWS);off.z+=cos(uT*2.1+aB.y*11.)*.025*hh*(.3+uWS);
@@ -873,7 +873,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       c*=(1.-.3*uWet)*mix(vRA,sqrt(vRA),vB.x);
       /* a gust or a wave bowing the sward turns the blades' paler, sheened backs to the eye, and the lulls between stay
          darker: from the middle distance on that light running over the field is how the wind is seen */
-      {float wf=smoothstep(6.,40.,length(vViewPosition)),wb=.55*vWv+.45*smoothstep(.35,1.3,vGu)-.32,lu=dot(c,vec3(.3,.59,.11));
+      {float wf=smoothstep(3.,25.,length(vViewPosition)),wb=.55*vWv+.45*smoothstep(.35,1.3,vGu)-.32,lu=dot(c,vec3(.3,.59,.11));
        c=mix(c,mix(c,vec3(lu)*vec3(1.08,1.06,.96),.35)*1.06,clamp(wb,0.,1.)*(.25+.55*wf));c*=1.+wb*mix(.05,.24,wf)*(.5+.5*vB.x);}
       diffuseColor.rgb=c;`)
     .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>

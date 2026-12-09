@@ -32,6 +32,13 @@ Licences were read from each model's Sketchfab page / API (`license` field) on 2
 | [Zebra](https://sketchfab.com/3d-models/zebra-ca72c919f935418484b4f275c149981c), kenchoo | **CC BY-NC-ND 4.0 — not acceptable** (non-commercial, no derivatives) | Rejected. |
 | [Zebra – Rigged](https://sketchfab.com/3d-models/zebra-rigged-5d6ff2749afc438b9989f91ecb242574), NoaSeller | CC BY 4.0 — acceptable | Not used: same login wall. |
 
+## Textures
+
+| Texture | Source | Licence | File in this repo |
+|---|---|---|---|
+| Thorn-tree bark | [Bark Willow 02](https://polyhaven.com/a/bark_willow_02), Poly Haven (1k diffuse, resized to 1024 px) | CC0 1.0 | `assets/tex/ser_bark_aca_c.jpg` |
+| Baobab bark | [Japanese Zelkova Bark](https://polyhaven.com/a/japanese_zelkova_bark), Poly Haven (1k diffuse, resized to 1024 px) | CC0 1.0 | `assets/tex/ser_bark_bao_c.jpg` |
+
 ## Sound
 
 | Sound | Source | Licence |

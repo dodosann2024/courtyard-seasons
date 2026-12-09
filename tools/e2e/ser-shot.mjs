@@ -94,8 +94,8 @@ export const SHOTS = {
   usrtree: {cam: [8, 1, 32, 11, 1.5, -8], tod: "day"},
   // the pride at rest on the rock; the baobab from some 25 m; the cliff and underside from off the south rim
   lionbed: {cam: [21, 4.5, 6, 15.5, 1.8, 1.6], tod: "day"},
-  lionrest: {cam: [21, 4.5, 6, 15.5, 1.8, 1.6], multi: [[13, "rest"], [14, "rest"]], sim: 40, tod: "day"},
-  usrlionrest: {cam: [34, 15, 5, 8, 0, 1.5], multi: [[13, "rest"], [14, "rest"]], sim: 40, tod: "day"},
+  lionrest: {cam: [21, 4.5, 6, 15.5, 1.8, 1.6], rest: [13, 14], sim: 30, tod: "day"},
+  usrlionrest: {cam: [34, 15, 5, 8, 0, 1.5], rest: [13, 14], sim: 30, tod: "day"},
   baomid: {cam: [34, 8, 6, 12.6, 5, -10.8], solo: [99], tod: "day"},
   cliff: {cam: [-6, -4, 38, 2, -3, 10], tod: "day"},
   // the same view in each of the four seasons (the site's season buttons: short rains, long rains, dry, late dry)
@@ -287,6 +287,8 @@ for (const n of names) {
       Q.step(60, 1 / 30);Q.act(i, s.then[0]);Q.step(Math.round(s.then[1] * 30), 1 / 30);Q.freeze(true)}
     if (s.multi) for (const [i, k] of s.multi) {Q.act(i, k);const a = Q.AG[i];a.thr = a.hun = 1;if (a.act) a.act.dur = 90}
     if (s.herd) {for (let i = 0; i < 13; i++) {Q.act(i, "drink");const a = Q.AG[i];a.thr = 1;if (a.act) a.act.dur = 90}Q.step(Math.round(s.herd * 30), 1 / 30)}
+    // rest: animals sent to lie up as they would by themselves (the lions to their beds on the rock)
+    if (s.rest) for (const i of s.rest) Q.act(i, "rest");
     if (s.sim) Q.step(Math.round(s.sim * 30), 1 / 30);
     // soaked to a given height (the waterhole's wet look), then dried for s.dry seconds
     if (s.wet != null && Q.wet) {Q.wet(s.an ? s.an[0] : s.an0, s.wet);if (s.dry) Q.step(Math.round(s.dry * 30), 1 / 30)}

@@ -61,4 +61,4 @@ const TREE_EXCL=[...TREES.map(t=>[t.x,t.z,t.k==="baobab"?2.4:.5]),...TERMITE.map
 /* where the lions rest on the level top of the promontory, looking out the way the rock points: the male forward on one side
    (his head short of the nose), the lioness a body's length back on the other, so each body lies wholly on the stone and
    their bodies' circles (a lion's .55 m) stay apart; and a third place halfway up the slab */
-const LION_BEDS=[[...prAt(PRS[0],.72,-.41),0],[...prAt(PRS[0],.625,.5),0],[...prAt(PRS[0],.5,0),0]].map(b=>{const[hx,hz]=prH(PRS[0]);b[2]=Math.atan2(hx,hz);return b});
+const LION_BEDS=[[...prAt(PRS[0],.72,-.41),0],[...prAt(PRS[0],.625,.56),0],[...prAt(PRS[0],.5,0),0]].map(b=>{const[hx,hz]=prH(PRS[0]);b[2]=Math.atan2(hx,hz);return b});

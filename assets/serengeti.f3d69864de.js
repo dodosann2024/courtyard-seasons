@@ -4013,16 +4013,25 @@ function animalSz(a){if(a._sz!=null)return;const b=GEO[a.geo];
    20° to leave it again) so a turn of the view has it back in its full body before it is on the screen. The models in view
    share a triangle budget beside the lions: past it the ones smallest on the screen step down a level, never below the mid
    one (a phone puts a whole herd at its finest from the rock top) */
+/* the share of a sphere's outline (island metres) that falls on the screen, from a 9 x 9 grid over its disc */
+const _osV=new V3();
+function onScr(x,y,z,r){_osV.set(x,y,z).applyMatrix4(W.matrixWorld).applyMatrix4(De.matrixWorldInverse);const zc=-_osV.z;if(zc<.05)return 1;
+  const P=De.projectionMatrix.elements,R=r*W.matrixWorld.getMaxScaleOnAxis(),cx=P[0]*_osV.x/zc,cy=P[5]*_osV.y/zc,rx=P[0]*R/zc,ry=P[5]*R/zc;
+  let n=0,m=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(i*i+j*j>16)continue;n++;const u=cx+rx*i/4,v=cy+ry*j/4;if(u>-1&&u<1&&v>-1&&v<1)m++}
+  return m/n}
 const LOD_B=MOB?48000:130000,_fwL=new V3(),_fpL=new V3(),_lodW=[];
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();const k=devK();
   De.getWorldDirection(_fwL);_fpL.copy(De.position).add(_fwL);W.worldToLocal(_fpL);_fwL.subVectors(_fpL,_cl).normalize();
   const tf=Math.tan(De.fov*Math.PI/360),half=Math.atan(tf*Math.sqrt(1+De.aspect*De.aspect));_lodW.length=0;
-  for(const a of AG){animalSz(a);const cy=gH(a.x,a.z)+a._sz*a.s*.5,d=Math.hypot(a.x-_cl.x,a.z-_cl.z,cy-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
+  for(const a of AG){animalSz(a);const cy=(a.md&&a.md.gy!=null?a.md.gy:gH(a.x,a.z))+a._sz*a.s*.5,d=Math.hypot(a.x-_cl.x,a.z-_cl.z,cy-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
     if(a.md){const D=a.md,rad=a._sz*a.s;
       if(!D.lt)D.lt=MD_LV.map(n=>D.L[n]?D.L[n].geometry.index.count/3:0);
       const cs=((a.x-_cl.x)*_fwL.x+(cy-_cl.y)*_fwL.y+(a.z-_cl.z)*_fwL.z)/Math.max(d,1e-3);
       a.inV=d<rad*2.5||Math.acos(cl(cs,-1,1))<half+Math.asin(Math.min(1,rad*1.2/d))+(a.inV===false?.26:.35);
       a._lv=QX.lvCap!=null?QX.lvCap:a.inV?pickLv(px,D.lv,LOD_H,snap):a.lion?3:4;if(a._lv===2&&!D.L.LODM)a._lv=3;
+      /* one standing mostly outside the frame (under about a third of its outline on the screen) is
+         drawn a level coarser: the lioness at the corner of the close look at the male */
+      if(QX.lvCap==null&&a.inV&&a._lv===0&&d>rad*1.5){const f=onScr(a.x,cy,a.z,rad);a.off=f<(a.off?.45:.35);if(a.off)a._lv=1}else a.off=false;
       if(QX.lvCap==null&&a.inV&&!a.lion)_lodW.push(a);continue}
     if(!GEO[a.geo])continue;
     const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}
@@ -4687,7 +4696,12 @@ let _shF=0;
 skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.needsUpdate=true};
 /* three keeps to the view camera's layers, not the light's, when it fills the shadow map. The view's draw list is already
    made by then, so the shadow-only stand-ins on L6 are let in for that pass alone. */
+/* three fills the shadow map before it sets up the frame's lights, so the first frame after another scene would draw the
+   casters with that scene's lights (the yard's lanterns) and link depth programs for them: that frame, under the page
+   turn's full haze, keeps the map for the next one (a slow GPU, shown without the haze, draws it) */
+let _shFresh=false;
 if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
+  if(_shFresh&&c===De&&!window.__serBusy){_shFresh=false;if(REV.k<.05)return}
   if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
 /* the scene is not cut in: it comes out of a haze (applyLighting) over two seconds while the view eases in from a little
    further out, from when nothing covers it (the loading screen starting to fade, the page turn done). A press or the wheel
@@ -4705,13 +4719,20 @@ function update(dt){
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
   if(Cn)Cn.shadowMap.autoUpdate=false;
-  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);grassCull();return}
+  /* held (the debug freeze): nothing else hands the grass back its full count between frames, and grassCull reads the
+     count it is given as the chunk's source */
+  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);for(const im of GRASS.chunks)if(im.userData.cul)im.count=im.userData.cn;grassCull();return}
   step(Math.min(dt,.05));if(REV.k<1)reveal()}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
 /* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
    distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */
-function composerSamples(n){if(!Ta||!MSAA)return;for(const rt of[Ta.renderTarget1,Ta.renderTarget2])if(rt&&rt.samples!==n){rt.samples=n;rt.dispose()}}
+/* each sample count's pair of targets is kept, so coming back swaps the savanna's in instead of allocating them again */
+const _cmpRT={};
+function composerSamples(n){if(!Ta||!MSAA)return;const a=Ta.renderTarget1,b=Ta.renderTarget2;if(!a||!b||a.samples===n)return;
+  _cmpRT[a.samples]=[a,b];let k=_cmpRT[n];if(!k){k=[a.clone(),b.clone()];k[0].samples=k[1].samples=n}
+  for(const r of k)if(r.width!==a.width||r.height!==a.height)r.setSize(a.width,a.height);
+  const rd=Ta.readBuffer===b;Ta.renderTarget1=k[0];Ta.renderTarget2=k[1];Ta.writeBuffer=rd?k[0]:k[1];Ta.readBuffer=rd?k[1]:k[0]}
 /* the savanna's GPU buffers stay while another scene is shown, as the desert's and the sea's do: coming back uploads nothing
    (it was a frame of a second or more with every buffer and model texture sent again). A phone gives them back once the
    savanna has been away a minute: geometry, the mirror's target, the models' textures and bone textures, three keeping the
@@ -4725,7 +4746,7 @@ const REL_MS=()=>window.__serRelMs!=null?+window.__serRelMs:MOB?60000:-1;
 window.__serRewarm=on=>{if(!_rel||!window.__serWarm)return null;_rel=false;return window.__serWarm(on)};
 function show(on){
   if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
-  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
+  if(on&&!root.visible)_shFresh=true;root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}
   if(on){if(Ct.mode==="manual"&&!Ct.night)Ct.mode="sunset";if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}
@@ -4926,7 +4947,7 @@ window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
        first one is drawn once all this is done there */
     if(window.__cyFence)await window.__cyFence(2e4)}
   finally{window.__serBusy=0}};
-const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
+const QA={onScr,Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
   /* a season through the site's own control, eased in at once */
   season:i=>{window.__set&&window.__set({season:i});SEA.set=false},
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},

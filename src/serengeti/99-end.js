@@ -48,7 +48,7 @@ window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
        first one is drawn once all this is done there */
     if(window.__cyFence)await window.__cyFence(2e4)}
   finally{window.__serBusy=0}};
-const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
+const QA={onScr,Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
   /* a season through the site's own control, eased in at once */
   season:i=>{window.__set&&window.__set({season:i});SEA.set=false},
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},

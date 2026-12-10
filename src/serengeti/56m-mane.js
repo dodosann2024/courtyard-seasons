@@ -108,13 +108,13 @@ function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE
   /* the bones the roots hang on: each frame's skin matrix into island metres, L·bone·S with S = boneInverse·bindMatrix */
   const B=o.skeleton.bones,S=o.skeleton.boneInverses.map(bi=>new T.M4().multiplyMatrices(bi,o.bindMatrix)),F=maneRoots.face,used=[...new Set(R.flatMap(L=>L.si).concat(F.hb>=0?[F.hb]:[]))];
   return{m,g,R,n,K,IX,ix:0,o,B,S,used,F,Mb:B.map(()=>new T.M4()),
-    P:new Float32Array(n*(K+1)*3),Q:new Float32Array(n*(K+1)*3),rt:new Float32Array(n*9),ok:new Uint8Array(n),lp:null}}
+    P:new Float32Array(n*(K+1)*3),Q:new Float32Array(n*(K+1)*3),ok:new Uint8Array(n)}}
 const _mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
 /* a root through its four bones: e 0 the point, 1 a direction (no translation) */
 function _skin(H,L,v,e,out){out.set(0,0,0);for(let k=0;k<4;k++){const w=L.sw[k];if(!w)continue;const M=H.Mb[L.si[k]].elements;
   const x=v.x,y=v.y,z=v.z;out.x+=w*(M[0]*x+M[4]*y+M[8]*z+e*M[12]);out.y+=w*(M[1]*x+M[5]*y+M[9]*z+e*M[13]);out.z+=w*(M[2]*x+M[6]*y+M[10]*z+e*M[14])}return out}
 function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<0?3:D.lv,3)],on=D.G.visible&&lvf>0;H.m.visible=on;if(!on){H.ok.fill(0);return}
-  const ix=MANE_LV.indexOf(lvf);if(ix!==H.ix){H.ix=ix;H.g.setIndex(H.IX[ix])}
+  const ix=MANE_LV.indexOf(lvf);if(ix!==H.ix){H.ok.fill(0,Math.round(H.n*MANE_LV[H.ix]));H.ix=ix;H.g.setIndex(H.IX[ix])}
   const n=Math.round(H.n*lvf),K=H.K,R=H.R,P=H.P,Q=H.Q,o=H.o;
   D.G.updateMatrixWorld(true);_mzW.copy(W.matrixWorld).invert();_mzL.multiplyMatrices(_mzW,o.matrixWorld).multiply(o.bindMatrixInverse);
   for(const i of H.used)H.Mb[i].multiplyMatrices(_mzL,H.B[i].matrixWorld).multiply(H.S[i]);

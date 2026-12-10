@@ -42,8 +42,9 @@ async function ldLift(){const l=$("#ld");if(!l){window.__firstFrame=performance.
   await raf();await raf();
   if(!l.isConnected)return;clearInterval(ldI);if(ldBar){const s=cur==="desert"&&desNow();ldSet(s&&!s.done?s.p:1)}
   /* the scene holds the frame on the screen while the screen fades (__cyFade): a next frame of seconds on a slow GPU would hold
-     the fade's own frames off the screen, and the fade would be a cut */
-  window.__cyFade=1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");
+     the fade's own frames off the screen, and the fade would be a cut. The savanna goes on drawing under it where the GPU
+     keeps up: it is arriving (clearing from a haze, the view easing in) as the screen fades */
+  window.__cyFade=cur==="serengeti"&&window.__cySlow&&!window.__cySlow()?0:1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");
   setTimeout(()=>{l.remove();if(!(cur==="desert"&&dcUp()))window.__cyFade=0},1100)}
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's

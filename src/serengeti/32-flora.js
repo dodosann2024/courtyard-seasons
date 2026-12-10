@@ -4,6 +4,7 @@
    trunk with stubby crooked branches, leafless through the dry season. All wood is one mesh, all foliage one mesh of leaf
    cards (canvas-painted leaflet sprays) that sway with the wind and thin out as the dry season goes on; their shadows thin
    with them. */
+await breathe();
 const trU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uLf:{value:1},uLfB:{value:1},uLfS:{value:1},uG:{value:.5},uSunV:grU.uSunV,uSunC:grU.uSunC,uNt:grU.uNt};
 /* the umbrella thorn's foliage: bipinnate sprays of tiny leaflets along a twig, each pinna a pair of rows of ellipses, in
    olive, yellow and blue-grey greens; the ones deeper in a spray darker, a few thorns and twigs showing between them */

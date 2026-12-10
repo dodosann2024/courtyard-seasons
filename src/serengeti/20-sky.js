@@ -4,6 +4,7 @@
    (src/desert.js, "sun", "sky", "colour grade", "time of day", "weather" and applyLighting), carried over line for line so the
    two scenes give the same sky for the same time, weather and wind. Only what has no place on a grassland is left out:
    dust storms, snow, hail and the sand mirage. */
+await breathe();
 const SUN={azL:157*D2R,lazL:148*D2R,el:15*D2R};
 const sunAzW=()=>SUN.azL+YAW;
 function loadTex(rel,k=0){

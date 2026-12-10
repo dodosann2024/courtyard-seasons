@@ -6,8 +6,10 @@
    in three.js: the animals are signed-distance bodies meshed once at load, skinned to their own bones on the GPU and
    driven by per-species gaits, inverse kinematics on the ground, and an autonomous behaviour model. */
 (()=>{
-window.__serInit=getX=>{try{return init(getX)}catch(e){window.__serErr=String(e&&e.stack||e);return Promise.resolve()}};
-function init(getX){
+window.__serInit=getX=>init(getX).catch(e=>{window.__serErr=String(e&&e.stack||e)});
+/* async so its heaviest parts (the ground's maps, the grass, the trees) are built in tasks of their own: between them
+   (await breathe()) the loading screen gets its frames. Nothing that runs between them reaches into a later part */
+async function init(getX){
 const X=getX(),T=X.T,{Jt,De,Ce,Cn,Ta,Ue,Ct,qt,jt,pi,dc}=X,MOB=!!X.kn;
 const V3=T.V3,C3=T.Color,Q4=T.Quat,TAU=Math.PI*2,D2R=Math.PI/180;
 /* layer 4: the savanna's own objects; 5: drawn by the main camera only (grass, particles), never in the pond's reflection;

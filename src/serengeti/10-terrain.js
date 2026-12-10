@@ -1,4 +1,5 @@
 /* ---------------- land: rim, pond, kopje, the ground's height field ---------------- */
+await breathe();
 const AX=24,AZ=19;
 /* the island's edge: an ellipse broken into bays and headlands, never a regular disc */
 const RIM=new Float32Array(512);

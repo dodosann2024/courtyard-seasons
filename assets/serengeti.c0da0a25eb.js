@@ -4458,12 +4458,13 @@ if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
   if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
 /* the scene is not cut in: it comes out of a haze (applyLighting) over two seconds while the view eases in from a little
    further out, from when nothing covers it (the loading screen starting to fade, the page turn done). A press or the wheel
-   on the scene leaves the view where it is */
-const _rv=new V3();
-function reveal(){const n=performance.now();
-  if(!REV.t0){const ld=document.getElementById("ld");if(window.__cyTurn||window.__cyFade||ld&&!ld.classList.contains("gone"))return;REV.t0=n;
+   on the scene leaves the view where it is. Not on a GPU the app paces as slow (__cySlow): after a frame of over a second
+   it draws nothing for three times as long, and the frame left on the screen would be the haze; there it is clear at once */
+const _rv=new V3(),slowGPU=()=>!window.__cyNoHold&&!!(window.__cySlow&&window.__cySlow());
+function reveal(){const n=performance.now(),sl=slowGPU();
+  if(!REV.t0){if(sl){REV.k=1;return}const ld=document.getElementById("ld");if(window.__cyTurn||window.__cyFade||ld&&!ld.classList.contains("gone"))return;REV.t0=n;
     if(REV.cam&&Ce)REV.d=De.position.distanceTo(Ce.target)*.08}
-  REV.k=ss(0,1,(n-REV.t0)/2000);
+  REV.k=sl?1:ss(0,1,(n-REV.t0)/2000);
   if(REV.cam&&Ce){const o=REV.d*(1-REV.k);_rv.copy(De.position).sub(Ce.target).normalize().multiplyScalar(o-REV.o);De.position.add(_rv);REV.o=o}}
 if(Cn)for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{REV.cam=false},{passive:true});
 function update(dt){
@@ -4484,7 +4485,7 @@ function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g)
   root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
   if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
-  if(on&&!root.visible)Object.assign(REV,{k:0,t0:0,o:0,d:0,cam:!X.dbg});
+  if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
   root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}

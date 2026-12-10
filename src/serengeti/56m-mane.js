@@ -45,7 +45,7 @@ let s=1;const rnd1=()=>(s=(s*16807)%2147483647)/2147483647;
     /* the golden hair of the crown and the neck too, but round the face only the dark ruff: no lock on the muzzle, the cheeks or the brow */
     const nf=ss(-.16,-.04,fr),lo=30+12*(1-nf),hi=62+20*(1-nf);
     const w=(1-ss(.05,.3,back))*(1-ss(-.06,.04,fr)*(1-ss(.17,.27,bd)))*(1-ss(lo,hi,c[i*4]))*(1-sw/.3)*ss(.06,.14,bd);
-    if(w>.2)cand.push({i,w,k:Math.pow(rnd1(),1/w),bd})}
+    if(w>.2)cand.push({i,w,k:Math.pow(rnd1(),1/w),bd,fr})}
   cand.sort((x,y)=>y.k-x.k);
   /* an even spread: no two roots within sp of each other (a grid of that size), sp shrunk until there are enough */
   let out=[];for(let sp=.05;sp>.008&&out.length<N;sp*=.85){out=[];const G=new Set(),key=(x,y,z)=>x+","+y+","+z;
@@ -56,9 +56,11 @@ let s=1;const rnd1=()=>(s=(s*16807)%2147483647)/2147483647;
     /* the hair grows away from the face (up and back off the brow, out from the cheeks, down off the throat), back along the neck and down */
     const fa=new V3().subVectors(nose,C),tq=cl(_v.subVectors(p,C).dot(fa)/fa.lengthSq(),-.8,1),out=new V3().subVectors(p,fa.multiplyScalar(tq).add(C)).normalize();
     const d=new V3().copy(out).multiplyScalar(.6).addScaledVector(n,.25).add(_v2.set(0,-.5,0)).addScaledVector(bk,.45).normalize();
-    const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.065+.06*ss(.12,.3,e.bd)+.06*chest)*(.75+.5*rnd1());
+    const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.065+.06*ss(.12,.3,e.bd)+.06*chest)*(.75+.5*rnd1())*(1-.45*ss(-.16,-.02,e.fr));
+    /* the ruff by the cheeks lies over light fur: short and lighter there, or its locks read as dark cuts in the face */
+    const lf=1+.7*ss(-.18,-.02,e.fr);
     return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
-      c:[c[i*4]/255,c[i*4+1]/255,c[i*4+2]/255],v:Math.floor(rnd1()*4),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
+      c:[0,1,2].map(k=>Math.min(1,c[i*4+k]/255*lf)),v:Math.floor(rnd1()*4),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
 /* the strands on a card: four kinds side by side in one texture, each a few tapered hairs of uneven length and shade drawn
    root (top) to tip, white for the vertex colour to tint */
 let _mnTex=null;

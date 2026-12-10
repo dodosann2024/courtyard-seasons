@@ -204,10 +204,15 @@ function murFly(i,t){const F=MU.arr[1],o=i*4,U=MU.U,R=U.uR.value;
   let a=.9*Math.sin(t*.23)*x,c=Math.cos(a),s=Math.sin(a),y2=c*y+s*z;z=-s*y+c*z;y=y2;
   a=t*.07+1.1*Math.sin(t*.029);c=Math.cos(a);s=Math.sin(a);const x2=c*x+s*z;z=-s*x+c*z;x=x2;
   const sd=U.uSd.value,k=(F[o+3]-.5)*2*U.uSpl.value;_mfp[0]=MU.C.x+x*R+sd.x*k;_mfp[1]=MU.C.y+y*R+sd.y*k;_mfp[2]=MU.C.z+z*R+sd.z*k;return _mfp}
-function murSort(mg){const N=MU.n,per=MU.per,d=new Float32Array(N),ix=new Uint32Array(N);
+/* going up or coming down: birdP's plain curve between the branch and the slot (the swing round the tree is in the margin) */
+const _mtp=[0,0,0];
+function murTL(i,t,ld){const P=MU.per[i],U=MU.U,rn=MU.arr[2][i*4+(ld?1:0)],k=cl((t-(ld?U.uTl.value:U.uTo.value)-rn*U.uSpr.value)/U.uDur.value,0,1);
+  if(k<=0)return ld?murFly(i,t):P;const F=murFly(i,t),e=k*k*(3-2*k),A=ld?F:P,B=ld?P:F,h=ld?1.6:1.2,f=ld?.35:.2;
+  for(let c=0;c<3;c++){const m=P[c]+(c===1?h:0)+(F[c]-P[c])*f,a=A[c]+(m-A[c])*e,b=m+(B[c]-m)*e;_mtp[c]=a+(b-a)*e}return _mtp}
+function murSort(mg,tl){const N=MU.n,per=MU.per,d=new Float32Array(N),ix=new Uint32Array(N);
   De.getWorldDirection(_msd);_msf.copy(De.position).add(_msd);W.worldToLocal(_msf);_msf.sub(_cl).normalize();
   const half=Math.atan(Math.tan(De.fov*Math.PI/360)*Math.sqrt(1+De.aspect*De.aspect))+.26;
-  for(let i=0;i<N;i++){const p=mg?murFly(i,MU.ck):per[i],x=p[0]-_cl.x,y=p[1]-_cl.y,z=p[2]-_cl.z,r=Math.hypot(x,y,z);
+  for(let i=0;i<N;i++){const p=tl?murTL(i,MU.ck,tl===2):mg?murFly(i,MU.ck):per[i],x=p[0]-_cl.x,y=p[1]-_cl.y,z=p[2]-_cl.z,r=Math.hypot(x,y,z);
     d[i]=r<1+mg||Math.acos(cl((x*_msf.x+y*_msf.y+z*_msf.z)/r,-1,1))<half+Math.asin(Math.min(1,mg/r))?r:1e9+r;ix[i]=i}
   ix.sort((a,b)=>d[a]-d[b]);MU.per=Array.from(ix,i=>per[i]);MU.sd=Float32Array.from(ix,i=>d[i]);
   for(const A of MU.arr){const c=A.slice();for(let n=0;n<N;n++)A.set(c.subarray(ix[n]*4,ix[n]*4+4),n*4)}
@@ -263,14 +268,14 @@ function murUpdate(dt,t){if(!MU.pts)return;const U=MU.U,R=MU.r;MU.ck+=dt;MU.tm-=
   const dP=_cl.distanceTo(MU.pc)-12,dn=fly?Math.min(_cl.distanceTo(MU.C)-U.uR.value*2,ph==="take"||ph==="land"?dP:1e9):dP;U.uNear.value=dn<32&&ph!=="away"?1:0;
   const sc=W.matrixWorld.getMaxScaleOnAxis(),H=Cn?Cn.domElement.height:720;U.uPx.value=De.projectionMatrix.elements[5]*H/2*sc*.2;
   /* a bird uLo px wide is within uPx/uLo of the eye along the view, and so within that over the cosine of the screen's
-     half diagonal (plus the camera's drift since the last sort). A wheeling flock is sorted on its shape five times a
-     second; one going up or coming down is all in or all out */
+     half diagonal (plus the camera's drift since the last sort). A flying flock is sorted on its shape five times a
+     second, on the way up or down on each bird's path between its branch and its slot (a wider margin: the swing round the
+     tree is left out) */
   const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;
   const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0;
-  /* a flying flock near enough for full birds is drawn by those alone, every meshed size, as one cloud of them */
   const air=/^(mur|mur2|leave|back|home)$/.test(ph);
-  if(U.uNear.value>0){if(fly&&!air){nH=dn<rH+4?MU.n:0;nL=!nH&&dn<rL+4?MU.n:0;if(nH)MU.im.material.uniforms.uLo.value=U.uNpx.value;MU.srt=0}
-    else if(air){const mg=.55*U.uR.value+3;MU.sT2=(MU.sT2||0)-dt;if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg);MU.sT2=.2}nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
+  if(U.uNear.value>0){if(fly){const tl=air?0:ph==="land"?2:1,mg=.55*U.uR.value+(tl?5:3);MU.sT2=(MU.sT2||0)-dt;
+      if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg,tl);MU.sT2=.2}nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
     else{if(MU.srt!==1||_cl.distanceTo(_mso)>1||De.getWorldDirection(_msd).dot(MU.sdir)<.9962||MU.sasp!==De.aspect*100+De.fov)murSort(0);nH=murUpTo(rH);nL=murUpTo(rL)}}
   else MU.srt=0;
   /* debug: every bird near enough meshed, as before the sort (QA's MU.all) */

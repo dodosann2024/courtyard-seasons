@@ -58,7 +58,8 @@ const put = v => page.evaluate(v => {
   if (v === "low") Q.lookAt(-21, Q.gH(-21, 12) + 1.6, 12, 8, Q.gH(8, -4) + .6, -4);
 }, v);
 const res = {};
-if (SHOTS) {fs.mkdirSync(SHOTS, {recursive: true});await page.evaluate(() => {const s = document.createElement("style");
+if (SHOTS) fs.mkdirSync(SHOTS, {recursive: true});
+if (SHOTS || FREEZE) {await page.evaluate(() => {const s = document.createElement("style");
   s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info,body>.t{display:none!important}";document.head.appendChild(s);
   /* frames that reach the canvas: software GL takes seconds over one, so a shot waits for fresh ones */
   const gl = document.querySelector("canvas").getContext("webgl2"), d = gl.drawElements.bind(gl);window.__fr = 0;let drew = false;
@@ -68,7 +69,8 @@ for (const v of views) {
   if (v !== "overview") await put(v);
   /* after a drawn frame, which brings the held clock's idea of where the eye is up to the move */
   if (FREEZE) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {window.__serQA().step(30, 1 / 30);r()}))));
-  if (v !== "overview") await sleep(12000);
+  /* held, the count waits for drawn frames rather than wall time (a busy machine draws fewer in the same seconds) */
+  if (FREEZE) await fresh(3);else if (v !== "overview") await sleep(12000);
   const r = await count(), rows = Object.entries(r).sort((a, b) => b[1].drawn - a[1].drawn);
   console.log(`-- ${v} (${mobile ? "mobile" : "desktop"})`);
   for (const [k, x] of rows) console.log(k.padEnd(14), JSON.stringify(x));

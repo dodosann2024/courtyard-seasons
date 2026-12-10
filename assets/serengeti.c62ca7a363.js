@@ -4013,12 +4013,14 @@ function animalSz(a){if(a._sz!=null)return;const b=GEO[a.geo];
    20° to leave it again) so a turn of the view has it back in its full body before it is on the screen. The models in view
    share a triangle budget beside the lions: past it the ones smallest on the screen step down a level, never below the mid
    one (a phone puts a whole herd at its finest from the rock top) */
-/* the share of a sphere's outline (island metres) that falls on the screen, from a 9 x 9 grid over its disc */
-const _osV=new V3();
-function onScr(x,y,z,r){_osV.set(x,y,z).applyMatrix4(W.matrixWorld).applyMatrix4(De.matrixWorldInverse);const zc=-_osV.z;if(zc<.05)return 1;
+/* the share of a sphere's outline (island metres) that falls on the screen, from a 9 x 9 grid over its disc; _osA is
+   left holding the share of the screen that part covers */
+const _osV=new V3();let _osA=0;
+function onScr(x,y,z,r){_osV.set(x,y,z).applyMatrix4(W.matrixWorld).applyMatrix4(De.matrixWorldInverse);const zc=-_osV.z;if(zc<.05){_osA=1;return 1}
   const P=De.projectionMatrix.elements,R=r*W.matrixWorld.getMaxScaleOnAxis(),cx=P[0]*_osV.x/zc,cy=P[5]*_osV.y/zc,rx=P[0]*R/zc,ry=P[5]*R/zc;
   let n=0,m=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(i*i+j*j>16)continue;n++;const u=cx+rx*i/4,v=cy+ry*j/4;if(u>-1&&u<1&&v>-1&&v<1)m++}
-  return m/n}
+  _osA=m/n*Math.PI*rx*ry/4;return m/n}
+onScr.area=()=>_osA;
 const LOD_B=MOB?48000:130000,_fwL=new V3(),_fpL=new V3(),_lodW=[];
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();const k=devK();
   De.getWorldDirection(_fwL);_fpL.copy(De.position).add(_fwL);W.worldToLocal(_fpL);_fwL.subVectors(_fpL,_cl).normalize();
@@ -4029,9 +4031,9 @@ function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();c
       const cs=((a.x-_cl.x)*_fwL.x+(cy-_cl.y)*_fwL.y+(a.z-_cl.z)*_fwL.z)/Math.max(d,1e-3);
       a.inV=d<rad*2.5||Math.acos(cl(cs,-1,1))<half+Math.asin(Math.min(1,rad*1.2/d))+(a.inV===false?.26:.35);
       a._lv=QX.lvCap!=null?QX.lvCap:a.inV?pickLv(px,D.lv,LOD_H,snap):a.lion?3:4;if(a._lv===2&&!D.L.LODM)a._lv=3;
-      /* one standing mostly outside the frame (under about a third of its outline on the screen) is
-         drawn a level coarser: the lioness at the corner of the close look at the male */
-      if(QX.lvCap==null&&a.inV&&a._lv===0&&d>rad*1.5){const f=onScr(a.x,cy,a.z,rad);a.off=f<(a.off?.45:.35);if(a.off)a._lv=1}else a.off=false;
+      /* one standing mostly outside the frame (under half of its outline on the screen, and that part a corner of
+         the screen, not the male filling a phone's) is drawn a level coarser: the lioness at the edge of the close look */
+      if(QX.lvCap==null&&a.inV&&a._lv===0&&d>rad*1.5){const f=onScr(a.x,cy,a.z,rad*.5),o=a.off?1.2:1;a.off=f<.5*o&&_osA<.08*o;if(a.off)a._lv=1}else a.off=false;
       if(QX.lvCap==null&&a.inV&&!a.lion)_lodW.push(a);continue}
     if(!GEO[a.geo])continue;
     const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}

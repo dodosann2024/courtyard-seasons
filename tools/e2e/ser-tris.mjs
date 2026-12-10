@@ -74,7 +74,7 @@ for (const v of views) {
   for (const [k, x] of rows) console.log(k.padEnd(14), JSON.stringify(x));
   res[v] = {scene: rows.reduce((s, [, x]) => s + x.tris, 0), drawn: rows.reduce((s, [, x]) => s + x.drawn, 0)};
   console.log("total", res[v].scene, "drawn", res[v].drawn);
-  console.log("lions", JSON.stringify(await page.evaluate(() => {const Q = window.__serQA();return Q.AG.filter(a => a.lion).map(a => ({lv: a._lv, off: !!a.off, px: Math.round(a.px), scr: Q.onScr && +Q.onScr(a.x, a.md.gy + a._sz * a.s * .5, a.z, a._sz * a.s).toFixed(2)}))})));
+  console.log("lions", JSON.stringify(await page.evaluate(() => {const Q = window.__serQA();return Q.AG.filter(a => a.lion).map(a => ({lv: a._lv, off: !!a.off, px: Math.round(a.px), scr: Q.onScr && +Q.onScr(a.x, a.md.gy + a._sz * a.s * .5, a.z, a._sz * a.s * .5).toFixed(2), area: Q.onScr && +Q.onScr.area().toFixed(3)}))})));
   if (SHOTS) {await fresh(3);if (v === "overview") {await sleep(4000);await fresh(2)}await page.screenshot({path: path.join(SHOTS, `${v}_${mobile ? "mobile" : "desktop"}.png`)})}
 }
 console.log("SUMMARY", JSON.stringify({mobile, ...res}));

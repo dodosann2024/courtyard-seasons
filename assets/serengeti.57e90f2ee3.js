@@ -916,7 +916,7 @@ function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<2;q++){const a=q/2*Ma
 const GRASS={chunks:[],n:0,tall:[]};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo(),MOB?null:tuftGeo(11,3,11,1.3)];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
   /* one tuft near (gx,gz), drawing on R; under: the short sward between the stands, lifted by 2 in colour z (GR_BEND) */
   const tuft=(gx,gz,R,under)=>{
     const x=gx+(R()-.5)*sp*.95,z=gz+(R()-.5)*sp*.95;
@@ -1001,13 +1001,46 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
   const im=new T.IM(fg,m,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.75,1.25));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
-/* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
-   cards beyond (with a metre of slack so a chunk does not flicker between two) */
+/* each chunk picks blades or cards by how far it is from the camera (with a metre of slack so a chunk does not flicker
+   between the two); a chunk of blades splits them by each tuft's own distance (grassCull) */
 function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
     /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
     const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
-    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
-    if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
+    const want=d<(lv===2?14.5:15.5)?1:2;
+    if(want!==lv){im.userData.lv=want;im.geometry=want===2?g[2]:g[0];im.material=want===2?grCM:grM}}
+  grassCull()}
+/* a near chunk's blades are most of the frame's triangles, and an 8 m chunk reaches well outside a close view: the tufts of
+   the near chunks that lie in the view (grown by a margin of a few degrees and some tens of centimetres, so a turn or a
+   step does not show the edge before the next pass) are packed to the front of its buffers and only those drawn. Those
+   within GR_R0 of the eye stay in the chunk with the dense tuft, the rest go to a twin drawing the plain one, so the dense
+   blades ring the camera instead of filling whole chunks; past GR_R1 a second twin draws the plain tuft's blades (the same
+   ones, same seed) in a segment less (desktop; the phone's already have three). Done again once the camera has turned 3
+   degrees or moved 30 cm; a chunk going back to cards gets its full buffers back */
+const GR_R0=7,GR_R1=10.5;
+function grTwin(im,g){const n=im.instanceMatrix.count,t=new T.IM(g,grM,n);t.instanceColor=new IBA(new Float32Array(n*3),3);t.count=0;
+  t.boundingSphere=im.boundingSphere?im.boundingSphere.clone():null;if(!t.boundingSphere)t.frustumCulled=false;
+  t.receiveShadow=true;t.castShadow=false;t.userData.L5=1;t.layers.mask=im.layers.mask;im.add(t);return t}
+const _gP=new Float32Array(24),_gM=new T.M4(),_gQ=new V3(),_gD=new V3(),GCV={p:new V3(1e9,0,0),d:new V3(),e0:0,e5:0};
+function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De.projectionMatrix.elements;
+  const re=GCV.p.distanceTo(_cl)>.3||GCV.d.dot(_gD)<.9986||GCV.e0!==e[0]||GCV.e5!==e[5];
+  if(re){GCV.p.copy(_cl);GCV.d.copy(_gD);GCV.e0=e[0];GCV.e5=e[5];
+    /* the view's six planes in island metres, from the rows of the projection times view times island matrix */
+    const m=_gM.multiplyMatrices(De.projectionMatrix,De.matrixWorldInverse).multiply(W.matrixWorld).elements;
+    for(let j=0;j<6;j++){const r=j>>1,s=j&1?-1:1,a=m[3]+s*m[r],b=m[7]+s*m[4+r],c=m[11]+s*m[8+r],d=m[15]+s*m[12+r],l=Math.hypot(a,b,c)||1;_gP.set([a/l,b/l,c/l,d/l],j*4)}}
+  const P=_gP;
+  for(const im of GRASS.chunks){const u=im.userData,IM=im.instanceMatrix,IC=im.instanceColor;
+    if(u.lv===2){if(u.cul){IM.array.set(u.M0);IC.array.set(u.C0);grUp(IM,u.M0.length);grUp(IC,u.C0.length);u.cul=0;for(const t of u.tw)t.visible=false}continue}
+    const n=im.count;if(u.cul&&!re&&u.cn===n){im.count=u.ck;continue}
+    if(!u.M0){u.M0=IM.array.slice();u.C0=IC.array.slice()}
+    const G=GRASS.geo;if(!u.tw)u.tw=G[3]?[grTwin(im,G[1]),grTwin(im,G[3])]:[grTwin(im,G[1])];if(im.geometry!==G[0])im.geometry=G[0];
+    const M0=u.M0,C0=u.C0,B=[im,...u.tw],K=[0,0,0],R1=u.tw.length>1?GR_R1:1e9;
+    for(let i=0;i<n;i++){const o=i*16,s=Math.hypot(M0[o],M0[o+2]);_gQ.set(M0[o+12],M0[o+13]+.5*s,M0[o+14]);const dc=_gQ.distanceTo(_cl),r=1.1*s+.6+.09*dc;
+      let ok=true;for(let j=0;j<24;j+=4)if(P[j]*_gQ.x+P[j+1]*_gQ.y+P[j+2]*_gQ.z+P[j+3]<-r){ok=false;break}
+      if(!ok)continue;
+      const b=dc<GR_R0?0:dc<R1?1:2,t=B[b],k=K[b]++;t.instanceMatrix.array.set(M0.subarray(o,o+16),k*16);t.instanceColor.array.set(C0.subarray(i*3,i*3+3),k*3)}
+    u.cul=1;u.cn=n;u.ck=K[0];
+    B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
+function grUp(a,n){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(n,1))}else if(a.updateRange){a.updateRange.offset=0;a.updateRange.count=Math.max(n,1)}a.needsUpdate=true}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});
@@ -3429,10 +3462,10 @@ let s=1;const rnd1=()=>(s=(s*16807)%2147483647)/2147483647;
     const fa=new V3().subVectors(nose,C),tq=cl(_v.subVectors(p,C).dot(fa)/fa.lengthSq(),-.8,1),out=new V3().subVectors(p,fa.multiplyScalar(tq).add(C)).normalize();
     const d=new V3().copy(out).multiplyScalar(.6).addScaledVector(n,.25).add(_v2.set(0,-.5,0)).addScaledVector(bk,.45).normalize();
     const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.065+.06*ss(.12,.3,e.bd)+.06*chest)*(.75+.5*rnd1())*(1-.45*ss(-.16,-.02,e.fr));
-    /* the ruff by the cheeks lies over light fur: short and lighter there, or its locks read as dark cuts in the face */
-    const lf=1+.7*ss(-.18,-.02,e.fr);
+    /* the ruff by the cheeks lies over light fur: short and lighter there, and never near-black (the coat by the ears is), or its locks read as dark cuts in the face */
+    const lf=1+.7*ss(-.18,-.02,e.fr),fl=ss(-.3,-.06,e.fr),C0=[.26,.15,.06];
     return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
-      c:[0,1,2].map(k=>Math.min(1,c[i*4+k]/255*lf)),v:Math.floor(rnd1()*4),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
+      c:[0,1,2].map(k=>Math.min(1,Math.max(c[i*4+k]/255*lf,C0[k]*fl))),v:Math.floor(rnd1()*4),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
 /* the strands on a card: four kinds side by side in one texture, each a few tapered hairs of uneven length and shade drawn
    root (top) to tip, white for the vertex colour to tint */
 let _mnTex=null;
@@ -3502,6 +3535,10 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
   const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h;
   const pos=H.g.attributes.position.array,nor=H.g.attributes.normal.array,tan=H.g.attributes.aTan.array,vr=2*(K+1);
+  /* a strand is lit by the angle to its own length, not by the skin it grows from: the card's normal half the skin's and half
+     the way across the strand towards the sun, so a lock off the far side of the ruff, against the face, isn't a dark cut;
+     the shadow map still darkens the locks the head shades */
+  const sl_=_mzS.copy(st.lightDir||_mzS.set(0,1,0)).transformDirection(_mzW),lx=sl_.x,ly=sl_.y,lz=sl_.z;
   for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
     if(!H.ok[j]||Math.abs(P[b]-r.x)+Math.abs(P[b+2]-r.z)>.6){for(let i=0;i<=K;i++){const q=b+i*3;P[q]=Q[q]=r.x+d.x*i/K;P[q+1]=Q[q+1]=r.y+d.y*i/K;P[q+2]=Q[q+2]=r.z+d.z*i/K}H.ok[j]=1}
     /* the lock's own air: the gust's ripple running down the wind over the mane, and a flutter across it */
@@ -3528,7 +3565,9 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
       _mzT.set(P[qb]-P[qa],P[qb+1]-P[qa+1],P[qb+2]-P[qa+2]).normalize();_mzC.set(cam.x-P[q],cam.y-P[q+1],cam.z-P[q+2]).normalize().multiplyScalar(.75).addScaledVector(nn,.25);
       _mzS.crossVectors(_mzT,_mzC).normalize();const hw=w0*(1-.55*i/K)*.5,cx=P[q]-(i?0:nn.x*.01),cy=P[q+1]-(i?0:nn.y*.01),cz=P[q+2]-(i?0:nn.z*.01);
       const vv=(j*vr+i*2)*3;pos[vv]=cx-_mzS.x*hw;pos[vv+1]=cy-_mzS.y*hw;pos[vv+2]=cz-_mzS.z*hw;pos[vv+3]=cx+_mzS.x*hw;pos[vv+4]=cy+_mzS.y*hw;pos[vv+5]=cz+_mzS.z*hw;
-      for(let e=0;e<6;e+=3){nor[vv+e]=nn.x;nor[vv+e+1]=nn.y;nor[vv+e+2]=nn.z;tan[vv+e]=_mzT.x;tan[vv+e+1]=_mzT.y;tan[vv+e+2]=_mzT.z}}}
+      const lt=lx*_mzT.x+ly*_mzT.y+lz*_mzT.z,kx=lx-lt*_mzT.x,ky=ly-lt*_mzT.y,kz=lz-lt*_mzT.z,kl=Math.hypot(kx,ky,kz)||1;
+      let mx=nn.x+kx/kl,my=nn.y+ky/kl,mz=nn.z+kz/kl;const ml=Math.hypot(mx,my,mz)||1;mx/=ml;my/=ml;mz/=ml;
+      for(let e=0;e<6;e+=3){nor[vv+e]=mx;nor[vv+e+1]=my;nor[vv+e+2]=mz;tan[vv+e]=_mzT.x;tan[vv+e+1]=_mzT.y;tan[vv+e+2]=_mzT.z}}}
   const cnt=n*vr*3;for(const k of["position","normal","aTan"]){const at=H.g.attributes[k];at.clearUpdateRanges&&at.clearUpdateRanges();at.addUpdateRange?at.addUpdateRange(0,cnt):(at.updateRange={offset:0,count:cnt});at.needsUpdate=true}}
 const MANES=[];
 function maneAttach(a,mane){const D=a.md,U={uFr:{value:new T.V2()}};
@@ -3539,6 +3578,7 @@ function maneAttach(a,mane){const D=a.md,U={uFr:{value:new T.V2()}};
   /* after the animals' own step (it poses the skeleton this frame), so the roots never trail the skin by a frame */
   if(MANES.length===1)UPD.push((dt,t)=>{for(const M of MANES){const a=M.a,D=a.md;if(!D)continue;
     M.U.uFr.value.set(.7*cl(WIND.d,0,1.2)*ss(.35,1.2,windGust(a.x,a.z)),WIND.gt*2.4);if(M.H&&dt>0)maneStep(M,dt,t);else if(M.H)M.H.m.visible=!M.H.w&&D.G.visible&&MANE_LV[Math.min(D.lv<0?3:D.lv,3)]>0}})}
+QX.maneH=()=>MANES.map(M=>M.H);
 QX.mane=()=>MANES.map(M=>({sp:M.a.sp,n:M.H?M.H.n:0,ix:M.H?M.H.ix:-1,tris:M.H?M.H.g.index.count/3:0}));
 
 /* ---------------- animals IV: bodies in motion, and what moves them ----------------
@@ -3929,20 +3969,41 @@ let _aiT=0;
    drawing buffer, and the buffer's scale-down on a dense phone screen all count), so a big animal far off keeps its shape and
    a small one near by sheds what no pixel shows. An animal 50 px tall or more is drawn whole (LOD0, LOD1), the mid level from
    16 px, LOD2 below; the proxy only ever draws into the shadow map and the mirror. T: the heights above which each finer level
-   is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera */
+   is drawn; a level is only left 10 % past its threshold. snap skips that, for a still camera. A phone's pixels are a third
+   the size: LOD0 there only past 560 of them (a fifth of the screen, as 200 is on a desktop), LOD1 below */
 /* on a phone a procedural body (a stand-in before its model lands) takes the overview level below 36 px: a smaller screen, the
    same detail per pixel */
-const LOD_H=[200,48,16],LOD_HP=MOB?[48,36]:[48,16];
+const LOD_H=MOB?[560,48,16]:[200,48,16],LOD_HP=MOB?[48,36]:[48,16];
 const lvOf=(px,T,k)=>{for(let i=0;i<T.length;i++)if(px>T[i]*k)return i;return T.length};
 const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px,T,1.1),co=lvOf(px,T,.9);return lv>fi?fi:lv<co?co:lv};
 function animalSz(a){if(a._sz!=null)return;const b=GEO[a.geo];
   /* a model-only body: its fitted height and its length nose to tail */
   if(!b){const C=MODELS[a.geo];a._h=C.h;a._sz=(C.h+C.len*1.26)*.5}else{if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._h=s.y;a._sz=(s.y+Math.max(s.x,s.z))*.5}}
+/* a model out of view is not drawn (level 4; its shadow and reflection are the stand-in's), a lion out of view takes the
+   last level: the eye's cone (the screen's diagonal, the animal's own size and some 15° more,
+   20° to leave it again) so a turn of the view has it back in its full body before it is on the screen. The models in view
+   share a triangle budget beside the lions: past it the ones smallest on the screen step down a level, never below the mid
+   one (a phone puts a whole herd at its finest from the rock top) */
+const LOD_B=MOB?48000:130000,_fwL=new V3(),_fpL=new V3(),_lodW=[];
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();const k=devK();
-  for(const a of AG){animalSz(a);const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+a._sz*a.s*.5-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
-    if(a.md){mdLv(a,QX.lvCap!=null?QX.lvCap:pickLv(px,a.md.lv,LOD_H,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+  De.getWorldDirection(_fwL);_fpL.copy(De.position).add(_fwL);W.worldToLocal(_fpL);_fwL.subVectors(_fpL,_cl).normalize();
+  const tf=Math.tan(De.fov*Math.PI/360),half=Math.atan(tf*Math.sqrt(1+De.aspect*De.aspect));_lodW.length=0;
+  for(const a of AG){animalSz(a);const cy=gH(a.x,a.z)+a._sz*a.s*.5,d=Math.hypot(a.x-_cl.x,a.z-_cl.z,cy-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
+    if(a.md){const D=a.md,rad=a._sz*a.s;
+      if(!D.lt)D.lt=MD_LV.map(n=>D.L[n]?D.L[n].geometry.index.count/3:0);
+      const cs=((a.x-_cl.x)*_fwL.x+(cy-_cl.y)*_fwL.y+(a.z-_cl.z)*_fwL.z)/Math.max(d,1e-3);
+      a.inV=d<rad*2.5||Math.acos(cl(cs,-1,1))<half+Math.asin(Math.min(1,rad*1.2/d))+(a.inV===false?.26:.35);
+      a._lv=QX.lvCap!=null?QX.lvCap:a.inV?pickLv(px,D.lv,LOD_H,snap):a.lion?3:4;if(a._lv===2&&!D.L.LODM)a._lv=3;
+      if(QX.lvCap==null&&a.inV&&!a.lion)_lodW.push(a);continue}
     if(!GEO[a.geo])continue;
-    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
+    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}
+  /* the ranking favours the level an animal already has, so two of a size do not trade levels back and forth */
+  if(_lodW.length){for(const a of _lodW)a._rk=a.px*(a.md.lv>=0&&a.md.lv<=a._lv?1.15:1);
+    _lodW.sort((p,q)=>p._rk-q._rk);
+    /* the one the view is on, filling the screen, keeps its finest outside the budget */
+    if(_lodW[_lodW.length-1].px>LOD_H[0]*2)_lodW.pop();let sum=0;for(const a of _lodW)sum+=a.md.lt[a._lv];
+    for(let pass=0;pass<2&&sum>LOD_B;pass++)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv>=2)continue;const D=a.md,n=a._lv===1&&!D.L.LODM?3:a._lv+1;sum+=D.lt[n]-D.lt[a._lv];a._lv=n}}
+  for(const a of AG)if(a.md){mdLv(a,a._lv,!snap&&a._lv!==4&&a.md.lv!==4);mdFade(a,snap?1e3:dt||0)}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false,dt);
@@ -4108,9 +4169,14 @@ function mkBird(k,geo,o){const D=SPD[geo],s=o.s||1,P=new Pose(D.R,s);
 /* a flight from where the bird is to a perch: a curve that drops in from above and flares at the end */
 function flyTo(b,p,dur,hop){b.mode="flyto";b.from.copy(b.pos);b.to.set(p.x,p.y,p.z);b.u=0;b.dur=dur;b.hop=hop;b.perch=p}
 /* a bird drawn under 64 screen pixels across (its span; its body is a fraction of that) draws its coarse body, as the animals on the ground do */
-function birdLod(){const k=devK();for(const b of FB){const G=GEO[b.g];if(b._sz==null){if(!G.boundingBox)G.computeBoundingBox();const s=G.boundingBox.getSize(_fv2);b._sz=Math.max(s.x,s.y,s.z)}
-  const px=scrPx(b._sz*b.s,b.pos.distanceTo(_cl))*k,lo=b.m.geometry===GEOL[b.g];
-  if(lo&&px>70)b.m.geometry=G;else if(!lo&&px<58)b.m.geometry=GEOL[b.g]}}
+/* and so does one well outside the eye's cone (its shadow and its reflection are of that size anyway) */
+const _fwB=new V3();
+function birdLod(){const k=devK();De.getWorldDirection(_fwB);_fv.copy(De.position).add(_fwB);W.worldToLocal(_fv);_fwB.subVectors(_fv,_cl).normalize();
+  const half=Math.atan(Math.tan(De.fov*Math.PI/360)*Math.sqrt(1+De.aspect*De.aspect));
+  for(const b of FB){const G=GEO[b.g];if(b._sz==null){if(!G.boundingBox)G.computeBoundingBox();const s=G.boundingBox.getSize(_fv2);b._sz=Math.max(s.x,s.y,s.z)}
+  const d=b.pos.distanceTo(_cl),px=scrPx(b._sz*b.s,d)*k,lo=b.m.geometry===GEOL[b.g];
+  const cs=_fv.subVectors(b.pos,_cl).dot(_fwB)/Math.max(d,1e-3),off=d>b._sz*b.s*2&&Math.acos(cl(cs,-1,1))>half+Math.asin(Math.min(1,b._sz*b.s/d))+(lo?.35:.45);
+  if(lo&&px>70&&!off)b.m.geometry=G;else if(!lo&&(px<58||off))b.m.geometry=GEOL[b.g]}}
 function birdsUpdate(dt,t){if(!FB.length)return;birdLod();const roost=(LK.night||0)>.55||WX.rain>.6;
   for(const b of FB){b.t-=dt;const vul=b.k==="vulture";let fl=0,gl=0;const p0=_fv2.copy(b.pos);
     if(b.mode==="soar"){const sp=vul?2.4:3.2;b.ca+=b.dir*sp/b.cr*dt;
@@ -4262,7 +4328,7 @@ void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
   if(vS<4.)al=max(al,1.-smoothstep(.15,.5,length(c)));
   al*=vA;if(al<.03)discard;gl_FragColor=vec4(mix(uCol,uFogC,vFg),al);}`;
 const MUR_V_ME=MUR_GL+`
-attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
+uniform float uLo,uHi;attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
 void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);float sz=uPx/-mc.z;
   float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   float k2,l2;vec3 f=p-birdP(uT-.05,k2,l2);
@@ -4281,7 +4347,7 @@ void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);fl
     vec3 fo=vec3(sd*(.021+.04*r2),.016,v.z-.85*ax+.012);v=mix(w,fo,fold);}
   v*=.75*(.85+.3*fract(aRn.z*13.1));
   vec3 wp=p+rt*v.x+u2*v.y+f*v.z;
-  if(uNear<.5||sz<uNpx||fract(aRn.z*91.7)>uVis)wp=p;
+  if(uNear<.5||sz<uLo||sz>=uHi||fract(aRn.z*91.7)>uVis)wp=p;
   vL=.8+.5*max(u2.y,0.);vK=mix(aK*vec3(2.,1.75,1.5),vec3(1),a);
   vec4 mv=modelViewMatrix*vec4(wp,1.);vFg=smoothstep(uFn,uFf,-mv.z);gl_Position=projectionMatrix*mv;}`;
 const MUR_F_ME=`uniform vec3 uCol,uFogC;varying float vFg,vL;varying vec3 vK;void main(){gl_FragColor=vec4(mix(uCol*vL*vK,uFogC,vFg),1.);}`;
@@ -4301,6 +4367,15 @@ function murGeo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);
     v(-.02,.006,-.125,0,dk),v(-.018,.006,-.045,0,br),v(-.022,.008,.025,0,br),v(-.015,.014,.068,0,br),v(0,.012,.09,0,br)]);
   for(const s of[-1,1]){const a=v(s*.014,.008,.03,1,br),b=v(s*.014,.008,-.03,1,br),c=v(s*.055,.008,.026,1,br),d=v(s*.055,.008,-.034,1,dk),e=v(s*.11,.008,-.03,1,dk);
     I.push(a,b,c,b,d,c,c,d,e)}
+  return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
+/* the same bird in nine triangles for the few pixels before the full one takes over: the profile and plan as diamonds, the
+   red bill, each wing one panel */
+function murGeoLo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);W.push(w);K.push(...k);return P.length/3-1};
+  const br=[1,1,1],bf=[1.8,1.6,1.3],bl=[3.4,.8,.5],dk=[.8,.75,.7];
+  const n=v(0,.012,.09,0,br),t=v(0,.024,0,0,br),b=v(0,-.024,0,0,bf),e=v(0,.002,-.125,0,dk);I.push(n,t,b,t,e,b);
+  I.push(v(0,.019,.082,0,bl),v(0,.004,.082,0,bl),v(0,.01,.108,0,bl));
+  const pn=v(0,.012,.09,0,br),pl=v(-.021,.008,.01,0,br),pr=v(.021,.008,.01,0,br),pe=v(0,.006,-.125,0,dk);I.push(pn,pr,pl,pl,pr,pe);
+  for(const s of[-1,1]){const a=v(s*.014,.008,.03,1,br),c=v(s*.014,.008,-.03,1,br),d=v(s*.06,.008,.026,1,br),f=v(s*.11,.008,-.03,1,dk);I.push(a,c,d,c,f,d)}
   return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
 
 /* the highest leaf card over each 25 cm cell of the woodland, so a bird on the crown sits on the leaves and not under them */
@@ -4364,10 +4439,38 @@ function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   /* the sprites go into the pond's mirror too, where no meshed bird stands in for the near ones; uMir is the mirror's
      resolution against the screen's, so a bird covers as much of the water as it would of the sky */
   pts.onBeforeRender=(r,sc,cam)=>{const t=r.getRenderTarget();MU.U.uMir.value=cam===De||!t?0:t.width/Math.max(1,r.domElement.width)};
-  const mg=murGeo(),B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)};for(const k in B)mg.setAttribute(k,B[k]);
-  const mm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
-  const im=new T.IM(mg,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;
-  MU.pts=pts;MU.im=im;MU.aRn=aRn;MU.attR=[A.aRn,B.aRn];W.add(pts);W.add(im);onSer(pts);onSer(im)}
+  /* the full bird from 20 css pixels (murUpdate), the nine-triangle one from the sprite's limit to that; both share the instance buffers */
+  const B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)},ims=[];
+  for(const[geo,lo,hi]of[[murGeo(),20,1e9],[murGeoLo(),6,20]]){for(const k in B)geo.setAttribute(k,B[k]);
+    const mm=new T.SM({uniforms:{...MU.U,uLo:{value:lo},uHi:{value:hi}},vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
+    const im=new T.IM(geo,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;ims.push(im);W.add(im);onSer(im)}
+  MU.pts=pts;MU.im=ims[0];MU.imL=ims[1];MU.aRn=aRn;MU.per0=per.slice();MU.arr=[aPr,aFl,aRn];MU.att=[A.aPr,A.aFl,A.aRn,B.aPr,B.aFl,B.aRn];MU.attR=[A.aRn,B.aRn];
+  W.add(pts);onSer(pts)}
+/* the perched birds in the eye's cone (and 15° round it) nearest the camera first in the buffers, so each meshed bird is
+   drawn up to the last one within its reach; the rest are sprites or off the screen. Sorted again after a metre or 5° */
+const _mso=new V3(),_msd=new V3(),_msf=new V3();
+/* in the air: where mShape puts each bird now, its noise left out (mg, the margin, covers that and 0.2 s of drift) */
+const _mfp=[0,0,0];
+function murFly(i,t){const F=MU.arr[1],o=i*4,U=MU.U,R=U.uR.value;
+  let x=F[o]*(1.35+.6*Math.sin(t*.11)),y=F[o+1]*(.34+.22*Math.sin(t*.17+1.3)),z=F[o+2]*(.75+.32*Math.sin(t*.13+2.1));
+  const ph=x*2.6-t*1.9;x+=.16*Math.sin(ph);y+=.1*Math.sin(ph+1.2)+.3*Math.sin(z*2.1+t*.37)+.18*Math.sin(x*1.7-t*.29);
+  let a=.9*Math.sin(t*.23)*x,c=Math.cos(a),s=Math.sin(a),y2=c*y+s*z;z=-s*y+c*z;y=y2;
+  a=t*.07+1.1*Math.sin(t*.029);c=Math.cos(a);s=Math.sin(a);const x2=c*x+s*z;z=-s*x+c*z;x=x2;
+  const sd=U.uSd.value,k=(F[o+3]-.5)*2*U.uSpl.value;_mfp[0]=MU.C.x+x*R+sd.x*k;_mfp[1]=MU.C.y+y*R+sd.y*k;_mfp[2]=MU.C.z+z*R+sd.z*k;return _mfp}
+/* going up or coming down: birdP's plain curve between the branch and the slot (the swing round the tree is in the margin) */
+const _mtp=[0,0,0];
+function murTL(i,t,ld){const P=MU.per[i],U=MU.U,rn=MU.arr[2][i*4+(ld?1:0)],k=cl((t-(ld?U.uTl.value:U.uTo.value)-rn*U.uSpr.value)/U.uDur.value,0,1);
+  if(k<=0)return ld?murFly(i,t):P;const F=murFly(i,t),e=k*k*(3-2*k),A=ld?F:P,B=ld?P:F,h=ld?1.6:1.2,f=ld?.35:.2;
+  for(let c=0;c<3;c++){const m=P[c]+(c===1?h:0)+(F[c]-P[c])*f,a=A[c]+(m-A[c])*e,b=m+(B[c]-m)*e;_mtp[c]=a+(b-a)*e}return _mtp}
+function murSort(mg,tl){const N=MU.n,per=MU.per,d=new Float32Array(N),ix=new Uint32Array(N);
+  De.getWorldDirection(_msd);_msf.copy(De.position).add(_msd);W.worldToLocal(_msf);_msf.sub(_cl).normalize();
+  const half=Math.atan(Math.tan(De.fov*Math.PI/360)*Math.sqrt(1+De.aspect*De.aspect))+.26;
+  for(let i=0;i<N;i++){const p=tl?murTL(i,MU.ck,tl===2):mg?murFly(i,MU.ck):per[i],x=p[0]-_cl.x,y=p[1]-_cl.y,z=p[2]-_cl.z,r=Math.hypot(x,y,z);
+    d[i]=r<1+mg||Math.acos(cl((x*_msf.x+y*_msf.y+z*_msf.z)/r,-1,1))<half+Math.asin(Math.min(1,mg/r))?r:1e9+r;ix[i]=i}
+  ix.sort((a,b)=>d[a]-d[b]);MU.per=Array.from(ix,i=>per[i]);MU.sd=Float32Array.from(ix,i=>d[i]);
+  for(const A of MU.arr){const c=A.slice();for(let n=0;n<N;n++)A.set(c.subarray(ix[n]*4,ix[n]*4+4),n*4)}
+  for(const a of MU.att)a.needsUpdate=true;_mso.copy(_cl);MU.sdir=_msd.clone();MU.sasp=De.aspect*100+De.fov;MU.srt=mg?2:1}
+function murUpTo(r){const s=MU.sd;let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<r)lo=m+1;else hi=m}return lo}
 
 /* where the wave starts: birds go up (or come down) in order of distance from a point, with a little scatter */
 function murWave(o,ch){const R=MU.r,N=MU.n,p=MU.per;let mx=1e-3;const d=new Float32Array(N);
@@ -4376,7 +4479,7 @@ function murWave(o,ch){const R=MU.r,N=MU.n,p=MU.per;let mx=1e-3;const d=new Floa
 const _mv=new V3(),_mv2=new V3();
 function murGo(ph){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),U=MU.U;MU.ph=ph;
   if(ph==="perch"){const tw=(LK.sunset||0)+(LK.sunrise||0);MU.tm=rq(40,100)*(1-.45*cl(tw,0,1));U.uTo.value=U.uTl.value=1e9}
-  else if(ph==="take"){MU.ck=0;U.uTo.value=.15;U.uTl.value=1e9;const o=MU.per[Math.floor(R()*MU.n)];murWave(_mv.set(o[0],o[1],o[2]),0);
+  else if(ph==="take"){MU.ck=0;U.uTo.value=.15;U.uTl.value=1e9;const o=MU.per0[Math.floor(R()*MU.n)];murWave(_mv.set(o[0],o[1],o[2]),0);
     MU.C.copy(MU.pc).addScaledVector(MU.dir,4);MU.C.y+=5;MU.Cv.set(MU.dir.x*3,2,MU.dir.z*3);U.uR.value=3.5;MU.pa=R()*TAU;
     MU.tm=U.uSpr.value+U.uDur.value+1.5;murSnd("take")}
   else if(ph==="mur")MU.tm=rq(35,60);
@@ -4415,8 +4518,22 @@ function murUpdate(dt,t){if(!MU.pts)return;const U=MU.U,R=MU.r;MU.ck+=dt;MU.tm-=
   MU.pts.visible=ph!=="away";
   U.uT.value=ck;U.uC.value.copy(MU.C);U.uCv.value.copy(MU.Cv);
   /* near the camera the meshed birds take over from the sprites */
-  const dn=fly?_cl.distanceTo(MU.C)-U.uR.value*2:_cl.distanceTo(MU.pc)-12;U.uNear.value=dn<32&&ph!=="away"?1:0;MU.im.visible=U.uNear.value>0;
+  const dP=_cl.distanceTo(MU.pc)-12,dn=fly?Math.min(_cl.distanceTo(MU.C)-U.uR.value*2,ph==="take"||ph==="land"?dP:1e9):dP;U.uNear.value=dn<32&&ph!=="away"?1:0;
   const sc=W.matrixWorld.getMaxScaleOnAxis(),H=Cn?Cn.domElement.height:720;U.uPx.value=De.projectionMatrix.elements[5]*H/2*sc*.2;
+  /* a bird uLo px wide is within uPx/uLo of the eye along the view, and so within that over the cosine of the screen's
+     half diagonal (plus the camera's drift since the last sort). A flying flock is sorted on its shape five times a
+     second, on the way up or down on each bird's path between its branch and its slot (a wider margin: the swing round the
+     tree is left out) */
+  const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;
+  const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0;
+  const air=/^(mur|mur2|leave|back|home)$/.test(ph);
+  if(U.uNear.value>0){if(fly){const tl=air?0:ph==="land"?2:1,mg=.55*U.uR.value+(tl?5:3);MU.sT2=(MU.sT2||0)-dt;
+      if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg,tl);MU.sT2=.2}nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
+    else{if(MU.srt!==1||_cl.distanceTo(_mso)>1||De.getWorldDirection(_msd).dot(MU.sdir)<.9962||MU.sasp!==De.aspect*100+De.fov)murSort(0);nH=murUpTo(rH);nL=murUpTo(rL)}}
+  else MU.srt=0;
+  /* debug: every bird near enough meshed, as before the sort (QA's MU.all) */
+  if(MU.all){nH=U.uNear.value>0?MU.n:0;nL=0;MU.im.material.uniforms.uLo.value=U.uNpx.value;MU.srt=0}
+  MU.im.count=nH;MU.imL.count=nL;MU.im.visible=nH>0;MU.imL.visible=nL>0;
   /* dark brown, lit by the day; against a low sun the flock reads as a silhouette */
   const lf=(.22+.78*cl((LK.day||0)+.5*((LK.sunrise||0)+(LK.sunset||0)),0,1))*(1-.4*WX.ovc)*(1-.75*(LK.night||0));
   U.uCol.value.setRGB(.05*lf,.04*lf,.034*lf);
@@ -4551,7 +4668,7 @@ function update(dt){
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
   if(Cn)Cn.shadowMap.autoUpdate=false;
-  if(st.lock){applyLighting(0);sunScreen();return}
+  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);grassCull();return}
   step(Math.min(dt,.05));if(REV.k<1)reveal()}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];

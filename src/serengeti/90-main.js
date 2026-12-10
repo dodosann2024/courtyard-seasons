@@ -32,7 +32,7 @@ function update(dt){
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
   if(Cn)Cn.shadowMap.autoUpdate=false;
-  if(st.lock){applyLighting(0);sunScreen();return}
+  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);grassCull();return}
   step(Math.min(dt,.05));if(REV.k<1)reveal()}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];

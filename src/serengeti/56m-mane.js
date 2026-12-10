@@ -57,10 +57,10 @@ let s=1;const rnd1=()=>(s=(s*16807)%2147483647)/2147483647;
     const fa=new V3().subVectors(nose,C),tq=cl(_v.subVectors(p,C).dot(fa)/fa.lengthSq(),-.8,1),out=new V3().subVectors(p,fa.multiplyScalar(tq).add(C)).normalize();
     const d=new V3().copy(out).multiplyScalar(.6).addScaledVector(n,.25).add(_v2.set(0,-.5,0)).addScaledVector(bk,.45).normalize();
     const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.065+.06*ss(.12,.3,e.bd)+.06*chest)*(.75+.5*rnd1())*(1-.45*ss(-.16,-.02,e.fr));
-    /* the ruff by the cheeks lies over light fur: short and lighter there, or its locks read as dark cuts in the face */
-    const lf=1+.7*ss(-.18,-.02,e.fr);
+    /* the ruff by the cheeks lies over light fur: short and lighter there, and never near-black (the coat by the ears is), or its locks read as dark cuts in the face */
+    const lf=1+.7*ss(-.18,-.02,e.fr),fl=ss(-.3,-.06,e.fr),C0=[.26,.15,.06];
     return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
-      c:[0,1,2].map(k=>Math.min(1,c[i*4+k]/255*lf)),v:Math.floor(rnd1()*4),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
+      c:[0,1,2].map(k=>Math.min(1,Math.max(c[i*4+k]/255*lf,C0[k]*fl))),v:Math.floor(rnd1()*4),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
 /* the strands on a card: four kinds side by side in one texture, each a few tapered hairs of uneven length and shade drawn
    root (top) to tip, white for the vertex colour to tint */
 let _mnTex=null;
@@ -130,6 +130,10 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
   const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h;
   const pos=H.g.attributes.position.array,nor=H.g.attributes.normal.array,tan=H.g.attributes.aTan.array,vr=2*(K+1);
+  /* a strand is lit by the angle to its own length, not by the skin it grows from: the card's normal half the skin's and half
+     the way across the strand towards the sun, so a lock off the far side of the ruff, against the face, isn't a dark cut;
+     the shadow map still darkens the locks the head shades */
+  const sl_=_mzS.copy(st.lightDir||_mzS.set(0,1,0)).transformDirection(_mzW),lx=sl_.x,ly=sl_.y,lz=sl_.z;
   for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
     if(!H.ok[j]||Math.abs(P[b]-r.x)+Math.abs(P[b+2]-r.z)>.6){for(let i=0;i<=K;i++){const q=b+i*3;P[q]=Q[q]=r.x+d.x*i/K;P[q+1]=Q[q+1]=r.y+d.y*i/K;P[q+2]=Q[q+2]=r.z+d.z*i/K}H.ok[j]=1}
     /* the lock's own air: the gust's ripple running down the wind over the mane, and a flutter across it */
@@ -156,7 +160,9 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
       _mzT.set(P[qb]-P[qa],P[qb+1]-P[qa+1],P[qb+2]-P[qa+2]).normalize();_mzC.set(cam.x-P[q],cam.y-P[q+1],cam.z-P[q+2]).normalize().multiplyScalar(.75).addScaledVector(nn,.25);
       _mzS.crossVectors(_mzT,_mzC).normalize();const hw=w0*(1-.55*i/K)*.5,cx=P[q]-(i?0:nn.x*.01),cy=P[q+1]-(i?0:nn.y*.01),cz=P[q+2]-(i?0:nn.z*.01);
       const vv=(j*vr+i*2)*3;pos[vv]=cx-_mzS.x*hw;pos[vv+1]=cy-_mzS.y*hw;pos[vv+2]=cz-_mzS.z*hw;pos[vv+3]=cx+_mzS.x*hw;pos[vv+4]=cy+_mzS.y*hw;pos[vv+5]=cz+_mzS.z*hw;
-      for(let e=0;e<6;e+=3){nor[vv+e]=nn.x;nor[vv+e+1]=nn.y;nor[vv+e+2]=nn.z;tan[vv+e]=_mzT.x;tan[vv+e+1]=_mzT.y;tan[vv+e+2]=_mzT.z}}}
+      const lt=lx*_mzT.x+ly*_mzT.y+lz*_mzT.z,kx=lx-lt*_mzT.x,ky=ly-lt*_mzT.y,kz=lz-lt*_mzT.z,kl=Math.hypot(kx,ky,kz)||1;
+      let mx=nn.x+kx/kl,my=nn.y+ky/kl,mz=nn.z+kz/kl;const ml=Math.hypot(mx,my,mz)||1;mx/=ml;my/=ml;mz/=ml;
+      for(let e=0;e<6;e+=3){nor[vv+e]=mx;nor[vv+e+1]=my;nor[vv+e+2]=mz;tan[vv+e]=_mzT.x;tan[vv+e+1]=_mzT.y;tan[vv+e+2]=_mzT.z}}}
   const cnt=n*vr*3;for(const k of["position","normal","aTan"]){const at=H.g.attributes[k];at.clearUpdateRanges&&at.clearUpdateRanges();at.addUpdateRange?at.addUpdateRange(0,cnt):(at.updateRange={offset:0,count:cnt});at.needsUpdate=true}}
 const MANES=[];
 function maneAttach(a,mane){const D=a.md,U={uFr:{value:new T.V2()}};
@@ -167,4 +173,5 @@ function maneAttach(a,mane){const D=a.md,U={uFr:{value:new T.V2()}};
   /* after the animals' own step (it poses the skeleton this frame), so the roots never trail the skin by a frame */
   if(MANES.length===1)UPD.push((dt,t)=>{for(const M of MANES){const a=M.a,D=a.md;if(!D)continue;
     M.U.uFr.value.set(.7*cl(WIND.d,0,1.2)*ss(.35,1.2,windGust(a.x,a.z)),WIND.gt*2.4);if(M.H&&dt>0)maneStep(M,dt,t);else if(M.H)M.H.m.visible=!M.H.w&&D.G.visible&&MANE_LV[Math.min(D.lv<0?3:D.lv,3)]>0}})}
+QX.maneH=()=>MANES.map(M=>M.H);
 QX.mane=()=>MANES.map(M=>({sp:M.a.sp,n:M.H?M.H.n:0,ix:M.H?M.H.ix:-1,tris:M.H?M.H.g.index.count/3:0}));

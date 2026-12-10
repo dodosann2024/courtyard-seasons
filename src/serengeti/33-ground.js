@@ -5,6 +5,7 @@
    The prints: one instanced decal per hoof, paw or toe, laid where a foot actually comes to rest (56f-feet.js calls hoofDown),
    drawn over the ground as a 2x multiply (0.5 = no change), each kind a small height field the shader lights from the sun.
    They show on the mud, the trails and the bare soil and barely in the grass; the rain and time wear them away. */
+await breathe();
 (function shore(){const NA=MOB?110:170,NR=MOB?9:13,P=[],Cc=[],K=[],I=[],m=Math.min(POND.rx,POND.rz)*.92;
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),c=new C3();
   for(let ia=0;ia<NA;ia++){const a=ia/NA*TAU,rb=1+.13*Math.sin(2*a+.7)+.08*Math.sin(3*a+2.1)+.05*Math.sin(5*a+.4);

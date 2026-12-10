@@ -3,6 +3,7 @@
    cannot see. The vertex shader bends every blade along the wind with gust fronts rolling across the plain, and pushes it
    aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
+await breathe();
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
   uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};

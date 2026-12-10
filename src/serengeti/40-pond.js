@@ -1,4 +1,5 @@
 /* ---------------- the pond: a planar mirror of the island and sky, murky depth, ripples from trunks, wind and rain ---------------- */
+await breathe();
 /* everything from here on (the pond, the herds, the birds) keeps the draws it had before the kopje and the sward were rebuilt */
 sd=MOB?1123379385:-2028828192;
 const RTc=bloom&&bloom.renderTargetsHorizontal&&bloom.renderTargetsHorizontal[0]?bloom.renderTargetsHorizontal[0].constructor:null;

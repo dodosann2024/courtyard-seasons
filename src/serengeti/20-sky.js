@@ -4,6 +4,7 @@
    (src/desert.js, "sun", "sky", "colour grade", "time of day", "weather" and applyLighting), carried over line for line so the
    two scenes give the same sky for the same time, weather and wind. Only what has no place on a grassland is left out:
    dust storms, snow, hail and the sand mirage. */
+await breathe();
 const SUN={azL:157*D2R,lazL:148*D2R,el:15*D2R};
 const sunAzW=()=>SUN.azL+YAW;
 function loadTex(rel,k=0){
@@ -216,6 +217,8 @@ function strike(far){WX.bAge=0;WX.boltA=wrapA(Math.atan2(-De.matrixWorld.element
   WX.boltS=rr(0,100);WX.boltE=SKY_HOR-mix(.12,.02,far);if(typeof thunder==="function")thunder(far)}
 
 const LMASK=(1<<L4)|(1<<L5),SHMASK=(1<<L4)|(1<<L6);
+/* the savanna's arrival (90-main.js): 0 as it is shown, eased to 1 once nothing covers it */
+const REV={k:1,t0:0,o:0,d:0,cam:false};
 function applyLighting(dt){
   const ph=phaseNow();st.phase=ph;
   const fol=Ct.mode==="follow"&&!st.tod&&nightRaw()<=.5;
@@ -269,6 +272,8 @@ function applyLighting(dt){
   if(Jt.fog){const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),hn=cdw*.8,hf=hn+Math.max(cdw*2.4,140);
     const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf)*(1-.4*SEADU),fk=.72*WX.fa;
     Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(Math.min(far*.45,hn),cdw*.4,fk);
+    /* arriving, the air starts thick (the near bank in it, the far side lost) and clears, the far side last */
+    if(REV.k<1){Jt.fog.near=mix(cdw*.25,Jt.fog.near,REV.k);Jt.fog.far=mix(cdw*1.05,Jt.fog.far,REV.k)}
     _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9).lerp(_c2.set("#e6d6bc"),.35*LK.day*(1-WX.ovc)).lerp(_c2.set("#d6bc94"),.45*SEADU*LK.day*(1-WX.ovc));Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
   {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);

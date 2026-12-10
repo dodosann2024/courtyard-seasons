@@ -6,8 +6,10 @@
    in three.js: the animals are signed-distance bodies meshed once at load, skinned to their own bones on the GPU and
    driven by per-species gaits, inverse kinematics on the ground, and an autonomous behaviour model. */
 (()=>{
-window.__serInit=getX=>{try{return init(getX)}catch(e){window.__serErr=String(e&&e.stack||e);return Promise.resolve()}};
-function init(getX){
+window.__serInit=getX=>init(getX).catch(e=>{window.__serErr=String(e&&e.stack||e)});
+/* async so its heaviest parts (the ground's maps, the grass, the trees) are built in tasks of their own: between them
+   (await breathe()) the loading screen gets its frames. Nothing that runs between them reaches into a later part */
+async function init(getX){
 const X=getX(),T=X.T,{Jt,De,Ce,Cn,Ta,Ue,Ct,qt,jt,pi,dc}=X,MOB=!!X.kn;
 const V3=T.V3,C3=T.Color,Q4=T.Quat,TAU=Math.PI*2,D2R=Math.PI/180;
 /* layer 4: the savanna's own objects; 5: drawn by the main camera only (grass, particles), never in the pond's reflection;
@@ -127,6 +129,7 @@ function tubeAcc(A,pts,rad,m,col,cap){const n=pts.length,o=A.P.length/3,T0=new V
 function accGeo(A){return geoFrom(A.P,A.N.length?A.N:null,A.C,A.I,Object.keys(A.X).length?A.X:null)}
 
 /* ---------------- land: rim, pond, kopje, the ground's height field ---------------- */
+await breathe();
 const AX=24,AZ=19;
 /* the island's edge: an ellipse broken into bays and headlands, never a regular disc */
 const RIM=new Float32Array(512);
@@ -453,6 +456,7 @@ function trailF(x,z){let best=0;
       f=Math.max(f,.55*br*ss(w*.7,w*.2,Math.abs(side-(w+.16))));
       if(f>best)best=f}}
   return best}
+await breathe();
 const GM=(()=>{const NX=MOB?320:512,NZ=Math.round(NX*44/54),cv=document.createElement("canvas");cv.width=NX;cv.height=NZ;
   const cx=cv.getContext("2d"),img=cx.createImageData(NX,NZ),a=img.data;
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=-27+(i+.5)/NX*54,z=-22+(j+.5)/NZ*44,o=(j*NX+i)*4;
@@ -474,6 +478,7 @@ const GM=(()=>{const NX=MOB?320:512,NZ=Math.round(NX*44/54),cv=document.createEl
 function burnF(x,z){let b=0;for(const[bx,bz,r]of BURNS){const d=Math.hypot(x-bx,z-bz)*(1+.6*(fbm2(x*.55+bx,z*.55,3)-.5)+.15*(fbm2(x*2.2,z*2.2+bz,2)-.5));b=Math.max(b,ss(r,r*.55,d))}return b}
 function dugF(x,z){let b=0;for(const[bx,bz,yaw]of BURROWS){const c=Math.cos(yaw),s=Math.sin(yaw),dx=x-bx,dz=z-bz,u=dx*c+dz*s,v=-dx*s+dz*c;
     b=Math.max(b,ss(.95,.35,Math.hypot((u-.55)*.85,v*1.25))*(.75+.5*fbm2(x*3,z*3,2)),ss(.5,.25,Math.hypot(u,v)))}return Math.min(1,b)}
+await breathe();
 const GM2=(()=>{const NX=GM.NX,NZ=GM.NZ,cv=document.createElement("canvas");cv.width=NX;cv.height=NZ;
   const cx=cv.getContext("2d"),img=cx.createImageData(NX,NZ),a=img.data;
   for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=-27+(i+.5)/NX*54,z=-22+(j+.5)/NZ*44,o=(j*NX+i)*4;
@@ -489,6 +494,7 @@ const GM2=(()=>{const NX=GM.NX,NZ=GM.NZ,cv=document.createElement("canvas");cv.w
    (src/desert.js, "sun", "sky", "colour grade", "time of day", "weather" and applyLighting), carried over line for line so the
    two scenes give the same sky for the same time, weather and wind. Only what has no place on a grassland is left out:
    dust storms, snow, hail and the sand mirage. */
+await breathe();
 const SUN={azL:157*D2R,lazL:148*D2R,el:15*D2R};
 const sunAzW=()=>SUN.azL+YAW;
 function loadTex(rel,k=0){
@@ -701,6 +707,8 @@ function strike(far){WX.bAge=0;WX.boltA=wrapA(Math.atan2(-De.matrixWorld.element
   WX.boltS=rr(0,100);WX.boltE=SKY_HOR-mix(.12,.02,far);if(typeof thunder==="function")thunder(far)}
 
 const LMASK=(1<<L4)|(1<<L5),SHMASK=(1<<L4)|(1<<L6);
+/* the savanna's arrival (90-main.js): 0 as it is shown, eased to 1 once nothing covers it */
+const REV={k:1,t0:0,o:0,d:0,cam:false};
 function applyLighting(dt){
   const ph=phaseNow();st.phase=ph;
   const fol=Ct.mode==="follow"&&!st.tod&&nightRaw()<=.5;
@@ -754,6 +762,8 @@ function applyLighting(dt){
   if(Jt.fog){const cdw=De.position.distanceTo(_v.setFromMatrixPosition(W.matrixWorld)),hn=cdw*.8,hf=hn+Math.max(cdw*2.4,140);
     const far=Math.min(Math.max(mix(900,150,ss(.3,1,WX.rain)*.85),cdw/.69),hf)*(1-.4*SEADU),fk=.72*WX.fa;
     Jt.fog.far=mix(far,Math.min(far,cdw*2.4),fk);Jt.fog.near=mix(Math.min(far*.45,hn),cdw*.4,fk);
+    /* arriving, the air starts thick (the near bank in it, the far side lost) and clears, the far side last */
+    if(REV.k<1){Jt.fog.near=mix(cdw*.25,Jt.fog.near,REV.k);Jt.fog.far=mix(cdw*1.05,Jt.fog.far,REV.k)}
     _c1.copy(jt?jt.bot.value:_c1.set("#c8b8b0")).multiplyScalar(.9).lerp(_c2.set("#e6d6bc"),.35*LK.day*(1-WX.ovc)).lerp(_c2.set("#d6bc94"),.45*SEADU*LK.day*(1-WX.ovc));Jt.fog.color.copy(_c1)}
   const g=gradeM.uniforms;g.uCon.value=blendL("con")*(1-.45*WX.ovc)*(1-.5*WX.fa);g.uSat.value=blendL("sat")*(1-.25*WX.ovc)*(1-.25*WX.fa)*(1-.3*gl);g.uRay.value=blendL("ray")*(1-WX.ovc)*(1-.6*WX.fa)+.3*WX.clr;g.uVig.value=blendL("vig");g.uLift.value=blendL("lift");
   {const lo=LK.sunset+LK.sunrise;g.uSplit.value=(.55*LK.sunset+.35*LK.sunrise)*(1-LK.night)*(1-WX.ovc)*(1-WX.fa);
@@ -794,6 +804,7 @@ UPD.push(dt=>{seasonUpdate(dt);windUpdate(dt)});
    cannot see. The vertex shader bends every blade along the wind with gust fronts rolling across the plain, and pushes it
    aside round any animal walking through; the fragment shader colours it by season (green flush → gold → brown) with a
    per-tuft bias, and lights the blade tips from behind when they stand against a low sun. */
+await breathe();
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
   uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};
@@ -1007,6 +1018,7 @@ UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.s
    trunk with stubby crooked branches, leafless through the dry season. All wood is one mesh, all foliage one mesh of leaf
    cards (canvas-painted leaflet sprays) that sway with the wind and thin out as the dry season goes on; their shadows thin
    with them. */
+await breathe();
 const trU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uLf:{value:1},uLfB:{value:1},uLfS:{value:1},uG:{value:.5},uSunV:grU.uSunV,uSunC:grU.uSunC,uNt:grU.uNt};
 /* the umbrella thorn's foliage: bipinnate sprays of tiny leaflets along a twig, each pinna a pair of rows of ellipses, in
    olive, yellow and blue-grey greens; the ones deeper in a spray darker, a few thorns and twigs showing between them */
@@ -1798,6 +1810,7 @@ UPD.push((dt,t)=>{trU.uT.value=t;trU.uWD.value.set(WIND.x,WIND.z);trU.uWS.value=
    The prints: one instanced decal per hoof, paw or toe, laid where a foot actually comes to rest (56f-feet.js calls hoofDown),
    drawn over the ground as a 2x multiply (0.5 = no change), each kind a small height field the shader lights from the sun.
    They show on the mud, the trails and the bare soil and barely in the grass; the rain and time wear them away. */
+await breathe();
 (function shore(){const NA=MOB?110:170,NR=MOB?9:13,P=[],Cc=[],K=[],I=[],m=Math.min(POND.rx,POND.rz)*.92;
   const soil=sC(.5,.36,.22),soilD=sC(.38,.27,.16),mud=sC(.3,.23,.15),c=new C3();
   for(let ia=0;ia<NA;ia++){const a=ia/NA*TAU,rb=1+.13*Math.sin(2*a+.7)+.08*Math.sin(3*a+2.1)+.05*Math.sin(5*a+.4);
@@ -2036,6 +2049,7 @@ const BONES=[];
   const ms=new T.Mesh(g,m);ms.renderOrder=1;ms.userData.L5=1;W.add(ms)})();
 
 /* ---------------- the pond: a planar mirror of the island and sky, murky depth, ripples from trunks, wind and rain ---------------- */
+await breathe();
 /* everything from here on (the pond, the herds, the birds) keeps the draws it had before the kopje and the sward were rebuilt */
 sd=MOB?1123379385:-2028828192;
 const RTc=bloom&&bloom.renderTargetsHorizontal&&bloom.renderTargetsHorizontal[0]?bloom.renderTargetsHorizontal[0].constructor:null;
@@ -4442,13 +4456,24 @@ skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.ne
    made by then, so the shadow-only stand-ins on L6 are let in for that pass alone. */
 if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
   if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
+/* the scene is not cut in: it comes out of a haze (applyLighting) over two seconds while the view eases in from a little
+   further out, from when nothing covers it (the loading screen starting to fade, the page turn done). A press or the wheel
+   on the scene leaves the view where it is. Not on a GPU the app paces as slow (__cySlow): after a frame of over a second
+   it draws nothing for three times as long, and the frame left on the screen would be the haze; there it is clear at once */
+const _rv=new V3(),slowGPU=()=>!window.__cyNoHold&&!!(window.__cySlow&&window.__cySlow());
+function reveal(){const n=performance.now(),sl=slowGPU();
+  if(!REV.t0){if(sl){REV.k=1;return}const ld=document.getElementById("ld");if(window.__cyTurn||window.__cyFade||ld&&!ld.classList.contains("gone"))return;REV.t0=n;
+    if(REV.cam&&Ce)REV.d=De.position.distanceTo(Ce.target)*.08}
+  REV.k=sl?1:ss(0,1,(n-REV.t0)/2000);
+  if(REV.cam&&Ce){const o=REV.d*(1-REV.k);_rv.copy(De.position).sub(Ce.target).normalize().multiplyScalar(o-REV.o);De.position.add(_rv);REV.o=o}}
+if(Cn)for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{REV.cam=false},{passive:true});
 function update(dt){
   if(!root.visible)return;
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
   if(Cn)Cn.shadowMap.autoUpdate=false;
   if(st.lock){applyLighting(0);sunScreen();return}
-  step(Math.min(dt,.05))}
+  step(Math.min(dt,.05));if(REV.k<1)reveal()}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
 /* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
@@ -4460,6 +4485,7 @@ function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g)
   root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
   if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
 function show(on){
+  if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
   root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}
@@ -4616,6 +4642,57 @@ const READY=(async()=>{window.__serBusy=1;
   for(const f of BUILD){try{await f()}catch(e){window.__serErr=String(e&&e.stack||e)}_yt=0;await breathe()}
   onSer(root);
   window.__serBusy=0;window.__serReady=true})();
+/* the savanna's first drawn frame linked every one of its shaders and uploaded every texture and buffer in one task: seconds
+   with the loading screen frozen (tens on software GL), then the whole scene at once. The app has this done first, before it
+   draws the savanna: programs made a few objects at a time between page frames, then linked one by one (with
+   KHR_parallel_shader_compile the driver links them off the main thread and each is only collected once done), then the
+   textures uploaded, then the buffers. Made for the scene as it is shown (its lights, fog, the composer's target), so the
+   frame reuses them */
+const tick=()=>Promise.race([nextFrame(),new Promise(r=>setTimeout(r,50))]);
+const SHSIDE=[1,0,2];
+window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
+  try{show(true);
+    const rt=Ta&&Ta.readBuffer||null,P=Cn.properties,mats=new Set(),progs=new Set(),tex=new Set(),seen=new Set(),objs=[];
+    /* the savanna (hidden parts too) and what else the view draws (the app's sky); the shadow pass's own materials as it
+       will set them up (no fog in it); and the composer's passes, each drawn alone (no lights) into a target or the screen */
+    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const m=o.material;
+      if(!o.castShadow||Array.isArray(m))return;let c=o.customDepthMaterial;
+      if(!c){if(!T.MDM)return;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
+        if(dk.has(k))return;dk.add(k);c=new T.MDM({depthPacking:3201})}
+      c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
+      const q=Object.create(o);q.material=c;q.children=[];objs.push([q,1])};
+    root.traverse(put);Jt.traverseVisible(o=>{if(o.layers.test(De.layers))put(o)});
+    for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([gradeM]):[])objs.push([q,sc?2:3]);
+    const slice=async(n,f)=>{for(let i=0;i<n;){if(!on())return false;const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);
+      try{for(;i<n&&performance.now()-t<10;i++)f(i)}finally{Jt.fog=fg;Cn.setRenderTarget(prt)}await tick()}return on()};
+    const fog=Jt.fog;
+    if(!await slice(objs.length,i=>{const[o,d]=objs[i];Jt.fog=d?null:fog;if(d===2)Cn.setRenderTarget(null);
+      for(const m of Cn.compile(o,De,d>1?o:Jt))mats.add(m);if(d===2)Cn.setRenderTarget(rt)}))return;
+    for(const m of mats){const p=P.get(m);if(p.programs)for(const g of p.programs.values())progs.add(g);else if(p.currentProgram)progs.add(p.currentProgram)}
+    const L=[...progs],t0=performance.now();
+    while(L.length){if(!on())return;const t=performance.now(),late=!PAR||t-t0>(MOB?9000:6000);
+      for(let i=0;i<L.length&&performance.now()-t<10;)if(late||L[i].isReady()){L[i].getUniforms();L.splice(i,1)}else i++;
+      await tick()}
+    const add=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&v.image&&v.image.complete!==false)tex.add(v)};
+    for(const m of mats){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms)add(m.uniforms[k]&&m.uniforms[k].value)}
+    const tl=[...tex];if(!await slice(tl.length,i=>Cn.initTexture(tl[i])))return;
+    /* the buffers come with a first draw: draws into a target of one pixel like the composer's (programs do not depend on its
+       size or samples), the savanna's meshes some 60k vertices at a time (the rest hidden for it), then all of it with its shadows */
+    if(!rt)return;const r=rt.clone();r.samples=0;r.setSize(1,1);
+    const px=sh=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate;Cn.shadowMap.autoUpdate=false;Cn.shadowMap.needsUpdate=sh;
+      try{Cn.setRenderTarget(r);Cn.render(Jt,De)}finally{Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=false}};
+    try{
+    const ms=[];root.traverse(o=>{if(o.geometry&&o.visible)ms.push(o)});
+    for(let i=0;i<ms.length;){if(!on())return;const t=performance.now(),j=i;
+      for(;i<ms.length&&performance.now()-t<12;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<6e4);e++){const g=ms[e].geometry,a=g.attributes.position;nv+=a?a.count:0}
+        const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=false;for(let k=i;k<e;k++)ms[k].visible=vis[k];
+        try{px(false)}finally{ms.forEach((o,k)=>o.visible=vis[k])}i=e}
+      if(i>j)await tick()}
+    if(!on())return;px(true)}finally{r.dispose()}
+    /* the app paces its frames on the GPU (a frame over a second there holds the next ones back for three times as long): the
+       first one is drawn once all this is done there */
+    if(window.__cyFence)await window.__cyFence(2e4)}
+  finally{window.__serBusy=0}};
 const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
   /* a season through the site's own control, eased in at once */
   season:i=>{window.__set&&window.__set({season:i});SEA.set=false},

@@ -395,11 +395,29 @@ const pickLv=(px,lv,T,snap)=>{if(snap||lv<0)return lvOf(px,T,1);const fi=lvOf(px
 function animalSz(a){if(a._sz!=null)return;const b=GEO[a.geo];
   /* a model-only body: its fitted height and its length nose to tail */
   if(!b){const C=MODELS[a.geo];a._h=C.h;a._sz=(C.h+C.len*1.26)*.5}else{if(!b.boundingBox)b.computeBoundingBox();const s=b.boundingBox.getSize(_v2);a._h=s.y;a._sz=(s.y+Math.max(s.x,s.z))*.5}}
+/* a model out of view is not drawn (level 4; its shadow and reflection are the stand-in's), a lion out of view takes the
+   last level: the eye's cone (the screen's diagonal, the animal's own size and some 15° more,
+   20° to leave it again) so a turn of the view has it back in its full body before it is on the screen. The models in view
+   share a triangle budget beside the lions: past it the ones smallest on the screen step down a level, never below the mid
+   one (a phone puts a whole herd at its finest from the rock top) */
+const LOD_B=MOB?48000:130000,_fwL=new V3(),_fpL=new V3(),_lodW=[];
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();const k=devK();
-  for(const a of AG){animalSz(a);const d=Math.hypot(a.x-_cl.x,a.z-_cl.z,gH(a.x,a.z)+a._sz*a.s*.5-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
-    if(a.md){mdLv(a,QX.lvCap!=null?QX.lvCap:pickLv(px,a.md.lv,LOD_H,snap),!snap);mdFade(a,snap?1e3:dt||0);continue}
+  De.getWorldDirection(_fwL);_fpL.copy(De.position).add(_fwL);W.worldToLocal(_fpL);_fwL.subVectors(_fpL,_cl).normalize();
+  const tf=Math.tan(De.fov*Math.PI/360),half=Math.atan(tf*Math.sqrt(1+De.aspect*De.aspect));_lodW.length=0;
+  for(const a of AG){animalSz(a);const cy=gH(a.x,a.z)+a._sz*a.s*.5,d=Math.hypot(a.x-_cl.x,a.z-_cl.z,cy-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
+    if(a.md){const D=a.md,rad=a._sz*a.s;
+      if(!D.lt)D.lt=MD_LV.map(n=>D.L[n]?D.L[n].geometry.index.count/3:0);
+      const cs=((a.x-_cl.x)*_fwL.x+(cy-_cl.y)*_fwL.y+(a.z-_cl.z)*_fwL.z)/Math.max(d,1e-3);
+      a.inV=d<rad*2.5||Math.acos(cl(cs,-1,1))<half+Math.asin(Math.min(1,rad*1.2/d))+(a.inV===false?.26:.35);
+      a._lv=QX.lvCap!=null?QX.lvCap:a.inV?pickLv(px,D.lv,LOD_H,snap):a.lion?3:4;if(a._lv===2&&!D.L.LODM)a._lv=3;
+      if(QX.lvCap==null&&a.inV&&!a.lion)_lodW.push(a);continue}
     if(!GEO[a.geo])continue;
-    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}}
+    const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}
+  /* the ranking favours the level an animal already has, so two of a size do not trade levels back and forth */
+  if(_lodW.length){let sum=0;for(const a of _lodW){sum+=a.md.lt[a._lv];a._rk=a.px*(a.md.lv>=0&&a.md.lv<=a._lv?1.15:1)}
+    _lodW.sort((p,q)=>p._rk-q._rk);
+    for(let pass=0;pass<2&&sum>LOD_B;pass++)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv>=2)continue;const D=a.md,n=a._lv===1&&!D.L.LODM?3:a._lv+1;sum+=D.lt[n]-D.lt[a._lv];a._lv=n}}
+  for(const a of AG)if(a.md){mdLv(a,a._lv,!snap&&a._lv!==4&&a.md.lv!==4);mdFade(a,snap?1e3:dt||0)}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
   animalLod(false,dt);

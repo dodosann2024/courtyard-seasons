@@ -75,7 +75,7 @@ void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
   if(vS<4.)al=max(al,1.-smoothstep(.15,.5,length(c)));
   al*=vA;if(al<.03)discard;gl_FragColor=vec4(mix(uCol,uFogC,vFg),al);}`;
 const MUR_V_ME=MUR_GL+`
-attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
+uniform float uLo,uHi;attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
 void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);float sz=uPx/-mc.z;
   float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   float k2,l2;vec3 f=p-birdP(uT-.05,k2,l2);
@@ -94,7 +94,7 @@ void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);fl
     vec3 fo=vec3(sd*(.021+.04*r2),.016,v.z-.85*ax+.012);v=mix(w,fo,fold);}
   v*=.75*(.85+.3*fract(aRn.z*13.1));
   vec3 wp=p+rt*v.x+u2*v.y+f*v.z;
-  if(uNear<.5||sz<uNpx||fract(aRn.z*91.7)>uVis)wp=p;
+  if(uNear<.5||sz<uLo||sz>=uHi||fract(aRn.z*91.7)>uVis)wp=p;
   vL=.8+.5*max(u2.y,0.);vK=mix(aK*vec3(2.,1.75,1.5),vec3(1),a);
   vec4 mv=modelViewMatrix*vec4(wp,1.);vFg=smoothstep(uFn,uFf,-mv.z);gl_Position=projectionMatrix*mv;}`;
 const MUR_F_ME=`uniform vec3 uCol,uFogC;varying float vFg,vL;varying vec3 vK;void main(){gl_FragColor=vec4(mix(uCol*vL*vK,uFogC,vFg),1.);}`;
@@ -114,6 +114,15 @@ function murGeo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);
     v(-.02,.006,-.125,0,dk),v(-.018,.006,-.045,0,br),v(-.022,.008,.025,0,br),v(-.015,.014,.068,0,br),v(0,.012,.09,0,br)]);
   for(const s of[-1,1]){const a=v(s*.014,.008,.03,1,br),b=v(s*.014,.008,-.03,1,br),c=v(s*.055,.008,.026,1,br),d=v(s*.055,.008,-.034,1,dk),e=v(s*.11,.008,-.03,1,dk);
     I.push(a,b,c,b,d,c,c,d,e)}
+  return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
+/* the same bird in nine triangles for the few pixels before the full one takes over: the profile and plan as diamonds, the
+   red bill, each wing one panel */
+function murGeoLo(){const P=[],W=[],K=[],I=[];const v=(x,y,z,w,k)=>{P.push(x,y,z);W.push(w);K.push(...k);return P.length/3-1};
+  const br=[1,1,1],bf=[1.8,1.6,1.3],bl=[3.4,.8,.5],dk=[.8,.75,.7];
+  const n=v(0,.012,.09,0,br),t=v(0,.024,0,0,br),b=v(0,-.024,0,0,bf),e=v(0,.002,-.125,0,dk);I.push(n,t,b,t,e,b);
+  I.push(v(0,.019,.082,0,bl),v(0,.004,.082,0,bl),v(0,.01,.108,0,bl));
+  const pn=v(0,.012,.09,0,br),pl=v(-.021,.008,.01,0,br),pr=v(.021,.008,.01,0,br),pe=v(0,.006,-.125,0,dk);I.push(pn,pr,pl,pl,pr,pe);
+  for(const s of[-1,1]){const a=v(s*.014,.008,.03,1,br),c=v(s*.014,.008,-.03,1,br),d=v(s*.06,.008,.026,1,br),f=v(s*.11,.008,-.03,1,dk);I.push(a,c,d,c,f,d)}
   return geoFrom(P,null,null,I,{aW:{a:W,n:1},aK:{a:K,n:3}})}
 
 /* the highest leaf card over each 25 cm cell of the woodland, so a bird on the crown sits on the leaves and not under them */
@@ -177,10 +186,33 @@ function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   /* the sprites go into the pond's mirror too, where no meshed bird stands in for the near ones; uMir is the mirror's
      resolution against the screen's, so a bird covers as much of the water as it would of the sky */
   pts.onBeforeRender=(r,sc,cam)=>{const t=r.getRenderTarget();MU.U.uMir.value=cam===De||!t?0:t.width/Math.max(1,r.domElement.width)};
-  const mg=murGeo(),B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)};for(const k in B)mg.setAttribute(k,B[k]);
-  const mm=new T.SM({uniforms:MU.U,vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
-  const im=new T.IM(mg,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;
-  MU.pts=pts;MU.im=im;MU.aRn=aRn;MU.attR=[A.aRn,B.aRn];W.add(pts);W.add(im);onSer(pts);onSer(im)}
+  /* the full bird from 20 css pixels (murUpdate), the nine-triangle one from the sprite's limit to that; both share the instance buffers */
+  const B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)},ims=[];
+  for(const[geo,lo,hi]of[[murGeo(),20,1e9],[murGeoLo(),6,20]]){for(const k in B)geo.setAttribute(k,B[k]);
+    const mm=new T.SM({uniforms:{...MU.U,uLo:{value:lo},uHi:{value:hi}},vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
+    const im=new T.IM(geo,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;ims.push(im);W.add(im);onSer(im)}
+  MU.pts=pts;MU.im=ims[0];MU.imL=ims[1];MU.aRn=aRn;MU.per0=per.slice();MU.arr=[aPr,aFl,aRn];MU.att=[A.aPr,A.aFl,A.aRn,B.aPr,B.aFl,B.aRn];MU.attR=[A.aRn,B.aRn];
+  W.add(pts);onSer(pts)}
+/* the perched birds in the eye's cone (and 15° round it) nearest the camera first in the buffers, so each meshed bird is
+   drawn up to the last one within its reach; the rest are sprites or off the screen. Sorted again after a metre or 5° */
+const _mso=new V3(),_msd=new V3(),_msf=new V3();
+/* in the air: where mShape puts each bird now, its noise left out (mg, the margin, covers that and 0.2 s of drift) */
+const _mfp=[0,0,0];
+function murFly(i,t){const F=MU.arr[1],o=i*4,U=MU.U,R=U.uR.value;
+  let x=F[o]*(1.35+.6*Math.sin(t*.11)),y=F[o+1]*(.34+.22*Math.sin(t*.17+1.3)),z=F[o+2]*(.75+.32*Math.sin(t*.13+2.1));
+  const ph=x*2.6-t*1.9;x+=.16*Math.sin(ph);y+=.1*Math.sin(ph+1.2)+.3*Math.sin(z*2.1+t*.37)+.18*Math.sin(x*1.7-t*.29);
+  let a=.9*Math.sin(t*.23)*x,c=Math.cos(a),s=Math.sin(a),y2=c*y+s*z;z=-s*y+c*z;y=y2;
+  a=t*.07+1.1*Math.sin(t*.029);c=Math.cos(a);s=Math.sin(a);const x2=c*x+s*z;z=-s*x+c*z;x=x2;
+  const sd=U.uSd.value,k=(F[o+3]-.5)*2*U.uSpl.value;_mfp[0]=MU.C.x+x*R+sd.x*k;_mfp[1]=MU.C.y+y*R+sd.y*k;_mfp[2]=MU.C.z+z*R+sd.z*k;return _mfp}
+function murSort(mg){const N=MU.n,per=MU.per,d=new Float32Array(N),ix=new Uint32Array(N);
+  De.getWorldDirection(_msd);_msf.copy(De.position).add(_msd);W.worldToLocal(_msf);_msf.sub(_cl).normalize();
+  const half=Math.atan(Math.tan(De.fov*Math.PI/360)*Math.sqrt(1+De.aspect*De.aspect))+.26;
+  for(let i=0;i<N;i++){const p=mg?murFly(i,MU.ck):per[i],x=p[0]-_cl.x,y=p[1]-_cl.y,z=p[2]-_cl.z,r=Math.hypot(x,y,z);
+    d[i]=r<1+mg||Math.acos(cl((x*_msf.x+y*_msf.y+z*_msf.z)/r,-1,1))<half+Math.asin(Math.min(1,mg/r))?r:1e9+r;ix[i]=i}
+  ix.sort((a,b)=>d[a]-d[b]);MU.per=Array.from(ix,i=>per[i]);MU.sd=Float32Array.from(ix,i=>d[i]);
+  for(const A of MU.arr){const c=A.slice();for(let n=0;n<N;n++)A.set(c.subarray(ix[n]*4,ix[n]*4+4),n*4)}
+  for(const a of MU.att)a.needsUpdate=true;_mso.copy(_cl);MU.sdir=_msd.clone();MU.sasp=De.aspect*100+De.fov;MU.srt=mg?2:1}
+function murUpTo(r){const s=MU.sd;let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<r)lo=m+1;else hi=m}return lo}
 
 /* where the wave starts: birds go up (or come down) in order of distance from a point, with a little scatter */
 function murWave(o,ch){const R=MU.r,N=MU.n,p=MU.per;let mx=1e-3;const d=new Float32Array(N);
@@ -189,7 +221,7 @@ function murWave(o,ch){const R=MU.r,N=MU.n,p=MU.per;let mx=1e-3;const d=new Floa
 const _mv=new V3(),_mv2=new V3();
 function murGo(ph){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),U=MU.U;MU.ph=ph;
   if(ph==="perch"){const tw=(LK.sunset||0)+(LK.sunrise||0);MU.tm=rq(40,100)*(1-.45*cl(tw,0,1));U.uTo.value=U.uTl.value=1e9}
-  else if(ph==="take"){MU.ck=0;U.uTo.value=.15;U.uTl.value=1e9;const o=MU.per[Math.floor(R()*MU.n)];murWave(_mv.set(o[0],o[1],o[2]),0);
+  else if(ph==="take"){MU.ck=0;U.uTo.value=.15;U.uTl.value=1e9;const o=MU.per0[Math.floor(R()*MU.n)];murWave(_mv.set(o[0],o[1],o[2]),0);
     MU.C.copy(MU.pc).addScaledVector(MU.dir,4);MU.C.y+=5;MU.Cv.set(MU.dir.x*3,2,MU.dir.z*3);U.uR.value=3.5;MU.pa=R()*TAU;
     MU.tm=U.uSpr.value+U.uDur.value+1.5;murSnd("take")}
   else if(ph==="mur")MU.tm=rq(35,60);
@@ -228,8 +260,22 @@ function murUpdate(dt,t){if(!MU.pts)return;const U=MU.U,R=MU.r;MU.ck+=dt;MU.tm-=
   MU.pts.visible=ph!=="away";
   U.uT.value=ck;U.uC.value.copy(MU.C);U.uCv.value.copy(MU.Cv);
   /* near the camera the meshed birds take over from the sprites */
-  const dn=fly?_cl.distanceTo(MU.C)-U.uR.value*2:_cl.distanceTo(MU.pc)-12;U.uNear.value=dn<32&&ph!=="away"?1:0;MU.im.visible=U.uNear.value>0;
+  const dP=_cl.distanceTo(MU.pc)-12,dn=fly?Math.min(_cl.distanceTo(MU.C)-U.uR.value*2,ph==="take"||ph==="land"?dP:1e9):dP;U.uNear.value=dn<32&&ph!=="away"?1:0;
   const sc=W.matrixWorld.getMaxScaleOnAxis(),H=Cn?Cn.domElement.height:720;U.uPx.value=De.projectionMatrix.elements[5]*H/2*sc*.2;
+  /* a bird uLo px wide is within uPx/uLo of the eye along the view, and so within that over the cosine of the screen's
+     half diagonal (plus the camera's drift since the last sort). A wheeling flock is sorted on its shape five times a
+     second; one going up or coming down is all in or all out */
+  const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;
+  const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0;
+  /* a flying flock near enough for full birds is drawn by those alone, every meshed size, as one cloud of them */
+  const air=/^(mur|mur2|leave|back|home)$/.test(ph);
+  if(U.uNear.value>0){if(fly&&!air){nH=dn<rH+4?MU.n:0;nL=!nH&&dn<rL+4?MU.n:0;if(nH)MU.im.material.uniforms.uLo.value=U.uNpx.value;MU.srt=0}
+    else if(air){const mg=.55*U.uR.value+3;MU.sT2=(MU.sT2||0)-dt;if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg);MU.sT2=.2}nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
+    else{if(MU.srt!==1||_cl.distanceTo(_mso)>1||De.getWorldDirection(_msd).dot(MU.sdir)<.9962||MU.sasp!==De.aspect*100+De.fov)murSort(0);nH=murUpTo(rH);nL=murUpTo(rL)}}
+  else MU.srt=0;
+  /* debug: every bird near enough meshed, as before the sort (QA's MU.all) */
+  if(MU.all){nH=U.uNear.value>0?MU.n:0;nL=0;MU.im.material.uniforms.uLo.value=U.uNpx.value;MU.srt=0}
+  MU.im.count=nH;MU.imL.count=nL;MU.im.visible=nH>0;MU.imL.visible=nL>0;
   /* dark brown, lit by the day; against a low sun the flock reads as a silhouette */
   const lf=(.22+.78*cl((LK.day||0)+.5*((LK.sunrise||0)+(LK.sunset||0)),0,1))*(1-.4*WX.ovc)*(1-.75*(LK.night||0));
   U.uCol.value.setRGB(.05*lf,.04*lf,.034*lf);

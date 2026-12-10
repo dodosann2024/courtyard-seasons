@@ -115,7 +115,7 @@ function cardGeo(){const P=[],B=[],U=[],I=[];for(let q=0;q<2;q++){const a=q/2*Ma
 const GRASS={chunks:[],n:0,tall:[]};
 let IBA=null;
 (function buildGrass(){
-  const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo()];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
+  const sp=MOB?.46:.3,geo=tuftGeo(MOB?7:11,MOB?3:4,11,1.3);GRASS.geo=[tuftGeo(MOB?10:16,MOB?3:4,17,1.4),geo,cardGeo(),MOB?null:tuftGeo(11,3,11,1.3)];const CH=8,buckets=new Map(),M=new T.M4(),q=new Q4(),s=new V3(),p=new V3();
   /* one tuft near (gx,gz), drawing on R; under: the short sward between the stands, lifted by 2 in colour z (GR_BEND) */
   const tuft=(gx,gz,R,under)=>{
     const x=gx+(R()-.5)*sp*.95,z=gz+(R()-.5)*sp*.95;
@@ -200,13 +200,46 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
   const im=new T.IM(fg,m,pts.length),M=new T.M4(),q=new Q4(),s=new V3();
   pts.forEach(([x,z],i)=>{q.setFromAxisAngle(_yAx,rnd()*TAU);s.setScalar(rr(.75,1.25));M.compose(_v.set(x,gH(x,z)-.01,z),q,s);im.setMatrixAt(i,M);const c=pick(cols);im.setColorAt(i,c)});
   im.userData.L5=1;W.add(im);GRASS.fl=im})();
-/* each chunk picks its tuft by how far it is from the camera: dense blades close by, the plain tuft in the middle distance,
-   cards beyond (with a metre of slack so a chunk does not flicker between two) */
+/* each chunk picks blades or cards by how far it is from the camera (with a metre of slack so a chunk does not flicker
+   between the two); a chunk of blades splits them by each tuft's own distance (grassCull) */
 function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
     /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
     const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
-    const want=d<(lv===0?9.5:8.5)?0:d<(lv===2?14.5:15.5)?1:2;
-    if(want!==lv){im.userData.lv=want;im.geometry=g[want];im.material=want===2?grCM:grM}}}
+    const want=d<(lv===2?14.5:15.5)?1:2;
+    if(want!==lv){im.userData.lv=want;im.geometry=want===2?g[2]:g[0];im.material=want===2?grCM:grM}}
+  grassCull()}
+/* a near chunk's blades are most of the frame's triangles, and an 8 m chunk reaches well outside a close view: the tufts of
+   the near chunks that lie in the view (grown by a margin of a few degrees and some tens of centimetres, so a turn or a
+   step does not show the edge before the next pass) are packed to the front of its buffers and only those drawn. Those
+   within GR_R0 of the eye stay in the chunk with the dense tuft, the rest go to a twin drawing the plain one, so the dense
+   blades ring the camera instead of filling whole chunks; past GR_R1 a second twin draws the plain tuft's blades (the same
+   ones, same seed) in a segment less (desktop; the phone's already have three). Done again once the camera has turned 3
+   degrees or moved 30 cm; a chunk going back to cards gets its full buffers back */
+const GR_R0=7,GR_R1=10.5;
+function grTwin(im,g){const n=im.instanceMatrix.count,t=new T.IM(g,grM,n);t.instanceColor=new IBA(new Float32Array(n*3),3);t.count=0;
+  t.boundingSphere=im.boundingSphere?im.boundingSphere.clone():null;if(!t.boundingSphere)t.frustumCulled=false;
+  t.receiveShadow=true;t.castShadow=false;t.userData.L5=1;t.layers.mask=im.layers.mask;im.add(t);return t}
+const _gP=new Float32Array(24),_gM=new T.M4(),_gQ=new V3(),_gD=new V3(),GCV={p:new V3(1e9,0,0),d:new V3(),e0:0,e5:0};
+function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De.projectionMatrix.elements;
+  const re=GCV.p.distanceTo(_cl)>.3||GCV.d.dot(_gD)<.9986||GCV.e0!==e[0]||GCV.e5!==e[5];
+  if(re){GCV.p.copy(_cl);GCV.d.copy(_gD);GCV.e0=e[0];GCV.e5=e[5];
+    /* the view's six planes in island metres, from the rows of the projection times view times island matrix */
+    const m=_gM.multiplyMatrices(De.projectionMatrix,De.matrixWorldInverse).multiply(W.matrixWorld).elements;
+    for(let j=0;j<6;j++){const r=j>>1,s=j&1?-1:1,a=m[3]+s*m[r],b=m[7]+s*m[4+r],c=m[11]+s*m[8+r],d=m[15]+s*m[12+r],l=Math.hypot(a,b,c)||1;_gP.set([a/l,b/l,c/l,d/l],j*4)}}
+  const P=_gP;
+  for(const im of GRASS.chunks){const u=im.userData,IM=im.instanceMatrix,IC=im.instanceColor;
+    if(u.lv===2){if(u.cul){IM.array.set(u.M0);IC.array.set(u.C0);grUp(IM,u.M0.length);grUp(IC,u.C0.length);u.cul=0;for(const t of u.tw)t.visible=false}continue}
+    const n=im.count;if(u.cul&&!re&&u.cn===n){im.count=u.ck;continue}
+    if(!u.M0){u.M0=IM.array.slice();u.C0=IC.array.slice()}
+    const G=GRASS.geo;if(!u.tw)u.tw=G[3]?[grTwin(im,G[1]),grTwin(im,G[3])]:[grTwin(im,G[1])];if(im.geometry!==G[0])im.geometry=G[0];
+    const M0=u.M0,C0=u.C0,B=[im,...u.tw],K=[0,0,0],R1=u.tw.length>1?GR_R1:1e9;
+    for(let i=0;i<n;i++){const o=i*16,s=Math.hypot(M0[o],M0[o+2]);_gQ.set(M0[o+12],M0[o+13]+.5*s,M0[o+14]);const dc=_gQ.distanceTo(_cl),r=1.1*s+.6+.09*dc;
+      let ok=true;for(let j=0;j<24;j+=4)if(P[j]*_gQ.x+P[j+1]*_gQ.y+P[j+2]*_gQ.z+P[j+3]<-r){ok=false;break}
+      if(!ok)continue;
+      const b=dc<GR_R0?0:dc<R1?1:2,t=B[b],k=K[b]++;t.instanceMatrix.array.set(M0.subarray(o,o+16),k*16);t.instanceColor.array.set(C0.subarray(i*3,i*3+3),k*3)}
+    u.cul=1;u.cn=n;u.ck=K[0];
+    B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
+function grUp(a,n){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(n,1))}else if(a.updateRange){a.updateRange.offset=0;a.updateRange.count=Math.max(n,1)}a.needsUpdate=true}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
   if(pi)grU.uSunC.value.copy(pi.color).multiplyScalar(Math.min(pi.intensity,3.2)*(1-.8*WX.ovc))});

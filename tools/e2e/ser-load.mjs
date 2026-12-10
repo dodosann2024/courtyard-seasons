@@ -4,10 +4,16 @@
 // where the browser reports them, long tasks; with the loading milestones. Reported for the loading screen (shown until
 // its fade starts) and the reveal (from the fade's start until 3 s after the screen is gone):
 //   long: tasks over 50 ms (count, longest, total; Chromium only), gap: the longest time between two frames, jank: frames
-//   over 50 ms apart, ff: the fade's start (the first frame of the scene on the screen), serReady: the savanna built.
+//   over 50 ms apart, ff: the fade's start, serReady: the savanna built, sf: its first frame drawn to the screen (the first draw
+//   call to the canvas once it is built), sfe: the end of the task that drew it; drawn: frames that reached the screen (drew to
+//   the canvas) and drawnGap the longest time without one (from the window's start).
 // Usage (playwright from /tmp/pw, see PW): ENGINES=webkit,chromium MODES=cold,warm OUT=/tmp/sl node tools/e2e/ser-load.mjs
 //   DIR=/other/checkout serves another build (main, for the before); VIDEO=1 records each visit (webm, at the viewport size);
 //   SWITCH=1: on the root page, the savanna is clicked once the page is in and the switch is timed the same way
+//   FOLD=1: the settings and sound panels start folded away (as left by a visitor who folded them), so a video shows the whole scene
+//   NOHOLD=1: sets the app's __cyNoHold, so software GL draws every frame it can instead of resting after a slow one (and the
+//   savanna comes out of its haze there as on a GPU): the reveal can be watched, at the software renderer's frame rate
+//   PHONE=1: Chromium as an iPhone 13 in portrait too (the phone's path through the app at a GPU speed WebKit's software GL lacks)
 import http2 from "node:http2";
 import {execFileSync} from "node:child_process";
 import {createRequire} from "node:module";
@@ -51,9 +57,15 @@ const probe = () => { const M = window.__sl = {f: [], long: [], err: []}, t = ()
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) M.long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({type: "longtask", buffered: true}); M.lt = 1; } catch {}
   const fr = () => { M.f.push(Math.round(t())); requestAnimationFrame(fr); }; requestAnimationFrame(fr);
   /* the savanna's first frame: the first draw to the screen once its build is done (sf), and when the task drawing it ends (sfe) */
-  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const k of ["drawArrays", "drawElements"]) { const o = C.prototype[k];
-    C.prototype[k] = function (...a) { if (!M.sf && window.__serReady && this.getParameter(this.FRAMEBUFFER_BINDING) === null) { M.sf = Math.round(t()); setTimeout(() => { M.sfe = Math.round(t()); }); }
-      return o.apply(this, a); }; }
+  /* and every frame that reaches the screen (d: a draw to the canvas; a frame the app's pacer holds back draws nothing there) */
+  M.d = [];
+  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) { const b = C.prototype.bindFramebuffer;
+    C.prototype.bindFramebuffer = function (g, fb) { if (g !== this.READ_FRAMEBUFFER) this.__sl0 = !fb; return b.call(this, g, fb); };
+    for (const k of ["drawArrays", "drawElements"]) { const o = C.prototype[k];
+      C.prototype[k] = function (...a) { if (this.__sl0 !== false) { const n = t();
+          if (!M.sf && window.__serReady) { M.sf = Math.round(n); setTimeout(() => { M.sfe = Math.round(t()); }); }
+          if (!(n - M.d[M.d.length - 1] < 8)) M.d.push(Math.round(n)); }
+        return o.apply(this, a); }; } }
   setInterval(() => { const l = document.getElementById("ld"), n = Math.round(t());
     if (!M.ld && l) M.ld = n;
     if (!M.fade && l && /gone/.test(l.className)) M.fade = n;
@@ -66,17 +78,20 @@ const probe = () => { const M = window.__sl = {f: [], long: [], err: []}, t = ()
 
 const stats = (M, a, b) => { const f = M.f.filter(x => x >= a && x <= b), g = []; for (let i = 1; i < f.length; i++) g.push(f[i] - f[i - 1]);
   const lt = M.long.filter(([s, d]) => s + d >= a && s <= b);
-  return {frames: f.length, gap: g.length ? Math.max(...g) : null, jank: g.filter(x => x > 50).length, jankMs: g.filter(x => x > 50).reduce((s, x) => s + x, 0),
+  const d = [a, ...M.d.filter(x => x > a && x <= b)], dg = []; for (let i = 1; i < d.length; i++) dg.push(d[i] - d[i - 1]);
+  return {drawn: d.length - 1, drawnGap: d.length > 1 ? Math.max(...dg) : null, frames: f.length, gap: g.length ? Math.max(...g) : null, jank: g.filter(x => x > 50).length, jankMs: g.filter(x => x > 50).reduce((s, x) => s + x, 0),
     ...(M.lt ? {long: lt.length, longMax: lt.length ? Math.max(...lt.map(x => x[1])) : 0, longMs: lt.reduce((s, x) => s + x[1], 0)} : {})}; };
 
+/* closing a context rejects the navigation promise Playwright keeps for its first page; nothing waits on it */
+process.on("unhandledRejection", e => { if (!/Target page, context or browser has been closed/.test(String(e))) throw e; });
 fs.mkdirSync(OUT, {recursive: true});
 const results = {};
 for (const eng of ENGINES) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), "slp-")), wk = eng === "webkit";
-  const vp = wk ? devices["iPhone 13"].viewport : {width: 1280, height: 720};
+  const ph = wk || !!process.env.PHONE, vp = ph ? devices["iPhone 13"].viewport : {width: 1280, height: 720};
   for (const mode of MODES) {
     const tag = `${eng}_${mode}`, vid = path.join(OUT, "vid-" + tag);
-    const opt = {ignoreHTTPSErrors: true, ...(wk ? devices["iPhone 13"] : {viewport: vp, deviceScaleFactor: 1}), ...(process.env.VIDEO ? {recordVideo: {dir: vid, size: vp}} : {})};
+    const opt = {ignoreHTTPSErrors: true, ...(ph ? devices["iPhone 13"] : {viewport: vp, deviceScaleFactor: 1}), ...(process.env.VIDEO ? {recordVideo: {dir: vid, size: vp}} : {})};
     const ctx = wk ? await webkit.launchPersistentContext(prof, opt)
       : await chromium.launchPersistentContext(prof, {...opt, executablePath: CHROME, args: ["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--mute-audio", "--ignore-gpu-blocklist"]});
     const page = ctx.pages()[0] || await ctx.newPage();
@@ -84,6 +99,8 @@ for (const eng of ENGINES) {
     if (!wk) { cdp = await ctx.newCDPSession(page); if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", {rate: CPU});
       if (process.env.PROFILE) { await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", {interval: 2000}); await cdp.send("Profiler.start"); } }
     await page.addInitScript(probe);
+    if (process.env.FOLD) await page.addInitScript(() => { try { localStorage.setItem("cyCol", "1"); localStorage.setItem("cySoundPanel", "0"); } catch {} });
+    if (process.env.NOHOLD) await page.addInitScript(() => { window.__cyNoHold = 1; });
     const t0 = Date.now(), url = `${ORIGIN}/${process.env.SWITCH ? "" : "serengeti/"}`;
     await page.goto(url, {waitUntil: "commit", timeout: CAP});
     let M = {};

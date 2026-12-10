@@ -235,10 +235,21 @@ function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De
     const M0=u.M0,C0=u.C0,B=[im,...u.tw],K=[0,0,0],R1=u.tw.length>1?GR_R1:1e9;
     for(let i=0;i<n;i++){const o=i*16,s=Math.hypot(M0[o],M0[o+2]);_gQ.set(M0[o+12],M0[o+13]+.5*s,M0[o+14]);const dc=_gQ.distanceTo(_cl),r=1.1*s+.6+.09*dc;
       let ok=true;for(let j=0;j<24;j+=4)if(P[j]*_gQ.x+P[j+1]*_gQ.y+P[j+2]*_gQ.z+P[j+3]<-r){ok=false;break}
-      if(!ok)continue;
+      if(!ok||grHid(M0[o+12],M0[o+13]+1.45*s,M0[o+14]))continue;
       const b=dc<GR_R0?0:dc<R1?1:2,t=B[b],k=K[b]++;t.instanceMatrix.array.set(M0.subarray(o,o+16),k*16);t.instanceColor.array.set(C0.subarray(i*3,i*3+3),k*3)}
     u.cul=1;u.cn=n;u.ck=K[0];
     B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
+/* a tuft whose tip the eye cannot see past the stone or a rise of the ground is not drawn either (the slab the lion lies on
+   hides a near swath of the densest blades). The line to the tip is stepped through its first metres, where a near
+   occluder covers the most of the field; the stone counts only where all four rock cells around a step stand over it */
+const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9;
+const grB=v=>v<1e9?v:-1e9;
+function grHid(x,y,z){const cx=_cl.x,cy=_cl.y,cz=_cl.z,dx=x-cx,dy=y-cy,dz=z-cz,L=Math.hypot(dx,dy,dz),e=Math.min(L-.5,GR_OL);if(e<.6)return false;
+  const ux=dx/L,uy=dy/L,uz=dz/L,{x0,z0,d,nx,nz,a,b}=RK;
+  for(let t=.4;t<=e;t+=GR_OS){const px=cx+ux*t,py=cy+uy*t,pz=cz+uz*t;if(py<gH(px,pz)-.06)return true;
+    const fx=(px-x0)/d,fz=(pz-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)continue;const k=(fz|0)*nx+(fx|0),k2=k+nx;
+    if(py<Math.min(a[k],a[k+1],a[k2],a[k2+1])-.04&&py>Math.max(grB(b[k]),grB(b[k+1]),grB(b[k2]),grB(b[k2+1]))+.04)return true}
+  return false}
 function grUp(a,n){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(n,1))}else if(a.updateRange){a.updateRange.offset=0;a.updateRange.count=Math.max(n,1)}a.needsUpdate=true}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}

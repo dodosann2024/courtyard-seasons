@@ -419,7 +419,10 @@ function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();c
     _lodW.sort((p,q)=>p._rk-q._rk);
     /* the one the view is on, filling the screen, keeps its finest outside the budget */
     if(_lodW[_lodW.length-1].px>LOD_H[0]*2)_lodW.pop();let sum=0;for(const a of _lodW)sum+=a.md.lt[a._lv];
-    for(let pass=0;pass<2&&sum>LOD_B;pass++)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv>=2)continue;const D=a.md,n=a._lv===1&&!D.L.LODM?3:a._lv+1;sum+=D.lt[n]-D.lt[a._lv];a._lv=n}}
+    for(let pass=0;pass<2&&sum>LOD_B;pass++)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv>=2)continue;const D=a.md,n=a._lv===1&&!D.L.LODM?3:a._lv+1;sum+=D.lt[n]-D.lt[a._lv];a._lv=n}
+    /* a phone with a herd crowding the view still over it: the smallest of those under a tenth of LOD0's height (56 px) go on down
+       to the coarse level */
+    if(MOB)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv!==2||a.px>LOD_H[0]*.1)continue;sum+=a.md.lt[3]-a.md.lt[2];a._lv=3}}
   for(const a of AG)if(a.md){mdLv(a,a._lv,!snap&&a._lv!==4&&a.md.lv!==4);mdFade(a,snap?1e3:dt||0)}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}

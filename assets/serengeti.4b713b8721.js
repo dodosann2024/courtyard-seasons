@@ -3454,6 +3454,8 @@ function maneHairMat(){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneTe
       .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS>0\n"+
       "{vec3 Tn=normalize(vTv),Vv=normalize(vViewPosition),Ld=directionalLights[0].direction,Lc=directionalLights[0].color,Hh=normalize(Ld+Vv);"+
       "float sh_=clamp(dot(reflectedLight.directDiffuse,vec3(1.))*3.14159/max(dot(diffuseColor.rgb*Lc,vec3(1.)),1e-4),0.,1.);"+
+      /* hair lets light through: a lock in the body's shadow (the coarse shadow proxy's, by the ears) keeps part of the sun */
+      "reflectedLight.directDiffuse+=diffuseColor.rgb*Lc*(1.-sh_)*.12;"+
       "float t1=dot(Tn,Hh),t2=dot(normalize(Tn+normal*.2),Hh);"+
       "reflectedLight.directSpecular+=Lc*sh_*(pow(sqrt(max(0.,1.-t1*t1)),90.)*.06+pow(sqrt(max(0.,1.-t2*t2)),18.)*.22*diffuseColor.rgb);}\n#endif")};
   mt.customProgramCacheKey=()=>"serMane"+(MSAA>0?"c":"");return mt}
@@ -3466,7 +3468,7 @@ function furMat(mt,U){const ob=mt.onBeforeCompile,ck=mt.customProgramCacheKey;
   mt.customProgramCacheKey=()=>ck()+"fur";mt.needsUpdate=true}
 /* the locks at each level: all of them on the full body, half on LOD1, a third on the phone level, none further out; the
    locks are in random order, so each share is spread over the whole mane. K: points per lock after the root */
-const MANE_N=MOB?560:2400,MANE_K=MOB?3:4,MANE_LV=[1,.5,.34,0];
+const MANE_N=MOB?720:2400,MANE_K=MOB?3:4,MANE_LV=[1,.5,.34,0];
 function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE_N);if(!R.length)return null;
   const T3=MD.T3,n=R.length,K=MANE_K,vr=2*(K+1),g=new T.BG();
   const pos=new Float32Array(n*vr*3),nor=new Float32Array(n*vr*3),tan=new Float32Array(n*vr*3),col=new Float32Array(n*vr*3),uv=new Float32Array(n*vr*2);
@@ -3487,7 +3489,7 @@ const _mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),
 /* a root through its four bones: e 0 the point, 1 a direction (no translation) */
 function _skin(H,L,v,e,out){out.set(0,0,0);for(let k=0;k<4;k++){const w=L.sw[k];if(!w)continue;const M=H.Mb[L.si[k]].elements;
   const x=v.x,y=v.y,z=v.z;out.x+=w*(M[0]*x+M[4]*y+M[8]*z+e*M[12]);out.y+=w*(M[1]*x+M[5]*y+M[9]*z+e*M[13]);out.z+=w*(M[2]*x+M[6]*y+M[10]*z+e*M[14])}return out}
-function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<0?3:D.lv,3)],on=D.G.visible&&lvf>0;H.m.visible=on;if(!on){H.ok.fill(0);return}
+function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<0?3:D.lv,3)],on=D.G.visible&&lvf>0&&!H.w;H.m.visible=on;if(!on){H.ok.fill(0);return}
   const ix=MANE_LV.indexOf(lvf);if(ix!==H.ix){H.ok.fill(0,Math.round(H.n*MANE_LV[H.ix]));H.ix=ix;H.g.setIndex(H.IX[ix])}
   const n=Math.round(H.n*lvf),K=H.K,R=H.R,P=H.P,Q=H.Q,o=H.o;
   D.G.updateMatrixWorld(true);_mzW.copy(W.matrixWorld).invert();_mzL.multiplyMatrices(_mzW,o.matrixWorld).multiply(o.bindMatrixInverse);
@@ -3521,7 +3523,7 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
         const ex=x-P[p0],ey=y-P[p0+1],ez=z-P[p0+2],el=Math.hypot(ex,ey,ez)||1;P[q]=P[p0]+ex/el*sl;P[q+1]=P[p0+1]+ey/el*sl;P[q+2]=P[p0+2]+ez/el*sl}}
     /* the card: a ribbon along the chain turned to the eye (a little towards the skin's normal so it never goes edge-on), its
        root a centimetre into the mane, narrowing to the tip */
-    const w0=(MOB?.05:.034)*(.8+.4*L.f);
+    const w0=(MOB?.041:.034)*(.8+.4*L.f);
     for(let i=0;i<=K;i++){const q=b+i*3,qa=b+Math.max(0,i-1)*3,qb=b+Math.min(K,i+1)*3;
       _mzT.set(P[qb]-P[qa],P[qb+1]-P[qa+1],P[qb+2]-P[qa+2]).normalize();_mzC.set(cam.x-P[q],cam.y-P[q+1],cam.z-P[q+2]).normalize().multiplyScalar(.75).addScaledVector(nn,.25);
       _mzS.crossVectors(_mzT,_mzC).normalize();const hw=w0*(1-.55*i/K)*.5,cx=P[q]-(i?0:nn.x*.01),cy=P[q+1]-(i?0:nn.y*.01),cz=P[q+2]-(i?0:nn.z*.01);
@@ -3532,9 +3534,11 @@ const MANES=[];
 function maneAttach(a,mane){const D=a.md,U={uFr:{value:new T.V2()}};
   for(const o of["LOD0","LOD1","LODM"].map(k=>D.L[k]).filter(Boolean))furMat(o.material,U);
   const Mn={a,U,H:mane?maneHair(D):null};MANES.push(Mn);
+  /* a model that lands after the savanna's warm-up (past the build's wait): the hair is shown once its programs are linked */
+  if(Mn.H&&window.__serReady){const H=Mn.H,p=warm(H.m);H.w=1;H.m.visible=false;p.then(()=>{H.w=0})}
   /* after the animals' own step (it poses the skeleton this frame), so the roots never trail the skin by a frame */
   if(MANES.length===1)UPD.push((dt,t)=>{for(const M of MANES){const a=M.a,D=a.md;if(!D)continue;
-    M.U.uFr.value.set(.7*cl(WIND.d,0,1.2)*ss(.35,1.2,windGust(a.x,a.z)),WIND.gt*2.4);if(M.H&&dt>0)maneStep(M,dt,t);else if(M.H)M.H.m.visible=D.G.visible&&MANE_LV[Math.min(D.lv<0?3:D.lv,3)]>0}})}
+    M.U.uFr.value.set(.7*cl(WIND.d,0,1.2)*ss(.35,1.2,windGust(a.x,a.z)),WIND.gt*2.4);if(M.H&&dt>0)maneStep(M,dt,t);else if(M.H)M.H.m.visible=!M.H.w&&D.G.visible&&MANE_LV[Math.min(D.lv<0?3:D.lv,3)]>0}})}
 QX.mane=()=>MANES.map(M=>({sp:M.a.sp,n:M.H?M.H.n:0,ix:M.H?M.H.ix:-1,tris:M.H?M.H.g.index.count/3:0}));
 
 /* ---------------- animals IV: bodies in motion, and what moves them ----------------

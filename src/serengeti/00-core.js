@@ -99,6 +99,14 @@ const XGEO=[];
 const warm=(o,rt,cam)=>{const rv=root.visible,prt=Cn.getRenderTarget();root.visible=true;Cn.setRenderTarget(rt===undefined?Ta.readBuffer||null:rt);let p;
   try{p=Cn.compileAsync(o,cam||De,Jt)}catch(_){p=Promise.resolve()}Cn.setRenderTarget(prt);root.visible=rv;
   return Promise.race([p.catch(()=>0),new Promise(r=>setTimeout(r,MOB?9000:6000))])};
+/* a caster as the shadow pass draws it: its depth material set up as three's shadow map sets it (the side flipped, the alpha
+   test and maps kept), one per kind (dk: the kinds already made) */
+const SHSIDE=[1,0,2];
+function depthTwin(o,dk){const m=o.material;if(!o.castShadow||!m||Array.isArray(m))return null;let c=o.customDepthMaterial;
+  if(!c){if(!T.MDM)return null;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
+    if(dk.has(k))return null;dk.add(k);c=new T.MDM({depthPacking:3201})}
+  c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
+  const q=Object.create(o);q.material=c;q.children=[];return q}
 
 /* geometry helpers: a merged, indexed geometry from plain arrays */
 function geoFrom(P,N,Cc,I,extra){const g=new T.BG();g.setAttribute("position",new T.BA(new Float32Array(P),3));

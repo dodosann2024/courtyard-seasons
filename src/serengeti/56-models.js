@@ -266,26 +266,36 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
 let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
-function mdBlobs(){if(!MD.T3)return;
-  if(!_mdBl){const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+function mdBlobMk(){if(_mdBl||!MD.T3)return _mdBl;const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
     for(let i=0;i<=6;i++)gr.addColorStop(i/6,`rgba(0,0,0,${((1-i/6)**1.6).toFixed(3)})`);x.fillStyle=gr;x.fillRect(0,0,N,N);
     const g=new T.Plane(2,2);g.rotateX(-Math.PI/2);
     /* black lambert: unlit black, still fogged with the ground */
     const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
-  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
+    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;
+  _mdBl.userData.n=_mdBl.count;_mdBl.count=0;W.add(_mdBl);onSer(_mdBl);return _mdBl}
+function mdBlobs(){if(!mdBlobMk())return;
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.userData.n)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
     _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);RKY=1e9;_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
     _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
   _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
-/* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
+/* the savanna's release (90-main) frees the models' textures and bone textures too; three uploads them again on the next draw */
 function mdRelease(){for(const sp in MD.ready){const R=MD.ready[sp];for(const t of R.tex)t.dispose()}
   for(const a of AG)if(a.md)a.md.G.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null}})}
 QX.md=MD;MD.C=MODELS;
 /* the download starts with the first build step and runs alongside the procedural builds; a last step, appended once the
    herds exist, waits for it (a while at most: past that the procedural body stays and the model swaps in when it lands) */
-BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
+BUILD.push(async()=>{
   const wait=[];let herds=false;const got={};
-  const att=sp=>{if(!herds||!got[sp]||MD.ready[sp])return;const{m,g}=got[sp];mdAttach(sp,m,g);
+  /* a model landing once the savanna is up has its programs made first, its body's and its shadow's (linked off the main
+     thread where the GPU can), the stand-in staying meanwhile: linked at its first draw they held a frame up for a fraction
+     of a second, and again on the way back to the savanna for one first drawn then */
+  const pre=(sp,m,g)=>{const src=g.scene||g.scenes[0],q=new T.Group(),dk=new Set();
+    src.traverse(o=>{if(!o.isMesh)return;[].concat(o.material).forEach(mdMat);const px=o.name==="PROXY";o.receiveShadow=true;o.castShadow=px;
+      if(px){const d=depthTwin(o,dk);if(d){d.updateMatrixWorld=()=>{};q.add(d)}}});
+    const bl=mdBlobMk();return Promise.all([warm(src),q.children.length?warm(q):0,bl?warm(bl):0]).catch(()=>0)};
+  const att=sp=>{if(!herds||!got[sp]||MD.ready[sp]||got[sp].w===1)return;const{m,g}=got[sp];
+    if(window.__serReady&&Cn&&!got[sp].w){got[sp].w=1;pre(sp,m,g).then(()=>{got[sp].w=2;att(sp)});return}
+    mdAttach(sp,m,g);
     MD.st[sp].heapMB=performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null};
   mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
   Promise.all(wait).then(()=>{mdQuiet(false);window.__serMd=1});

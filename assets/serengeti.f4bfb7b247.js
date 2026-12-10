@@ -99,6 +99,14 @@ const XGEO=[];
 const warm=(o,rt,cam)=>{const rv=root.visible,prt=Cn.getRenderTarget();root.visible=true;Cn.setRenderTarget(rt===undefined?Ta.readBuffer||null:rt);let p;
   try{p=Cn.compileAsync(o,cam||De,Jt)}catch(_){p=Promise.resolve()}Cn.setRenderTarget(prt);root.visible=rv;
   return Promise.race([p.catch(()=>0),new Promise(r=>setTimeout(r,MOB?9000:6000))])};
+/* a caster as the shadow pass draws it: its depth material set up as three's shadow map sets it (the side flipped, the alpha
+   test and maps kept), one per kind (dk: the kinds already made) */
+const SHSIDE=[1,0,2];
+function depthTwin(o,dk){const m=o.material;if(!o.castShadow||!m||Array.isArray(m))return null;let c=o.customDepthMaterial;
+  if(!c){if(!T.MDM)return null;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
+    if(dk.has(k))return null;dk.add(k);c=new T.MDM({depthPacking:3201})}
+  c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
+  const q=Object.create(o);q.material=c;q.children=[];return q}
 
 /* geometry helpers: a merged, indexed geometry from plain arrays */
 function geoFrom(P,N,Cc,I,extra){const g=new T.BG();g.setAttribute("position",new T.BA(new Float32Array(P),3));
@@ -3029,26 +3037,36 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
 let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
-function mdBlobs(){if(!MD.T3)return;
-  if(!_mdBl){const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+function mdBlobMk(){if(_mdBl||!MD.T3)return _mdBl;const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
     for(let i=0;i<=6;i++)gr.addColorStop(i/6,`rgba(0,0,0,${((1-i/6)**1.6).toFixed(3)})`);x.fillStyle=gr;x.fillRect(0,0,N,N);
     const g=new T.Plane(2,2);g.rotateX(-Math.PI/2);
     /* black lambert: unlit black, still fogged with the ground */
     const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
-  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
+    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;
+  _mdBl.userData.n=_mdBl.count;_mdBl.count=0;W.add(_mdBl);onSer(_mdBl);return _mdBl}
+function mdBlobs(){if(!mdBlobMk())return;
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.userData.n)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
     _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);RKY=1e9;_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
     _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
   _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
-/* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
+/* the savanna's release (90-main) frees the models' textures and bone textures too; three uploads them again on the next draw */
 function mdRelease(){for(const sp in MD.ready){const R=MD.ready[sp];for(const t of R.tex)t.dispose()}
   for(const a of AG)if(a.md)a.md.G.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null}})}
 QX.md=MD;MD.C=MODELS;
 /* the download starts with the first build step and runs alongside the procedural builds; a last step, appended once the
    herds exist, waits for it (a while at most: past that the procedural body stays and the model swaps in when it lands) */
-BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
+BUILD.push(async()=>{
   const wait=[];let herds=false;const got={};
-  const att=sp=>{if(!herds||!got[sp]||MD.ready[sp])return;const{m,g}=got[sp];mdAttach(sp,m,g);
+  /* a model landing once the savanna is up has its programs made first, its body's and its shadow's (linked off the main
+     thread where the GPU can), the stand-in staying meanwhile: linked at its first draw they held a frame up for a fraction
+     of a second, and again on the way back to the savanna for one first drawn then */
+  const pre=(sp,m,g)=>{const src=g.scene||g.scenes[0],q=new T.Group(),dk=new Set();
+    src.traverse(o=>{if(!o.isMesh)return;[].concat(o.material).forEach(mdMat);const px=o.name==="PROXY";o.receiveShadow=true;o.castShadow=px;
+      if(px){const d=depthTwin(o,dk);if(d){d.updateMatrixWorld=()=>{};q.add(d)}}});
+    const bl=mdBlobMk();return Promise.all([warm(src),q.children.length?warm(q):0,bl?warm(bl):0]).catch(()=>0)};
+  const att=sp=>{if(!herds||!got[sp]||MD.ready[sp]||got[sp].w===1)return;const{m,g}=got[sp];
+    if(window.__serReady&&Cn&&!got[sp].w){got[sp].w=1;pre(sp,m,g).then(()=>{got[sp].w=2;att(sp)});return}
+    mdAttach(sp,m,g);
     MD.st[sp].heapMB=performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null};
   mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
   Promise.all(wait).then(()=>{mdQuiet(false);window.__serMd=1});
@@ -4675,11 +4693,17 @@ const HIDE=[];
 /* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
    distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */
 function composerSamples(n){if(!Ta||!MSAA)return;for(const rt of[Ta.renderTarget1,Ta.renderTarget2])if(rt&&rt.samples!==n){rt.samples=n;rt.dispose()}}
-/* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
-   from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
+/* the savanna's GPU buffers stay while another scene is shown, as the desert's and the sea's do: coming back uploads nothing
+   (it was a frame of a second or more with every buffer and model texture sent again). A phone gives them back once the
+   savanna has been away a minute: geometry, the mirror's target, the models' textures and bone textures, three keeping the
+   arrays to upload again from; the way back then has them sent a slice at a time by the warm-up (99-end) while the page
+   turn holds the old scene up, before the savanna's first frame. Programs and the CPU-side scene always stay */
 function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
   root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
-  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
+  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}mdRelease()}
+let _relT=0,_rel=false;
+const REL_MS=()=>window.__serRelMs!=null?+window.__serRelMs:MOB?60000:-1;
+window.__serRewarm=on=>{if(!_rel||!window.__serWarm)return null;_rel=false;return window.__serWarm(on)};
 function show(on){
   if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
   root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
@@ -4688,14 +4712,14 @@ function show(on){
   if(on){if(Ct.mode==="manual"&&!Ct.night)Ct.mode="sunset";if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}
     /* the savanna has no snow, hail or sand storms: they come back as a shower or cloud */
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
-    applyLighting(0)}
+    applyLighting(0);clearTimeout(_relT)}
   else{if(Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
     if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
     if(pi&&_shT){const c=pi.shadow.camera;[c.left,c.right,c.top,c.bottom,c.near,c.far]=_shT.b;c.updateProjectionMatrix();if(_shT.t&&pi.target){pi.target.position.copy(_shT.t);pi.target.updateMatrixWorld()}_shT=null}
     if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===SHMASK)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
     if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
-    if(window.__serReady)release()}
+    clearTimeout(_relT);const ms=REL_MS();if(window.__serReady&&ms>=0)_relT=setTimeout(()=>{if(!root.visible){release();_rel=true}},ms)}
   if(X.Ui)try{X.Ui()}catch(e){}
   HIDE.forEach(f=>f(on))}
 onSer(root);
@@ -4845,18 +4869,12 @@ const READY=(async()=>{window.__serBusy=1;
    textures uploaded, then the buffers. Made for the scene as it is shown (its lights, fog, the composer's target), so the
    frame reuses them */
 const tick=()=>Promise.race([nextFrame(),new Promise(r=>setTimeout(r,50))]);
-const SHSIDE=[1,0,2];
-window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
+window.__dbgCn=Cn;window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
   try{show(true);
     const rt=Ta&&Ta.readBuffer||null,P=Cn.properties,mats=new Set(),progs=new Set(),tex=new Set(),seen=new Set(),objs=[];
     /* the savanna (hidden parts too) and what else the view draws (the app's sky); the shadow pass's own materials as it
        will set them up (no fog in it); and the composer's passes, each drawn alone (no lights) into a target or the screen */
-    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const m=o.material;
-      if(!o.castShadow||Array.isArray(m))return;let c=o.customDepthMaterial;
-      if(!c){if(!T.MDM)return;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
-        if(dk.has(k))return;dk.add(k);c=new T.MDM({depthPacking:3201})}
-      c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
-      const q=Object.create(o);q.material=c;q.children=[];objs.push([q,1])};
+    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const q=depthTwin(o,dk);if(q)objs.push([q,1])};
     root.traverse(put);Jt.traverseVisible(o=>{if(o.layers.test(De.layers))put(o)});
     for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([gradeM]):[])objs.push([q,sc?2:3]);
     const slice=async(n,f)=>{for(let i=0;i<n;){if(!on())return false;const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);

@@ -10,18 +10,12 @@ const READY=(async()=>{window.__serBusy=1;
    textures uploaded, then the buffers. Made for the scene as it is shown (its lights, fog, the composer's target), so the
    frame reuses them */
 const tick=()=>Promise.race([nextFrame(),new Promise(r=>setTimeout(r,50))]);
-const SHSIDE=[1,0,2];
 window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
   try{show(true);
     const rt=Ta&&Ta.readBuffer||null,P=Cn.properties,mats=new Set(),progs=new Set(),tex=new Set(),seen=new Set(),objs=[];
     /* the savanna (hidden parts too) and what else the view draws (the app's sky); the shadow pass's own materials as it
        will set them up (no fog in it); and the composer's passes, each drawn alone (no lights) into a target or the screen */
-    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const m=o.material;
-      if(!o.castShadow||Array.isArray(m))return;let c=o.customDepthMaterial;
-      if(!c){if(!T.MDM)return;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
-        if(dk.has(k))return;dk.add(k);c=new T.MDM({depthPacking:3201})}
-      c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
-      const q=Object.create(o);q.material=c;q.children=[];objs.push([q,1])};
+    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const q=depthTwin(o,dk);if(q)objs.push([q,1])};
     root.traverse(put);Jt.traverseVisible(o=>{if(o.layers.test(De.layers))put(o)});
     for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([gradeM]):[])objs.push([q,sc?2:3]);
     const slice=async(n,f)=>{for(let i=0;i<n;){if(!on())return false;const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);

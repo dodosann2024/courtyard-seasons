@@ -113,7 +113,7 @@ function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE
   const B=o.skeleton.bones,S=o.skeleton.boneInverses.map(bi=>new T.M4().multiplyMatrices(bi,o.bindMatrix)),F=maneRoots.face,used=[...new Set(R.flatMap(L=>L.si).concat(F.hb>=0?[F.hb]:[]))];
   return{m,g,R,n,K,IX,ix:0,o,B,S,used,F,Mb:B.map(()=>new T.M4()),
     P:new Float32Array(n*(K+1)*3),Q:new Float32Array(n*(K+1)*3),ok:new Uint8Array(n)}}
-const _mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
+const _mzK=new Float32Array(8),_mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
 /* a root through its four bones: e 0 the point, 1 a direction (no translation) */
 function _skin(H,L,v,e,out){out.set(0,0,0);for(let k=0;k<4;k++){const w=L.sw[k];if(!w)continue;const M=H.Mb[L.si[k]].elements;
   const x=v.x,y=v.y,z=v.z;out.x+=w*(M[0]*x+M[4]*y+M[8]*z+e*M[12]);out.y+=w*(M[1]*x+M[5]*y+M[9]*z+e*M[13]);out.z+=w*(M[2]*x+M[6]*y+M[10]*z+e*M[14])}return out}
@@ -128,7 +128,8 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1;
   const cam=W.worldToLocal(_mzE.copy(De.position)),ws=cl(WIND.d,0,1.2),g=windGust(a.x,a.z),wx=WIND.x,wz=WIND.z;
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
-  const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h;
+  const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h,
+    wf=1.6+1.4*ws,wv0=2.2*_mjn(a.x*.05,a.z*.05),kR=_mzK;for(let i=1;i<=K;i++)kR[i]=1-Math.exp(-h*(13-7*(i-1)/Math.max(1,K-1)));
   const pos=H.g.attributes.position.array,nor=H.g.attributes.normal.array,tan=H.g.attributes.aTan.array,vr=2*(K+1);
   /* a strand is lit by the angle to its own length, not by the skin it grows from: the card's normal half the skin's and half
      the way across the strand towards the sun, so a lock off the far side of the ruff, against the face, isn't a dark cut;
@@ -136,14 +137,18 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   const sl_=_mzS.copy(st.lightDir||_mzS.set(0,1,0)).transformDirection(_mzW),lx=sl_.x,ly=sl_.y,lz=sl_.z;
   for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
     if(!H.ok[j]||Math.abs(P[b]-r.x)+Math.abs(P[b+2]-r.z)>.6){for(let i=0;i<=K;i++){const q=b+i*3;P[q]=Q[q]=r.x+d.x*i/K;P[q+1]=Q[q+1]=r.y+d.y*i/K;P[q+2]=Q[q+2]=r.z+d.z*i/K}H.ok[j]=1}
-    /* the lock's own air: the gust's ripple running down the wind over the mane, and a flutter across it */
-    const ph=L.ph+t*(4+5*ws)*L.f-(r.x*wx+r.z*wz)*9,gu=U*(.75+.35*Math.sin(t*1.7*L.f-(r.x*wx+r.z*wz)*3+L.ph)),fl=U*.35*Math.sin(ph);
-    const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.15*fl;
+    /* the lock's own air, as the grass at its root has it: the grass's sway and its rolling waves (30-grass.js), at the grass's
+       pace, run on down the wind across the mane a little faster, so a swell crosses it from the windward side; a slow drift
+       across the wind with them. The locks share the beat, a lock's own phase only staggers it a little */
+    const dw=r.x*wx+r.z*wz,sw=Math.sin(t*wf-dw*3.5+L.ph*.25),wv=ss(.15,1,Math.sin(dw*.42-t*1.9+wv0)),
+      gu=U*(.8+.32*sw+.45*(wv-.3)),fl=U*.16*Math.sin(t*wf*.71-dw*4+L.ph*.3);
+    const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.1*fl;
     d.multiplyScalar(1/(K*sl||1));
     for(let s2=0;s2<sub;s2++){P[b]=r.x;P[b+1]=r.y;P[b+2]=r.z;
       for(let i=1;i<=K;i++){const q=b+i*3,p0=q-3;let vx_=(P[q]-Q[q]),vy_=(P[q+1]-Q[q+1]),vz_=(P[q+2]-Q[q+2]);Q[q]=P[q];Q[q+1]=P[q+1];Q[q+2]=P[q+2];
-        /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before (stiffer near the root) */
-        const cd=7*h,k=(.45-.25*(i-1)/K);
+        /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before, per second so it
+           holds at any frame rate: firm at the root, soft at the tip, which so trails the root's swing */
+        const cd=6*h,k=kR[i];
         vx_+=(ax*h-vx_)*cd;vy_+=(ay*h-vy_)*cd-3.2*h2;vz_+=(az*h-vz_)*cd;
         let tx=P[p0]+d.x*sl,ty=P[p0+1]+d.y*sl,tz=P[p0+2]+d.z*sl;
         if(i>1){const pp=p0-3;tx=.5*tx+.5*(P[p0]+(P[p0]-P[pp]));ty=.5*ty+.5*(P[p0+1]+(P[p0+1]-P[pp+1]));tz=.5*tz+.5*(P[p0+2]+(P[p0+2]-P[pp+2]))}

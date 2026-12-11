@@ -1,4 +1,4 @@
-// Where the Serengeti's triangles go: node ser-tris.mjs [--mobile] [--view overview|lion|herd|low|all]. Sums each visible
+// Where the Serengeti's triangles go: node ser-tris.mjs [--mobile] [--view overview|lion|herd|low|all] [--freeze]. Sums each visible
 // mesh's triangles (times its instance count) by kind, and notes which kinds also draw into the shadow map and the pond's
 // mirror. "scene" is every visible mesh; "drawn" is what the eye's pass submits: meshes on the camera's layers that pass
 // three's frustum test (the models and other unculled meshes always count).
@@ -13,12 +13,17 @@ const ROOT = process.env.ROOT || path.resolve(path.dirname(new URL(import.meta.u
 const mobile = process.argv.includes("--mobile");
 const vi = process.argv.indexOf("--view"), want = vi > 0 ? process.argv[vi + 1] : "overview";
 const si = process.argv.indexOf("--shots"), SHOTS = si > 0 ? process.argv[si + 1] : null;
+const FREEZE = process.argv.includes("--freeze");
 const views = want === "all" ? ["overview", "lion", "herd", "low"] : [want];
 const srv = await serve(ROOT);
 const {browser, page} = await open(`${srv.url}/serengeti/?debug=1`, {mobile, log: false});
 await page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 1200000, polling: 500});
 await page.waitForFunction(() => window.__serMd, {timeout: 300000, polling: 500}).catch(() => {});
 await sleep(4000);
+/* --freeze: the clock is held once the models are in (as ser-closeup does), so the herds stand still and two builds count
+   close to the same views; each placed view is then stepped a second of game time for the levels of detail
+   and the grass to follow the eye */
+if (FREEZE) await page.evaluate(() => window.__serQA().freeze(true));
 const count = () => page.evaluate(() => {
   const Q = window.__serQA(), cam = Q.De, out = {};
   cam.updateMatrixWorld();
@@ -53,19 +58,25 @@ const put = v => page.evaluate(v => {
   if (v === "low") Q.lookAt(-21, Q.gH(-21, 12) + 1.6, 12, 8, Q.gH(8, -4) + .6, -4);
 }, v);
 const res = {};
-if (SHOTS) {fs.mkdirSync(SHOTS, {recursive: true});await page.evaluate(() => {const s = document.createElement("style");
+if (SHOTS) fs.mkdirSync(SHOTS, {recursive: true});
+if (SHOTS || FREEZE) {await page.evaluate(() => {const s = document.createElement("style");
   s.textContent = ".p,#snd,#fab,#hd,header,.brand,#info,body>.t{display:none!important}";document.head.appendChild(s);
   /* frames that reach the canvas: software GL takes seconds over one, so a shot waits for fresh ones */
   const gl = document.querySelector("canvas").getContext("webgl2"), d = gl.drawElements.bind(gl);window.__fr = 0;let drew = false;
   gl.drawElements = (...x) => {drew = true;return d(...x)};const t = () => {if (drew) {window.__fr++;drew = false}requestAnimationFrame(t)};requestAnimationFrame(t)})}
 const fresh = async n => {const f0 = await page.evaluate(() => window.__fr);await page.waitForFunction(f => window.__fr >= f, {timeout: 900000, polling: 200}, f0 + n)};
 for (const v of views) {
-  if (v !== "overview") {await put(v);await sleep(12000)}
+  if (v !== "overview") await put(v);
+  /* after a drawn frame, which brings the held clock's idea of where the eye is up to the move */
+  if (FREEZE) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {window.__serQA().step(30, 1 / 30);r()}))));
+  /* held, the count waits for drawn frames rather than wall time (a busy machine draws fewer in the same seconds) */
+  if (FREEZE) await fresh(3);else if (v !== "overview") await sleep(12000);
   const r = await count(), rows = Object.entries(r).sort((a, b) => b[1].drawn - a[1].drawn);
   console.log(`-- ${v} (${mobile ? "mobile" : "desktop"})`);
   for (const [k, x] of rows) console.log(k.padEnd(14), JSON.stringify(x));
   res[v] = {scene: rows.reduce((s, [, x]) => s + x.tris, 0), drawn: rows.reduce((s, [, x]) => s + x.drawn, 0)};
   console.log("total", res[v].scene, "drawn", res[v].drawn);
+  console.log("lions", JSON.stringify(await page.evaluate(() => {const Q = window.__serQA();return Q.AG.filter(a => a.lion).map(a => ({lv: a._lv, off: !!a.off, px: Math.round(a.px), scr: Q.onScr && +Q.onScr(a.x, a.md.gy + a._sz * a.s * .5, a.z, a._sz * a.s * .5).toFixed(2), area: Q.onScr && +Q.onScr.area().toFixed(3)}))})));
   if (SHOTS) {await fresh(3);if (v === "overview") {await sleep(4000);await fresh(2)}await page.screenshot({path: path.join(SHOTS, `${v}_${mobile ? "mobile" : "desktop"}.png`)})}
 }
 console.log("SUMMARY", JSON.stringify({mobile, ...res}));

@@ -6,11 +6,12 @@
 await breathe();
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
-  uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};
+  uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb,uBG:{value:new T.V3(1.3,.22,.62)}};
+QX.grU=grU;
 /* the ground under the sward rolls with the same gusts and waves, so from afar the floor between the tufts moves with them */
 Object.assign(terU,{uWD:grU.uWD,uWS:grU.uWS,uGT:grU.uGT,uWT:grU.uT});
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
+uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam,uBG;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
 attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv,vGu;
 ${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
@@ -58,9 +59,9 @@ const grM=new T.LAM({color:0xffffff,side:2}),grCM=new T.LAM({color:0xffffff,map:
 const grShader=sh=>{Object.assign(sh.uniforms,grU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GR_VS)
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
-    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),uBG.z));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv,vGu;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC,uBG;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv,vGu;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       /* olive to soft green savanna, the broad sweeps of straw and gold only accents on it; the season sets the balance:
          fresh green in the long rains, olive with gold tips as the dry season comes on, straw and gold by its end */
@@ -80,6 +81,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.9+.2*vIC.z);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
+      c*=uBG.x;
       #endif
       c*=(1.-.3*uWet)*mix(vRA,sqrt(vRA),vB.x);
       /* a gust or a wave bowing the sward turns the blades' paler, sheened backs to the eye, and the lulls between stay
@@ -92,13 +94,14 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
        #ifdef USE_MAP
        totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22*vRA)*(1.-uNt);
        #else
-       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
+       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*mix(1.1,.45,smoothstep(6.,15.,length(vViewPosition)))+uBG.y*vRA)*(1.-uNt);
        #endif
        }`)};
 grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");coverage(grCM,256);
-/* one tuft: n curved, tapering blades round a small base */
+/* one tuft: n curved, tapering blades round a small base; the phone has about a third as many blades near, so its are wider
+   and the floor does not show between them */
 function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[],S=[],X=[];wide=wide||1;
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=(.016+.012*r())*(MOB?1.65:1),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
@@ -205,7 +208,7 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
 function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
     /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
     const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
-    const want=d<(lv===2?14.5:15.5)?1:2;
+    const want=QX.grLv||(d<(lv===2?14.5:15.5)?1:2);
     if(want!==lv){im.userData.lv=want;im.geometry=want===2?g[2]:g[0];im.material=want===2?grCM:grM}}
   grassCull()}
 /* a near chunk's blades are most of the frame's triangles, and an 8 m chunk reaches well outside a close view: the tufts of
@@ -235,10 +238,21 @@ function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De
     const M0=u.M0,C0=u.C0,B=[im,...u.tw],K=[0,0,0],R1=u.tw.length>1?GR_R1:1e9;
     for(let i=0;i<n;i++){const o=i*16,s=Math.hypot(M0[o],M0[o+2]);_gQ.set(M0[o+12],M0[o+13]+.5*s,M0[o+14]);const dc=_gQ.distanceTo(_cl),r=1.1*s+.6+.09*dc;
       let ok=true;for(let j=0;j<24;j+=4)if(P[j]*_gQ.x+P[j+1]*_gQ.y+P[j+2]*_gQ.z+P[j+3]<-r){ok=false;break}
-      if(!ok)continue;
+      if(!ok||grHid(M0[o+12],M0[o+13]+1.45*s,M0[o+14]))continue;
       const b=dc<GR_R0?0:dc<R1?1:2,t=B[b],k=K[b]++;t.instanceMatrix.array.set(M0.subarray(o,o+16),k*16);t.instanceColor.array.set(C0.subarray(i*3,i*3+3),k*3)}
     u.cul=1;u.cn=n;u.ck=K[0];
     B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
+/* a tuft whose tip the eye cannot see past the stone or a rise of the ground is not drawn either (the slab the lion lies on
+   hides a near swath of the densest blades). The line to the tip is stepped through its first metres, where a near
+   occluder covers the most of the field; the stone counts only where all four rock cells around a step stand over it */
+const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9;
+const grB=v=>v<1e9?v:-1e9;
+function grHid(x,y,z){const cx=_cl.x,cy=_cl.y,cz=_cl.z,dx=x-cx,dy=y-cy,dz=z-cz,L=Math.hypot(dx,dy,dz),e=Math.min(L-.5,GR_OL);if(e<.6)return false;
+  const ux=dx/L,uy=dy/L,uz=dz/L,{x0,z0,d,nx,nz,a,b}=RK;
+  for(let t=.4;t<=e;t+=GR_OS){const px=cx+ux*t,py=cy+uy*t,pz=cz+uz*t;if(py<gH(px,pz)-.06)return true;
+    const fx=(px-x0)/d,fz=(pz-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)continue;const k=(fz|0)*nx+(fx|0),k2=k+nx;
+    if(py<Math.min(a[k],a[k+1],a[k2],a[k2+1])-.04&&py>Math.max(grB(b[k]),grB(b[k+1]),grB(b[k2]),grB(b[k2+1]))+.04)return true}
+  return false}
 function grUp(a,n){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(n,1))}else if(a.updateRange){a.updateRange.offset=0;a.updateRange.count=Math.max(n,1)}a.needsUpdate=true}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}

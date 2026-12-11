@@ -99,6 +99,14 @@ const XGEO=[];
 const warm=(o,rt,cam)=>{const rv=root.visible,prt=Cn.getRenderTarget();root.visible=true;Cn.setRenderTarget(rt===undefined?Ta.readBuffer||null:rt);let p;
   try{p=Cn.compileAsync(o,cam||De,Jt)}catch(_){p=Promise.resolve()}Cn.setRenderTarget(prt);root.visible=rv;
   return Promise.race([p.catch(()=>0),new Promise(r=>setTimeout(r,MOB?9000:6000))])};
+/* a caster as the shadow pass draws it: its depth material set up as three's shadow map sets it (the side flipped, the alpha
+   test and maps kept), one per kind (dk: the kinds already made) */
+const SHSIDE=[1,0,2];
+function depthTwin(o,dk){const m=o.material;if(!o.castShadow||!m||Array.isArray(m))return null;let c=o.customDepthMaterial;
+  if(!c){if(!T.MDM)return null;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
+    if(dk.has(k))return null;dk.add(k);c=new T.MDM({depthPacking:3201})}
+  c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
+  const q=Object.create(o);q.material=c;q.children=[];return q}
 
 /* geometry helpers: a merged, indexed geometry from plain arrays */
 function geoFrom(P,N,Cc,I,extra){const g=new T.BG();g.setAttribute("position",new T.BA(new Float32Array(P),3));
@@ -272,8 +280,9 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec3 thB=mix(vec3(.15,.1,.03),vec3(.034,.062,.017),gS),thT=mix(vec3(.6,.45,.17),mix(vec3(.135,.215,.062),vec3(.115,.25,.045),smoothstep(.8,1.,uGreen)),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       vec4 gm2=texture2D(uGM2,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tq=1.-step(.5,vK.z),bare=gm2.r*tq,brn=gm2.g*tq,dug=gm2.b*tq;
-      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
-      float far=smoothstep(8.,16.,distance(vWp,uCam));
+      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw; the phone's near tufts are
+         too sparse to hide a floor that changes at 8 m, so there it is mostly the far one throughout */
+      float far=max(smoothstep(8.,16.,distance(vWp,uCam)),${MOB?".8":"0."});
       /* kept a shade under the tufts so the floor never shows through as spots, but varied as a sward is: drifts of paler
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
@@ -807,11 +816,12 @@ UPD.push(dt=>{seasonUpdate(dt);windUpdate(dt)});
 await breathe();
 const grU={uT:{value:0},uWD:{value:new T.V2(1,0)},uWS:{value:.35},uGT:{value:0},uG:{value:.5},uH:{value:1},uFl:{value:0},uWet:{value:0},uTd:{value:0},uSp:{value:0},uDu:{value:0},
   uAn:{value:Array.from({length:16},()=>new T.V4(0,0,0,0))},uSunV:{value:new V3(0,1,0)},uSunC:{value:new C3(1,.8,.6)},uNt:{value:0},
-  uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb};
+  uCam:terU.uCam,uFd:{value:new T.V2(60,100)},uRA:terU.uRA,uRAb:terU.uRAb,uBG:{value:new T.V3(1.3,.22,.62)}};
+QX.grU=grU;
 /* the ground under the sward rolls with the same gusts and waves, so from afar the floor between the tufts moves with them */
 Object.assign(terU,{uWD:grU.uWD,uWS:grU.uWS,uGT:grU.uGT,uWT:grU.uT});
 const GR_VS=`
-uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
+uniform float uT,uWS,uGT,uH,uFl,uSp;uniform vec2 uWD,uFd;uniform vec3 uCam,uBG;uniform vec4 uAn[16],uRAb;uniform sampler2D uRA;varying float vRA;
 attribute vec2 aB;attribute float aS;varying vec2 vB;varying vec3 vIC;varying float vS,vSw,vWv,vGu;
 ${GLSL_NOISE}${SWEEP_GLSL}`;
 /* the wind and the animals' push, in island metres, applied in the tuft's own frame (its rotation is a yaw, its scale uniform) */
@@ -859,9 +869,9 @@ const grM=new T.LAM({color:0xffffff,side:2}),grCM=new T.LAM({color:0xffffff,map:
 const grShader=sh=>{Object.assign(sh.uniforms,grU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+GR_VS)
     .replace("#include <begin_vertex>","#include <begin_vertex>\n"+GR_BEND)
-    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),.62));\n#endif");
+    .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\n#ifdef USE_MAP\nobjectNormal=vec3(0.,1.,0.);\n#else\nobjectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),uBG.z));\n#endif");
   /* both faces of a blade are lit as the sky-facing side: a flipped back face would read as a black speck */
-  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv,vGu;")
+  sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);").replace("#include <common>","#include <common>\nuniform float uG,uWet,uNt,uTd,uDu;uniform vec3 uSunV,uSunC,uBG;varying vec2 vB;varying vec3 vIC;varying float vRA,vS,vSw,vWv,vGu;")
     .replace("#include <map_fragment>","#include <map_fragment>\nfloat tK=diffuseColor.g;").replace("#include <color_fragment>",`#include <color_fragment>
       /* olive to soft green savanna, the broad sweeps of straw and gold only accents on it; the season sets the balance:
          fresh green in the long rains, olive with gold tips as the dry season comes on, straw and gold by its end */
@@ -881,6 +891,7 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
       vec3 c=mix(base,tip,smoothstep(.0,.9,vB.x))*(.9+.2*vIC.z);
       /* a blade up close: the paler midrib, fine veins along it, the edges a shade darker */
       {float a=abs(vS);c*=(.9+.18*smoothstep(.35,0.,a))*(1.-.1*smoothstep(.6,1.,a))*(1.+.05*sin(vS*19.));}
+      c*=uBG.x;
       #endif
       c*=(1.-.3*uWet)*mix(vRA,sqrt(vRA),vB.x);
       /* a gust or a wave bowing the sward turns the blades' paler, sheened backs to the eye, and the lulls between stay
@@ -893,13 +904,14 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
        #ifdef USE_MAP
        totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*.45+.22*vRA)*(1.-uNt);
        #else
-       totalEmissiveRadiance+=diffuseColor.rgb*uSunC*bk*vB.x*vB.x*1.1*(1.-uNt);
+       totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*bk*vB.x*vB.x*mix(1.1,.45,smoothstep(6.,15.,length(vViewPosition)))+uBG.y*vRA)*(1.-uNt);
        #endif
        }`)};
 grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");coverage(grCM,256);
-/* one tuft: n curved, tapering blades round a small base */
+/* one tuft: n curved, tapering blades round a small base; the phone has about a third as many blades near, so its are wider
+   and the floor does not show between them */
 function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[],S=[],X=[];wide=wide||1;
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=(.016+.012*r())*(MOB?1.65:1),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}
@@ -1006,7 +1018,7 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
 function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
     /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
     const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
-    const want=d<(lv===2?14.5:15.5)?1:2;
+    const want=QX.grLv||(d<(lv===2?14.5:15.5)?1:2);
     if(want!==lv){im.userData.lv=want;im.geometry=want===2?g[2]:g[0];im.material=want===2?grCM:grM}}
   grassCull()}
 /* a near chunk's blades are most of the frame's triangles, and an 8 m chunk reaches well outside a close view: the tufts of
@@ -1036,10 +1048,21 @@ function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De
     const M0=u.M0,C0=u.C0,B=[im,...u.tw],K=[0,0,0],R1=u.tw.length>1?GR_R1:1e9;
     for(let i=0;i<n;i++){const o=i*16,s=Math.hypot(M0[o],M0[o+2]);_gQ.set(M0[o+12],M0[o+13]+.5*s,M0[o+14]);const dc=_gQ.distanceTo(_cl),r=1.1*s+.6+.09*dc;
       let ok=true;for(let j=0;j<24;j+=4)if(P[j]*_gQ.x+P[j+1]*_gQ.y+P[j+2]*_gQ.z+P[j+3]<-r){ok=false;break}
-      if(!ok)continue;
+      if(!ok||grHid(M0[o+12],M0[o+13]+1.45*s,M0[o+14]))continue;
       const b=dc<GR_R0?0:dc<R1?1:2,t=B[b],k=K[b]++;t.instanceMatrix.array.set(M0.subarray(o,o+16),k*16);t.instanceColor.array.set(C0.subarray(i*3,i*3+3),k*3)}
     u.cul=1;u.cn=n;u.ck=K[0];
     B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
+/* a tuft whose tip the eye cannot see past the stone or a rise of the ground is not drawn either (the slab the lion lies on
+   hides a near swath of the densest blades). The line to the tip is stepped through its first metres, where a near
+   occluder covers the most of the field; the stone counts only where all four rock cells around a step stand over it */
+const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9;
+const grB=v=>v<1e9?v:-1e9;
+function grHid(x,y,z){const cx=_cl.x,cy=_cl.y,cz=_cl.z,dx=x-cx,dy=y-cy,dz=z-cz,L=Math.hypot(dx,dy,dz),e=Math.min(L-.5,GR_OL);if(e<.6)return false;
+  const ux=dx/L,uy=dy/L,uz=dz/L,{x0,z0,d,nx,nz,a,b}=RK;
+  for(let t=.4;t<=e;t+=GR_OS){const px=cx+ux*t,py=cy+uy*t,pz=cz+uz*t;if(py<gH(px,pz)-.06)return true;
+    const fx=(px-x0)/d,fz=(pz-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)continue;const k=(fz|0)*nx+(fx|0),k2=k+nx;
+    if(py<Math.min(a[k],a[k+1],a[k2],a[k2+1])-.04&&py>Math.max(grB(b[k]),grB(b[k+1]),grB(b[k2]),grB(b[k2+1]))+.04)return true}
+  return false}
 function grUp(a,n){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(n,1))}else if(a.updateRange){a.updateRange.offset=0;a.updateRange.count=Math.max(n,1)}a.needsUpdate=true}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;
   if(st.lightDir){_v2.copy(st.lightDir).transformDirection(De.matrixWorldInverse);grU.uSunV.value.copy(_v2)}
@@ -3024,31 +3047,41 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?
   if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
+  mdGaitBody(a,D,dt);locoBody(a,D,dt);if(a.lion)mdLie(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
   RKY=1e9;mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
 let _mdBl=null;const _mdM=new T.M4(),_mdQ=new Q4(),_mdS=new V3(),_mdP=new V3(),_mdY=new V3(0,1,0);
-function mdBlobs(){if(!MD.T3)return;
-  if(!_mdBl){const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+function mdBlobMk(){if(_mdBl||!MD.T3)return _mdBl;const N=32,cv=document.createElement("canvas");cv.width=cv.height=N;const x=cv.getContext("2d"),gr=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
     for(let i=0;i<=6;i++)gr.addColorStop(i/6,`rgba(0,0,0,${((1-i/6)**1.6).toFixed(3)})`);x.fillStyle=gr;x.fillRect(0,0,N,N);
     const g=new T.Plane(2,2);g.rotateX(-Math.PI/2);
     /* black lambert: unlit black, still fogged with the ground */
     const m=new T.LAM({color:0,map:new T.CTex(cv),transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;W.add(_mdBl);onSer(_mdBl)}
-  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.count)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
+    _mdBl=new T.IM(g,m,AG.filter(a=>a.geo&&MODELS[a.geo]).length||1);_mdBl.frustumCulled=false;_mdBl.renderOrder=1;
+  _mdBl.userData.n=_mdBl.count;_mdBl.count=0;W.add(_mdBl);onSer(_mdBl);return _mdBl}
+function mdBlobs(){if(!mdBlobMk())return;
+  let n=0;for(const a of AG){const D=a.md;if(!D||!D.G.visible||n>=_mdBl.userData.n)continue;const L=D.C.len*a.s,lie=D.r.cur==="lie"?1.2:1;RKY=a.lion?1e9:-1e9;
     _mdP.set(a.x,gS(a.x,a.z)+.03,a.z);RKY=1e9;_mdQ.setFromAxisAngle(_mdY,a.yaw);_mdS.set(.3*L*lie,1,.55*L);
     _mdBl.setMatrixAt(n++,_mdM.compose(_mdP,_mdQ,_mdS))}
   _mdBl.count=n;_mdBl.instanceMatrix.needsUpdate=true}
-/* leaving the savanna frees the models' textures and bone textures too; three uploads them again on the next draw */
+/* the savanna's release (90-main) frees the models' textures and bone textures too; three uploads them again on the next draw */
 function mdRelease(){for(const sp in MD.ready){const R=MD.ready[sp];for(const t of R.tex)t.dispose()}
   for(const a of AG)if(a.md)a.md.G.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null}})}
 QX.md=MD;MD.C=MODELS;
 /* the download starts with the first build step and runs alongside the procedural builds; a last step, appended once the
    herds exist, waits for it (a while at most: past that the procedural body stays and the model swaps in when it lands) */
-BUILD.push(async()=>{HIDE.push(on=>{if(!on&&window.__serReady)mdRelease()});
+BUILD.push(async()=>{
   const wait=[];let herds=false;const got={};
-  const att=sp=>{if(!herds||!got[sp]||MD.ready[sp])return;const{m,g}=got[sp];mdAttach(sp,m,g);
+  /* a model landing once the savanna is up has its programs made first, its body's and its shadow's (linked off the main
+     thread where the GPU can), the stand-in staying meanwhile: linked at its first draw they held a frame up for a fraction
+     of a second, and again on the way back to the savanna for one first drawn then */
+  const pre=(sp,m,g)=>{const src=g.scene||g.scenes[0],q=new T.Group(),dk=new Set();
+    src.traverse(o=>{if(!o.isMesh)return;[].concat(o.material).forEach(mdMat);const px=o.name==="PROXY";o.receiveShadow=true;o.castShadow=px;
+      if(px){const d=depthTwin(o,dk);if(d){d.updateMatrixWorld=()=>{};q.add(d)}}});
+    const bl=mdBlobMk();return Promise.all([warm(src),q.children.length?warm(q):0,bl?warm(bl):0]).catch(()=>0)};
+  const att=sp=>{if(!herds||!got[sp]||MD.ready[sp]||got[sp].w===1)return;const{m,g}=got[sp];
+    if(window.__serReady&&Cn&&!got[sp].w){got[sp].w=1;pre(sp,m,g).then(()=>{got[sp].w=2;att(sp)});return}
+    mdAttach(sp,m,g);
     MD.st[sp].heapMB=performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null};
   mdQuiet(true);for(const sp in MODELS)wait.push(mdLoad(sp).then(r=>{got[sp]=r;att(sp)},e=>{MD.st[sp].err=String(e&&e.message||e)}));
   Promise.all(wait).then(()=>{mdQuiet(false);window.__serMd=1});
@@ -3194,6 +3227,83 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     _kN.applyMatrix4(W.matrixWorld);_kReach(R,R.tr,o=>_kwp(R.trTip,o),_kN,R.dk,4,.22);return}
   if(R.nk&&D.fit.tip&&W2.mode===1){_kN.copy(W2.M).applyMatrix4(W.matrixWorld);
     _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),C.muz?6:3,C.muz?.5:.35)}}
+/* a lion lying (sphinx) on the rock. The lie clip holds the forelegs up off its own ground, the forepaws turned with their soles
+   to the front, and the body's height is the rock's highest point along it, so on the stone the chest sank in while the paws
+   hung in the air. Instead the body is set on the stone under its chest and its haunch (pitched and rolled with the rock under
+   them), each hind leg is let down until the lowest of its folded foot touches, and each foreleg is bent (shoulder and elbow)
+   so the elbow comes down onto the stone with the forearm lying out along it, the paw at its end resting flat on it, sole down,
+   turned as it stands. w: the lie clip's share of the pose */
+const _lzA=new V3(),_lzB=new V3(),_lzF=new V3(),_lzT=new V3(),_lzq=new Q4(),_lzq2=new Q4(),_lzM=new T.M4(),_lzW=[0,0,0,0],_lzA2=[null,null,null,null],_lzK={A:null,B:null,F:null};
+/* where the body meets the ground in the lie clip, in the model's frame: the lowest skin under the chest (the forelegs left
+   out) and under the haunch (the folded hind legs in) and the lowest skin of each hind leg below its knee as an offset from
+   its foot bone; measured once per model off the first full lie (on at most some 4000 of its vertices: each is skinned on the
+   CPU, in the frame it happens), on its finest mesh whichever level is drawn (never the
+   shadow PROXY, which the phone may list first) */
+function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;
+  D.inner.traverse(o=>{if(o.isSkinnedMesh&&o.name!=="PROXY"&&(!m||o.geometry.attributes.position.count>m.geometry.attributes.position.count))m=o});if(!m)return null;
+  const g=m.geometry,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones,L=C.len;if(!SI||!SW)return null;
+  D.G.updateMatrixWorld(true);_lzM.copy(D.G.matrixWorld).invert();
+  const own=new Map();R.feet.forEach((f,j)=>f.ch.forEach((b,i)=>{if(i)own.set(b,[j,i>f.k])}));
+  const c=[1e9,0],h=[1e9,0],hl=R.feet.map(()=>null);
+  const n=g.attributes.position.count,st=Math.max(1,Math.floor(n/4000));
+  for(let i=0;i<n;i+=st){let leg=-1,lw=0,lo=0;
+    for(let k=0;k<4;k++){const o=own.get(B[SI.getComponent(i,k)]);if(o){const x=SW.getComponent(i,k);lw+=x;leg=o[0];if(o[1])lo+=x}}
+    const fore=leg>=0&&!R.feet[leg].hind&&lw>.5;if(fore)continue;
+    m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_lzM);
+    if(leg>=0&&lo>.5){const q=hl[leg];if(!q||_lzT.y<q[1])hl[leg]=[_lzT.x,_lzT.y,_lzT.z]}
+    if(Math.abs(_lzT.x)>.16*L)continue;const z=_lzT.z*R.fw;
+    if(z>.12*L&&z<.34*L){if(_lzT.y<c[0]){c[0]=_lzT.y;c[1]=_lzT.z}}else if(z<-.2*L&&z>-.46*L&&_lzT.y<h[0]){h[0]=_lzT.y;h[1]=_lzT.z}}
+  if(c[0]>1e8||h[0]>1e8)return null;
+  const hf=R.feet.map((f,j)=>{if(!f.hind||!hl[j])return null;const p=_kwp(f.F,new V3()).applyMatrix4(_lzM);return new V3(hl[j][0]-p.x,hl[j][1]-p.y,hl[j][2]-p.z)});
+  return C._lie={yc:c[0],zc:c[1],yh:h[0],zh:h[1],hf}}
+function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.lie],w=n&&n.enabled&&n.isScheduled()?n.getEffectiveWeight():0;
+  if(w<.01||!D.G.visible)return;const F=C._lie||(w>.95?_lieFit(D,R):null);if(!F)return;if(!D.lzc)D.lzc=new Float32Array(R.feet.length*2);
+  const G=D.G,s=a.s,L=C.len,fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),sw=.1*L*s,at=(z,x)=>gSd(a.x+(fx*z+fz*x)*s,a.z+(fz*z-fx*x)*s,.06*L*s);
+  /* the chest and the haunch each on the stone under it: the pitch that rests both, then the height; rolled as the stone falls
+     away across the body */
+  const rC=at(F.zc,0),rH=at(F.zh,0),dy=F.yc-F.yh,dz=F.zc-F.zh,Rr=Math.hypot(dy,dz)||1,th=Math.atan2(dy,dz)-Math.asin(cl((rC-rH)/(s*Rr),-.6,.6)),
+    Y=rC-s*(F.yc*Math.cos(th)-F.zc*Math.sin(th)),
+    ro=cl(Math.atan2(at(F.zc,sw/s)+at(F.zh,sw/s)-at(F.zc,-sw/s)-at(F.zh,-sw/s),4*sw),-.2,.2);
+  G.position.y+=(Y-G.position.y)*w;G.rotation.x+=(th-G.rotation.x)*w;G.rotation.z+=(ro-G.rotation.z)*w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
+  /* each folded hind foot down (or up) to the stone under its lowest point */
+  R.feet.forEach((f,j)=>{const o=F.hf[j];if(!o)return;_kwp(f.F,_lzF);G.localToWorld(G.worldToLocal(_lzT.copy(_lzF)).add(o)).applyMatrix4(_kWi);const gp=_lzT.y-gSd(_lzT.x,_lzT.z,.03*s);_lzF.applyMatrix4(_kWi);_lzF.y+=(D.lzc[j*2]-gp)*w;_lzF.applyMatrix4(W.matrixWorld);_kIk(R,f,_lzF)});
+  /* the forelegs: the elbow behind the shoulder (or ahead) as the clip bends it, down at the stone, the forearm out from it to
+     the paw; both paws put out as far from the shoulders, the mean of what each leg's reach gives. A shoulder that stands too
+     high for its upper arm to reach the stone (the lioness's: her chain has a joint between it and the elbow) bends from that
+     joint instead */
+  let k=0,fm=0;R.feet.forEach((f,j)=>{if(f.hind)return;_kwp(f.B,_lzB).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);const e=f.h0*s+D.lzc[j*2+1];
+    let A=f.A;_kwp(A,_lzA).applyMatrix4(_kWi);const sx=_lzA.x,sz=_lzA.z;
+    if(f.k>1&&_lzA.y-gSd(_lzB.x,_lzB.z,.05*s)-e>_lzA.distanceTo(_lzB)*.97){A=f.ch[f.k-1];_kwp(A,_lzA).applyMatrix4(_kWi)}
+    const l1=_lzA.distanceTo(_lzB),l2=_lzB.distanceTo(_lzF),sb=(_lzB.x-_lzA.x)*fx+(_lzB.z-_lzA.z)*fz<0?-1:1,ax=_lzA.x,az=_lzA.z;
+    /* the stone under the elbow and under the paw, found again from where the last guess put them */
+    let de=0,df=l2,yE=0;for(let it=0;it<3;it++){yE=gSd(ax+fx*sb*de,az+fz*sb*de,.05*s)+e;const v1=_lzA.y-yE;de=v1<l1?Math.sqrt(l1*l1-Math.max(0,v1)**2):0;
+      const f1=sb*de+df,yT=gSd(ax+fx*f1,az+fz*f1,.04*s)+f.h0*s+.03*s+D.lzc[j*2];df=Math.sqrt(Math.max(0,l2*l2-(yT-yE)**2))}
+    _lzA2[k]=A;_lzW[k++]=(ax-sx)*fx+(az-sz)*fz+sb*de+df;fm+=_lzW[k-1]});
+  fm/=k||1;k=0;
+  R.feet.forEach((f,j)=>{if(f.hind)return;_kwp(f.A,_lzA).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);
+    const lat=(_lzF.x-_lzA.x)*fz-(_lzF.z-_lzA.z)*fx,A=_lzA2[k++];
+    _lzT.set(_lzA.x+fx*fm+fz*lat,0,_lzA.z+fz*fm-fx*lat);_lzT.y=gSd(_lzT.x,_lzT.z,.04*s)+f.h0*s+.03*s+D.lzc[j*2];
+    _lzF.lerp(_lzT,w).applyMatrix4(W.matrixWorld);_lzK.A=A;_lzK.B=f.B;_lzK.F=f.F;_kIk(R,_lzK,_lzF);A.updateMatrixWorld(true);
+    /* the paw turned to the body as it stands, its sole on the stone */
+    _kwq(G,_lzq).multiply(f.qF);_kwq(f.F,_lzq2).slerp(_lzq,w);_kSave(R,f.F);f.F.quaternion.copy(_kwq(f.F.parent,_lzq).invert().multiply(_lzq2))});
+  /* then the skin itself is read where it meets the stone: the lowest of each paw (with the wrist), of each elbow's end of the
+     forearm and of each folded hind foot against the rock under it, and their heights are eased up or down by what is left (a
+     few frames to settle, then still) */
+  if(w<.9)return;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible&&o.name!=="PROXY")m=o});const V=m&&_lieV(m,R);if(!V)return;
+  for(const f of R.feet)f.A.parent.updateMatrixWorld(true);const ke=Math.min(1,dt*8),cm=.12*L*s;
+  R.feet.forEach((f,j)=>{if(!V[j])return;for(let p=0;p<2;p++){let g=1e9;for(const i of V[j][p]){m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_kWi);g=Math.min(g,_lzT.y-gS(_lzT.x,_lzT.z))}
+    if(g<1e8)D.lzc[j*2+p]=cl(D.lzc[j*2+p]-(g-.004*s)*ke,-cm,cm)}})}
+/* each leg's skin below the elbow (or knee), per mesh: the vertices the bones from there down to the paw hold, a foreleg's split
+   into those nearer the paw than the elbow and the rest; at most 48 of each, spread through the list, as each is skinned on the
+   CPU every frame a lion lies in view */
+function _lieV(m,R){const g=m.geometry;if(g.userData.lzV!==undefined)return g.userData.lzV;const SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones;
+  if(!SI||!SW)return g.userData.lzV=null;
+  return g.userData.lzV=R.feet.map(f=>{const fi=B.indexOf(f.F),fa=new Set(f.ch.slice(f.k,-1).map(b=>B.indexOf(b))),P=[];
+    for(let i=0;i<SI.count;i++){let p=0,a=0;for(let k=0;k<4;k++){const b=SI.getComponent(i,k),x=SW.getComponent(i,k);if(b===fi)p+=x;else if(fa.has(b))a+=x}
+      if(p+a>.5)P.push(i)}
+    const pF=_kwp(f.F,new V3()),pB=_kwp(f.B,new V3()),v=new V3(),S=[[],[]];
+    const sp=Math.ceil(P.length/400);for(let q=0;q<P.length;q+=sp){const i=P[q];m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);S[f.hind||v.distanceTo(pF)<v.distanceTo(pB)?0:1].push(i)}
+    return S.map(L=>L.filter((_,i)=>i%Math.ceil(L.length/48)===0))})}
 
 /* ---------------- animals VII: the body language round the clips ----------------
    The clips walk, run and stand on the spot, the same loop for every animal of a species. Round them, for each model nearer
@@ -3518,7 +3628,7 @@ function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE
   const B=o.skeleton.bones,S=o.skeleton.boneInverses.map(bi=>new T.M4().multiplyMatrices(bi,o.bindMatrix)),F=maneRoots.face,used=[...new Set(R.flatMap(L=>L.si).concat(F.hb>=0?[F.hb]:[]))];
   return{m,g,R,n,K,IX,ix:0,o,B,S,used,F,Mb:B.map(()=>new T.M4()),
     P:new Float32Array(n*(K+1)*3),Q:new Float32Array(n*(K+1)*3),ok:new Uint8Array(n)}}
-const _mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
+const _mzK=new Float32Array(8),_mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
 /* a root through its four bones: e 0 the point, 1 a direction (no translation) */
 function _skin(H,L,v,e,out){out.set(0,0,0);for(let k=0;k<4;k++){const w=L.sw[k];if(!w)continue;const M=H.Mb[L.si[k]].elements;
   const x=v.x,y=v.y,z=v.z;out.x+=w*(M[0]*x+M[4]*y+M[8]*z+e*M[12]);out.y+=w*(M[1]*x+M[5]*y+M[9]*z+e*M[13]);out.z+=w*(M[2]*x+M[6]*y+M[10]*z+e*M[14])}return out}
@@ -3533,7 +3643,8 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1;
   const cam=W.worldToLocal(_mzE.copy(De.position)),ws=cl(WIND.d,0,1.2),g=windGust(a.x,a.z),wx=WIND.x,wz=WIND.z;
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
-  const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h;
+  const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h,
+    wf=1.6+1.4*ws,wv0=2.2*_mjn(a.x*.05,a.z*.05),kR=_mzK;for(let i=1;i<=K;i++)kR[i]=1-Math.exp(-h*(13-7*(i-1)/Math.max(1,K-1)));
   const pos=H.g.attributes.position.array,nor=H.g.attributes.normal.array,tan=H.g.attributes.aTan.array,vr=2*(K+1);
   /* a strand is lit by the angle to its own length, not by the skin it grows from: the card's normal half the skin's and half
      the way across the strand towards the sun, so a lock off the far side of the ruff, against the face, isn't a dark cut;
@@ -3541,14 +3652,18 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   const sl_=_mzS.copy(st.lightDir||_mzS.set(0,1,0)).transformDirection(_mzW),lx=sl_.x,ly=sl_.y,lz=sl_.z;
   for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
     if(!H.ok[j]||Math.abs(P[b]-r.x)+Math.abs(P[b+2]-r.z)>.6){for(let i=0;i<=K;i++){const q=b+i*3;P[q]=Q[q]=r.x+d.x*i/K;P[q+1]=Q[q+1]=r.y+d.y*i/K;P[q+2]=Q[q+2]=r.z+d.z*i/K}H.ok[j]=1}
-    /* the lock's own air: the gust's ripple running down the wind over the mane, and a flutter across it */
-    const ph=L.ph+t*(4+5*ws)*L.f-(r.x*wx+r.z*wz)*9,gu=U*(.75+.35*Math.sin(t*1.7*L.f-(r.x*wx+r.z*wz)*3+L.ph)),fl=U*.35*Math.sin(ph);
-    const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.15*fl;
+    /* the lock's own air, as the grass at its root has it: the grass's sway and its rolling waves (30-grass.js), at the grass's
+       pace, run on down the wind across the mane a little faster, so a swell crosses it from the windward side; a slow drift
+       across the wind with them. The locks share the beat, a lock's own phase only staggers it a little */
+    const dw=r.x*wx+r.z*wz,sw=Math.sin(t*wf-dw*3.5+L.ph*.25),wv=ss(.15,1,Math.sin(dw*.42-t*1.9+wv0)),
+      gu=U*(.8+.32*sw+.45*(wv-.3)),fl=U*.16*Math.sin(t*wf*.71-dw*4+L.ph*.3);
+    const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.1*fl;
     d.multiplyScalar(1/(K*sl||1));
     for(let s2=0;s2<sub;s2++){P[b]=r.x;P[b+1]=r.y;P[b+2]=r.z;
       for(let i=1;i<=K;i++){const q=b+i*3,p0=q-3;let vx_=(P[q]-Q[q]),vy_=(P[q+1]-Q[q+1]),vz_=(P[q+2]-Q[q+2]);Q[q]=P[q];Q[q+1]=P[q+1];Q[q+2]=P[q+2];
-        /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before (stiffer near the root) */
-        const cd=7*h,k=(.45-.25*(i-1)/K);
+        /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before, per second so it
+           holds at any frame rate: firm at the root, soft at the tip, which so trails the root's swing */
+        const cd=6*h,k=kR[i];
         vx_+=(ax*h-vx_)*cd;vy_+=(ay*h-vy_)*cd-3.2*h2;vz_+=(az*h-vz_)*cd;
         let tx=P[p0]+d.x*sl,ty=P[p0+1]+d.y*sl,tz=P[p0+2]+d.z*sl;
         if(i>1){const pp=p0-3;tx=.5*tx+.5*(P[p0]+(P[p0]-P[pp]));ty=.5*ty+.5*(P[p0+1]+(P[p0+1]-P[pp+1]));tz=.5*tz+.5*(P[p0+2]+(P[p0+2]-P[pp+2]))}
@@ -3984,16 +4099,27 @@ function animalSz(a){if(a._sz!=null)return;const b=GEO[a.geo];
    20° to leave it again) so a turn of the view has it back in its full body before it is on the screen. The models in view
    share a triangle budget beside the lions: past it the ones smallest on the screen step down a level, never below the mid
    one (a phone puts a whole herd at its finest from the rock top) */
+/* the share of a sphere's outline (island metres) that falls on the screen, from a 9 x 9 grid over its disc; _osA is
+   left holding the share of the screen that part covers */
+const _osV=new V3();let _osA=0;
+function onScr(x,y,z,r){_osV.set(x,y,z).applyMatrix4(W.matrixWorld).applyMatrix4(De.matrixWorldInverse);const zc=-_osV.z;if(zc<.05){_osA=1;return 1}
+  const P=De.projectionMatrix.elements,R=r*W.matrixWorld.getMaxScaleOnAxis(),cx=P[0]*_osV.x/zc,cy=P[5]*_osV.y/zc,rx=P[0]*R/zc,ry=P[5]*R/zc;
+  let n=0,m=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(i*i+j*j>16)continue;n++;const u=cx+rx*i/4,v=cy+ry*j/4;if(u>-1&&u<1&&v>-1&&v<1)m++}
+  _osA=m/n*Math.PI*rx*ry/4;return m/n}
+onScr.area=()=>_osA;
 const LOD_B=MOB?48000:130000,_fwL=new V3(),_fpL=new V3(),_lodW=[];
 function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();const k=devK();
   De.getWorldDirection(_fwL);_fpL.copy(De.position).add(_fwL);W.worldToLocal(_fpL);_fwL.subVectors(_fpL,_cl).normalize();
   const tf=Math.tan(De.fov*Math.PI/360),half=Math.atan(tf*Math.sqrt(1+De.aspect*De.aspect));_lodW.length=0;
-  for(const a of AG){animalSz(a);const cy=gH(a.x,a.z)+a._sz*a.s*.5,d=Math.hypot(a.x-_cl.x,a.z-_cl.z,cy-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
+  for(const a of AG){animalSz(a);const cy=(a.md&&a.md.gy!=null?a.md.gy:gH(a.x,a.z))+a._sz*a.s*.5,d=Math.hypot(a.x-_cl.x,a.z-_cl.z,cy-_cl.y),px=a.px=scrPx(a._h*a.s,d)*k;
     if(a.md){const D=a.md,rad=a._sz*a.s;
       if(!D.lt)D.lt=MD_LV.map(n=>D.L[n]?D.L[n].geometry.index.count/3:0);
       const cs=((a.x-_cl.x)*_fwL.x+(cy-_cl.y)*_fwL.y+(a.z-_cl.z)*_fwL.z)/Math.max(d,1e-3);
       a.inV=d<rad*2.5||Math.acos(cl(cs,-1,1))<half+Math.asin(Math.min(1,rad*1.2/d))+(a.inV===false?.26:.35);
       a._lv=QX.lvCap!=null?QX.lvCap:a.inV?pickLv(px,D.lv,LOD_H,snap):a.lion?3:4;if(a._lv===2&&!D.L.LODM)a._lv=3;
+      /* one standing mostly outside the frame (under half of its outline on the screen, and that part a corner of
+         the screen, not the male filling a phone's) is drawn a level coarser: the lioness at the edge of the close look */
+      if(QX.lvCap==null&&a.inV&&a._lv===0&&d>rad*1.5){const f=onScr(a.x,cy,a.z,rad*.5),o=a.off?1.2:1;a.off=f<.5*o&&_osA<.08*o;if(a.off)a._lv=1}else a.off=false;
       if(QX.lvCap==null&&a.inV&&!a.lion)_lodW.push(a);continue}
     if(!GEO[a.geo])continue;
     const g=a.m.geometry,lv=g===GEOF[a.geo]?2:g===GEOL[a.geo]?1:0,want=pickLv(px,lv,LOD_HP,snap);if(want!==lv)a.m.geometry=[GEO,GEOL,GEOF][want][a.geo]}
@@ -4002,7 +4128,10 @@ function animalLod(snap,dt){_cl.copy(De.position);W.worldToLocal(_cl);dbsNow();c
     _lodW.sort((p,q)=>p._rk-q._rk);
     /* the one the view is on, filling the screen, keeps its finest outside the budget */
     if(_lodW[_lodW.length-1].px>LOD_H[0]*2)_lodW.pop();let sum=0;for(const a of _lodW)sum+=a.md.lt[a._lv];
-    for(let pass=0;pass<2&&sum>LOD_B;pass++)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv>=2)continue;const D=a.md,n=a._lv===1&&!D.L.LODM?3:a._lv+1;sum+=D.lt[n]-D.lt[a._lv];a._lv=n}}
+    for(let pass=0;pass<2&&sum>LOD_B;pass++)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv>=2)continue;const D=a.md,n=a._lv===1&&!D.L.LODM?3:a._lv+1;sum+=D.lt[n]-D.lt[a._lv];a._lv=n}
+    /* a phone with a herd crowding the view still over it: the smallest of those under a tenth of LOD0's height (56 px) go on down
+       to the coarse level */
+    if(MOB)for(const a of _lodW){if(sum<=LOD_B)break;if(a._lv!==2||a.px>LOD_H[0]*.1)continue;sum+=a.md.lt[3]-a.md.lt[2];a._lv=3}}
   for(const a of AG)if(a.md){mdLv(a,a._lv,!snap&&a._lv!==4&&a.md.lv!==4);mdFade(a,snap?1e3:dt||0)}}
 function animalsUpdate(dt,t){if(!AG.length)return;
   _aiT+=dt;for(const a of AG){a.think-=dt;if(a.think<0){a.think=.5;think(a,.5)}}
@@ -4260,6 +4389,7 @@ QX.FB=FB;QX.PERCH=PERCH;
    takeoff and landing times) and its own perch, slot in the flock and seeds, so the CPU only moves the flock's centre.
    Far birds are point sprites drawn as a flapping "V" (or a hunched blob on the branch); within a few tens of metres an
    instanced ten-triangle bird with vertex-animated wings takes over, and the sprite for that bird is dropped. */
+const MUR_HM=360;
 const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(),pc:new V3(),G:new V3(-1,0,-1.5),pa:0,sT:0,
   r:lcg(424242),pts:null,im:null,aRn:null,per:null,
   U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
@@ -4328,7 +4458,7 @@ void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
   if(vS<4.)al=max(al,1.-smoothstep(.15,.5,length(c)));
   al*=vA;if(al<.03)discard;gl_FragColor=vec4(mix(uCol,uFogC,vFg),al);}`;
 const MUR_V_ME=MUR_GL+`
-uniform float uLo,uHi;attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
+uniform float uLo,uHi,uSk;attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
 void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);float sz=uPx/-mc.z;
   float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   float k2,l2;vec3 f=p-birdP(uT-.05,k2,l2);
@@ -4347,7 +4477,7 @@ void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);fl
     vec3 fo=vec3(sd*(.021+.04*r2),.016,v.z-.85*ax+.012);v=mix(w,fo,fold);}
   v*=.75*(.85+.3*fract(aRn.z*13.1));
   vec3 wp=p+rt*v.x+u2*v.y+f*v.z;
-  if(uNear<.5||sz<uLo||sz>=uHi||fract(aRn.z*91.7)>uVis)wp=p;
+  if(uNear<.5||float(gl_InstanceID)<uSk||sz<uLo||sz>=uHi||fract(aRn.z*91.7)>uVis)wp=p;
   vL=.8+.5*max(u2.y,0.);vK=mix(aK*vec3(2.,1.75,1.5),vec3(1),a);
   vec4 mv=modelViewMatrix*vec4(wp,1.);vFg=smoothstep(uFn,uFf,-mv.z);gl_Position=projectionMatrix*mv;}`;
 const MUR_F_ME=`uniform vec3 uCol,uFogC;varying float vFg,vL;varying vec3 vK;void main(){gl_FragColor=vec4(mix(uCol*vL*vK,uFogC,vFg),1.);}`;
@@ -4442,7 +4572,7 @@ function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   /* the full bird from 20 css pixels (murUpdate), the nine-triangle one from the sprite's limit to that; both share the instance buffers */
   const B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)},ims=[];
   for(const[geo,lo,hi]of[[murGeo(),20,1e9],[murGeoLo(),6,20]]){for(const k in B)geo.setAttribute(k,B[k]);
-    const mm=new T.SM({uniforms:{...MU.U,uLo:{value:lo},uHi:{value:hi}},vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
+    const mm=new T.SM({uniforms:{...MU.U,uLo:{value:lo},uHi:{value:hi},uSk:{value:0}},vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
     const im=new T.IM(geo,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;ims.push(im);W.add(im);onSer(im)}
   MU.pts=pts;MU.im=ims[0];MU.imL=ims[1];MU.aRn=aRn;MU.per0=per.slice();MU.arr=[aPr,aFl,aRn];MU.att=[A.aPr,A.aFl,A.aRn,B.aPr,B.aFl,B.aRn];MU.attR=[A.aRn,B.aRn];
   W.add(pts);onSer(pts)}
@@ -4524,13 +4654,17 @@ function murUpdate(dt,t){if(!MU.pts)return;const U=MU.U,R=MU.r;MU.ck+=dt;MU.tm-=
      half diagonal (plus the camera's drift since the last sort). A flying flock is sorted on its shape five times a
      second, on the way up or down on each bird's path between its branch and its slot (a wider margin: the swing round the
      tree is left out) */
-  const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;
-  const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0;
+  const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;MU.imL.material.uniforms.uSk.value=0;
+  const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0,mgU=0;
   const air=/^(mur|mur2|leave|back|home)$/.test(ph);
   if(U.uNear.value>0){if(fly){const tl=air?0:ph==="land"?2:1,mg=.55*U.uR.value+(tl?5:3);MU.sT2=(MU.sT2||0)-dt;
-      if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg,tl);MU.sT2=.2}nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
+      if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg,tl);MU.sT2=.2}mgU=mg;nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
     else{if(MU.srt!==1||_cl.distanceTo(_mso)>1||De.getWorldDirection(_msd).dot(MU.sdir)<.9962||MU.sasp!==De.aspect*100+De.fov)murSort(0);nH=murUpTo(rH);nL=murUpTo(rL)}}
   else MU.srt=0;
+  /* a phone meshes at most MUR_HM birds whole when the flock sweeps past the eye: the nearest MUR_HM in the buffers whole
+     whatever their size, every other one near enough the light bird (none dropped, none drawn twice) */
+  if(MOB&&nH>MUR_HM&&!MU.all){const L=MU.imL.material.uniforms;nH=MUR_HM;nL=Math.max(nL,nH);
+    MU.im.material.uniforms.uLo.value=U.uNpx.value;L.uHi.value=1e9;L.uSk.value=nH}
   /* debug: every bird near enough meshed, as before the sort (QA's MU.all) */
   if(MU.all){nH=U.uNear.value>0?MU.n:0;nL=0;MU.im.material.uniforms.uLo.value=U.uNpx.value;MU.srt=0}
   MU.im.count=nH;MU.imL.count=nL;MU.im.visible=nH>0;MU.imL.visible=nL>0;
@@ -4650,7 +4784,12 @@ let _shF=0;
 skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.needsUpdate=true};
 /* three keeps to the view camera's layers, not the light's, when it fills the shadow map. The view's draw list is already
    made by then, so the shadow-only stand-ins on L6 are let in for that pass alone. */
+/* three fills the shadow map before it sets up the frame's lights, so the first frame after another scene would draw the
+   casters with that scene's lights (the yard's lanterns) and link depth programs for them: that frame, under the page
+   turn's full haze, keeps the map for the next one (a slow GPU, shown without the haze, draws it) */
+let _shFresh=false;
 if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
+  if(_shFresh&&c===De&&!window.__serBusy){_shFresh=false;if(REV.k<.05)return}
   if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
 /* the scene is not cut in: it comes out of a haze (applyLighting) over two seconds while the view eases in from a little
    further out, from when nothing covers it (the loading screen starting to fade, the page turn done). A press or the wheel
@@ -4668,34 +4807,47 @@ function update(dt){
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
   if(Cn)Cn.shadowMap.autoUpdate=false;
-  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);grassCull();return}
+  /* held (the debug freeze): nothing else hands the grass back its full count between frames, and grassCull reads the
+     count it is given as the chunk's source */
+  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);for(const im of GRASS.chunks)if(im.userData.cul)im.count=im.userData.cn;grassCull();return}
   step(Math.min(dt,.05));if(REV.k<1)reveal()}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
 /* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
    distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */
-function composerSamples(n){if(!Ta||!MSAA)return;for(const rt of[Ta.renderTarget1,Ta.renderTarget2])if(rt&&rt.samples!==n){rt.samples=n;rt.dispose()}}
-/* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
-   from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
+/* each sample count's pair of targets is kept, so coming back swaps the savanna's in instead of allocating them again */
+const _cmpRT={};
+function composerSamples(n){if(!Ta||!MSAA)return;const a=Ta.renderTarget1,b=Ta.renderTarget2;if(!a||!b||a.samples===n)return;
+  _cmpRT[a.samples]=[a,b];let k=_cmpRT[n];if(!k){k=[a.clone(),b.clone()];k[0].samples=k[1].samples=n}
+  for(const r of k)if(r.width!==a.width||r.height!==a.height)r.setSize(a.width,a.height);
+  const rd=Ta.readBuffer===b;Ta.renderTarget1=k[0];Ta.renderTarget2=k[1];Ta.writeBuffer=rd?k[0]:k[1];Ta.readBuffer=rd?k[1]:k[0]}
+/* the savanna's GPU buffers stay while another scene is shown, as the desert's and the sea's do: coming back uploads nothing
+   (it was a frame of a second or more with every buffer and model texture sent again). A phone gives them back once the
+   savanna has been away a minute: geometry, the mirror's target, the models' textures and bone textures, three keeping the
+   arrays to upload again from; the way back then has them sent a slice at a time by the warm-up (99-end) while the page
+   turn holds the old scene up, before the savanna's first frame. Programs and the CPU-side scene always stay */
 function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
   root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
-  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
+  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}mdRelease()}
+let _relT=0,_rel=false;
+const REL_MS=()=>window.__serRelMs!=null?+window.__serRelMs:MOB?60000:-1;
+window.__serRewarm=on=>{if(!_rel||!window.__serWarm)return null;_rel=false;return window.__serWarm(on)};
 function show(on){
   if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
-  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
+  if(on&&!root.visible)_shFresh=true;root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}
   if(on){if(Ct.mode==="manual"&&!Ct.night)Ct.mode="sunset";if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}
     /* the savanna has no snow, hail or sand storms: they come back as a shower or cloud */
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
-    applyLighting(0)}
+    applyLighting(0);clearTimeout(_relT)}
   else{if(Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
     if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
     if(pi&&_shT){const c=pi.shadow.camera;[c.left,c.right,c.top,c.bottom,c.near,c.far]=_shT.b;c.updateProjectionMatrix();if(_shT.t&&pi.target){pi.target.position.copy(_shT.t);pi.target.updateMatrixWorld()}_shT=null}
     if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===SHMASK)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
     if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
-    if(window.__serReady)release()}
+    clearTimeout(_relT);const ms=REL_MS();if(window.__serReady&&ms>=0)_relT=setTimeout(()=>{if(!root.visible){release();_rel=true}},ms)}
   if(X.Ui)try{X.Ui()}catch(e){}
   HIDE.forEach(f=>f(on))}
 onSer(root);
@@ -4845,18 +4997,12 @@ const READY=(async()=>{window.__serBusy=1;
    textures uploaded, then the buffers. Made for the scene as it is shown (its lights, fog, the composer's target), so the
    frame reuses them */
 const tick=()=>Promise.race([nextFrame(),new Promise(r=>setTimeout(r,50))]);
-const SHSIDE=[1,0,2];
 window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
   try{show(true);
     const rt=Ta&&Ta.readBuffer||null,P=Cn.properties,mats=new Set(),progs=new Set(),tex=new Set(),seen=new Set(),objs=[];
     /* the savanna (hidden parts too) and what else the view draws (the app's sky); the shadow pass's own materials as it
        will set them up (no fog in it); and the composer's passes, each drawn alone (no lights) into a target or the screen */
-    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const m=o.material;
-      if(!o.castShadow||Array.isArray(m))return;let c=o.customDepthMaterial;
-      if(!c){if(!T.MDM)return;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
-        if(dk.has(k))return;dk.add(k);c=new T.MDM({depthPacking:3201})}
-      c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
-      const q=Object.create(o);q.material=c;q.children=[];objs.push([q,1])};
+    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const q=depthTwin(o,dk);if(q)objs.push([q,1])};
     root.traverse(put);Jt.traverseVisible(o=>{if(o.layers.test(De.layers))put(o)});
     for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([gradeM]):[])objs.push([q,sc?2:3]);
     const slice=async(n,f)=>{for(let i=0;i<n;){if(!on())return false;const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);
@@ -4889,7 +5035,7 @@ window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
        first one is drawn once all this is done there */
     if(window.__cyFence)await window.__cyFence(2e4)}
   finally{window.__serBusy=0}};
-const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
+const QA={onScr,Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
   /* a season through the site's own control, eased in at once */
   season:i=>{window.__set&&window.__set({season:i});SEA.set=false},
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},
@@ -4897,6 +5043,8 @@ const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA
   tod(p){st.tod=p||null;const ph=phaseNow();for(const k in LK)LK[k]=k===ph?1:0;applyLighting(0)},
   hour(h){st.hour=h==null?null:h;applyLighting(0)},
   freeze(on){st.lock=!!on},
+  /* every grass chunk held at one tier (1 blades, 2 cards; 0 lets the distance pick again), to compare them side by side */
+  grLv(v){QX.grLv=v||0;GCV.p.set(1e9,0,0)},
   step(n,dt){for(let i=0;i<(n||1);i++)step(dt||1/30)},
   count(){let m=0,v=0;root.traverse(o=>{if(o.isMesh||o.isPoints){m++;const g=o.geometry;v+=(g.attributes.position?g.attributes.position.count:0)*(o.isInstancedMesh?o.count:1)}});return{meshes:m,verts:v}}};
 Object.assign(QA,QX);

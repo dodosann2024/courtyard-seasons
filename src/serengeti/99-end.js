@@ -10,18 +10,12 @@ const READY=(async()=>{window.__serBusy=1;
    textures uploaded, then the buffers. Made for the scene as it is shown (its lights, fog, the composer's target), so the
    frame reuses them */
 const tick=()=>Promise.race([nextFrame(),new Promise(r=>setTimeout(r,50))]);
-const SHSIDE=[1,0,2];
 window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
   try{show(true);
     const rt=Ta&&Ta.readBuffer||null,P=Cn.properties,mats=new Set(),progs=new Set(),tex=new Set(),seen=new Set(),objs=[];
     /* the savanna (hidden parts too) and what else the view draws (the app's sky); the shadow pass's own materials as it
        will set them up (no fog in it); and the composer's passes, each drawn alone (no lights) into a target or the screen */
-    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const m=o.material;
-      if(!o.castShadow||Array.isArray(m))return;let c=o.customDepthMaterial;
-      if(!c){if(!T.MDM)return;const k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,o.isInstancedMesh,!!o.isSkinnedMesh,!!o.geometry.morphAttributes.position].join();
-        if(dk.has(k))return;dk.add(k);c=new T.MDM({depthPacking:3201})}
-      c.side=m.shadowSide!=null?m.shadowSide:SHSIDE[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;
-      const q=Object.create(o);q.material=c;q.children=[];objs.push([q,1])};
+    const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const q=depthTwin(o,dk);if(q)objs.push([q,1])};
     root.traverse(put);Jt.traverseVisible(o=>{if(o.layers.test(De.layers))put(o)});
     for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([gradeM]):[])objs.push([q,sc?2:3]);
     const slice=async(n,f)=>{for(let i=0;i<n;){if(!on())return false;const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);
@@ -54,7 +48,7 @@ window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
        first one is drawn once all this is done there */
     if(window.__cyFence)await window.__cyFence(2e4)}
   finally{window.__serBusy=0}};
-const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
+const QA={onScr,Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA,GRASS,
   /* a season through the site's own control, eased in at once */
   season:i=>{window.__set&&window.__set({season:i});SEA.set=false},
   lookAt(px,py,pz,tx,ty,tz){De.position.copy(toW(px,py,pz));const t=toW(tx,ty,tz);if(Ce){Ce.minDistance=.02;Ce.target.copy(t);Ce.update()}De.lookAt(t)},
@@ -62,6 +56,8 @@ const QA={Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,skyU,SEA
   tod(p){st.tod=p||null;const ph=phaseNow();for(const k in LK)LK[k]=k===ph?1:0;applyLighting(0)},
   hour(h){st.hour=h==null?null:h;applyLighting(0)},
   freeze(on){st.lock=!!on},
+  /* every grass chunk held at one tier (1 blades, 2 cards; 0 lets the distance pick again), to compare them side by side */
+  grLv(v){QX.grLv=v||0;GCV.p.set(1e9,0,0)},
   step(n,dt){for(let i=0;i<(n||1);i++)step(dt||1/30)},
   count(){let m=0,v=0;root.traverse(o=>{if(o.isMesh||o.isPoints){m++;const g=o.geometry;v+=(g.attributes.position?g.attributes.position.count:0)*(o.isInstancedMesh?o.count:1)}});return{meshes:m,verts:v}}};
 Object.assign(QA,QX);

@@ -14,7 +14,12 @@ let _shF=0;
 skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.needsUpdate=true};
 /* three keeps to the view camera's layers, not the light's, when it fills the shadow map. The view's draw list is already
    made by then, so the shadow-only stand-ins on L6 are let in for that pass alone. */
+/* three fills the shadow map before it sets up the frame's lights, so the first frame after another scene would draw the
+   casters with that scene's lights (the yard's lanterns) and link depth programs for them: that frame, under the page
+   turn's full haze, keeps the map for the next one (a slow GPU, shown without the haze, draws it) */
+let _shFresh=false;
 if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
+  if(_shFresh&&c===De&&!window.__serBusy){_shFresh=false;if(REV.k<.05)return}
   if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
 /* the scene is not cut in: it comes out of a haze (applyLighting) over two seconds while the view eases in from a little
    further out, from when nothing covers it (the loading screen starting to fade, the page turn done). A press or the wheel
@@ -32,34 +37,47 @@ function update(dt){
   /* another scene's hide may land after this one is shown (its loader resolves a microtask later) and reset the camera */
   if(De.layers.mask!==LMASK)De.layers.mask=LMASK;
   if(Cn)Cn.shadowMap.autoUpdate=false;
-  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);grassCull();return}
+  /* held (the debug freeze): nothing else hands the grass back its full count between frames, and grassCull reads the
+     count it is given as the chunk's source */
+  if(st.lock){applyLighting(0);sunScreen();_cl.copy(De.position);W.worldToLocal(_cl);for(const im of GRASS.chunks)if(im.userData.cul)im.count=im.userData.cn;grassCull();return}
   step(Math.min(dt,.05));if(REV.k<1)reveal()}
 let _bloomSave=null,_wxSave=null;
 const HIDE=[];
 /* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
    distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */
-function composerSamples(n){if(!Ta||!MSAA)return;for(const rt of[Ta.renderTarget1,Ta.renderTarget2])if(rt&&rt.samples!==n){rt.samples=n;rt.dispose()}}
-/* leaving the savanna gives its GPU buffers back: geometry and the mirror's target are freed, and three uploads them again
-   from the arrays it keeps the next time they are drawn. Programs and the CPU-side scene stay, so coming back is quick. */
+/* each sample count's pair of targets is kept, so coming back swaps the savanna's in instead of allocating them again */
+const _cmpRT={};
+function composerSamples(n){if(!Ta||!MSAA)return;const a=Ta.renderTarget1,b=Ta.renderTarget2;if(!a||!b||a.samples===n)return;
+  _cmpRT[a.samples]=[a,b];let k=_cmpRT[n];if(!k){k=[a.clone(),b.clone()];k[0].samples=k[1].samples=n}
+  for(const r of k)if(r.width!==a.width||r.height!==a.height)r.setSize(a.width,a.height);
+  const rd=Ta.readBuffer===b;Ta.renderTarget1=k[0];Ta.renderTarget2=k[1];Ta.writeBuffer=rd?k[0]:k[1];Ta.readBuffer=rd?k[1]:k[0]}
+/* the savanna's GPU buffers stay while another scene is shown, as the desert's and the sea's do: coming back uploads nothing
+   (it was a frame of a second or more with every buffer and model texture sent again). A phone gives them back once the
+   savanna has been away a minute: geometry, the mirror's target, the models' textures and bone textures, three keeping the
+   arrays to upload again from; the way back then has them sent a slice at a time by the warm-up (99-end) while the page
+   turn holds the old scene up, before the savanna's first frame. Programs and the CPU-side scene always stay */
 function release(){const seen=new Set(),drop=g=>{if(g&&!seen.has(g)){seen.add(g);g.dispose()}};
   root.traverse(o=>drop(o.geometry));for(const g of XGEO)drop(g);for(const k in GEO)drop(GEO[k]);for(const G of[GEOL,GEOF,GEOP])for(const k in G)drop(G[k]);
-  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}}
+  if(POND_RT){POND_RT.dispose();poU.uHasR.value=0}mdRelease()}
+let _relT=0,_rel=false;
+const REL_MS=()=>window.__serRelMs!=null?+window.__serRelMs:MOB?60000:-1;
+window.__serRewarm=on=>{if(!_rel||!window.__serWarm)return null;_rel=false;return window.__serWarm(on)};
 function show(on){
   if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
-  root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
+  if(on&&!root.visible)_shFresh=true;root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}
   if(on){if(Ct.mode==="manual"&&!Ct.night)Ct.mode="sunset";if(Ct.mode==="night"){Ct.mode="full";Ct.night=true}
     /* the savanna has no snow, hail or sand storms: they come back as a shower or cloud */
     if(/^(snow|hail|dust)$/.test(Ct.weather)){_wxSave=Ct.weather;Ct.weather=Ct.weather==="hail"?"mrain":"cloud"}
-    applyLighting(0)}
+    applyLighting(0);clearTimeout(_relT)}
   else{if(Cn)Cn.shadowMap.autoUpdate=true;const as=appSkyMesh();if(as){as.layers.disable(L4);as.layers.disable(LR);as.position.set(0,0,0)}
     if(pi&&_shR!=null){pi.shadow.radius=_shR;_shR=null}
     if(pi&&_shT){const c=pi.shadow.camera;[c.left,c.right,c.top,c.bottom,c.near,c.far]=_shT.b;c.updateProjectionMatrix();if(_shT.t&&pi.target){pi.target.position.copy(_shT.t);pi.target.updateMatrixWorld()}_shT=null}
     if(pi&&_shMask!=null){if(pi.shadow.camera.layers.mask===SHMASK)pi.shadow.camera.layers.mask=_shMask;_shMask=null}
     if(pi){pi.layers.disable(L4);pi.layers.disable(LR)}if(dc){dc.layers.disable(L4);dc.layers.disable(LR)}
     if(_wxSave&&/^(cloud|mrain)$/.test(Ct.weather))Ct.weather=_wxSave;_wxSave=null;
-    if(window.__serReady)release()}
+    clearTimeout(_relT);const ms=REL_MS();if(window.__serReady&&ms>=0)_relT=setTimeout(()=>{if(!root.visible){release();_rel=true}},ms)}
   if(X.Ui)try{X.Ui()}catch(e){}
   HIDE.forEach(f=>f(on))}
 onSer(root);

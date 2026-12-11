@@ -7,6 +7,7 @@
    takeoff and landing times) and its own perch, slot in the flock and seeds, so the CPU only moves the flock's centre.
    Far birds are point sprites drawn as a flapping "V" (or a hunched blob on the branch); within a few tens of metres an
    instanced ten-triangle bird with vertex-animated wings takes over, and the sprite for that bird is dropped. */
+const MUR_HM=360;
 const MU={n:MOB?1300:4000,ph:"perch",tm:20,ck:0,C:new V3(),Cv:new V3(),D:new V3(),pc:new V3(),G:new V3(-1,0,-1.5),pa:0,sT:0,
   r:lcg(424242),pts:null,im:null,aRn:null,per:null,
   U:{uT:{value:0},uR:{value:4},uSpl:{value:0},uTo:{value:1e9},uTl:{value:1e9},uSpr:{value:2.6},uDur:{value:2.3},uVis:{value:1},
@@ -75,7 +76,7 @@ void main(){vec2 c=gl_PointCoord-.5;c.y=-c.y;float d;
   if(vS<4.)al=max(al,1.-smoothstep(.15,.5,length(c)));
   al*=vA;if(al<.03)discard;gl_FragColor=vec4(mix(uCol,uFogC,vFg),al);}`;
 const MUR_V_ME=MUR_GL+`
-uniform float uLo,uHi;attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
+uniform float uLo,uHi,uSk;attribute float aW;attribute vec3 aK;varying float vFg,vL;varying vec3 vK;
 void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);float sz=uPx/-mc.z;
   float a=smoothstep(0.,.05,k)*(1.-smoothstep(.93,1.,l));
   float k2,l2;vec3 f=p-birdP(uT-.05,k2,l2);
@@ -94,7 +95,7 @@ void main(){float k,l;vec3 p=birdP(uT,k,l);vec4 mc=modelViewMatrix*vec4(p,1.);fl
     vec3 fo=vec3(sd*(.021+.04*r2),.016,v.z-.85*ax+.012);v=mix(w,fo,fold);}
   v*=.75*(.85+.3*fract(aRn.z*13.1));
   vec3 wp=p+rt*v.x+u2*v.y+f*v.z;
-  if(uNear<.5||sz<uLo||sz>=uHi||fract(aRn.z*91.7)>uVis)wp=p;
+  if(uNear<.5||float(gl_InstanceID)<uSk||sz<uLo||sz>=uHi||fract(aRn.z*91.7)>uVis)wp=p;
   vL=.8+.5*max(u2.y,0.);vK=mix(aK*vec3(2.,1.75,1.5),vec3(1),a);
   vec4 mv=modelViewMatrix*vec4(wp,1.);vFg=smoothstep(uFn,uFf,-mv.z);gl_Position=projectionMatrix*mv;}`;
 const MUR_F_ME=`uniform vec3 uCol,uFogC;varying float vFg,vL;varying vec3 vK;void main(){gl_FragColor=vec4(mix(uCol*vL*vK,uFogC,vFg),1.);}`;
@@ -189,7 +190,7 @@ function murBuild(){const R=MU.r,rq=(a,b)=>a+(b-a)*R(),N=MU.n;
   /* the full bird from 20 css pixels (murUpdate), the nine-triangle one from the sprite's limit to that; both share the instance buffers */
   const B={aPr:new IBAc(aPr,4),aFl:new IBAc(aFl,4),aRn:new IBAc(aRn,4)},ims=[];
   for(const[geo,lo,hi]of[[murGeo(),20,1e9],[murGeoLo(),6,20]]){for(const k in B)geo.setAttribute(k,B[k]);
-    const mm=new T.SM({uniforms:{...MU.U,uLo:{value:lo},uHi:{value:hi}},vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
+    const mm=new T.SM({uniforms:{...MU.U,uLo:{value:lo},uHi:{value:hi},uSk:{value:0}},vertexShader:MUR_V_ME,fragmentShader:MUR_F_ME,side:2});
     const im=new T.IM(geo,mm,N);im.frustumCulled=false;im.visible=false;im.userData.L5=1;ims.push(im);W.add(im);onSer(im)}
   MU.pts=pts;MU.im=ims[0];MU.imL=ims[1];MU.aRn=aRn;MU.per0=per.slice();MU.arr=[aPr,aFl,aRn];MU.att=[A.aPr,A.aFl,A.aRn,B.aPr,B.aFl,B.aRn];MU.attR=[A.aRn,B.aRn];
   W.add(pts);onSer(pts)}
@@ -271,13 +272,17 @@ function murUpdate(dt,t){if(!MU.pts)return;const U=MU.U,R=MU.r;MU.ck+=dt;MU.tm-=
      half diagonal (plus the camera's drift since the last sort). A flying flock is sorted on its shape five times a
      second, on the way up or down on each bird's path between its branch and its slot (a wider margin: the swing round the
      tree is left out) */
-  const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;
-  const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0;
+  const pr=Cn&&Cn.getPixelRatio?Math.max(1,Cn.getPixelRatio()):1,hi=20*pr;MU.im.material.uniforms.uLo.value=MU.imL.material.uniforms.uHi.value=hi;MU.imL.material.uniforms.uSk.value=0;
+  const tf=Math.tan(De.fov*Math.PI/360),cz=Math.sqrt(1+tf*tf*(1+De.aspect*De.aspect))/sc,rH=U.uPx.value/hi*cz+2,rL=U.uPx.value/U.uNpx.value*cz+2;let nH=0,nL=0,mgU=0;
   const air=/^(mur|mur2|leave|back|home)$/.test(ph);
   if(U.uNear.value>0){if(fly){const tl=air?0:ph==="land"?2:1,mg=.55*U.uR.value+(tl?5:3);MU.sT2=(MU.sT2||0)-dt;
-      if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg,tl);MU.sT2=.2}nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
+      if(MU.srt!==2||MU.sT2<0||De.getWorldDirection(_msd).dot(MU.sdir)<.9962){murSort(mg,tl);MU.sT2=.2}mgU=mg;nH=murUpTo(rH+mg);nL=murUpTo(rL+mg)}
     else{if(MU.srt!==1||_cl.distanceTo(_mso)>1||De.getWorldDirection(_msd).dot(MU.sdir)<.9962||MU.sasp!==De.aspect*100+De.fov)murSort(0);nH=murUpTo(rH);nL=murUpTo(rL)}}
   else MU.srt=0;
+  /* a phone meshes at most MUR_HM birds whole when the flock sweeps past the eye: the nearest MUR_HM in the buffers whole
+     whatever their size, every other one near enough the light bird (none dropped, none drawn twice) */
+  if(MOB&&nH>MUR_HM&&!MU.all){const L=MU.imL.material.uniforms;nH=MUR_HM;nL=Math.max(nL,nH);
+    MU.im.material.uniforms.uLo.value=U.uNpx.value;L.uHi.value=1e9;L.uSk.value=nH}
   /* debug: every bird near enough meshed, as before the sort (QA's MU.all) */
   if(MU.all){nH=U.uNear.value>0?MU.n:0;nL=0;MU.im.material.uniforms.uLo.value=U.uNpx.value;MU.srt=0}
   MU.im.count=nH;MU.imL.count=nL;MU.im.visible=nH>0;MU.imL.visible=nL>0;

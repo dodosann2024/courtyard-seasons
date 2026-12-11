@@ -142,8 +142,9 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec3 thB=mix(vec3(.15,.1,.03),vec3(.034,.062,.017),gS),thT=mix(vec3(.6,.45,.17),mix(vec3(.135,.215,.062),vec3(.115,.25,.045),smoothstep(.8,1.,uGreen)),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       vec4 gm2=texture2D(uGM2,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tq=1.-step(.5,vK.z),bare=gm2.r*tq,brn=gm2.g*tq,dug=gm2.b*tq;
-      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
-      float far=smoothstep(8.,16.,distance(vWp,uCam));
+      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw; the phone's near tufts are
+         too sparse to hide a floor that changes at 8 m, so there it is mostly the far one throughout */
+      float far=max(smoothstep(8.,16.,distance(vWp,uCam)),${MOB?".8":"0."});
       /* kept a shade under the tufts so the floor never shows through as spots, but varied as a sward is: drifts of paler
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);

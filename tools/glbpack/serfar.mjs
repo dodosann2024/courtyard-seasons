@@ -92,7 +92,8 @@ for(const lv of['LODM','LOD2']){const p=prim(lv);if(!p)continue;const n=tris(p);
    shattered patchwork from above). Each such triangle is put back on one island: per corner, that island's own copy of the
    vertex (a seam vertex has one on each side), or else the island's uv carried on past its edge from the island triangle
    nearest the corner (the gutters around it are filled from the island's own texels, serengeti.mjs); of the islands of its
-   three corners, the one that stretches it least. The corners that change uv become new vertices. */
+   three corners, the one whose colour across the triangle is nearest LOD0's own there (the least stretched breaking a tie: the
+   least stretched alone put a buffalo's whole face on its pale horn boss). The corners that change uv become new vertices. */
 const N0=g0.P.length/3,ISL=new Int32Array(N0).fill(-1);
 {const par=Int32Array.from({length:N0},(_,i)=>i),fd=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};
   for(let t=0;t<g0.I.length;t+=3){const a=fd(g0.I[t]);par[fd(g0.I[t+1])]=a;par[fd(g0.I[t+2])]=a}for(let i=0;i<N0;i++)ISL[i]=fd(i)}
@@ -102,7 +103,7 @@ const TG=(()=>{const G=40,cs=H0/G+1e-9,m=new Map(),k=(x,y,z)=>`${x},${y},${z}`;
   return{near(p,isl){let best=-1,bd=1e9;const c=p.map((v,d)=>Math.floor((v-B0.lo[d])/cs));
     for(let r=0;r<6&&best<0;r++)for(let x=c[0]-r;x<=c[0]+r;x++)for(let y=c[1]-r;y<=c[1]+r;y++)for(let z=c[2]-r;z<=c[2]+r;z++){
       if(Math.max(Math.abs(x-c[0]),Math.abs(y-c[1]),Math.abs(z-c[2]))!==r)continue;const l=m.get(k(x,y,z));if(!l)continue;
-      for(const t of l){if(ISL[g0.I[t*3]]!==isl)continue;let d=0;for(const j of[0,1,2]){const v=g0.I[t*3+j];d+=Math.hypot(g0.P[v*3]-p[0],g0.P[v*3+1]-p[1],g0.P[v*3+2]-p[2])}if(d<bd){bd=d;best=t}}}
+      for(const t of l){if(isl>=0&&ISL[g0.I[t*3]]!==isl)continue;let d=0;for(const j of[0,1,2]){const v=g0.I[t*3+j];d+=Math.hypot(g0.P[v*3]-p[0],g0.P[v*3+1]-p[1],g0.P[v*3+2]-p[2])}if(d<bd){bd=d;best=t}}}
     return best}}})();
 /* the uv of point p carried on from triangle t's own affine map (p dropped onto its plane, barycentrics not clamped) */
 function uvFrom(t,p){const[a,b,c]=[0,1,2].map(j=>g0.I[t*3+j]),A=[0,1,2].map(d=>g0.P[a*3+d]),e1=[0,1,2].map(d=>g0.P[b*3+d]-A[d]),e2=[0,1,2].map(d=>g0.P[c*3+d]-A[d]),q=p.map((v,d)=>v-A[d]);
@@ -110,17 +111,33 @@ function uvFrom(t,p){const[a,b,c]=[0,1,2].map(j=>g0.I[t*3+j]),A=[0,1,2].map(d=>g
   return[0,1].map(s=>g0.U[a*2+s]+(g0.U[b*2+s]-g0.U[a*2+s])*v+(g0.U[c*2+s]-g0.U[a*2+s])*w)}
 const pos=i=>[g0.P[i*3],g0.P[i*3+1],g0.P[i*3+2]];
 function stretch(cs){let pl=0,ul=0;for(let k=0;k<3;k++){const a=cs[k],b=cs[(k+1)%3];pl+=Math.hypot(...[0,1,2].map(d=>a.p[d]-b.p[d]));ul+=Math.hypot(a.uv[0]-b.uv[0],a.uv[1]-b.uv[1])}return ul/(pl||1e-9)}
+/* the base colour, at the size a far level samples it, and LOD0's own colour nearest a point on the body */
+let CT=null,CW=0,CH=0;
+async function loadCol(tmp){const t=root.listMaterials().length&&prim('LOD0').getMaterial().getBaseColorTexture();fs.writeFileSync(path.join(tmp,'c.ktx2'),t.getImage());
+  execFileSync('ktx',['extract','--transcode','rgba8',path.join(tmp,'c.ktx2'),path.join(tmp,'c.png')],{stdio:'pipe'});
+  const m=await sharp(path.join(tmp,'c.png')).metadata();CW=Math.max(64,m.width>>3);CH=Math.max(64,m.height>>3);
+  CT=await sharp(path.join(tmp,'c.png')).resize(CW,CH,{kernel:'cubic'}).removeAlpha().raw().toBuffer()}
+const col=uv=>{const x=Math.min(CW-1,Math.max(0,Math.floor(uv[0]*CW))),y=Math.min(CH-1,Math.max(0,Math.floor(uv[1]*CH))),i=(y*CW+x)*3;return[CT[i],CT[i+1],CT[i+2]]};
+function trueCol(p){const t=TG.near(p,-1);if(t<0)return[0,0,0];const[a,b,c]=[0,1,2].map(j=>g0.I[t*3+j]);
+  const uv=uvFrom(t,p),l=[g0.U.slice(a*2,a*2+2),g0.U.slice(b*2,b*2+2),g0.U.slice(c*2,c*2+2)];
+  /* held inside triangle t: past its edge the uv may run into another island */
+  const lo=[0,1].map(k=>Math.min(l[0][k],l[1][k],l[2][k])),hi=[0,1].map(k=>Math.max(l[0][k],l[1][k],l[2][k]));return col(uv.map((u,k)=>Math.min(hi[k],Math.max(lo[k],u))))}
+/* how far, per channel on 0-255, a triangle's colour as drawn is from LOD0's at the same points, summed over SAMP */
+function cerr(cs){let e=0;for(const w of SAMP){const q=[0,1,2].map(d=>w[0]*cs[0].p[d]+w[1]*cs[1].p[d]+w[2]*cs[2].p[d]),c=col([0,1].map(k=>w[0]*cs[0].uv[k]+w[1]*cs[1].uv[k]+w[2]*cs[2].uv[k])),r=trueCol(q);
+  e+=Math.abs(c[0]-r[0])+Math.abs(c[1]-r[1])+Math.abs(c[2]-r[2])}return e}
+const SAMP=[[1/3,1/3,1/3],[.5,.5,0],[0,.5,.5],[.5,0,.5],[.7,.15,.15],[.15,.7,.15],[.15,.15,.7]];
 /* ix: a level's triangles as LOD0 vertices. Returns its triangles over LOD0's vertices and new ones (base vertex, uv) */
-function rechart(ix){const out=new Uint32Array(ix.length),xtra=[],xk=new Map();let moved=0;
+function rechart(ix){const out=new Uint32Array(ix.length),xtra=[],xk=new Map();let moved=0,ce=0;
   for(let t=0;t<ix.length;t+=3){const v=[ix[t],ix[t+1],ix[t+2]],il=v.map(i=>ISL[i]);
-    if(il[0]===il[1]&&il[1]===il[2]){out.set(v,t);continue}
+    if(il[0]===il[1]&&il[1]===il[2]){out.set(v,t);ce+=cerr(v.map(i=>({p:pos(i),uv:[g0.U[i*2],g0.U[i*2+1]]})));continue}
     let best=null;for(const I of new Set(il)){const cs=v.map(i=>{if(ISL[i]===I)return{i,p:pos(i),uv:[g0.U[i*2],g0.U[i*2+1]]};
         const d=DUP.get(pk(i)).find(j=>ISL[j]===I);if(d!=null)return{i:d,p:pos(d),uv:[g0.U[d*2],g0.U[d*2+1]]};
         const nt=TG.near(pos(i),I);return{i,p:pos(i),uv:nt<0?[g0.U[i*2],g0.U[i*2+1]]:uvFrom(nt,pos(i)),x:1}});
-      const s=stretch(cs);if(!best||s<best.s)best={s,cs}}
+      const e=cerr(cs),s=e+1e-3*stretch(cs);if(!best||s<best.s)best={s,e,cs}}
+    ce+=best.e;
     moved++;best.cs.forEach((c,k)=>{if(!c.x){out[t+k]=c.i;return}const key=`${c.i},${c.uv[0].toFixed(5)},${c.uv[1].toFixed(5)}`;let id=xk.get(key);
       if(id==null){id=N0+xtra.length;xtra.push({i:c.i,uv:c.uv.map(u=>Math.min(1,Math.max(0,u)))});xk.set(key,id)}out[t+k]=id})}
-  return{ix:out,xtra,moved}}
+  return{ix:out,xtra,moved,ce:ce/(ix.length/3)/SAMP.length/3}}
 /* a kept level's own vertices as LOD0's (the same position, the nearest uv among its copies); null for one built from other
    vertices (serlodm's, from LOD1), which is left as it is */
 function toLod0(p){const g=geo(p),o=new Uint32Array(g.I.length);
@@ -180,7 +197,7 @@ function bake(g,W,H){const F=frames(g),O=new Float32Array(W*H*3),M=new Uint8Arra
   s+=Math.acos(Math.min(1,dot(a,b)));c++}console.log('self-bake mean error',(s/c*180/Math.PI).toFixed(2),'deg over',c,'texels')}
 
 /* ---------- write: the rebuilt levels from LOD0's vertices, each with its baked map ---------- */
-const p0=prim('LOD0');
+const p0=prim('LOD0');await loadCol(tmp);
 for(const[lv,div]of[['LODM',2],['LOD2',4]]){const n=node(lv);if(!n)continue;const mesh=n.getMesh(),old=mesh.listPrimitives()[0];let p=old;
   const L0=NEW[lv].ix||toLod0(old);
   if(L0){const rc=rechart(L0),buf=root.listBuffers()[0];p=p0.clone();
@@ -190,7 +207,7 @@ for(const[lv,div]of[['LODM',2],['LOD2',4]]){const n=node(lv);if(!n)continue;cons
       p.setAttribute(s,doc.createAccessor().setType(a.getType()).setArray(o).setNormalized(!uv&&a.getNormalized()).setBuffer(buf))}
     p.setIndices(doc.createAccessor().setType('SCALAR').setArray(rc.ix).setBuffer(buf));
     compactPrimitive(p);mesh.removePrimitive(old);mesh.addPrimitive(p);
-    console.log('rechart',lv,`${rc.moved} of ${rc.ix.length/3} triangles onto one island, ${rc.xtra.length} new vertices`)}
+    console.log('rechart',lv,`${rc.moved} of ${rc.ix.length/3} triangles onto one island, ${rc.xtra.length} new vertices, colour off LOD0's by ${rc.ce.toFixed(1)} of 255`)}
   const W=Math.max(64,W0/div),H=Math.max(64,H0t/div),png=path.join(tmp,lv+'.png'),ktx=path.join(tmp,lv+'.ktx2');
   await sharp(bake(geo(p),W,H),{raw:{width:W,height:H,channels:3}}).png().toFile(png);
   execFileSync('toktx',['--t2','--genmipmap','--assign_oetf','linear','--assign_primaries','none','--encode','etc1s','--clevel','2','--qlevel','255',ktx,png],{stdio:'pipe'});

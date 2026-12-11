@@ -261,7 +261,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?
   if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
+  mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);if(a.lion)mdLie(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
   RKY=1e9;mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */

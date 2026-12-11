@@ -138,3 +138,52 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
     _kN.applyMatrix4(W.matrixWorld);_kReach(R,R.tr,o=>_kwp(R.trTip,o),_kN,R.dk,4,.22);return}
   if(R.nk&&D.fit.tip&&W2.mode===1){_kN.copy(W2.M).applyMatrix4(W.matrixWorld);
     _kReach(R,R.nk,o=>o.copy(D.fit.tip).applyMatrix4(D.head.matrixWorld),_kN,ss(0,1,R.dk),C.muz?6:3,C.muz?.5:.35)}}
+/* a lion lying (sphinx) on the rock. The lie clip holds the forelegs up off its own ground, the forepaws turned with their soles
+   to the front, and the body's height is the rock's highest point along it, so on the stone the chest sank in while the paws
+   hung in the air. Instead the body is set on the stone under its chest and its haunch (pitched and rolled with the rock under
+   them), each hind leg is let down until the lowest of its folded foot touches, and each foreleg is bent (shoulder and elbow)
+   so the elbow comes down onto the stone with the forearm lying out along it, the paw at its end resting flat on it, sole down,
+   turned as it stands. w: the lie clip's share of the pose */
+const _lzA=new V3(),_lzB=new V3(),_lzF=new V3(),_lzT=new V3(),_lzq=new Q4(),_lzq2=new Q4(),_lzM=new T.M4(),_lzW=[0,0,0,0];
+/* where the body meets the ground in the lie clip, in the model's frame: the lowest skin under the chest (the forelegs left
+   out) and under the haunch (the folded hind legs in), and the lowest skin of each hind leg below its knee as an offset from
+   its foot bone; measured once per model off the first full lie */
+function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible)m=o});if(!m)return null;
+  const g=m.geometry,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones,L=C.len;if(!SI||!SW)return null;
+  D.G.updateMatrixWorld(true);_lzM.copy(D.G.matrixWorld).invert();
+  const own=new Map();R.feet.forEach((f,j)=>f.ch.forEach((b,i)=>{if(i)own.set(b,[j,i>f.k])}));
+  const c=[1e9,0],h=[1e9,0],hl=R.feet.map(()=>null);
+  for(let i=0;i<g.attributes.position.count;i++){let leg=-1,lw=0,lo=0;
+    for(let k=0;k<4;k++){const o=own.get(B[SI.getComponent(i,k)]);if(o){const x=SW.getComponent(i,k);lw+=x;leg=o[0];if(o[1])lo+=x}}
+    const fore=leg>=0&&!R.feet[leg].hind&&lw>.5;if(fore)continue;
+    m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_lzM);
+    if(leg>=0&&lo>.5){const q=hl[leg];if(!q||_lzT.y<q[1])hl[leg]=[_lzT.x,_lzT.y,_lzT.z]}
+    if(Math.abs(_lzT.x)>.16*L)continue;const z=_lzT.z*R.fw;
+    if(z>.12*L&&z<.34*L){if(_lzT.y<c[0]){c[0]=_lzT.y;c[1]=_lzT.z}}else if(z<-.2*L&&z>-.46*L&&_lzT.y<h[0]){h[0]=_lzT.y;h[1]=_lzT.z}}
+  if(c[0]>1e8||h[0]>1e8)return null;
+  const hf=R.feet.map((f,j)=>{if(!f.hind||!hl[j])return null;const p=_kwp(f.F,new V3()).applyMatrix4(_lzM);return new V3(hl[j][0]-p.x,hl[j][1]-p.y,hl[j][2]-p.z)});
+  return C._lie={yc:c[0],zc:c[1],yh:h[0],zh:h[1],hf}}
+function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.lie],w=n&&n.enabled&&n.isScheduled()?n.getEffectiveWeight():0;
+  if(w<.01||!D.G.visible)return;const F=C._lie||(w>.95?_lieFit(D,R):null);if(!F)return;
+  const G=D.G,s=a.s,L=C.len,fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),sw=.1*L*s,at=(z,x)=>gSd(a.x+(fx*z+fz*x)*s,a.z+(fz*z-fx*x)*s,.06*L*s);
+  /* the chest and the haunch each on the stone under it: the pitch that rests both, then the height; rolled as the stone falls
+     away across the body */
+  const rC=at(F.zc,0),rH=at(F.zh,0),dy=F.yc-F.yh,dz=F.zc-F.zh,Rr=Math.hypot(dy,dz)||1,th=Math.atan2(dy,dz)-Math.asin(cl((rC-rH)/(s*Rr),-.6,.6)),
+    Y=rC-s*(F.yc*Math.cos(th)-F.zc*Math.sin(th)),
+    ro=cl(Math.atan2(at(F.zc,sw/s)+at(F.zh,sw/s)-at(F.zc,-sw/s)-at(F.zh,-sw/s),4*sw),-.2,.2);
+  G.position.y+=(Y-G.position.y)*w;G.rotation.x+=(th-G.rotation.x)*w;G.rotation.z+=(ro-G.rotation.z)*w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
+  /* each folded hind foot down (or up) to the stone under its lowest point */
+  R.feet.forEach((f,j)=>{const o=F.hf[j];if(!o)return;_kwp(f.F,_lzF);G.localToWorld(G.worldToLocal(_lzT.copy(_lzF)).add(o)).applyMatrix4(_kWi);const gp=_lzT.y-gSd(_lzT.x,_lzT.z,.03*s);_lzF.applyMatrix4(_kWi);_lzF.y-=gp*w;_lzF.applyMatrix4(W.matrixWorld);_kIk(R,f,_lzF)});
+  /* the forelegs: the elbow behind the shoulder (or ahead) as the clip bends it, down at the stone, the forearm out from it to
+     the paw; both paws put out as far, the mean of what each leg's reach gives */
+  let k=0,fm=0;for(const f of R.feet){if(f.hind)continue;_kwp(f.A,_lzA).applyMatrix4(_kWi);_kwp(f.B,_lzB).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);
+    const l1=_lzA.distanceTo(_lzB),l2=_lzB.distanceTo(_lzF),ph=f.h0*s,e=ph,v1=_lzA.y-gSd(_lzA.x,_lzA.z,.05*s)-e,
+      sb=(_lzB.x-_lzA.x)*fx+(_lzB.z-_lzA.z)*fz<0?-1:1,de=v1<l1?Math.sqrt(l1*l1-Math.max(0,v1)**2):0;
+    _lzW[k++]=sb*de+Math.sqrt(Math.max(0,l2*l2-(e-ph)**2));fm+=_lzW[k-1]}
+  fm/=k||1;
+  for(const f of R.feet){if(f.hind)continue;_kwp(f.A,_lzA).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);
+    const lat=(_lzF.x-_lzA.x)*fz-(_lzF.z-_lzA.z)*fx;
+    _lzT.set(_lzA.x+fx*fm+fz*lat,0,_lzA.z+fz*fm-fx*lat);_lzT.y=gSd(_lzT.x,_lzT.z,.04*s)+f.h0*s+.03*s;
+    _lzF.lerp(_lzT,w).applyMatrix4(W.matrixWorld);_kIk(R,f,_lzF);f.A.updateMatrixWorld(true);
+    /* the paw turned to the body as it stands, its sole on the stone */
+    _kwq(G,_lzq).multiply(f.qF);_kwq(f.F,_lzq2).slerp(_lzq,w);_kSave(R,f.F);f.F.quaternion.copy(_kwq(f.F.parent,_lzq).invert().multiply(_lzq2))}}

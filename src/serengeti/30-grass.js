@@ -207,7 +207,9 @@ const flU={uFl:grU.uFl,uT:grU.uT,uWD:grU.uWD,uWS:grU.uWS};
    between the two); a chunk of blades splits them by each tuft's own distance (grassCull) */
 function grassLod(){const g=GRASS.geo,fd=grU.uFd.value;for(const im of GRASS.chunks){const c=im.userData.c,d=Math.hypot(c[0]-_cl.x,c[1]-_cl.z,_cl.y),lv=im.userData.lv;
     /* the under-sward, sorted by colour z, drawn as far as the nearest tuft of the chunk (5.7 m in) still keeps it */
-    const S=im.userData.sel,k=Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
+    /* in steps of a fortieth, rounded up, so that a near chunk culled to the view (below) is not culled again for a count
+       that drifts each frame the eye moves */
+    const S=im.userData.sel,k=Math.ceil((Math.min(1-.75*ss(fd.x,fd.y,d-5.7),lv===2?1-.85*ss(18,40,d-5.7):1)+.01)*40)/40;let a=0,b=S.length;while(a<b){const m=(a+b)>>1;if(S[m]<k)a=m+1;else b=m}im.count=im.userData.n0+a;
     const want=QX.grLv||(d<(lv===2?14.5:15.5)?1:2);
     if(want!==lv){im.userData.lv=want;im.geometry=want===2?g[2]:g[0];im.material=want===2?grCM:grM}}
   grassCull()}
@@ -244,24 +246,26 @@ function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De
     B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
 /* a tuft whose tip the eye cannot see past the stone or a rise of the ground is not drawn either (the slab the lion lies on
    hides a near swath of the densest blades). The ground and the stone out to GR_OL from the eye are read once per eye
-   position, along half-degree bearings as a cull pass first asks for them, into a horizon: per bearing and step out
+   position, along bearings a degree apart as a cull pass first asks for them, into a horizon: per bearing and step out
    (GR_OS, from .4 m), the steepest slope from the eye up to the ground so far, and where the stone stands over the line
    (all four rock cells around a step over it) the slopes it spans. A tuft is then one look-up on its bearing instead of a
    march of its own (a moving view re-culls every frame, and the marches were most of its time) */
-const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9,GR_NA=720,GR_NS=Math.floor((GR_OL-.4)/GR_OS)+1;
+const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9,GR_NA=360,GR_NS=Math.floor((GR_OL-.4)/GR_OS)+1;
 const grB=v=>v<1e9?v:-1e9;
-const grHz={x:NaN,y:0,z:0,v:1,st:new Int32Array(GR_NA),g:new Float32Array(GR_NA*GR_NS),lo:new Float32Array(GR_NA*GR_NS),hi:new Float32Array(GR_NA*GR_NS),r0:new Int16Array(GR_NA),r1:new Int16Array(GR_NA)};
-function grBin(n){const H=grHz,cx=H.x,cy=H.y,cz=H.z,a=(n+.5)/GR_NA*TAU-Math.PI,ux=Math.cos(a),uz=Math.sin(a),o=n*GR_NS,{x0,z0,d,nx,nz,a:A,b:B}=RK;
-  let g=-1e9,r0=-1,r1=-1;
-  for(let k=0;k<GR_NS;k++){const h=.4+k*GR_OS,px=cx+ux*h,pz=cz+uz*h;g=Math.max(g,(gH(px,pz)-.06-cy)/h);H.g[o+k]=g;H.lo[o+k]=1;H.hi[o+k]=-1;
+const grHz={x:NaN,y:0,z:0,v:1,st:new Int32Array(GR_NA),nk:new Int16Array(GR_NA),g:new Float32Array(GR_NA*GR_NS),lo:new Float32Array(GR_NA*GR_NS),hi:new Float32Array(GR_NA*GR_NS),r0:new Int16Array(GR_NA),r1:new Int16Array(GR_NA)};
+/* a bearing's horizon is read out only as far as a tuft on it has asked for so far */
+function grBin(n,km){const H=grHz,cx=H.x,cy=H.y,cz=H.z,a=(n+.5)/GR_NA*TAU-Math.PI,ux=Math.cos(a),uz=Math.sin(a),o=n*GR_NS,{x0,z0,d,nx,nz,a:A,b:B}=RK;
+  if(H.st[n]!==H.v){H.st[n]=H.v;H.nk[n]=0;H.r0[n]=-1;H.r1[n]=-1}
+  let k=H.nk[n],g=k?H.g[o+k-1]:-1e9,r0=H.r0[n],r1=H.r1[n];
+  for(;k<=km;k++){const h=.4+k*GR_OS,px=cx+ux*h,pz=cz+uz*h;g=Math.max(g,(gH(px,pz)-.06-cy)/h);H.g[o+k]=g;H.lo[o+k]=1;H.hi[o+k]=-1;
     const fx=(px-x0)/d,fz=(pz-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)continue;const q=(fz|0)*nx+(fx|0),q2=q+nx;
     const t=Math.min(A[q],A[q+1],A[q2],A[q2+1])-.04,b=Math.max(grB(B[q]),grB(B[q+1]),grB(B[q2]),grB(B[q2+1]))+.04;
     if(t>b&&t>-90){H.lo[o+k]=(b-cy)/h;H.hi[o+k]=(t-cy)/h;if(r0<0)r0=k;r1=k}}
-  H.r0[n]=r0;H.r1[n]=r1;H.st[n]=H.v}
+  H.nk[n]=k;H.r0[n]=r0;H.r1[n]=r1}
 function grHid(x,y,z){const H=grHz;if(H.x!==_cl.x||H.y!==_cl.y||H.z!==_cl.z){H.x=_cl.x;H.y=_cl.y;H.z=_cl.z;H.v++}
   const dx=x-H.x,dy=y-H.y,dz=z-H.z,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy),e=Math.min(L-.5,GR_OL);if(e<.6||hd<.5)return false;
   const km=Math.min(GR_NS-1,Math.floor((e*hd/L-.4)/GR_OS));if(km<0)return false;
-  let n=Math.floor((Math.atan2(dz,dx)+Math.PI)/TAU*GR_NA);if(n>=GR_NA)n=GR_NA-1;if(H.st[n]!==H.v)grBin(n);
+  let n=Math.floor((Math.atan2(dz,dx)+Math.PI)/TAU*GR_NA);if(n>=GR_NA)n=GR_NA-1;if(H.st[n]!==H.v||H.nk[n]<=km)grBin(n,km);
   const s=dy/hd,o=n*GR_NS;if(s<H.g[o+km])return true;
   const r0=H.r0[n];if(r0<0||r0>km)return false;for(let k=r0,k1=Math.min(km,H.r1[n]);k<=k1;k++)if(s>H.lo[o+k]&&s<H.hi[o+k])return true;
   return false}

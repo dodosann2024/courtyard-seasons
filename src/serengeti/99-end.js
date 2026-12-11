@@ -56,6 +56,8 @@ const QA={onScr,Ta,Cn,De,Ce,Ct,pi,st,WX,LK,LIT,W,S,YAW,gH,pondD,POND,toW,root,sk
   tod(p){st.tod=p||null;const ph=phaseNow();for(const k in LK)LK[k]=k===ph?1:0;applyLighting(0)},
   hour(h){st.hour=h==null?null:h;applyLighting(0)},
   freeze(on){st.lock=!!on},
+  /* every grass chunk held at one tier (1 blades, 2 cards; 0 lets the distance pick again), to compare them side by side */
+  grLv(v){QX.grLv=v||0;GCV.p.set(1e9,0,0)},
   step(n,dt){for(let i=0;i<(n||1);i++)step(dt||1/30)},
   count(){let m=0,v=0;root.traverse(o=>{if(o.isMesh||o.isPoints){m++;const g=o.geometry;v+=(g.attributes.position?g.attributes.position.count:0)*(o.isInstancedMesh?o.count:1)}});return{meshes:m,verts:v}}};
 Object.assign(QA,QX);

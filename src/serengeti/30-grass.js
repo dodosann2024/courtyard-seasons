@@ -243,15 +243,27 @@ function grassCull(){De.updateMatrixWorld();De.getWorldDirection(_gD);const e=De
     u.cul=1;u.cn=n;u.ck=K[0];
     B.forEach((t,b)=>{t.count=K[b];if(b)t.visible=K[b]>0;grUp(t.instanceMatrix,K[b]*16);grUp(t.instanceColor,K[b]*3)})}}
 /* a tuft whose tip the eye cannot see past the stone or a rise of the ground is not drawn either (the slab the lion lies on
-   hides a near swath of the densest blades). The line to the tip is stepped through its first metres, where a near
-   occluder covers the most of the field; the stone counts only where all four rock cells around a step stand over it */
-const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9;
+   hides a near swath of the densest blades). The ground and the stone out to GR_OL from the eye are read once per eye
+   position, along half-degree bearings as a cull pass first asks for them, into a horizon: per bearing and step out
+   (GR_OS, from .4 m), the steepest slope from the eye up to the ground so far, and where the stone stands over the line
+   (all four rock cells around a step over it) the slopes it spans. A tuft is then one look-up on its bearing instead of a
+   march of its own (a moving view re-culls every frame, and the marches were most of its time) */
+const GR_OS=MOB?.25:.15,GR_OL=MOB?6:9,GR_NA=720,GR_NS=Math.floor((GR_OL-.4)/GR_OS)+1;
 const grB=v=>v<1e9?v:-1e9;
-function grHid(x,y,z){const cx=_cl.x,cy=_cl.y,cz=_cl.z,dx=x-cx,dy=y-cy,dz=z-cz,L=Math.hypot(dx,dy,dz),e=Math.min(L-.5,GR_OL);if(e<.6)return false;
-  const ux=dx/L,uy=dy/L,uz=dz/L,{x0,z0,d,nx,nz,a,b}=RK;
-  for(let t=.4;t<=e;t+=GR_OS){const px=cx+ux*t,py=cy+uy*t,pz=cz+uz*t;if(py<gH(px,pz)-.06)return true;
-    const fx=(px-x0)/d,fz=(pz-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)continue;const k=(fz|0)*nx+(fx|0),k2=k+nx;
-    if(py<Math.min(a[k],a[k+1],a[k2],a[k2+1])-.04&&py>Math.max(grB(b[k]),grB(b[k+1]),grB(b[k2]),grB(b[k2+1]))+.04)return true}
+const grHz={x:NaN,y:0,z:0,v:1,st:new Int32Array(GR_NA),g:new Float32Array(GR_NA*GR_NS),lo:new Float32Array(GR_NA*GR_NS),hi:new Float32Array(GR_NA*GR_NS),r0:new Int16Array(GR_NA),r1:new Int16Array(GR_NA)};
+function grBin(n){const H=grHz,cx=H.x,cy=H.y,cz=H.z,a=(n+.5)/GR_NA*TAU-Math.PI,ux=Math.cos(a),uz=Math.sin(a),o=n*GR_NS,{x0,z0,d,nx,nz,a:A,b:B}=RK;
+  let g=-1e9,r0=-1,r1=-1;
+  for(let k=0;k<GR_NS;k++){const h=.4+k*GR_OS,px=cx+ux*h,pz=cz+uz*h;g=Math.max(g,(gH(px,pz)-.06-cy)/h);H.g[o+k]=g;H.lo[o+k]=1;H.hi[o+k]=-1;
+    const fx=(px-x0)/d,fz=(pz-z0)/d;if(fx<0||fz<0||fx>=nx-1||fz>=nz-1)continue;const q=(fz|0)*nx+(fx|0),q2=q+nx;
+    const t=Math.min(A[q],A[q+1],A[q2],A[q2+1])-.04,b=Math.max(grB(B[q]),grB(B[q+1]),grB(B[q2]),grB(B[q2+1]))+.04;
+    if(t>b&&t>-90){H.lo[o+k]=(b-cy)/h;H.hi[o+k]=(t-cy)/h;if(r0<0)r0=k;r1=k}}
+  H.r0[n]=r0;H.r1[n]=r1;H.st[n]=H.v}
+function grHid(x,y,z){const H=grHz;if(H.x!==_cl.x||H.y!==_cl.y||H.z!==_cl.z){H.x=_cl.x;H.y=_cl.y;H.z=_cl.z;H.v++}
+  const dx=x-H.x,dy=y-H.y,dz=z-H.z,hd=Math.hypot(dx,dz),L=Math.hypot(hd,dy),e=Math.min(L-.5,GR_OL);if(e<.6||hd<.5)return false;
+  const km=Math.min(GR_NS-1,Math.floor((e*hd/L-.4)/GR_OS));if(km<0)return false;
+  let n=Math.floor((Math.atan2(dz,dx)+Math.PI)/TAU*GR_NA);if(n>=GR_NA)n=GR_NA-1;if(H.st[n]!==H.v)grBin(n);
+  const s=dy/hd,o=n*GR_NS;if(s<H.g[o+km])return true;
+  const r0=H.r0[n];if(r0<0||r0>km)return false;for(let k=r0,k1=Math.min(km,H.r1[n]);k<=k1;k++)if(s>H.lo[o+k]&&s<H.hi[o+k])return true;
   return false}
 function grUp(a,n){if(a.addUpdateRange){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(n,1))}else if(a.updateRange){a.updateRange.offset=0;a.updateRange.count=Math.max(n,1)}a.needsUpdate=true}
 UPD.push((dt,t)=>{grU.uCam.value.copy(_cl);{const d=_cl.length();grU.uFd.value.set(Math.max(14,d*.85),Math.max(24,d*1.35))}grassLod();grU.uT.value=t;grU.uWD.value.set(WIND.x,WIND.z);grU.uWS.value=cl(WIND.d,0,1.2);grU.uGT.value=WIND.gt;grU.uG.value=SEA.gE;grU.uH.value=SEA.h;grU.uFl.value=SEA.fl*(1-.5*WX.rain);grU.uTd.value=SEA.td*(1-.6*WX.wet);grU.uSp.value=SEA.sp;grU.uDu.value=SEA.du;grU.uWet.value=WX.wet*.6;grU.uNt.value=st.night;

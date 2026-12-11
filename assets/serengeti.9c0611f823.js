@@ -3236,8 +3236,10 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
 const _lzA=new V3(),_lzB=new V3(),_lzF=new V3(),_lzT=new V3(),_lzq=new Q4(),_lzq2=new Q4(),_lzM=new T.M4(),_lzW=[0,0,0,0],_lzA2=[null,null,null,null],_lzK={A:null,B:null,F:null};
 /* where the body meets the ground in the lie clip, in the model's frame: the lowest skin under the chest (the forelegs left
    out) and under the haunch (the folded hind legs in) and the lowest skin of each hind leg below its knee as an offset from
-   its foot bone; measured once per model off the first full lie */
-function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible)m=o});if(!m)return null;
+   its foot bone; measured once per model off the first full lie, on its finest mesh whichever level is drawn (never the
+   shadow PROXY, which the phone may list first) */
+function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;
+  D.inner.traverse(o=>{if(o.isSkinnedMesh&&o.name!=="PROXY"&&(!m||o.geometry.attributes.position.count>m.geometry.attributes.position.count))m=o});if(!m)return null;
   const g=m.geometry,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones,L=C.len;if(!SI||!SW)return null;
   D.G.updateMatrixWorld(true);_lzM.copy(D.G.matrixWorld).invert();
   const own=new Map();R.feet.forEach((f,j)=>f.ch.forEach((b,i)=>{if(i)own.set(b,[j,i>f.k])}));
@@ -3285,7 +3287,7 @@ function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.li
   /* then the skin itself is read where it meets the stone: the lowest of each paw (with the wrist), of each elbow's end of the
      forearm and of each folded hind foot against the rock under it, and their heights are eased up or down by what is left (a
      few frames to settle, then still) */
-  if(w<.9)return;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible)m=o});const V=m&&_lieV(m,R);if(!V)return;
+  if(w<.9)return;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible&&o.name!=="PROXY")m=o});const V=m&&_lieV(m,R);if(!V)return;
   for(const f of R.feet)f.A.parent.updateMatrixWorld(true);const ke=Math.min(1,dt*8),cm=.12*L*s;
   R.feet.forEach((f,j)=>{if(!V[j])return;for(let p=0;p<2;p++){let g=1e9;for(const i of V[j][p]){m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_kWi);g=Math.min(g,_lzT.y-gS(_lzT.x,_lzT.z))}
     if(g<1e8)D.lzc[j*2+p]=cl(D.lzc[j*2+p]-(g-.004*s)*ke,-cm,cm)}})}

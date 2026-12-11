@@ -40,7 +40,7 @@ const measure = () => page.evaluate(() => {const Q = window.__serQA(), out = [];
           const r = q.r || .14 * a.s, dx = v.x - q.p.x, dz = v.z - q.p.z;if (dx * dx + dz * dz > r * r) continue;
           const g = v.y - Q.gS(v.x, v.z);if (g < q.m) q.m = g}}}
     const lift = {};for (const q of pr) lift[q.k] = q.m > 1e8 ? null : +q.m.toFixed(3);
-    out.push({i, clip: D.r.cur, down: +a.down.toFixed(2), x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), gy: +D.gy.toFixed(3), gS: +Q.gS(a.x, a.z).toFixed(3), rock: Q.rkH(a.x, a.z) > -90, gap: lift,
+    out.push({i, clip: D.r.cur, down: +a.down.toFixed(2), x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2), gy: +D.gy.toFixed(3), gS: +Q.gS(a.x, a.z).toFixed(3), rock: Q.rkH(a.x, a.z) > -90, gap: lift, lv: D.lv, lzc: D.lzc ? Array.from(D.lzc, x => +x.toFixed(3)) : null, meshes: ms.map(m => m.name + ":" + m.geometry.attributes.position.count),
       paws: pr.filter(q => !/chest|elbow/.test(q.k)).map(q => [q.k, +q.p.x.toFixed(2), +q.p.y.toFixed(2), +q.p.z.toFixed(2), +Q.gS(q.p.x, q.p.z).toFixed(2)])})}
   return out});
 
@@ -56,6 +56,7 @@ if (shots) for (const r of M) {if (r.err) continue;
   for (const [nm, ang, d, h] of [["front", 0, 3.2, .6], ["side", Math.PI / 2, 3.2, .5], ["back34", 2.4, 3.6, .9], ["side2", -Math.PI / 2, 3.2, .5], ["low", .5, 2.4, .15], ["mid", .9, 11, 3]]) {
     await page.evaluate(([r, ang, d, h]) => {const Q = window.__serQA(), a = Q.AG[r.i], y = Q.gS(a.x, a.z), A = a.yaw + ang;
       Q.lookAt(a.x + Math.sin(A) * d, y + h + .45, a.z + Math.cos(A) * d, a.x + Math.sin(a.yaw) * .35, y + .35, a.z + Math.cos(a.yaw) * .35);Q.step(1, 0)}, [r, ang, d, h]);
-    await fresh(3);await page.screenshot({path: path.join(OUT, `lion${r.i}_${nm}${mobile ? "_m" : ""}.png`)})}}
+    await fresh(3);await page.screenshot({path: path.join(OUT, `lion${r.i}_${nm}${mobile ? "_m" : ""}.png`)});
+    const m = (await measure()).find(x => x.i === r.i);console.log("shot", r.i, nm, JSON.stringify({lv: m.lv, gap: m.gap}))}}
 await browser.close();
 srv.close();

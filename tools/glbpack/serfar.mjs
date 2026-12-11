@@ -8,7 +8,9 @@
 //   LOD0's, the level it had included;
 // - a normal map per level, baked from LOD0 through the shared uv layout: LOD0's shaded normal (its vertex normal and its own
 //   normal map) re-expressed in the far level's own tangent frame, the frame three.js derives from screen derivatives, so
-//   the far level is lit as LOD0 would be. LODM's map is half LOD0's side, LOD2's a quarter.
+//   the far level is lit as LOD0 would be. LODM's map is half LOD0's side, LOD2's a quarter;
+// - every far triangle on one uv island (rechart, below), so none draws a stretch of the atlas across the body.
+// LOD0, LOD1 and PROXY are written back unchanged.
 // --check reports the outlines only. Triangle counts stay within 5% of the level's own. Needs ktx and toktx (KTX-Software 4.x).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +18,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
-import {prune,reorder,compactPrimitive} from '@gltf-transform/functions';
+import {prune,compactPrimitive} from '@gltf-transform/functions';
 import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';
 import sharp from 'sharp';
 const [,,inp,out]=process.argv,CHECK=process.argv.includes('--check');
@@ -83,6 +85,49 @@ for(const lv of['LODM','LOD2']){const p=prim(lv);if(!p)continue;const n=tris(p);
     const loss=silLoss(silScore(g0,{P:g0.P,I:ix}));if(loss<pick.loss)pick={loss,ix,tag:`wn ${WN} kt ${KT}`}}
   NEW[lv]=pick;console.log('after ',lv,pick.ix?pick.ix.length/3:n,pick.tag,pick.loss.toFixed(4),pick.ix?JSON.stringify(silScore(g0,{P:g0.P,I:pick.ix})):'')}
 
+/* ---------- one uv island per triangle ----------
+   A Tripo body's atlas is hundreds of small islands (on the buffalo seven vertices in ten sit on a seam), so a level held to
+   its seams stops at some 5000 triangles, and the permissive collapses that reach the target leave a third of the far
+   triangles spanning islands: each draws a smear of the atlas, islands and gutters, across the body (the buffalo's back a
+   shattered patchwork from above). Each such triangle is put back on one island: per corner, that island's own copy of the
+   vertex (a seam vertex has one on each side), or else the island's uv carried on past its edge from the island triangle
+   nearest the corner (the gutters around it are filled from the island's own texels, serengeti.mjs); of the islands of its
+   three corners, the one that stretches it least. The corners that change uv become new vertices. */
+const N0=g0.P.length/3,ISL=new Int32Array(N0).fill(-1);
+{const par=Int32Array.from({length:N0},(_,i)=>i),fd=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};
+  for(let t=0;t<g0.I.length;t+=3){const a=fd(g0.I[t]);par[fd(g0.I[t+1])]=a;par[fd(g0.I[t+2])]=a}for(let i=0;i<N0;i++)ISL[i]=fd(i)}
+const pk=i=>`${g0.P[i*3].toFixed(5)},${g0.P[i*3+1].toFixed(5)},${g0.P[i*3+2].toFixed(5)}`,DUP=new Map();for(let i=0;i<N0;i++){const k=pk(i);(DUP.get(k)||DUP.set(k,[]).get(k)).push(i)}
+const TG=(()=>{const G=40,cs=H0/G+1e-9,m=new Map(),k=(x,y,z)=>`${x},${y},${z}`;
+  for(let t=0;t<g0.I.length/3;t++){const c=[0,1,2].map(d=>(g0.P[g0.I[t*3]*3+d]+g0.P[g0.I[t*3+1]*3+d]+g0.P[g0.I[t*3+2]*3+d])/3);const q=k(...c.map((v,d)=>Math.floor((v-B0.lo[d])/cs)));(m.get(q)||m.set(q,[]).get(q)).push(t)}
+  return{near(p,isl){let best=-1,bd=1e9;const c=p.map((v,d)=>Math.floor((v-B0.lo[d])/cs));
+    for(let r=0;r<6&&best<0;r++)for(let x=c[0]-r;x<=c[0]+r;x++)for(let y=c[1]-r;y<=c[1]+r;y++)for(let z=c[2]-r;z<=c[2]+r;z++){
+      if(Math.max(Math.abs(x-c[0]),Math.abs(y-c[1]),Math.abs(z-c[2]))!==r)continue;const l=m.get(k(x,y,z));if(!l)continue;
+      for(const t of l){if(ISL[g0.I[t*3]]!==isl)continue;let d=0;for(const j of[0,1,2]){const v=g0.I[t*3+j];d+=Math.hypot(g0.P[v*3]-p[0],g0.P[v*3+1]-p[1],g0.P[v*3+2]-p[2])}if(d<bd){bd=d;best=t}}}
+    return best}}})();
+/* the uv of point p carried on from triangle t's own affine map (p dropped onto its plane, barycentrics not clamped) */
+function uvFrom(t,p){const[a,b,c]=[0,1,2].map(j=>g0.I[t*3+j]),A=[0,1,2].map(d=>g0.P[a*3+d]),e1=[0,1,2].map(d=>g0.P[b*3+d]-A[d]),e2=[0,1,2].map(d=>g0.P[c*3+d]-A[d]),q=p.map((v,d)=>v-A[d]);
+  const g11=dot(e1,e1),g12=dot(e1,e2),g22=dot(e2,e2),det=g11*g22-g12*g12||1e-20,q1=dot(q,e1),q2=dot(q,e2),v=(q1*g22-q2*g12)/det,w=(q2*g11-q1*g12)/det;
+  return[0,1].map(s=>g0.U[a*2+s]+(g0.U[b*2+s]-g0.U[a*2+s])*v+(g0.U[c*2+s]-g0.U[a*2+s])*w)}
+const pos=i=>[g0.P[i*3],g0.P[i*3+1],g0.P[i*3+2]];
+function stretch(cs){let pl=0,ul=0;for(let k=0;k<3;k++){const a=cs[k],b=cs[(k+1)%3];pl+=Math.hypot(...[0,1,2].map(d=>a.p[d]-b.p[d]));ul+=Math.hypot(a.uv[0]-b.uv[0],a.uv[1]-b.uv[1])}return ul/(pl||1e-9)}
+/* ix: a level's triangles as LOD0 vertices. Returns its triangles over LOD0's vertices and new ones (base vertex, uv) */
+function rechart(ix){const out=new Uint32Array(ix.length),xtra=[],xk=new Map();let moved=0;
+  for(let t=0;t<ix.length;t+=3){const v=[ix[t],ix[t+1],ix[t+2]],il=v.map(i=>ISL[i]);
+    if(il[0]===il[1]&&il[1]===il[2]){out.set(v,t);continue}
+    let best=null;for(const I of new Set(il)){const cs=v.map(i=>{if(ISL[i]===I)return{i,p:pos(i),uv:[g0.U[i*2],g0.U[i*2+1]]};
+        const d=DUP.get(pk(i)).find(j=>ISL[j]===I);if(d!=null)return{i:d,p:pos(d),uv:[g0.U[d*2],g0.U[d*2+1]]};
+        const nt=TG.near(pos(i),I);return{i,p:pos(i),uv:nt<0?[g0.U[i*2],g0.U[i*2+1]]:uvFrom(nt,pos(i)),x:1}});
+      const s=stretch(cs);if(!best||s<best.s)best={s,cs}}
+    moved++;best.cs.forEach((c,k)=>{if(!c.x){out[t+k]=c.i;return}const key=`${c.i},${c.uv[0].toFixed(5)},${c.uv[1].toFixed(5)}`;let id=xk.get(key);
+      if(id==null){id=N0+xtra.length;xtra.push({i:c.i,uv:c.uv.map(u=>Math.min(1,Math.max(0,u)))});xk.set(key,id)}out[t+k]=id})}
+  return{ix:out,xtra,moved}}
+/* a kept level's own vertices as LOD0's (the same position, the nearest uv among its copies); null for one built from other
+   vertices (serlodm's, from LOD1), which is left as it is */
+function toLod0(p){const g=geo(p),o=new Uint32Array(g.I.length);
+  for(let n=0;n<g.I.length;n++){const i=g.I[n],l=DUP.get(`${g.P[i*3].toFixed(5)},${g.P[i*3+1].toFixed(5)},${g.P[i*3+2].toFixed(5)}`);if(!l)return null;
+    let b=l[0],bd=1e9;for(const j of l){const d=Math.hypot(g0.U[j*2]-g.U[i*2],g0.U[j*2+1]-g.U[i*2+1]);if(d<bd){bd=d;b=j}}o[n]=b}
+  return o}
+
 /* ---------- normal bake, in uv space ---------- */
 /* three.js (no tangents) shades a normal map in the cotangent frame: T along the surface gradient of u, B along that of v, both
    taken perpendicular to the interpolated normal and scaled together so the longer is 1; GLTFLoader flips the map's y */
@@ -137,8 +182,15 @@ function bake(g,W,H){const F=frames(g),O=new Float32Array(W*H*3),M=new Uint8Arra
 /* ---------- write: the rebuilt levels from LOD0's vertices, each with its baked map ---------- */
 const p0=prim('LOD0');
 for(const[lv,div]of[['LODM',2],['LOD2',4]]){const n=node(lv);if(!n)continue;const mesh=n.getMesh(),old=mesh.listPrimitives()[0];let p=old;
-  if(NEW[lv].ix){p=p0.clone();p.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(NEW[lv].ix)).setBuffer(root.listBuffers()[0]));
-    compactPrimitive(p);mesh.removePrimitive(old);mesh.addPrimitive(p)}
+  const L0=NEW[lv].ix||toLod0(old);
+  if(L0){const rc=rechart(L0),buf=root.listBuffers()[0];p=p0.clone();
+    for(const s of p0.listSemantics()){const a=p0.getAttribute(s),k=a.getElementSize(),uv=s==='TEXCOORD_0',src=uv?f32(a):a.getArray(),
+        o=new(uv?Float32Array:src.constructor)((N0+rc.xtra.length)*k);o.set(src);
+      rc.xtra.forEach((x,j)=>{for(let c=0;c<k;c++)o[(N0+j)*k+c]=uv?x.uv[c]:src[x.i*k+c]});
+      p.setAttribute(s,doc.createAccessor().setType(a.getType()).setArray(o).setNormalized(!uv&&a.getNormalized()).setBuffer(buf))}
+    p.setIndices(doc.createAccessor().setType('SCALAR').setArray(rc.ix).setBuffer(buf));
+    compactPrimitive(p);mesh.removePrimitive(old);mesh.addPrimitive(p);
+    console.log('rechart',lv,`${rc.moved} of ${rc.ix.length/3} triangles onto one island, ${rc.xtra.length} new vertices`)}
   const W=Math.max(64,W0/div),H=Math.max(64,H0t/div),png=path.join(tmp,lv+'.png'),ktx=path.join(tmp,lv+'.ktx2');
   await sharp(bake(geo(p),W,H),{raw:{width:W,height:H,channels:3}}).png().toFile(png);
   execFileSync('toktx',['--t2','--genmipmap','--assign_oetf','linear','--assign_primaries','none','--encode','etc1s','--clevel','2','--qlevel','255',ktx,png],{stdio:'pipe'});
@@ -147,6 +199,7 @@ for(const[lv,div]of[['LODM',2],['LOD2',4]]){const n=node(lv);if(!n)continue;cons
   m.getNormalTextureInfo().copy(mat0.getNormalTextureInfo());p.setMaterial(m);
   if(process.env.KEEP)fs.copyFileSync(png,`${process.env.KEEP}/${path.basename(out,'.glb')}_${lv}.png`)}
 fs.rmSync(tmp,{recursive:true,force:true});
-await doc.transform(prune(),reorder({encoder:MeshoptEncoder,target:'size'}));
+/* no reorder: it would renumber LOD0's vertices too, and the lion's mane is rooted on them by index (56m-mane.js) */
+await doc.transform(prune());
 fs.writeFileSync(out,await io.writeBinary(doc));
 for(const x of root.listNodes())if(x.getMesh())console.log(x.getName(),tris(x.getMesh().listPrimitives()[0]),x.getMesh().listPrimitives()[0].getMaterial()?.getName());

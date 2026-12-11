@@ -3556,93 +3556,114 @@ function maneCol(o){const T3=MD.T3,g=o.geometry;if(g.userData.mnCol)return g.use
    face, the legs and the body behind the shoulders bare), spread evenly (a lock per few centimetres, picked by weight so the
    thick of the mane gets the most); each with its skin binding, its normal, its coat colour and its length (longer out from
    the neck and down the chest) */
-function maneRoots(o,N){const g=o.geometry,P=g.attributes.position,Nr=g.attributes.normal,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=o.skeleton.bones,BI=o.skeleton.boneInverses;
+function _mnPrep(o){const g=o.geometry,P=g.attributes.position,Nr=g.attributes.normal,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=o.skeleton.bones,BI=o.skeleton.boneInverses;
   const bp=n=>{const i=B.findIndex(b=>b.name===n);return i<0?null:new V3().setFromMatrixPosition(BI[i].clone().invert())};
-  const A=bp("tripoHead_0"),Bn=bp("tripoHead_1"),C=bp("tripoHead_3");if(!A||!Bn||!C||!Nr)return[];
+  const A=bp("tripoHead_0"),Bn=bp("tripoHead_1"),C=bp("tripoHead_3");if(!A||!Bn||!C||!Nr||!SI)return null;
   const still=new Set(B.map((b,i)=>/Limb_[1-9]|^tripo1_|Tail|bone_28|bone_30|Spine_0|Root/.test(b.name)?i:-1).filter(i=>i>=0));
   const segs=[[A,Bn],[Bn,C]],ax=new V3().subVectors(C,Bn).normalize(),bk=new V3().subVectors(A,Bn).normalize(),bm=o.bindMatrix,nm=new T.M4().copy(bm),c=maneCol(o);
-  const p=new V3(),q=new V3(),n=new V3(),cand=[];
-  let nose=C.clone(),hb=B.findIndex(b=>b.name==="tripoHead_3");
+  const p=new V3(),nose=C.clone(),hb=B.findIndex(b=>b.name==="tripoHead_3");
   for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(bm);if(_v.subVectors(p,C).dot(ax)>_v2.subVectors(nose,C).dot(ax)&&Math.abs(p.x-C.x)<.12)nose.copy(p)}
-  maneRoots.face={C:C.clone(),N:nose,hb};
-  const FA=new V3().subVectors(nose,C),FL=FA.lengthSq();
-let s=1;const rnd1=()=>(s=(s*16807)%2147483647)/2147483647;
-  for(let i=0;i<P.count;i++){let sw=0;for(let k=0;k<4;k++)if(still.has(SI.getComponent(i,k)))sw+=SW.getComponent(i,k);if(sw>.3)continue;
-    p.fromBufferAttribute(P,i).applyMatrix4(bm);let bd=1e9;
-    for(const[a,b]of segs){q.subVectors(b,a);const l=q.length(),u=cl(q.dot(_v.subVectors(p,a))/(l*l),a===A?-.6:0,1);const d=p.distanceTo(_v2.copy(a).addScaledVector(q,u));if(d<bd)bd=d}
-    /* nothing on the face: ahead of the head bone, within some 24 cm of the line to the nose (the brow, the eyes, the cheeks, the muzzle and the chin) */
-    {const tq=_v.subVectors(p,C).dot(FA)/FL;if(tq>-.05&&p.distanceTo(_v2.copy(C).addScaledVector(FA,cl(tq,0,1)))<.24)continue}
-    const back=_v.subVectors(p,A).dot(bk),fr=_v.subVectors(p,C).dot(ax);
-    /* the golden hair of the crown and the neck too, but round the face only the ruff: no lock on the muzzle, the cheeks or
-       the brow. Behind the cheeks the ruff grows over the light fur as well (it is blond there), so no coat shows between it
-       and the ears */
-    const nf=ss(-.16,-.04,fr),lo=30+12*(1-nf),hi=62+20*(1-nf),rb=ss(-.28,-.16,fr)*(1-ss(-.07,-.01,fr))*ss(.1,.16,bd);
-    const w=(1-ss(.05,.3,back))*(1-ss(-.06,.04,fr)*(1-ss(.17,.27,bd)))*Math.max(1-ss(lo,hi,c[i*4]),.85*rb)*(1-sw/.3)*ss(.06,.14,bd);
-    if(w>.2)cand.push({i,w,k:Math.pow(rnd1(),1/w),bd,fr})}
+  const FA=new V3().subVectors(nose,C);return{P,Nr,SI,SW,A,Bn,C,still,segs,ax,bk,bm,nm,c,nose,hb,FA,FL:FA.lengthSq()}}
+/* how much of the mane a rest-pose point p (vertex i) is: 0 on the face, the legs and the body behind the shoulders */
+function _mnW(X,i,p){let sw=0;for(let k=0;k<4;k++)if(X.still.has(X.SI.getComponent(i,k)))sw+=X.SW.getComponent(i,k);if(sw>.3)return null;
+  let bd=1e9;const q=_mzQ;
+  for(const[a,b]of X.segs){q.subVectors(b,a);const l=q.length(),u=cl(q.dot(_v.subVectors(p,a))/(l*l),a===X.A?-.6:0,1);const d=p.distanceTo(_v2.copy(a).addScaledVector(q,u));if(d<bd)bd=d}
+  const back=_v.subVectors(p,X.A).dot(X.bk),fr=_v.subVectors(p,X.C).dot(X.ax);
+  /* nothing on the face: ahead of the head bone, within some 24 cm of the line to the nose (the brow, the eyes, the cheeks, the
+     muzzle and the chin), but for the ring behind the cheeks and under the ears, where the ruff grows thick over the light fur */
+  const tq=_v.subVectors(p,X.C).dot(X.FA)/X.FL,fd=p.distanceTo(_v2.copy(X.C).addScaledVector(X.FA,cl(tq,0,1))),ck=(1-ss(.3,.5,tq))*ss(.125,.16,fd);
+  if(tq>-.05&&fd<.24&&ck<.5)return null;
+  /* the golden hair of the crown and the neck too, but round the face only the ruff: no lock on the muzzle, the cheeks or
+     the brow. Behind the cheeks the ruff grows over the light fur as well (it is blond there), so no coat shows between it
+     and the ears */
+  const nf=ss(-.16,-.04,fr),lo=30+12*(1-nf),hi=62+20*(1-nf),rb=Math.max(ss(-.28,-.16,fr)*(1-ss(-.07,-.01,fr))*ss(.1,.16,bd),ck);
+  const w=(1-ss(.05,.3,back))*(1-ss(-.06,.04,fr)*(1-ss(.17,.27,bd))*(1-ck))*Math.max(1-ss(lo,hi,X.c[i*4]),.9*rb)*(1-sw/.3)*ss(.06,.14,bd);
+  return{w,bd,fr,ck}}
+/* as a lion's mane is: a blond ring framing the face, the crown golden and swept back between the ears, the throat and the
+   chest cream, the neck and the shoulders behind the ring dark brown to near black, the two streaked into each other; each
+   lock dark at the root and paler to the tip. In the model's rest pose (the face at the front, about +1 in z, the withers at
+   0). j: the streaks' jitter, -.5..5. Root and tip, sRGB */
+const _mnZ={bl:[[.6,.44,.24],[.92,.78,.52]],cr:[[.55,.39,.2],[.86,.68,.4]],cm:[[.72,.6,.42],[.95,.88,.7]],dk:[[.055,.035,.024],[.27,.17,.095]]};
+function _mnZone(X,p,j){const dy=p.y-X.C.y,ring=ss(.66,.8,p.z),crown=ss(.03,.12,dy)*ss(.5,.65,p.z),
+    dk=cl(((ss(.74,.5,p.z)+.6*ss(-.5,-.7,dy)*ss(.78,.58,p.z))*(1-.6*crown)*(1-.7*ring)-.5+j*.7)*2.4+.5,0,1),cm=ss(-.2,-.42,dy)*ss(.58,.74,p.z)*(1-dk);
+  const m=(a,b,t)=>a.map((x,c)=>x+(b[c]-x)*t),zc=k=>{let c=m(_mnZ.bl[k],_mnZ.cr[k],crown);c=m(c,_mnZ.cm[k],cm);return m(c,_mnZ.dk[k],dk)};
+  return{r:zc(0),t:zc(1),dk,ring,crown,dy}}
+const _mzQ=new V3(),_mnLin=v=>Math.pow(v,2.2);
+/* where the locks grow, from the rest pose: about the neck from the withers to the head bone, the mane's dark hair only (the
+   face, the legs and the body behind the shoulders bare), spread evenly (a lock per few centimetres, picked by weight so the
+   thick of the mane gets the most); each with its skin binding, its normal, its colour and its length (longer out from
+   the neck and down the chest) */
+function maneRoots(o,N){const X=_mnPrep(o);if(!X)return[];const{P,Nr,SI,SW,C,bk,bm,nm,c,nose}=X,p=new V3(),n=new V3(),cand=[];
+  maneRoots.face={C:C.clone(),N:nose,hb:X.hb};
+  let s=1;const rnd1=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<P.count;i++){p.fromBufferAttribute(P,i).applyMatrix4(bm);const e=_mnW(X,i,p);if(!e)continue;const w=e.w;
+    if(w>.2)cand.push({i,w,k:Math.pow(rnd1(),1/w),bd:e.bd,fr:e.fr,ck:e.ck})}
   cand.sort((x,y)=>y.k-x.k);
   /* an even spread: no two roots within sp of each other (a grid of that size), sp shrunk until there are enough */
   let out=[];for(let sp=.05;sp>.008&&out.length<N;sp*=.85){out=[];const G=new Set(),key=(x,y,z)=>x+","+y+","+z;
     for(const e of cand){if(out.length>=N)break;p.fromBufferAttribute(P,e.i).applyMatrix4(bm);const x=Math.floor(p.x/sp),y=Math.floor(p.y/sp),z=Math.floor(p.z/sp);
       let hit=false;for(let dx=-1;dx<2&&!hit;dx++)for(let dy=-1;dy<2&&!hit;dy++)for(let dz=-1;dz<2&&!hit;dz++)if(G.has(key(x+dx,y+dy,z+dz)))hit=true;
       if(hit)continue;G.add(key(x,y,z));out.push(e)}}
-  /* as a lion's mane is: a blond ruff framing the face, the crown golden and swept back between the ears, the throat and the
-     top of the chest cream, the neck and the shoulders behind the ruff dark brown to near black, the two streaked into each
-     other; each lock dark at the root and paler to the tip (sRGB here) */
-  const lin=v=>Math.pow(v,2.2),Z={bl:[[.55,.42,.26],[.9,.8,.62]],cr:[[.5,.37,.21],[.82,.68,.47]],cm:[[.66,.56,.42],[.95,.9,.79]],dk:[[.065,.04,.026],[.26,.16,.085]]};
   return out.map(e=>{const i=e.i;p.fromBufferAttribute(P,i).applyMatrix4(bm);n.fromBufferAttribute(Nr,i).transformDirection(nm);
-    /* in the model's rest pose (the face at the front, about +1 in z, the withers at 0): the ruff at the front, the crown on
-       top towards the front, the throat under the chin, the dark behind the ruff and low on the chest */
-    const dy=p.y-C.y,ring=ss(.68,.8,p.z),crown=ss(.03,.12,dy)*ss(.5,.65,p.z),
-      dk=cl(((ss(.66,.42,p.z)+.6*ss(-.5,-.7,dy)*ss(.75,.55,p.z))*(1-.7*crown)-.5+(rnd1()-.5)*.7)*2.4+.5,0,1),cm=ss(-.25,-.45,dy)*ss(.6,.75,p.z)*(1-dk);
-    const zc=k=>{const m=(a,b,t)=>a.map((x,c)=>x+(b[c]-x)*t);let c=m(Z.bl[k],Z.cr[k],crown);c=m(c,Z.cm[k],cm);return m(c,Z.dk[k],dk)};
-    const vr_=.93+.14*rnd1(),tx=[0,1,2].map(k=>c[i*4+k]/255),cr=zc(0).map((v,k)=>lin(v*vr_)*.8+tx[k]*.2*(.6+.4*dk)),ct=zc(1).map(v=>lin(Math.min(1,v*vr_)));
+    const Zn=_mnZone(X,p,rnd1()-.5),{dk,ring,crown}=Zn;
+    const vr_=.93+.14*rnd1(),tx=[0,1,2].map(k=>c[i*4+k]/255),cr=Zn.r.map((v,k)=>_mnLin(v*vr_)*.9+tx[k]*.1*(.6+.4*dk)),ct=Zn.t.map(v=>_mnLin(Math.min(1,v*vr_)));
     /* the hair grows away from the face (up and back off the brow, out from the cheeks, down off the throat), back along the
-       neck and down; the ruff stands out round the face more than it falls */
+       neck and down; the ring stands out round the face more than it falls, so the mane is a round full frame about the head */
     const fa=new V3().subVectors(nose,C),tq=cl(_v.subVectors(p,C).dot(fa)/fa.lengthSq(),-.8,1),out=new V3().subVectors(p,fa.multiplyScalar(tq).add(C)).normalize();
-    const d=new V3().copy(out).multiplyScalar((.6+.3*ring)*(1-.5*crown)).addScaledVector(n,.25+.1*ring).add(_v2.set(0,-.5+.3*ring+.25*crown,0)).addScaledVector(bk,.45+.5*crown).normalize();
-    const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.07+.07*ss(.12,.3,e.bd)+.09*chest)*(1+.25*dk)*(1-.3*ring*(1-dk))*(.68+.64*rnd1())*(1-.35*ss(-.16,-.02,e.fr));
+    const d=new V3().copy(out).multiplyScalar((.75+.35*ring+.3*e.ck)*(1-.5*crown)).addScaledVector(n,.32+.12*ring).add(_v2.set(0,-.5+.3*ring+.25*crown,0)).addScaledVector(bk,(.45+.5*crown)*(1-.5*e.ck)).normalize();
+    const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.085+.085*ss(.12,.3,e.bd)+.1*chest+.04*e.ck)*(1+.25*dk)*(1-.2*ring*(1-dk))*(.7+.6*rnd1())*(1-.3*ss(-.16,-.02,e.fr)*(1-e.ck));
     return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
-      cr,ct,v:Math.floor(rnd1()*8),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
-/* the strands on a card: eight kinds side by side in one texture, each some forty fine hairs of uneven length, width and
-   shade drawn root (top) to tip, near parallel, drawing a little together towards the tips, fading in at the root (no card's top edge shows) and out over their last half, over a few broader
-   ones at the root so the card is full there; white for the vertex colour to tint */
+      cr,ct,dk,v:Math.floor(rnd1()*8),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
+/* the coat under the hair takes the mane's colours as well (each LOD's own vertices), so where the strands part it is the dark
+   of the neck or the cream of the chest that shows, not the model's one brown: aMz, the zone's root colour (linear) and how
+   much of the mane the vertex is */
+function maneTint(o){const g=o.geometry;if(g.attributes.aMz)return true;const X=_mnPrep(o);if(!X)return false;const P=X.P,n=P.count,a=new Float32Array(n*4),p=new V3();for(let i=0;i<n;i++)a[i*4+3]=1;
+  for(let i=0;i<n;i++){p.fromBufferAttribute(P,i).applyMatrix4(X.bm);const e=_mnW(X,i,p);if(!e||e.w<.05)continue;
+    const Zn=_mnZone(X,p,_mjh(p.x*31,p.z*31+p.y*17)-.5),m=(Zn.r.map((v,k)=>v*.55+Zn.t[k]*.45));
+    a[i*4]=_mnLin(m[0]);a[i*4+1]=_mnLin(m[1]);a[i*4+2]=_mnLin(m[2]);a[i*4+3]=1-ss(.05,.5,e.w)*(1-.4*e.ck)}
+  g.setAttribute("aMz",new T.BA(a,4));return true}
+/* the strands on a card: eight kinds side by side in one texture, each some fifty fine hairs of uneven length (fainter and a little shorter towards the card's sides, so no card has an edge), width and
+   shade drawn root (top) to tip, near parallel, drawing a little together towards the tips, fading in at the root (no card's top edge shows) and out over their last half, (the coat under the hair is the mane's colour, so no broad strands are
+   needed to fill the card at the root, and none ends half way down as an edge); white for the vertex colour to tint */
 let _mnTex=null;
 function maneTex(){if(_mnTex)return _mnTex;const T3=MD.T3,W2=512,H2=1024,cv=document.createElement("canvas");cv.width=W2;cv.height=H2;const x=cv.getContext("2d");
   let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;x.lineCap="round";
   for(let v=0;v<8;v++){const x0=v*64,cl2=[x0+14+r()*36,x0+14+r()*36];
-    for(let k=0;k<44;k++){const base=k<6,cx=x0+3+r()*58,L=H2*(base?.3+.2*r():.62+.37*r()),w0=base?6+r()*4:1.3+r()*1.6,g=cl2[k&1],pull=.08+.17*r(),b=Math.round(k%9===8?90+r()*40:150+r()*105),wv=(r()-.5)*4,ph=r()*6;
+    for(let k=0;k<52;k++){const cx=x0+32+(r()+r()-1)*29,ed=ss(0,.45,Math.min(cx-x0,x0+64-cx)/32),L=H2*(.62+.37*r())*(.86+.14*ed),w0=1.3+r()*1.6,g=cl2[k&1],pull=.03+.09*r(),b=Math.round(k%9===8?90+r()*40:150+r()*105),wv=(r()-.5)*7,ph=r()*6;
       let px=cx,py=0;const st=36;
-      for(let j=1;j<=st;j++){const t=j/st,y=t*L,xx=cx+(g-cx)*pull*Math.pow(t,1.6)+Math.sin(t*4+ph)*wv,w=w0*(1-t*.85),al=(1-ss(.5,1,t))*ss(0,.07,t);
+      for(let j=1;j<=st;j++){const t=j/st,y=t*L,xx=cx+(g-cx)*pull*Math.pow(t,1.6)+Math.sin(t*4+ph)*wv,w=w0*(1-t*.85),al=(1-ss(.5,1,t))*ss(0,.07,t)*(.45+.55*ed);
         x.strokeStyle=`rgba(${b},${b},${b},${al.toFixed(3)})`;x.lineWidth=w;x.beginPath();x.moveTo(px,py);x.lineTo(xx,y);x.stroke();px=xx;py=y}}}
   const t=new T3.CanvasTexture(cv);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T3.ClampToEdgeWrapping;return _mnTex=t}
-/* each card is laid out on the GPU from its lock's points (uP: a row per lock, its points then the skin's normal there and the
-   card's width): a ribbon along the lock turned to the eye (a little towards the skin's normal so it never goes edge-on),
-   its root a centimetre into the mane, narrowing to the tip; two more cards on the lock (desktop) are turned some 65 degrees
-   either way about it and stand a little off the skin, so a lock has depth from any side and the layers overlap instead of hanging
-   as one sheet; each card a little shorter than its lock by its own share and gently waved in its plane, so the tips of
-   neighbouring locks do not end in a row. The card's normal is half the skin's and half the way across the strand towards the sun (uLd), so a lock
-   off the far side of the ruff, against the face, isn't a dark cut.
+/* the strands are laid out on the GPU from their lock's points (uP: a row per lock, its points then the skin's normal there and
+   the lock's width): a lock is a guide for a few thin strand cards (aO: each its own offset across the lock and off the skin,
+   and its share of the lock's length), which grow from about the lock's root (spread along the skin, off it only further out, so no strand starts in the air)
+   and draw together towards the tip, some locks more than others, so the hair
+   clumps; each a narrow ribbon turned to the eye (a little towards the skin's normal so it never goes edge-on), its root a
+   centimetre into the mane, narrowing to the tip and gently waved. The strand's normal is half the skin's and half the way
+   across it towards the sun (uLd), so a lock off the far side of the ruff, against the face, isn't a dark cut.
    Hair light: the coat's lambert, darker deep in the mane (the roots), two highlights along the strand (Kajiya-Kay), a
    bright narrow one and a broad one in the hair's colour, both only where the sun reaches (the diffuse share of the sun,
    shadow and all), and the sun through the tips when it is behind them */
 function maneHairMat(U){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneTex(),vertexColors:true,roughness:.85,metalness:0,side:T3.DoubleSide,alphaTest:MSAA>0?.22:.4,alphaToCoverage:MSAA>0});
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform highp sampler2D uP;uniform vec3 uCm,uLd;uniform float uK;attribute vec3 aJI;varying vec3 vTv;varying float vT;")
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform highp sampler2D uP;uniform vec3 uCm,uLd;uniform float uK;attribute vec3 aJI,aO;varying vec3 vTv;varying float vT;")
       .replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
-        int j_=int(aJI.x+.5),i_=int(aJI.y+.5),K_=int(uK+.5);bool c2=aJI.z>.5;
+        int j_=int(aJI.x+.5),i_=int(aJI.y+.5),K_=int(uK+.5);
         vec3 hP=texelFetch(uP,ivec2(i_,j_),0).xyz,pa_=texelFetch(uP,ivec2(max(i_-1,0),j_),0).xyz,pb_=texelFetch(uP,ivec2(min(i_+1,K_),j_),0).xyz;
+        vec3 r0_=texelFetch(uP,ivec2(0,j_),0).xyz,r1_=texelFetch(uP,ivec2(1,j_),0).xyz;
         vec4 nw_=texelFetch(uP,ivec2(K_+1,j_),0);vec3 nn_=nw_.xyz;float t_=float(i_)/float(K_);vT=t_;
-        vec3 T_=normalize(pb_-pa_+nn_*1e-5),S_=normalize(cross(T_,normalize(normalize(uCm-hP)*.75+nn_*.25)));
-        if(c2){float sg=aJI.z>1.5?-1.:1.;S_=normalize(S_*.42+cross(T_,S_)*.91*sg);hP+=(S_*.006*sg+nn_*.011*(aJI.z))*(1.-.5*t_);}
-        float h_=fract(sin(float(j_)*12.9898+aJI.z*78.233)*43758.5453);vec3 r_=texelFetch(uP,ivec2(0,j_),0).xyz;
-        hP=r_+(hP-r_)*(c2?.7+.3*h_:.88+.12*h_);hP+=S_*sin(t_*4.+h_*6.28)*.007*t_;
-        if(i_==0)hP-=nn_*.01;hP+=S_*position.x*nw_.w*(1.-.25*t_)*(c2?.32:.4);
+        vec3 T_=normalize(pb_-pa_+nn_*1e-5),B_=normalize(cross(normalize(r1_-r0_+nn_*1e-5),nn_)+nn_*1e-4);
+        float h_=fract(sin(float(j_)*12.9898+aJI.z*78.233)*43758.5453),g_=fract(sin(float(j_)*39.346)*43758.5453);
+        hP=r0_+(hP-r0_)*aO.z+(B_*aO.x*(.5+.5*smoothstep(0.,.3,t_))+nn_*aO.y*smoothstep(0.,.4,t_))*(1.-(.45+.4*g_)*pow(t_,1.3));
+        vec3 S_=normalize(cross(T_,normalize(normalize(uCm-hP)*.75+nn_*.25)));
+        hP+=S_*sin(t_*4.+h_*6.28)*.006*t_+cross(T_,S_)*sin(t_*3.+h_*4.)*.004*t_;
+        if(i_==0)hP-=nn_*.01;hP+=S_*position.x*nw_.w*(1.-.5*t_)*.27;
         vec3 k_=uLd-dot(uLd,T_)*T_;objectNormal=normalize(nn_+normalize(k_+nn_*1e-4));vTv=(modelViewMatrix*vec4(T_,0.)).xyz;`)
       .replace("#include <begin_vertex>","vec3 transformed=hP;");
     sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <common>","#include <common>\nvarying vec3 vTv;varying float vT;")
       /* the strands thin out in the mip chain: their coverage is held up as the texels per pixel grow */
       .replace("#include <alphatest_fragment>","{vec2 du_=fwidth(vMapUv*vec2(512.,1024.));diffuseColor.a=min(1.,diffuseColor.a*clamp(.7+.3*max(du_.x,du_.y),1.,1.5));}\n#include <alphatest_fragment>")
-      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=mix(.42,1.,smoothstep(0.,.55,vT));")
+      .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=mix(.48,1.,smoothstep(0.,.5,vT));")
       .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS>0\n"+
       "{vec3 Tn=normalize(vTv),Vv=normalize(vViewPosition),Ld=directionalLights[0].direction,Lc=directionalLights[0].color,Hh=normalize(Ld+Vv);"+
       "float sh_=clamp(dot(reflectedLight.directDiffuse,vec3(1.))*3.14159/max(dot(diffuseColor.rgb*Lc,vec3(1.)),1e-4),0.,1.);"+
@@ -3651,24 +3672,34 @@ function maneHairMat(U){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneT
       "float t1=dot(normalize(Tn-normal*.08),Hh),t2=dot(normalize(Tn+normal*.25),Hh);"+
       "reflectedLight.directSpecular+=Lc*sh_*(pow(sqrt(max(0.,1.-t1*t1)),110.)*.11+pow(sqrt(max(0.,1.-t2*t2)),20.)*.26*diffuseColor.rgb);"+
       "reflectedLight.directDiffuse+=diffuseColor.rgb*Lc*sh_*pow(max(0.,dot(-Vv,Ld)),3.)*.55*vT;}\n#endif")};
-  mt.customProgramCacheKey=()=>"serMane2"+(MSAA>0?"c":"");return mt}
+  mt.customProgramCacheKey=()=>"serMane3"+(MSAA>0?"c":"");return mt}
 /* the coat's outline sheen ruffles in a gust too, for both lions: a little brighter where a band of the wind's stir crosses the
    fur, nothing in a calm */
-function furMat(mt,U){const ob=mt.onBeforeCompile,ck=mt.customProgramCacheKey;
+function furMat(mt,U,tn){const ob=mt.onBeforeCompile,ck=mt.customProgramCacheKey;
   mt.onBeforeCompile=(sh,r)=>{ob(sh,r);Object.assign(sh.uniforms,U);
+    /* aMz.w is 1 less the mane's share: a geometry without it (all 0, 0, 0, 1) keeps its own colour */
+    if(tn&&!sh.vertexShader.includes("aMz")){sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aMz;varying vec4 vMz;").replace("#include <begin_vertex>","#include <begin_vertex>\nvMz=aMz;");
+      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec4 vMz;").replace("#include <map_fragment>","#include <map_fragment>\n"+
+        "{float l_=dot(diffuseColor.rgb,vec3(.3,.59,.11)),z_=dot(vMz.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vMz.rgb*clamp(sqrt(l_/max(z_,.004)),.6,1.4),.9*(1.-vMz.w));}")}
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uFr;")
       .replace("pow(1.-nv,3.)*.06","pow(1.-nv,3.)*.06*(1.+uFr.x*(.5+.5*sin(dot(vWw,vec3(2.9,2.1,2.5))-uFr.y)))")};
-  mt.customProgramCacheKey=()=>ck()+"fur";mt.needsUpdate=true}
+  mt.customProgramCacheKey=()=>ck()+"fur"+(tn?"t":"");mt.needsUpdate=true}
 /* the locks at each level: all of them on the full body, half on LOD1, a third on the phone level, none further out; the
-   locks are in random order, so each share is spread over the whole mane. K: points per lock after the root; C: cards per lock */
-const MANE_N=MOB?900:2800,MANE_K=MOB?3:4,MANE_C=MOB?1:3,MANE_LV=[1,.5,.34,0];
+   locks are in random order, so each share is spread over the whole mane. K: points per lock after the root; C: strands per lock */
+const MANE_N=MOB?700:1800,MANE_K=MOB?3:4,MANE_C=MOB?2:4,MANE_LV=[1,.5,.34,0];
 function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE_N);if(!R.length)return null;
   const T3=MD.T3,n=R.length,K=MANE_K,Cc=MANE_C,vr=2*(K+1),nv=n*Cc*vr,g=new T.BG();
-  const pos=new Float32Array(nv*3),ji=new Float32Array(nv*3),col=new Float32Array(nv*3),uv=new Float32Array(nv*2);
-  for(let j=0;j<n;j++){const L=R[j];for(let c=0;c<Cc;c++){const vv=(L.v+c*3)%8;for(let i=0;i<=K;i++){const t=i/K,f=Math.pow(t,.8);
-    for(let e=0;e<2;e++){const q=(j*Cc+c)*vr+i*2+e;pos[q*3]=e?1:-1;ji[q*3]=j;ji[q*3+1]=i;ji[q*3+2]=c;
-      for(let ch=0;ch<3;ch++)col[q*3+ch]=L.cr[ch]+(L.ct[ch]-L.cr[ch])*f;uv[q*2]=(vv+(e?.94:.06))/8;uv[q*2+1]=1-t*.98}}}}
+  const pos=new Float32Array(nv*3),ji=new Float32Array(nv*3),col=new Float32Array(nv*3),uv=new Float32Array(nv*2),ao=new Float32Array(nv*3);
+  /* the strands of a lock: one down its middle at its full length, the rest spread across it and off the skin, shorter; the
+     deeper a strand lies the darker its root (the hair over it shades it) */
+  let s=3;const r=()=>(s=(s*16807)%2147483647)/2147483647,sp=MOB?.03:.026;
+  for(let j=0;j<n;j++){const L=R[j];for(let c=0;c<Cc;c++){const vv=(L.v+c*3)%8,ox=c?(r()-.5)*2*sp:0,oy=c?r()*sp*.9:sp*.45,lf=c?.62+.4*r():.92+.08*r(),
+      dp=oy/(sp*.9),br=.92+.16*r();
+    for(let i=0;i<=K;i++){const t=i/K,f=Math.pow(t,.8),sh=br*(.62+.38*dp+(1-.62-.38*dp)*t);
+    for(let e=0;e<2;e++){const q=(j*Cc+c)*vr+i*2+e;pos[q*3]=e?1:-1;ji[q*3]=j;ji[q*3+1]=i;ji[q*3+2]=c;ao[q*3]=ox;ao[q*3+1]=oy;ao[q*3+2]=lf;
+      for(let ch=0;ch<3;ch++)col[q*3+ch]=(L.cr[ch]+(L.ct[ch]-L.cr[ch])*f)*sh;uv[q*2]=(vv+(e?.94:.06))/8;uv[q*2+1]=1-t*.98}}}}
   const ia=new Uint32Array(n*Cc*K*6);let w=0;for(let j=0;j<n;j++)for(let c=0;c<Cc;c++)for(let i=0;i<K;i++){const a=(j*Cc+c)*vr+i*2;ia.set([a,a+1,a+2,a+1,a+3,a+2],w);w+=6}
+  g.setAttribute("aO",new T.BA(ao,3));
   g.setAttribute("position",new T.BA(pos,3));g.setAttribute("aJI",new T.BA(ji,3));g.setAttribute("color",new T.BA(col,3));g.setAttribute("uv",new T.BA(uv,2));
   g.boundingSphere=new T3.Sphere(new V3(),1e4);
   const IX=MANE_LV.map(f=>new T.BA(ia.subarray(0,Math.round(n*f)*Cc*K*6),1));g.setIndex(IX[0]);
@@ -3707,6 +3738,9 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
       gu=U*(.8+.32*sw+.45*(wv-.3)),fl=U*.16*Math.sin(t*wf*.71-dw*4+L.ph*.3);
     const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.1*fl;
     d.multiplyScalar(1/(K*sl||1));
+    /* a lock rooted inside the face's capsule (the ring behind the cheeks) has it shrunk to its root, so it is not shoved off
+       its own root every step */
+    let kf=1;if(fo){const tq=cl(((r.x-fc.x)*fdx+(r.y-fc.y)*fdy+(r.z-fc.z)*fdz)/fl2,0,1),rl=Math.hypot(r.x-fc.x-fdx*tq,r.y-fc.y-fdy*tq,r.z-fc.z-fdz*tq),rr=(.2-.06*tq)*fs;if(rl<rr)kf=Math.max(0,rl-.01)/rr}
     for(let s2=0;s2<sub;s2++){P[b]=r.x;P[b+1]=r.y;P[b+2]=r.z;
       for(let i=1;i<=K;i++){const q=b+i*3,p0=q-3;let vx_=(P[q]-Q[q]),vy_=(P[q+1]-Q[q+1]),vz_=(P[q+2]-Q[q+2]);Q[q]=P[q];Q[q+1]=P[q+1];Q[q+2]=P[q+2];
         /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before, per second so it
@@ -3718,7 +3752,7 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
         let x=P[q]+vx_*.985+(tx-P[q])*k,y=P[q+1]+vy_*.985+(ty-P[q+1])*k,z=P[q+2]+vz_*.985+(tz-P[q+2])*k;
         /* never into the mane it lies on: no point further under the root's skin than a centimetre */
         const u=(x-r.x)*nn.x+(y-r.y)*nn.y+(z-r.z)*nn.z;if(u<-.01){const e=-.01-u;x+=nn.x*e;y+=nn.y*e;z+=nn.z*e}
-        if(fo){const tq=cl(((x-fc.x)*fdx+(y-fc.y)*fdy+(z-fc.z)*fdz)/fl2,0,1),cx_=fc.x+fdx*tq,cy_=fc.y+fdy*tq,cz_=fc.z+fdz*tq,rr=(.2-.06*tq)*fs;
+        if(fo){const tq=cl(((x-fc.x)*fdx+(y-fc.y)*fdy+(z-fc.z)*fdz)/fl2,0,1),cx_=fc.x+fdx*tq,cy_=fc.y+fdy*tq,cz_=fc.z+fdz*tq,rr=(.2-.06*tq)*fs*kf;
           let qx=x-cx_,qy=y-cy_,qz=z-cz_;const ql=Math.hypot(qx,qy,qz);if(ql<rr&&ql>1e-5){x=cx_+qx/ql*rr;y=cy_+qy/ql*rr;z=cz_+qz/ql*rr}}
         const ex=x-P[p0],ey=y-P[p0+1],ez=z-P[p0+2],el=Math.hypot(ex,ey,ez)||1;P[q]=P[p0]+ex/el*sl;P[q+1]=P[p0+1]+ey/el*sl;P[q+2]=P[p0+2]+ez/el*sl}}
     const w0=(MOB?.041:.036)*(.8+.4*L.f),o4=j*(K+2)*4,PT=H.PT;
@@ -3727,7 +3761,8 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   H.U.uCm.value.copy(cam);H.U.uLd.value.set(lx,ly,lz);H.tex.needsUpdate=true}
 const MANES=[];
 function maneAttach(a,mane){const D=a.md,U={uFr:{value:new T.V2()}};
-  for(const o of["LOD0","LOD1","LODM"].map(k=>D.L[k]).filter(Boolean))furMat(o.material,U);
+  const Ls=["LOD0","LOD1","LODM"].map(k=>D.L[k]).filter(Boolean),tn=mane&&Ls.every(o=>maneTint(o));
+  for(const o of Ls)furMat(o.material,U,tn);
   const Mn={a,U,H:mane?maneHair(D):null};MANES.push(Mn);
   /* a model that lands after the savanna's warm-up (past the build's wait): the hair is shown once its programs are linked */
   if(Mn.H&&window.__serReady){const H=Mn.H,p=warm(H.m);H.w=1;H.m.visible=false;p.then(()=>{H.w=0})}

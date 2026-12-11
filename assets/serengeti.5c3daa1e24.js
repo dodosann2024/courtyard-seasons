@@ -280,8 +280,9 @@ terM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,terU);
       vec3 thB=mix(vec3(.15,.1,.03),vec3(.034,.062,.017),gS),thT=mix(vec3(.6,.45,.17),mix(vec3(.135,.215,.062),vec3(.115,.25,.045),smoothstep(.8,1.,uGreen)),gS);
       float th=.5*dn2(vWp.xz*vec2(38.,6.))+.5*dn2(vWp.zx*vec2(38.,6.)+3.);th=mix(.5,th,1.-smoothstep(.02,.09,fw));
       vec4 gm2=texture2D(uGM2,(vWp.xz+vec2(27.,22.))*vec2(1./54.,1./44.));float tq=1.-step(.5,vK.z),bare=gm2.r*tq,brn=gm2.g*tq,dug=gm2.b*tq;
-      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw */
-      float far=smoothstep(8.,16.,distance(vWp,uCam));
+      /* seen from afar the floor between the tufts is their shaded lower blades, not lit straw; the phone's near tufts are
+         too sparse to hide a floor that changes at 8 m, so there it is mostly the far one throughout */
+      float far=max(smoothstep(8.,16.,distance(vWp,uCam)),${MOB?".8":"0."});
       /* kept a shade under the tufts so the floor never shows through as spots, but varied as a sward is: drifts of paler
          straw and greener hollows a few metres across, a green-olive cast at a metre, and a fine mottle */
       float pz=dfbm(vWp.xz*.17+3.),pz2=dn2(vWp.xz*.85+1.7);
@@ -907,9 +908,10 @@ const grShader=sh=>{Object.assign(sh.uniforms,grU);
        #endif
        }`)};
 grM.onBeforeCompile=grShader;grCM.onBeforeCompile=grShader;withSoft(grM,"serGrassS");withSoft(grCM,"serGrassCS");coverage(grCM,256);
-/* one tuft: n curved, tapering blades round a small base */
+/* one tuft: n curved, tapering blades round a small base; the phone has about a third as many blades near, so its are wider
+   and the floor does not show between them */
 function tuftGeo(n,seg,seed,wide){const r=lcg(seed),P=[],B=[],I=[],S=[],X=[];wide=wide||1;
-  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=.016+.012*r(),ph=r();
+  for(let b=0;b<n;b++){const a=r()*TAU,rad=(.04+.14*Math.sqrt(r()))*wide,bx=Math.cos(a)*rad,bz=Math.sin(a)*rad,la=a+(r()-.5)*.8,lean=.18+.42*r(),h=.55+.45*r(),w=(.016+.012*r())*(MOB?1.65:1),ph=r();
     const dx=Math.cos(la),dz=Math.sin(la),tx=-dz,tz=dx,o=P.length/3;
     for(let i=0;i<=seg;i++){const t=i/seg,x=bx+dx*lean*t*t*h,y=t*h*(1-.25*lean*t),z=bz+dz*lean*t*t*h,ww=w*(1-t*.92);
       if(i<seg){P.push(x-tx*ww,y,z-tz*ww,x+tx*ww,y,z+tz*ww);B.push(t,ph,t,ph)}else{P.push(x,y,z);B.push(t,ph)}}

@@ -210,14 +210,15 @@ const _mtp=[0,0,0];
 function murTL(i,t,ld){const P=MU.per[i],U=MU.U,rn=MU.arr[2][i*4+(ld?1:0)],k=cl((t-(ld?U.uTl.value:U.uTo.value)-rn*U.uSpr.value)/U.uDur.value,0,1);
   if(k<=0)return ld?murFly(i,t):P;const F=murFly(i,t),e=k*k*(3-2*k),A=ld?F:P,B=ld?P:F,h=ld?1.6:1.2,f=ld?.35:.2;
   for(let c=0;c<3;c++){const m=P[c]+(c===1?h:0)+(F[c]-P[c])*f,a=A[c]+(m-A[c])*e,b=m+(B[c]-m)*e;_mtp[c]=a+(b-a)*e}return _mtp}
-function murSort(mg,tl){const N=MU.n,per=MU.per,d=new Float32Array(N),ix=new Uint32Array(N);
+function murSort(mg,tl){const N=MU.n,per=MU.per;if(!MU.sx||MU.sx.length!==N){MU.sx=new Uint32Array(N);MU.sdd=new Float32Array(N);MU.sp=new Array(N);MU.sd=new Float32Array(N);MU.sc=new Float32Array(N*4)}
+  const d=MU.sdd,ix=MU.sx,sp=MU.sp,sd=MU.sd,c=MU.sc;
   De.getWorldDirection(_msd);_msf.copy(De.position).add(_msd);W.worldToLocal(_msf);_msf.sub(_cl).normalize();
   const half=Math.atan(Math.tan(De.fov*Math.PI/360)*Math.sqrt(1+De.aspect*De.aspect))+.26;
   for(let i=0;i<N;i++){const p=tl?murTL(i,MU.ck,tl===2):mg?murFly(i,MU.ck):per[i],x=p[0]-_cl.x,y=p[1]-_cl.y,z=p[2]-_cl.z,r=Math.hypot(x,y,z);
     d[i]=r<1+mg||Math.acos(cl((x*_msf.x+y*_msf.y+z*_msf.z)/r,-1,1))<half+Math.asin(Math.min(1,mg/r))?r:1e9+r;ix[i]=i}
-  ix.sort((a,b)=>d[a]-d[b]);MU.per=Array.from(ix,i=>per[i]);MU.sd=Float32Array.from(ix,i=>d[i]);
-  for(const A of MU.arr){const c=A.slice();for(let n=0;n<N;n++)A.set(c.subarray(ix[n]*4,ix[n]*4+4),n*4)}
-  for(const a of MU.att)a.needsUpdate=true;_mso.copy(_cl);MU.sdir=_msd.clone();MU.sasp=De.aspect*100+De.fov;MU.srt=mg?2:1}
+  ix.sort((a,b)=>d[a]-d[b]);for(let n=0;n<N;n++){sp[n]=per[ix[n]];sd[n]=d[ix[n]]}MU.sp=per;MU.per=sp;
+  for(const A of MU.arr){c.set(A);for(let n=0;n<N;n++){const o=ix[n]*4,q=n*4;A[q]=c[o];A[q+1]=c[o+1];A[q+2]=c[o+2];A[q+3]=c[o+3]}}
+  for(const a of MU.att)a.needsUpdate=true;_mso.copy(_cl);(MU.sdir||(MU.sdir=new V3())).copy(_msd);MU.sasp=De.aspect*100+De.fov;MU.srt=mg?2:1}
 function murUpTo(r){const s=MU.sd;let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<r)lo=m+1;else hi=m}return lo}
 
 /* where the wave starts: birds go up (or come down) in order of distance from a point, with a little scatter */

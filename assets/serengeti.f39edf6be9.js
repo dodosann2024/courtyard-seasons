@@ -4834,16 +4834,16 @@ const HIDE=[];
    GPU, so a frame over a refresh there halves the rate and the scene steps unevenly. Two windows of 1.5 s running (once the
    scene is in) drawn at under 45 a second with over 30% of the steps undrawn (a 120 Hz screen leaves every other one undrawn
    at 60) take the ratio down a step (2, 1.5, 1.25 at most); the LODs already measure in
-   device pixels (devK). Given back while another scene is shown. Not on a phone (its own tier) nor on software GL */
+   device pixels (devK). Given back while another scene is shown, unless that scene has set its own. Not on a phone (its own tier) nor on software GL */
 const AQ={lv:0,r0:0,n:0,sk:0,bad:0,f:-1,t0:0,w:0},AQ_R=[2,1.5,1.25];
-function aqSet(r){if(!Cn||Cn.getPixelRatio()===r)return;Cn.setPixelRatio(r);if(Ta&&Ta.setPixelRatio)Ta.setPixelRatio(r)}
+function aqSet(r){AQ.cur=r;if(!Cn||Cn.getPixelRatio()===r)return;Cn.setPixelRatio(r);if(Ta&&Ta.setPixelRatio)Ta.setPixelRatio(r)}
 function aqStep(){if(MOB||!Cn||window.__serAQ===false||window.__cySlow&&window.__cySlow())return;const f=Cn.info.render.frame,n=performance.now(),
     hold=AQ.f<0||REV.k<1||window.__cyTurn||window.__cyFade||window.__serBusy||document.hidden;
   if(hold)AQ.t0=n;if(hold||n-AQ.t0<3e3){AQ.f=f;AQ.n=AQ.sk=0;AQ.w=n;return}
   AQ.n++;if(f===AQ.f)AQ.sk++;AQ.f=f;if(n-AQ.w<1500)return;
   AQ.bad=AQ.sk>AQ.n*.3&&(AQ.n-AQ.sk)*1e3/(n-AQ.w)<45?AQ.bad+1:0;AQ.n=AQ.sk=0;AQ.w=n;
   if(AQ.bad>=2&&AQ.lv<AQ_R.length-1){if(!AQ.lv)AQ.r0=Cn.getPixelRatio();const r=Math.min(window.devicePixelRatio||1,AQ_R[++AQ.lv]);AQ.bad=0;AQ.t0=n;if(r<Cn.getPixelRatio())aqSet(r)}}
-HIDE.push(on=>{if(!AQ.lv)return;AQ.f=-1;AQ.t0=0;if(on)aqSet(Math.min(Cn.getPixelRatio(),window.devicePixelRatio||1,AQ_R[AQ.lv]));else if(AQ.r0)aqSet(AQ.r0)});
+HIDE.push(on=>{if(!AQ.lv)return;AQ.f=-1;AQ.t0=0;if(on)aqSet(Math.min(Cn.getPixelRatio(),window.devicePixelRatio||1,AQ_R[AQ.lv]));else if(AQ.r0&&Cn.getPixelRatio()===AQ.cur)aqSet(AQ.r0)});
 window.__serAQs=()=>({lv:AQ.lv,dpr:Cn&&Cn.getPixelRatio()});
 /* the composer draws the scene into its own targets, so the canvas's antialias never reaches it: without samples there every
    distant silhouette, leaf card and grass blade is stair-stepped and crawls. The savanna multisamples them while shown. */

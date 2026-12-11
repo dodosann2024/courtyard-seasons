@@ -147,7 +147,8 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
 const _lzA=new V3(),_lzB=new V3(),_lzF=new V3(),_lzT=new V3(),_lzq=new Q4(),_lzq2=new Q4(),_lzM=new T.M4(),_lzW=[0,0,0,0],_lzA2=[null,null,null,null],_lzK={A:null,B:null,F:null};
 /* where the body meets the ground in the lie clip, in the model's frame: the lowest skin under the chest (the forelegs left
    out) and under the haunch (the folded hind legs in) and the lowest skin of each hind leg below its knee as an offset from
-   its foot bone; measured once per model off the first full lie, on its finest mesh whichever level is drawn (never the
+   its foot bone; measured once per model off the first full lie (on at most some 4000 of its vertices: each is skinned on the
+   CPU, in the frame it happens), on its finest mesh whichever level is drawn (never the
    shadow PROXY, which the phone may list first) */
 function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;
   D.inner.traverse(o=>{if(o.isSkinnedMesh&&o.name!=="PROXY"&&(!m||o.geometry.attributes.position.count>m.geometry.attributes.position.count))m=o});if(!m)return null;
@@ -155,7 +156,8 @@ function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;
   D.G.updateMatrixWorld(true);_lzM.copy(D.G.matrixWorld).invert();
   const own=new Map();R.feet.forEach((f,j)=>f.ch.forEach((b,i)=>{if(i)own.set(b,[j,i>f.k])}));
   const c=[1e9,0],h=[1e9,0],hl=R.feet.map(()=>null);
-  for(let i=0;i<g.attributes.position.count;i++){let leg=-1,lw=0,lo=0;
+  const n=g.attributes.position.count,st=Math.max(1,Math.floor(n/4000));
+  for(let i=0;i<n;i+=st){let leg=-1,lw=0,lo=0;
     for(let k=0;k<4;k++){const o=own.get(B[SI.getComponent(i,k)]);if(o){const x=SW.getComponent(i,k);lw+=x;leg=o[0];if(o[1])lo+=x}}
     const fore=leg>=0&&!R.feet[leg].hind&&lw>.5;if(fore)continue;
     m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_lzM);
@@ -203,12 +205,13 @@ function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.li
   R.feet.forEach((f,j)=>{if(!V[j])return;for(let p=0;p<2;p++){let g=1e9;for(const i of V[j][p]){m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_kWi);g=Math.min(g,_lzT.y-gS(_lzT.x,_lzT.z))}
     if(g<1e8)D.lzc[j*2+p]=cl(D.lzc[j*2+p]-(g-.004*s)*ke,-cm,cm)}})}
 /* each leg's skin below the elbow (or knee), per mesh: the vertices the bones from there down to the paw hold, a foreleg's split
-   into those nearer the paw than the elbow and the rest; a hundred or so of each, spread through the list */
+   into those nearer the paw than the elbow and the rest; at most 48 of each, spread through the list, as each is skinned on the
+   CPU every frame a lion lies in view */
 function _lieV(m,R){const g=m.geometry;if(g.userData.lzV!==undefined)return g.userData.lzV;const SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones;
   if(!SI||!SW)return g.userData.lzV=null;
   return g.userData.lzV=R.feet.map(f=>{const fi=B.indexOf(f.F),fa=new Set(f.ch.slice(f.k,-1).map(b=>B.indexOf(b))),P=[];
     for(let i=0;i<SI.count;i++){let p=0,a=0;for(let k=0;k<4;k++){const b=SI.getComponent(i,k),x=SW.getComponent(i,k);if(b===fi)p+=x;else if(fa.has(b))a+=x}
       if(p+a>.5)P.push(i)}
     const pF=_kwp(f.F,new V3()),pB=_kwp(f.B,new V3()),v=new V3(),S=[[],[]];
-    for(const i of P){m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);S[f.hind||v.distanceTo(pF)<v.distanceTo(pB)?0:1].push(i)}
-    return S.map(L=>L.filter((_,i)=>i%Math.max(1,Math.floor(L.length/100))===0))})}
+    const sp=Math.ceil(P.length/400);for(let q=0;q<P.length;q+=sp){const i=P[q];m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);S[f.hind||v.distanceTo(pF)<v.distanceTo(pB)?0:1].push(i)}
+    return S.map(L=>L.filter((_,i)=>i%Math.ceil(L.length/48)===0))})}

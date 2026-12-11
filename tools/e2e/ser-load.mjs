@@ -117,7 +117,7 @@ const backGaps = M => { const f = M.f.filter(x => x >= M.bk0 && x <= (M.bkDone |
 const backWork = M => { const w = (M.w || []).filter(x => x[0] >= M.bk0 && x[0] <= (M.bkDone || 0) + AFTER), r = x => Math.round(x * 10) / 10;
   return {long: w.filter(x => x[1] > 50).map(x => [x[0] - M.bk0, Math.round(x[1]), r(x[2] / 1e6), x[3], x[4], ...(x[6] ? [x[6]] : []), ...(x[5] ? [Object.fromEntries(Object.entries(x[5]).filter(e => e[1] > 1e6).map(e => [e[0], r(e[1] / 1e6)]))] : [])]), max: Math.round(Math.max(0, ...w.map(x => x[1]))),
     over50: w.filter(x => x[1] > 50).length, js: Math.round(w.reduce((s, x) => s + x[1], 0)), MB: r(w.reduce((s, x) => s + x[2], 0) / 1e6),
-    links: w.reduce((s, x) => s + x[3], 0), made: w.reduce((s, x) => s + x[4], 0)}; };
+    links: w.reduce((s, x) => s + x[3], 0), made: w.reduce((s, x) => s + x[4], 0), top: w.slice().sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => [x[0] - M.bk0, Math.round(x[1])])}; };
 /* closing a context rejects the navigation promise Playwright keeps for its first page; nothing waits on it */
 process.on("unhandledRejection", e => { if (!/Target page, context or browser has been closed/.test(String(e))) throw e; });
 fs.mkdirSync(OUT, {recursive: true});

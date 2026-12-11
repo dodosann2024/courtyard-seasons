@@ -3045,7 +3045,7 @@ function mdUpdate(dt){for(const a of AG){const D=a.md;if(!D)continue;RKY=a.lion?
   if(rk){const bh=.45*(D.rig&&D.rig.hh||D.C.len*.5)*a.s;let gM=-1e9;for(let k=-3;k<=3;k++)gM=Math.max(gM,gS(a.x+fx*L*.15*k,a.z+fz*L*.15*k));fl=gM-bh+.02}
   const gy=Math.max(rk?Math.min((gF+gB)/2,gC):Math.min(gF,gB,gC),fl)+.01;D.gy=D.gy==null||Math.abs(gy-D.gy)>1.5?gy:D.gy+(gy-D.gy)*Math.min(1,dt*9);D.fl=fl;
   D.G.position.set(a.x,D.gy,a.z);D.G.rotation.set(-Math.atan2(gF-gB,L),a.yaw,0,"YXZ");D.G.scale.setScalar(a.s);
-  mdGaitBody(a,D,dt);locoBody(a,D,dt);mdPlant(a,D,dt);if(a.lion)mdLie(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
+  mdGaitBody(a,D,dt);locoBody(a,D,dt);if(a.lion)mdLie(a,D,dt);mdPlant(a,D,dt);mdGaitHead(a,D,dt);locoHead(a,D,dt)}
   RKY=1e9;mdBlobs()}
 /* contact shade: a soft dark oval on the ground under each model animal (one instanced draw), where the shadow map is too
    coarse to darken the grass right under the hooves and belly */
@@ -3231,9 +3231,9 @@ function mdPlant(a,D,dt){const R=D.rig;if(!R)return;const C=D.C,s=a.s,A=a.act,W2
    them), each hind leg is let down until the lowest of its folded foot touches, and each foreleg is bent (shoulder and elbow)
    so the elbow comes down onto the stone with the forearm lying out along it, the paw at its end resting flat on it, sole down,
    turned as it stands. w: the lie clip's share of the pose */
-const _lzA=new V3(),_lzB=new V3(),_lzF=new V3(),_lzT=new V3(),_lzq=new Q4(),_lzq2=new Q4(),_lzM=new T.M4(),_lzW=[0,0,0,0];
+const _lzA=new V3(),_lzB=new V3(),_lzF=new V3(),_lzT=new V3(),_lzq=new Q4(),_lzq2=new Q4(),_lzM=new T.M4(),_lzW=[0,0,0,0],_lzA2=[null,null,null,null],_lzK={A:null,B:null,F:null};
 /* where the body meets the ground in the lie clip, in the model's frame: the lowest skin under the chest (the forelegs left
-   out) and under the haunch (the folded hind legs in), and the lowest skin of each hind leg below its knee as an offset from
+   out) and under the haunch (the folded hind legs in) and the lowest skin of each hind leg below its knee as an offset from
    its foot bone; measured once per model off the first full lie */
 function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible)m=o});if(!m)return null;
   const g=m.geometry,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones,L=C.len;if(!SI||!SW)return null;
@@ -3251,7 +3251,7 @@ function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;D.inner.tra
   const hf=R.feet.map((f,j)=>{if(!f.hind||!hl[j])return null;const p=_kwp(f.F,new V3()).applyMatrix4(_lzM);return new V3(hl[j][0]-p.x,hl[j][1]-p.y,hl[j][2]-p.z)});
   return C._lie={yc:c[0],zc:c[1],yh:h[0],zh:h[1],hf}}
 function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.lie],w=n&&n.enabled&&n.isScheduled()?n.getEffectiveWeight():0;
-  if(w<.01||!D.G.visible)return;const F=C._lie||(w>.95?_lieFit(D,R):null);if(!F)return;
+  if(w<.01||!D.G.visible)return;const F=C._lie||(w>.95?_lieFit(D,R):null);if(!F)return;if(!D.lzc)D.lzc=new Float32Array(R.feet.length*2);
   const G=D.G,s=a.s,L=C.len,fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),sw=.1*L*s,at=(z,x)=>gSd(a.x+(fx*z+fz*x)*s,a.z+(fz*z-fx*x)*s,.06*L*s);
   /* the chest and the haunch each on the stone under it: the pitch that rests both, then the height; rolled as the stone falls
      away across the body */
@@ -3260,20 +3260,43 @@ function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.li
     ro=cl(Math.atan2(at(F.zc,sw/s)+at(F.zh,sw/s)-at(F.zc,-sw/s)-at(F.zh,-sw/s),4*sw),-.2,.2);
   G.position.y+=(Y-G.position.y)*w;G.rotation.x+=(th-G.rotation.x)*w;G.rotation.z+=(ro-G.rotation.z)*w;G.updateMatrixWorld(true);_kWi.copy(W.matrixWorld).invert();
   /* each folded hind foot down (or up) to the stone under its lowest point */
-  R.feet.forEach((f,j)=>{const o=F.hf[j];if(!o)return;_kwp(f.F,_lzF);G.localToWorld(G.worldToLocal(_lzT.copy(_lzF)).add(o)).applyMatrix4(_kWi);const gp=_lzT.y-gSd(_lzT.x,_lzT.z,.03*s);_lzF.applyMatrix4(_kWi);_lzF.y-=gp*w;_lzF.applyMatrix4(W.matrixWorld);_kIk(R,f,_lzF)});
+  R.feet.forEach((f,j)=>{const o=F.hf[j];if(!o)return;_kwp(f.F,_lzF);G.localToWorld(G.worldToLocal(_lzT.copy(_lzF)).add(o)).applyMatrix4(_kWi);const gp=_lzT.y-gSd(_lzT.x,_lzT.z,.03*s);_lzF.applyMatrix4(_kWi);_lzF.y+=(D.lzc[j*2]-gp)*w;_lzF.applyMatrix4(W.matrixWorld);_kIk(R,f,_lzF)});
   /* the forelegs: the elbow behind the shoulder (or ahead) as the clip bends it, down at the stone, the forearm out from it to
-     the paw; both paws put out as far, the mean of what each leg's reach gives */
-  let k=0,fm=0;for(const f of R.feet){if(f.hind)continue;_kwp(f.A,_lzA).applyMatrix4(_kWi);_kwp(f.B,_lzB).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);
-    const l1=_lzA.distanceTo(_lzB),l2=_lzB.distanceTo(_lzF),ph=f.h0*s,e=ph,v1=_lzA.y-gSd(_lzA.x,_lzA.z,.05*s)-e,
-      sb=(_lzB.x-_lzA.x)*fx+(_lzB.z-_lzA.z)*fz<0?-1:1,de=v1<l1?Math.sqrt(l1*l1-Math.max(0,v1)**2):0;
-    _lzW[k++]=sb*de+Math.sqrt(Math.max(0,l2*l2-(e-ph)**2));fm+=_lzW[k-1]}
-  fm/=k||1;
-  for(const f of R.feet){if(f.hind)continue;_kwp(f.A,_lzA).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);
-    const lat=(_lzF.x-_lzA.x)*fz-(_lzF.z-_lzA.z)*fx;
-    _lzT.set(_lzA.x+fx*fm+fz*lat,0,_lzA.z+fz*fm-fx*lat);_lzT.y=gSd(_lzT.x,_lzT.z,.04*s)+f.h0*s+.03*s;
-    _lzF.lerp(_lzT,w).applyMatrix4(W.matrixWorld);_kIk(R,f,_lzF);f.A.updateMatrixWorld(true);
+     the paw; both paws put out as far from the shoulders, the mean of what each leg's reach gives. A shoulder that stands too
+     high for its upper arm to reach the stone (the lioness's: her chain has a joint between it and the elbow) bends from that
+     joint instead */
+  let k=0,fm=0;R.feet.forEach((f,j)=>{if(f.hind)return;_kwp(f.B,_lzB).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);const e=f.h0*s+D.lzc[j*2+1];
+    let A=f.A;_kwp(A,_lzA).applyMatrix4(_kWi);const sx=_lzA.x,sz=_lzA.z;
+    if(f.k>1&&_lzA.y-gSd(_lzB.x,_lzB.z,.05*s)-e>_lzA.distanceTo(_lzB)*.97){A=f.ch[f.k-1];_kwp(A,_lzA).applyMatrix4(_kWi)}
+    const l1=_lzA.distanceTo(_lzB),l2=_lzB.distanceTo(_lzF),sb=(_lzB.x-_lzA.x)*fx+(_lzB.z-_lzA.z)*fz<0?-1:1,ax=_lzA.x,az=_lzA.z;
+    /* the stone under the elbow and under the paw, found again from where the last guess put them */
+    let de=0,df=l2,yE=0;for(let it=0;it<3;it++){yE=gSd(ax+fx*sb*de,az+fz*sb*de,.05*s)+e;const v1=_lzA.y-yE;de=v1<l1?Math.sqrt(l1*l1-Math.max(0,v1)**2):0;
+      const f1=sb*de+df,yT=gSd(ax+fx*f1,az+fz*f1,.04*s)+f.h0*s+.03*s+D.lzc[j*2];df=Math.sqrt(Math.max(0,l2*l2-(yT-yE)**2))}
+    _lzA2[k]=A;_lzW[k++]=(ax-sx)*fx+(az-sz)*fz+sb*de+df;fm+=_lzW[k-1]});
+  fm/=k||1;k=0;
+  R.feet.forEach((f,j)=>{if(f.hind)return;_kwp(f.A,_lzA).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);
+    const lat=(_lzF.x-_lzA.x)*fz-(_lzF.z-_lzA.z)*fx,A=_lzA2[k++];
+    _lzT.set(_lzA.x+fx*fm+fz*lat,0,_lzA.z+fz*fm-fx*lat);_lzT.y=gSd(_lzT.x,_lzT.z,.04*s)+f.h0*s+.03*s+D.lzc[j*2];
+    _lzF.lerp(_lzT,w).applyMatrix4(W.matrixWorld);_lzK.A=A;_lzK.B=f.B;_lzK.F=f.F;_kIk(R,_lzK,_lzF);A.updateMatrixWorld(true);
     /* the paw turned to the body as it stands, its sole on the stone */
-    _kwq(G,_lzq).multiply(f.qF);_kwq(f.F,_lzq2).slerp(_lzq,w);_kSave(R,f.F);f.F.quaternion.copy(_kwq(f.F.parent,_lzq).invert().multiply(_lzq2))}}
+    _kwq(G,_lzq).multiply(f.qF);_kwq(f.F,_lzq2).slerp(_lzq,w);_kSave(R,f.F);f.F.quaternion.copy(_kwq(f.F.parent,_lzq).invert().multiply(_lzq2))});
+  /* then the skin itself is read where it meets the stone: the lowest of each paw (with the wrist), of each elbow's end of the
+     forearm and of each folded hind foot against the rock under it, and their heights are eased up or down by what is left (a
+     few frames to settle, then still) */
+  if(w<.9)return;let m=null;D.inner.traverse(o=>{if(!m&&o.isSkinnedMesh&&o.visible)m=o});const V=m&&_lieV(m,R);if(!V)return;
+  for(const f of R.feet)f.A.parent.updateMatrixWorld(true);const ke=Math.min(1,dt*8),cm=.12*L*s;
+  R.feet.forEach((f,j)=>{if(!V[j])return;for(let p=0;p<2;p++){let g=1e9;for(const i of V[j][p]){m.getVertexPosition(i,_lzT);_lzT.applyMatrix4(m.matrixWorld).applyMatrix4(_kWi);g=Math.min(g,_lzT.y-gS(_lzT.x,_lzT.z))}
+    if(g<1e8)D.lzc[j*2+p]=cl(D.lzc[j*2+p]-(g-.004*s)*ke,-cm,cm)}})}
+/* each leg's skin below the elbow (or knee), per mesh: the vertices the bones from there down to the paw hold, a foreleg's split
+   into those nearer the paw than the elbow and the rest; a hundred or so of each, spread through the list */
+function _lieV(m,R){const g=m.geometry;if(g.userData.lzV!==undefined)return g.userData.lzV;const SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,B=m.skeleton.bones;
+  if(!SI||!SW)return g.userData.lzV=null;
+  return g.userData.lzV=R.feet.map(f=>{const fi=B.indexOf(f.F),fa=new Set(f.ch.slice(f.k,-1).map(b=>B.indexOf(b))),P=[];
+    for(let i=0;i<SI.count;i++){let p=0,a=0;for(let k=0;k<4;k++){const b=SI.getComponent(i,k),x=SW.getComponent(i,k);if(b===fi)p+=x;else if(fa.has(b))a+=x}
+      if(p+a>.5)P.push(i)}
+    const pF=_kwp(f.F,new V3()),pB=_kwp(f.B,new V3()),v=new V3(),S=[[],[]];
+    for(const i of P){m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);S[f.hind||v.distanceTo(pF)<v.distanceTo(pB)?0:1].push(i)}
+    return S.map(L=>L.filter((_,i)=>i%Math.max(1,Math.floor(L.length/100))===0))})}
 
 /* ---------------- animals VII: the body language round the clips ----------------
    The clips walk, run and stand on the spot, the same loop for every animal of a species. Round them, for each model nearer
@@ -3598,7 +3621,7 @@ function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE
   const B=o.skeleton.bones,S=o.skeleton.boneInverses.map(bi=>new T.M4().multiplyMatrices(bi,o.bindMatrix)),F=maneRoots.face,used=[...new Set(R.flatMap(L=>L.si).concat(F.hb>=0?[F.hb]:[]))];
   return{m,g,R,n,K,IX,ix:0,o,B,S,used,F,Mb:B.map(()=>new T.M4()),
     P:new Float32Array(n*(K+1)*3),Q:new Float32Array(n*(K+1)*3),ok:new Uint8Array(n)}}
-const _mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
+const _mzK=new Float32Array(8),_mzF=new V3(),_mzG=new V3(),_mzL=new T.M4(),_mzW=new T.M4(),_mzA=new V3(),_mzB=new V3(),_mzC=new V3(),_mzE=new V3(),_mzS=new V3(),_mzT=new V3(),_mzN=new V3();
 /* a root through its four bones: e 0 the point, 1 a direction (no translation) */
 function _skin(H,L,v,e,out){out.set(0,0,0);for(let k=0;k<4;k++){const w=L.sw[k];if(!w)continue;const M=H.Mb[L.si[k]].elements;
   const x=v.x,y=v.y,z=v.z;out.x+=w*(M[0]*x+M[4]*y+M[8]*z+e*M[12]);out.y+=w*(M[1]*x+M[5]*y+M[9]*z+e*M[13]);out.z+=w*(M[2]*x+M[6]*y+M[10]*z+e*M[14])}return out}
@@ -3613,7 +3636,8 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1;
   const cam=W.worldToLocal(_mzE.copy(De.position)),ws=cl(WIND.d,0,1.2),g=windGust(a.x,a.z),wx=WIND.x,wz=WIND.z;
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
-  const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h;
+  const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h,
+    wf=1.6+1.4*ws,wv0=2.2*_mjn(a.x*.05,a.z*.05),kR=_mzK;for(let i=1;i<=K;i++)kR[i]=1-Math.exp(-h*(13-7*(i-1)/Math.max(1,K-1)));
   const pos=H.g.attributes.position.array,nor=H.g.attributes.normal.array,tan=H.g.attributes.aTan.array,vr=2*(K+1);
   /* a strand is lit by the angle to its own length, not by the skin it grows from: the card's normal half the skin's and half
      the way across the strand towards the sun, so a lock off the far side of the ruff, against the face, isn't a dark cut;
@@ -3621,14 +3645,18 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   const sl_=_mzS.copy(st.lightDir||_mzS.set(0,1,0)).transformDirection(_mzW),lx=sl_.x,ly=sl_.y,lz=sl_.z;
   for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
     if(!H.ok[j]||Math.abs(P[b]-r.x)+Math.abs(P[b+2]-r.z)>.6){for(let i=0;i<=K;i++){const q=b+i*3;P[q]=Q[q]=r.x+d.x*i/K;P[q+1]=Q[q+1]=r.y+d.y*i/K;P[q+2]=Q[q+2]=r.z+d.z*i/K}H.ok[j]=1}
-    /* the lock's own air: the gust's ripple running down the wind over the mane, and a flutter across it */
-    const ph=L.ph+t*(4+5*ws)*L.f-(r.x*wx+r.z*wz)*9,gu=U*(.75+.35*Math.sin(t*1.7*L.f-(r.x*wx+r.z*wz)*3+L.ph)),fl=U*.35*Math.sin(ph);
-    const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.15*fl;
+    /* the lock's own air, as the grass at its root has it: the grass's sway and its rolling waves (30-grass.js), at the grass's
+       pace, run on down the wind across the mane a little faster, so a swell crosses it from the windward side; a slow drift
+       across the wind with them. The locks share the beat, a lock's own phase only staggers it a little */
+    const dw=r.x*wx+r.z*wz,sw=Math.sin(t*wf-dw*3.5+L.ph*.25),wv=ss(.15,1,Math.sin(dw*.42-t*1.9+wv0)),
+      gu=U*(.8+.32*sw+.45*(wv-.3)),fl=U*.16*Math.sin(t*wf*.71-dw*4+L.ph*.3);
+    const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.1*fl;
     d.multiplyScalar(1/(K*sl||1));
     for(let s2=0;s2<sub;s2++){P[b]=r.x;P[b+1]=r.y;P[b+2]=r.z;
       for(let i=1;i<=K;i++){const q=b+i*3,p0=q-3;let vx_=(P[q]-Q[q]),vy_=(P[q+1]-Q[q+1]),vz_=(P[q+2]-Q[q+2]);Q[q]=P[q];Q[q+1]=P[q+1];Q[q+2]=P[q+2];
-        /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before (stiffer near the root) */
-        const cd=7*h,k=(.45-.25*(i-1)/K);
+        /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before, per second so it
+           holds at any frame rate: firm at the root, soft at the tip, which so trails the root's swing */
+        const cd=6*h,k=kR[i];
         vx_+=(ax*h-vx_)*cd;vy_+=(ay*h-vy_)*cd-3.2*h2;vz_+=(az*h-vz_)*cd;
         let tx=P[p0]+d.x*sl,ty=P[p0+1]+d.y*sl,tz=P[p0+2]+d.z*sl;
         if(i>1){const pp=p0-3;tx=.5*tx+.5*(P[p0]+(P[p0]-P[pp]));ty=.5*ty+.5*(P[p0+1]+(P[p0+1]-P[pp+1]));tz=.5*tz+.5*(P[p0+2]+(P[p0+2]-P[pp+2]))}

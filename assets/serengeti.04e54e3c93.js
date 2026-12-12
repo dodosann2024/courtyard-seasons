@@ -3612,7 +3612,7 @@ function maneRoots(o,N){const X=_mnPrep(o);if(!X)return[];const{P,Nr,SI,SW,C,bk,
        maneStep), the ring round the face lifting a little before it falls, so the face stays framed and the mane drapes */
     const fa=new V3().subVectors(nose,C),tq=cl(_v.subVectors(p,C).dot(fa)/fa.lengthSq(),-.8,1),out=new V3().subVectors(p,fa.multiplyScalar(tq).add(C)).normalize();
     const d=new V3().copy(out).multiplyScalar((.42+.22*ring+.2*e.ck)*(1-.5*crown)).addScaledVector(n,.16+.08*ring).add(_v2.set(0,-.55+.25*ring+.2*crown,0)).addScaledVector(bk,(.5+.45*crown)*(1-.5*e.ck)).normalize();
-    const h=new V3().copy(out).multiplyScalar(.3+.15*ring).addScaledVector(n,.18).addScaledVector(bk,.25+.1*crown);
+    const h=new V3().copy(out).multiplyScalar(.3+.15*ring).addScaledVector(n,.18).addScaledVector(bk,.3+.9*crown);
     const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.11+.11*ss(.12,.3,e.bd)+.15*chest+.05*e.ck)*(1+.45*dk)*(1-.4*crown)*(.75+.5*rnd1())*(1-.3*ss(-.16,-.02,e.fr)*(1-e.ck));
     return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),h,si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
       cr,ct,dk,v:Math.floor(rnd1()*8),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
@@ -3724,7 +3724,7 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   /* the face, a capsule from the head bone to the nose, wider at the brow: a lock blown forward slides round it, never over it */
   const F=H.F,fo=F.hb>=0,M0=fo?H.Mb[F.hb].elements:null,fc=_mzF.copy(F.C),fn=_mzG.copy(F.N);let fs=1;
   if(fo){fc.applyMatrix4(H.Mb[F.hb]);fn.applyMatrix4(H.Mb[F.hb]);fs=Math.hypot(M0[0],M0[1],M0[2])}
-  const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1;
+  const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1,fi_=1/Math.sqrt(fl2);
   const cam=W.worldToLocal(_mzE.copy(De.position)),ws=cl(WIND.d,0,1.2),g=windGust(a.x,a.z),wx=WIND.x,wz=WIND.z;
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
   const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h,
@@ -3757,7 +3757,10 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
         /* never into the mane it lies on: no point further under the root's skin than a centimetre */
         const u=(x-r.x)*nn.x+(y-r.y)*nn.y+(z-r.z)*nn.z;if(u<-.01){const e=-.01-u;x+=nn.x*e;y+=nn.y*e;z+=nn.z*e}
         if(fo){const tq=cl(((x-fc.x)*fdx+(y-fc.y)*fdy+(z-fc.z)*fdz)/fl2,0,1),cx_=fc.x+fdx*tq,cy_=fc.y+fdy*tq,cz_=fc.z+fdz*tq,rr=(.2-.06*tq)*fs*kf;
-          let qx=x-cx_,qy=y-cy_,qz=z-cz_;const ql=Math.hypot(qx,qy,qz);if(ql<rr&&ql>1e-5){x=cx_+qx/ql*rr;y=cy_+qy/ql*rr;z=cz_+qz/ql*rr}}
+          let qx=x-cx_,qy=y-cy_,qz=z-cz_;const ql=Math.hypot(qx,qy,qz);if(ql<rr&&ql>1e-5){x=cx_+qx/ql*rr;y=cy_+qy/ql*rr;z=cz_+qz/ql*rr}
+          /* and none further ahead of its own root, along the face, than 3 cm: a wind from behind lifts the mane but never
+             pours it over the face (the long locks of the crown would fall over the brow like a fringe) */
+          const af=((x-r.x)*fdx+(y-r.y)*fdy+(z-r.z)*fdz)*fi_-.03*fs;if(af>0){x-=fdx*fi_*af;y-=fdy*fi_*af;z-=fdz*fi_*af}}
         const ex=x-P[p0],ey=y-P[p0+1],ez=z-P[p0+2],el=Math.hypot(ex,ey,ez)||1;P[q]=P[p0]+ex/el*sl;P[q+1]=P[p0+1]+ey/el*sl;P[q+2]=P[p0+2]+ez/el*sl}}
     const w0=(MOB?.024:.02)*(.8+.4*L.f),o4=j*(K+2)*4,PT=H.PT;
     for(let i=0;i<=K;i++){const q=b+i*3,u=o4+i*4;PT[u]=P[q];PT[u+1]=P[q+1];PT[u+2]=P[q+2]}

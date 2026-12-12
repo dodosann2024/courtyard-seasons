@@ -37,14 +37,16 @@ function ldStage(){if(cur==="desert"){const s=desNow();return s?[s.p,s.p]:[.04,.
 if(ldBar){const m=/matrix\(([-\d.e]+)/.exec(getComputedStyle(ldBar).transform);ldSet(m?+m[1]:.04);ldE.classList.add("js");
   ldI=setInterval(()=>{if(!ldE.isConnected){clearInterval(ldI);return}const[lo,hi]=ldStage();ldSet(Math.max(ldP,lo)+(hi-Math.max(ldP,lo))*.025)},120)}
 async function ldLift(){const l=$("#ld");if(!l){window.__firstFrame=performance.now();return}
+  /* the desert is drawn only once all its models are in and made ready (app.js): until then the screen stays, with their progress */
+  for(const t=performance.now();cur==="desert"&&desBusy()&&!window.__desErr&&performance.now()-t<12e4;)await sleep(100);
   if(window.__cyFence)await window.__cyFence(15e3);
   for(const t=performance.now();cur==="desert"&&wkM&&dcUp()&&performance.now()-t<6e4;)await sleep(100);
   await raf();await raf();
   if(!l.isConnected)return;clearInterval(ldI);if(ldBar){const s=cur==="desert"&&desNow();ldSet(s&&!s.done?s.p:1)}
   /* the scene holds the frame on the screen while the screen fades (__cyFade): a next frame of seconds on a slow GPU would hold
      the fade's own frames off the screen, and the fade would be a cut. The savanna goes on drawing under it where the GPU
-     keeps up: it is arriving (clearing from a haze, the view easing in) as the screen fades */
-  window.__cyFade=cur==="serengeti"&&window.__cySlow&&!window.__cySlow()?0:1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");
+     keeps up: it is arriving (clearing from a haze, the view easing in) as the screen fades; the desert likewise */
+  window.__cyFade=(cur==="serengeti"||cur==="desert")&&window.__cySlow&&!window.__cySlow()?0:1;window.__firstFrame=performance.now();document.documentElement.classList.remove("ldg");l.classList.add("gone");
   setTimeout(()=>{l.remove();if(!(cur==="desert"&&dcUp()))window.__cyFade=0},1100)}
 /* the page turn's own WebGL context is made and its program linked then too, not in the middle of the first switch, where the
    link and the context's start-up wait behind the frames the old scene has queued. On a desktop on a fast line the desert's
@@ -244,7 +246,7 @@ function veil(on,keep){clearInterval(vlI);vlI=0;const cv=sceneCanvas();if(cv)cv.
    off the screen. In WebKit the cover waits for its check ("ok"), and that needs frames drawn */
 function unveil(){clearInterval(vlI);const t=performance.now();
   vlI=setInterval(()=>{if(cur!=="desert"&&!desWant){veil(0);return}
-    if(!(window.__cyDF>0||window.__desErr||performance.now()-t>3e4))return;
+    const w=performance.now()-t;if(!(window.__cyDF>0||window.__desErr||w>3e4&&!desBusy()||w>12e4))return;
     const ok=!wkM||!!(window.__cyq&&window.__cyq().ok),off=()=>{if(window.__cyVeil===3)window.__cyVeil=0};
     veil(0,1);raf().then(raf).then(()=>{if(window.__cyVeil!==3)return;if(!ok){off();return}cover(0,1);setTimeout(off,700)})},40)}
 /* the desert's models stream in after the page turn (tens of MB on a cold visit), so keep the pill up with their real download progress */

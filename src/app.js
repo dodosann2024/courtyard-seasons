@@ -5447,7 +5447,10 @@ function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)retur
     while(!CYdesProg.g().done&&!window.__desErr){if(!CYdesert.on)return;await new Promise(r=>setTimeout(r,120))}
     CYdesert.d=1;const W=window.__cyWarmT;requestAnimationFrame(()=>requestAnimationFrame(()=>W.push(["shown p"+Cn.info.programs.length,performance.now()])))}
   catch(e){CYdesert.d=1}finally{CYdesert.w=null}})()}
-const CYtick=()=>Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,50))]),CYSHS=[1,0,2];
+/* the next slice of a warm-up: at the next page frame (or in 50 ms). A slice is some 10 ms; when the page is held far longer than
+   that between two slices by other work (a test driving the scene in long calls), a quarter of that wait, at most a second, so
+   the warm-up still gets through */
+const CYtick=()=>{const a=performance.now();return Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,50))]).then(()=>{CYtick.b=Math.min(1e3,Math.max(10,(performance.now()-a)/4))})},CYSHS=[1,0,2];CYtick.b=10;
 /* the shadow pass draws a caster with a depth material set up from its own (side, alpha map and test, map) or with its
    customDepthMaterial: a stand-in for the caster with that material has its program made (one per kind) */
 function CYtwin(o,dk){const m=o.material;if(!o.castShadow||!m||Array.isArray(m)||!o.geometry)return null;let c=o.customDepthMaterial;
@@ -5470,22 +5473,22 @@ async function CYwarm(on,p){const WT=window.__cyWarmT=[["start",performance.now(
   for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([]):[])L[sc?2:3].push(q);
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();Cn.setRenderTarget(d===2?null:rt);Jt.fog=d===1?null:fog;
-      try{for(;i<A.length&&performance.now()-t<10;){const B=A.slice(i,i+(d>1?1:8));i+=B.length;n+=B.length;
+      try{for(;i<A.length&&performance.now()-t<CYtick.b;){const B=A.slice(i,i+(d>1?1:8));i+=B.length;n+=B.length;
           for(const m of d>1?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt))mats.add(m)}}
       finally{Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick()}}
   ph("compiled "+n);const G=[];for(const m of mats){const r=PR.get(m);r.currentProgram&&!G.includes(r.currentProgram)&&G.push(r.currentProgram);if(r.programs)for(const g of r.programs.values())G.includes(g)||G.push(g)}
   const g0=G.length||1,t0=performance.now();
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>(kn?9e3:6e3);
-    for(let i=0;i<G.length&&performance.now()-t<10;)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
+    for(let i=0;i<G.length&&performance.now()-t<CYtick.b;)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
     p(.4+.2*(1-G.length/g0));await CYtick()}
   ph("linked "+g0);const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
-  const T=[...tx];for(let i=0;i<T.length;){if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<10;i++)Cn.initTexture(T[i]);p(.6+.15*i/T.length);await CYtick()}
+  const T=[...tx];for(let i=0;i<T.length;){if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<CYtick.b;i++)Cn.initTexture(T[i]);p(.6+.15*i/T.length);await CYtick()}
   ph("textures "+T.length);if(rt&&ms.length){const r=rt.clone();r.samples=0;r.setSize(1,1);
     const px=()=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate;Cn.shadowMap.autoUpdate=Cn.shadowMap.needsUpdate=!1;
       try{Cn.setRenderTarget(r);Cn.render(Jt,De)}finally{Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
     try{for(let i=0;i<ms.length;){if(!on())return!1;const t=performance.now();
-        for(;i<ms.length&&performance.now()-t<12;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<6e4);e++){const a=ms[e].geometry.attributes.position;nv+=a?a.count:0}
+        for(;i<ms.length&&performance.now()-t<CYtick.b+2;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<6e4);e++){const a=ms[e].geometry.attributes.position;nv+=a?a.count:0}
           const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;for(let k=i;k<e;k++)ms[k].visible=vis[k];
           try{px()}finally{ms.forEach((o,k)=>{o.visible=vis[k]})}i=e}
         p(.75+.2*i/ms.length);await CYtick()}

@@ -5426,10 +5426,10 @@ var CYdesCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
    light and weather, and its first dust devil comes 6 s in at the earliest): the frames under the loading screen are cheap, and
    it would otherwise open tens of seconds into its life (a dust devil already up) where the screen has shown none of it. Not with ?debug=1: the checks run its life from the start.
    window.__desProg (the desert's own progress, read by ui.js, the dark checks and the tests) reports done only after that. A
-   first draw that never comes leaves the desert not done until its half-minute fallback, all models in and none held back: the
-   frame is made ready then already (2 s on, where a normal load is done within a second) and the desert drawn from then on under
-   the loading screen, which waits for that fallback as before; with a model still held back at the fallback it is drawn at once
-   as before */
+   first draw that never comes leaves the desert not done until its half-minute fallback: with all models in and none held back
+   2 s on (where a normal load is done within a second) it is drawn from then on as on main, with no warm-up, under the loading
+   screen, which waits for that fallback as before, so its heavy first frames are long over by then; with a model still held
+   back at the fallback it is drawn at once as before */
 function CYdesert(on){const was=CYdesert.on;CYdesert.on=on;if(on&&!was&&typeof CYdrev!=="undefined")CYdrev.arm();if(on&&!CYdesert.p&&(window.CY||{}).desert){CYdesert.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.desert||"");s.onload=()=>{try{window.__desInit&&window.__desInit(CYX)}catch(e){}CYdesProg();res()};s.onerror=()=>{CYdesert.p=null;res()};document.head.appendChild(s)})}
 if(CYdesert.p)CYdesert.p.then(()=>{window.__desShow&&window.__desShow(CYdesert.on);CYdesWarm()});window.__desShow&&window.__desShow(on)}
 const CYdesDt=t=>{if(CYdbg||!window.__desA||CYdesert.d||window.__desErr)return t;const g=CYdesert.gs||0,d=Math.max(0,Math.min(t,4-g));CYdesert.gs=g+d;return d};
@@ -5437,16 +5437,23 @@ function CYdesProg(){const g=window.__desProg;if(!g||CYdesProg.g)return;CYdesPro
   window.__desProg=()=>{const s=g();return{...s,p:s.done||CYdesert.wp!=null?.9+.1*(CYdesert.d?1:CYdesert.wp||0):.9*s.p,done:s.done&&(!!CYdesert.d||!!window.__desErr)}}}
 /* a model the desert still holds back until its shaders are linked (the first batches when shown, a model just placed) */
 const CYdesHeld=()=>{let n=0;Jt.traverse(o=>{if(o.userData._lm!=null||o.layers.mask===0)n++});return n>0};
-function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)return;let fb=0;
-  const late=()=>fb>0&&performance.now()>fb+2e3,on=()=>CYdesert.on&&!!window.__desA&&!late();
+/* the warm-up never holds the desert back for long: CYDCAP ms after all its models are placed (where main shows it), or at its
+   half-minute fallback, it is shown whatever the warm-up has got to; what is left is made by its first frames, as on main. Kept
+   by a timer of its own, so a step of the warm-up that waits (the GPU, a frame on software GL) never holds it */
+const CYDCAP=3e3;
+function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)return;let t1=0,iv=0;
+  const on=()=>CYdesert.on&&!!window.__desA&&!CYdesert.d,
+    cap=()=>{if(CYdesert.d||!window.__desA)return;const s=CYdesProg.g(),n=performance.now();if(!s.done){t1=0;return}t1=t1||n;
+      if(n>=t1+CYDCAP||s.fb&&n>=s.fb){CYdesert.d=1;(window.__cyWarmT||[]).push(["cap",n])}};
   CYdesert.w=(async()=>{try{
-    for(let q=0;;){if(!CYdesert.on)return;if(window.__desErr){CYdesert.d=1;return}const s=CYdesProg.g(),n=performance.now(),h=!window.__desA||CYdesHeld();
-      if(s.done&&window.__desA){if(s.fb&&n>=s.fb){CYdesert.d=1;return}if(!h)break}
-      q=s.parsed&&!h?q||n:0;if(q&&n-q>2e3){fb=s.fb;break}
+    for(let q=0;;){if(!CYdesert.on)return;if(window.__desErr){CYdesert.d=1;return}cap();if(CYdesert.d)return;
+      const s=CYdesProg.g(),n=performance.now(),h=!window.__desA||CYdesHeld();
+      if(s.done&&window.__desA&&!h)break;
+      q=s.parsed&&!h?q||n:0;if(q&&n-q>2e3){CYdesert.d=1;return}
       await new Promise(r=>setTimeout(r,120))}
-    CYdesert.wp=0;if(!await CYwarm(on,f=>{CYdesert.wp=f})){if(late())CYdesert.d=1;return}
+    iv=setInterval(cap,100);CYdesert.wp=0;if(!await CYwarm(on,f=>{CYdesert.wp=f}))return;
     CYdesert.d=1;const W=window.__cyWarmT;requestAnimationFrame(()=>requestAnimationFrame(()=>W.push(["shown p"+Cn.info.programs.length,performance.now()])))}
-  catch(e){CYdesert.d=1}finally{CYdesert.w=null}})()}
+  catch(e){CYdesert.d=1}finally{clearInterval(iv);CYdesert.w=null}})()}
 /* the next slice of a warm-up: at the next page frame (or in 50 ms). A slice is some 10 ms; when the page is held far longer than
    that between two slices by other work (a test driving the scene in long calls), a quarter of that wait, at most a second, so
    the warm-up still gets through */

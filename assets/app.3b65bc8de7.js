@@ -5417,8 +5417,121 @@ function XjpGravel(G){G.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.type!
 
 var CYseaCam=[[-8,12.6,29.5],[.2,1.1,0],[-5.3,8.9,20.2],[.2,1.1,0]];
 var CYdesCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
-function CYdesert(on){CYdesert.on=on;if(on&&!CYdesert.p&&(window.CY||{}).desert){CYdesert.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.desert||"");s.onload=()=>{try{window.__desInit&&window.__desInit(CYX)}catch(e){}res()};s.onerror=()=>{CYdesert.p=null;res()};document.head.appendChild(s)})}
-if(CYdesert.p)CYdesert.p.then(()=>window.__desShow&&window.__desShow(CYdesert.on));window.__desShow&&window.__desShow(on)}
+/* the desert's page and the switch to it: its models stream in (tens of MB on a cold visit) and each was drawn as soon as its
+   shaders were linked, with the loading screen already gone, so pieces appeared one by one over the island for up to half a
+   minute and each first draw uploaded its textures and buffers in a task of its own (seconds). Now the desert is not drawn until
+   every model is in and placed (CYdesert.d): the loading screen, or on a switch the desert's cover, stays up with the real
+   progress, everything its first frame needs is made ready a little at a time (CYwarm), and it comes out of a warm haze (CYdrev).
+   Its scene time stands still until then after its first 4 s (its update stepped by 0 from there; the first seconds settle its
+   light and weather, and its first dust devil comes 6 s in at the earliest): the frames under the loading screen are cheap, and
+   it would otherwise open tens of seconds into its life (a dust devil already up) where the screen has shown none of it. Not with ?debug=1: the checks run its life from the start.
+   window.__desProg (the desert's own progress, read by ui.js, the dark checks and the tests) reports done only after that. A
+   first draw that never comes leaves the desert not done until its half-minute fallback, all models in and none held back: the
+   frame is made ready then already (2 s on, where a normal load is done within a second) and drawn at the fallback; with a model
+   still held back at the fallback it is drawn at once as before */
+function CYdesert(on){const was=CYdesert.on;CYdesert.on=on;if(on&&!was&&typeof CYdrev!=="undefined")CYdrev.arm();if(on&&!CYdesert.p&&(window.CY||{}).desert){CYdesert.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.desert||"");s.onload=()=>{try{window.__desInit&&window.__desInit(CYX)}catch(e){}CYdesProg();res()};s.onerror=()=>{CYdesert.p=null;res()};document.head.appendChild(s)})}
+if(CYdesert.p)CYdesert.p.then(()=>{window.__desShow&&window.__desShow(CYdesert.on);CYdesWarm()});window.__desShow&&window.__desShow(on)}
+const CYdesDt=t=>{if(CYdbg||!window.__desA||CYdesert.d||window.__desErr)return t;const g=CYdesert.gs||0,d=Math.max(0,Math.min(t,4-g));CYdesert.gs=g+d;return d};
+function CYdesProg(){const g=window.__desProg;if(!g||CYdesProg.g)return;CYdesProg.g=window.__desProg0=g;
+  window.__desProg=()=>{const s=g();return{...s,p:s.done||CYdesert.wp!=null?.9+.1*(CYdesert.d?1:CYdesert.wp||0):.9*s.p,done:s.done&&(!!CYdesert.d||!!window.__desErr)}}}
+/* a model the desert still holds back until its shaders are linked (the first batches when shown, a model just placed) */
+const CYdesHeld=()=>{let n=0;Jt.traverse(o=>{if(o.userData._lm!=null||o.layers.mask===0)n++});return n>0};
+function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)return;let fb=0;
+  const late=()=>fb>0&&performance.now()>fb+2e3,on=()=>CYdesert.on&&!!window.__desA&&!late();
+  CYdesert.w=(async()=>{try{
+    for(let q=0;;){if(!CYdesert.on)return;if(window.__desErr){CYdesert.d=1;return}const s=CYdesProg.g(),n=performance.now(),h=!window.__desA||CYdesHeld();
+      if(s.done&&window.__desA){if(s.fb&&n>=s.fb){CYdesert.d=1;return}if(!h)break}
+      q=s.parsed&&!h?q||n:0;if(q&&n-q>2e3){fb=s.fb;break}
+      await new Promise(r=>setTimeout(r,120))}
+    CYdesert.wp=0;if(!await CYwarm(on,f=>{CYdesert.wp=f})){if(late())CYdesert.d=1;return}
+    while(!CYdesProg.g().done&&!window.__desErr){if(!CYdesert.on)return;await new Promise(r=>setTimeout(r,120))}
+    CYdesert.d=1;const W=window.__cyWarmT;requestAnimationFrame(()=>requestAnimationFrame(()=>W.push(["shown p"+Cn.info.programs.length,performance.now()])))}
+  catch(e){CYdesert.d=1}finally{CYdesert.w=null}})()}
+/* the next slice of a warm-up: at the next page frame (or in 50 ms). A slice is some 10 ms; when the page is held far longer than
+   that between two slices by other work (a test driving the scene in long calls), a quarter of that wait, at most a second, so
+   the warm-up still gets through */
+const CYtick=()=>{const a=performance.now();return Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,50))]).then(()=>{CYtick.b=Math.min(1e3,Math.max(10,(performance.now()-a)/4))})},CYSHS=[1,0,2];CYtick.b=10;
+/* the shadow pass draws a caster with a depth material set up from its own (side, alpha map and test, map) or with its
+   customDepthMaterial: a stand-in for the caster with that material has its program made (one per kind) */
+function CYtwin(o,dk){const m=o.material;if(!o.castShadow||!m||Array.isArray(m)||!o.geometry)return null;let c=o.customDepthMaterial;
+  if(!c){const g=o.geometry.morphAttributes,k=[m.side,m.shadowSide,!!m.map,!!m.alphaMap,m.alphaTest>0,!!m.displacementMap&&m.displacementScale!==0,!!o.isInstancedMesh,!!o.instanceColor,!!o.isSkinnedMesh,!!o.isBatchedMesh,...["position","normal","color"].map(a=>(g[a]||[]).length)].join();
+    if(dk.has(k))return null;dk.add(k);c=new zr({depthPacking:3201})}
+  c.side=m.shadowSide!=null?m.shadowSide:CYSHS[m.side];c.alphaMap=m.alphaMap;c.alphaTest=m.alphaTest;c.map=m.map;c.displacementMap=m.displacementMap;c.displacementScale=m.displacementScale;
+  const q=Object.create(o);q.material=c;q.children=[];return q}
+/* a yard's first frame made ready a little at a time between page frames (the savanna has its own in its bundle): the programs
+   of what the view draws (what is hidden, another weather's rain or dust, is made when it is first shown, as before), of the
+   shadow pass and of the composer's passes, for the scene as it is drawn (its lights and fog, the composer's target), a few objects per call so no call walks the
+   whole scene; then linked one by one (with KHR_parallel_shader_compile the driver links them off the main thread and each is
+   collected once done); the textures uploaded; the buffers by draws into a target of one pixel, some 60k vertices at a time;
+   the first frame; and the GPU let finish. Its steps and the programs there are by then are kept in window.__cyWarmT. on() false stops it (false returned); p(f) is told how far it is */
+async function CYwarm(on,p){const WT=window.__cyWarmT=[["start",performance.now()]],ph=k=>WT.push([k+" p"+Cn.info.programs.length,performance.now()]);const rt=Ta.readBuffer||null,PR=Cn.properties,M=De.layers.mask,L=[[],[],[],[]],ms=[],seen=new Set,dk=new Set,mats=new Set,vm=new Set;
+  let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
+  const put=o=>{if(seen.has(o)||!o.material)return;seen.add(o);const q=Object.create(o);q.children=[];L[0].push(q);
+    o.geometry&&ms.push(o);for(const m of[].concat(o.material))vm.add(m);const d=CYtwin(o,dk);d&&L[1].push(d)};
+  const walk=o=>{if(!o.visible)return;(o.layers.mask&M)!==0&&put(o);for(const c of o.children)walk(c)};
+  walk(Jt);
+  for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([]):[])L[sc?2:3].push(q);
+  const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
+  for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();Cn.setRenderTarget(d===2?null:rt);Jt.fog=d===1?null:fog;
+      try{for(;i<A.length&&performance.now()-t<CYtick.b;){const B=A.slice(i,i+(d>1?1:8));i+=B.length;n+=B.length;
+          for(const m of d>1?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt))mats.add(m)}}
+      finally{Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick()}}
+  ph("compiled "+n);const G=[];for(const m of mats){const r=PR.get(m);r.currentProgram&&!G.includes(r.currentProgram)&&G.push(r.currentProgram);if(r.programs)for(const g of r.programs.values())G.includes(g)||G.push(g)}
+  const g0=G.length||1,t0=performance.now();
+  while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>(kn?9e3:6e3);
+    for(let i=0;i<G.length&&performance.now()-t<CYtick.b;)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
+    p(.4+.2*(1-G.length/g0));await CYtick()}
+  ph("linked "+g0);const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
+  for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
+  const T=[...tx];for(let i=0;i<T.length;){if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<CYtick.b;i++)Cn.initTexture(T[i]);p(.6+.15*i/T.length);await CYtick()}
+  ph("textures "+T.length);if(rt&&ms.length){const r=rt.clone();r.samples=0;r.setSize(1,1);
+    const px=()=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate;Cn.shadowMap.autoUpdate=Cn.shadowMap.needsUpdate=!1;
+      try{Cn.setRenderTarget(r);Cn.render(Jt,De)}finally{Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
+    try{for(let i=0;i<ms.length;){if(!on())return!1;const t=performance.now();
+        for(;i<ms.length&&performance.now()-t<CYtick.b+2;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<6e4);e++){const a=ms[e].geometry.attributes.position;nv+=a?a.count:0}
+          const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;for(let k=i;k<e;k++)ms[k].visible=vis[k];
+          try{px()}finally{ms.forEach((o,k)=>{o.visible=vis[k]})}i=e}
+        p(.75+.2*i/ms.length);await CYtick()}
+      ph("buffers "+ms.length)}finally{r.dispose()}}
+  /* then, once the GPU is through that (waited for here rather than in the frame's own calls, which would hold the page for
+     it), the first frame itself, with its shadows and through every pass of the composer (a yard's own passes keep their
+     materials to themselves), drawn while the loading screen or the cover is over the scene: what it still needs is made here
+     and the GPU has it done before the frame the scene is shown with */
+  if(window.__cyFence)await window.__cyFence(2e4);ph("idle");
+  if(!on())return!1;{const au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate;Cn.shadowMap.needsUpdate=!0;try{Ta.render()}finally{Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}}ph("frame");
+  p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");p(1);return on()}
+/* the desert comes out of a warm haze over some two and a half seconds while the view eases in from a little further out, as the savanna does,
+   once nothing covers it any more (the loading screen starting to fade, the page turn or the desert's cover gone): the air
+   starts thick with sand (the near dunes in it, the far side lost) and clears, the far side last. Applied after the desert's
+   own update each frame to the fog it has just set and to its shaders that copy the fog (uFogNF/uFogC), which it sets again
+   itself the next frame: once clear the desert draws exactly as on its own. The view starts out further from the first frame
+   drawn, so it never jumps; a press or the wheel on the scene leaves it where it is. Not on a GPU the app paces as slow
+   (__cySlow, a frame of over a second): the frame left on the screen would be the haze; there it is clear at once */
+var CYdrev=(()=>{const R={k:1,t0:0,o:0,d:-1,cam:!1,fu:null},v=new P,c=new ie,S=new ie(1.1,.96,.8),
+    ss=x=>(x=Math.min(1,Math.max(0,x)),x*x*(3-2*x)),mix=(a,b,t)=>a+(b-a)*t,
+    slow=()=>!window.__cyNoHold&&!!(window.__cySlow&&window.__cySlow());
+  for(const e of["pointerdown","wheel"])Cn.domElement.addEventListener(e,()=>{R.cam=!1},{passive:!0});
+  /* the haze is a band of fog placed so that the island's middle is 60% in it at the start and out of it at the end, evenly
+     along the first 85% of the way (the band's near edge moving out to it), the far side still a little in it; over the last 15% it gives way to the
+     desert's own fog (blended as 1/distance: that ends far beyond the island, hundreds of units against some sixty, and blended
+     as is the island would be clear at once) */
+  const isq=y=>.5-Math.sin(Math.asin(1-2*y)/3);
+  const h=fg=>{if(!fg)return;const k=R.k,cd=De.position.distanceTo(Ce.target),W=cd*1.1,n=cd-isq(.6*Math.max(0,1-k/.85))*W,w=ss((k-.85)/.15),
+      ri=(a,b)=>b<=a?b:1/mix(1/a,1/b,w);fg.near=ri(n,fg.near);fg.far=ri(n+W,fg.far);
+    c.copy(fg.color).multiply(S);fg.color.lerp(c,1-k);
+    if(!R.fu){R.fu=new Set;Jt.traverse(o=>{for(const m of[].concat(o.material||[]))m.uniforms&&m.uniforms.uFogNF&&m.uniforms.uFogC&&R.fu.add(m.uniforms)})}
+    for(const u of R.fu){u.uFogNF.value.set(fg.near,fg.far);u.uFogC.value.copy(fg.color)}};
+  const f=()=>{if(R.k>=1||!window.__desA||!CYdesert.on)return;const n=performance.now();
+    if(slow()){R.k=1;R.o&&(v.copy(De.position).sub(Ce.target).normalize().multiplyScalar(-R.o),De.position.add(v),R.o=0);return}
+    if(R.cam){if(R.d<0){const cd=De.position.distanceTo(Ce.target);R.d=Math.max(0,Math.min(cd*.08,Ce.maxDistance-cd-.01))}
+      const o=R.t0?R.d*(1-R.k):R.d;v.copy(De.position).sub(Ce.target).normalize().multiplyScalar(o-R.o);De.position.add(v);R.o=o}
+    if(!R.t0){const ld=document.getElementById("ld"),dc=document.getElementById("cydc");
+      if(!CYdesert.d||window.__cyTurn||window.__cyFade||window.__cyVeil||ld&&!ld.classList.contains("gone")||dc&&!dc.classList.contains("out"))return h(Jt.fog);
+      R.t0=n;R.fu=null}
+    R.k=ss((n-R.t0)/2.4e3);h(Jt.fog)};
+  f.arm=()=>{Object.assign(R,{k:slow()?1:0,t0:0,o:0,d:-1,cam:!CYdbg,fu:null})};CYdesert.on&&f.arm();
+  return f})();
+
 var CYserCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
 function CYser(on){CYser.on=on;if(on&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}const d=()=>{CYser.d=1;res()},c=()=>{const v=window.__serWarm;v?Promise.resolve().then(()=>v(()=>CYser.on)).then(d,d):d()};Promise.resolve(w).then(c,c)};s.onerror=()=>{CYser.p=null;CYser.d=1;res()};document.head.appendChild(s)})}
 if(CYser.p)CYser.p.then(()=>window.__serShow&&window.__serShow(CYser.on));window.__serShow&&window.__serShow(on);if(on&&CYser.d&&window.__serRewarm){const r=window.__serRewarm(()=>CYser.on);if(r)CYser.p=CYser.p.then(()=>r).catch(()=>{})}}
@@ -5500,7 +5613,7 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
        courtyard shader (tens of seconds on a slow GPU) ahead of the desert's script, which waited behind them. The savanna's
        page likewise draws nothing until its first build is done and its shaders and textures are made ready (CYser.d): the loading
        screen is over it until then */
-    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;
+    frame(){if(!window.__desA&&!window.__desErr&&(CYdesert.on?!!CYdesert.p:(window.CY||{}).cur==="desert"&&!CYdesert.p))return;if(window.__desA&&!CYdesert.d&&!window.__desErr)return;
       if((window.CY||{}).cur==="serengeti"&&!CYser.d)return;pw&&pw();direct&&des?(Cn.setRenderTarget(null),Cn.render(Jt,De)):Ta.render();window.__cyVeil&&window.__desA&&!window.__cyDF&&(window.__cyDF=CYpace.ok?-1:1);
       if(!wk||!des||gl.isContextLost())return;let n=performance.now();
       if(!dd&&window.__desProg&&window.__desProg().done){dd=!0,t0=n,arm(3e4);return}
@@ -5558,7 +5671,7 @@ window.__cyIdle=(ms=2e4)=>new Promise(r=>{const t=performance.now(),f=()=>CYpace
 /* a frame drawn now whatever the pacing, for ui.js to copy in the same task (the page turn's snapshots): a paced frame may
    have been skipped, and once a drawn frame has gone to the screen its drawing buffer is cleared */
 window.__cyDraw=()=>{CYq.frame();CYpace.f()};
-Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpace();let i=Zy.getDelta(),t=Math.min(i,.05),e=Math.min(i,.25);s0(t),xa-=e;let n=Ia&&xa<=0&&!Sn?1:0;if(Ce.__ar=(Ce.__ar||0)+(n-(Ce.__ar||0))*Math.min(1,e*.8),Ce.__ar>.003){let s=e*6.2832/75*Ce.__ar,r=De.position.clone().sub(Ce.target).applyAxisAngle(new P(0,1,0),s);De.position.copy(Ce.target).add(r)}if(Sn){Sn.u=Math.min(1,Sn.u+t/1.2);let s=Sn.u*Sn.u*(3-2*Sn.u);De.position.lerpVectors(Sn.p0,Sn.p1,s),Ce.target.lerpVectors(Sn.t0,Sn.t1,s),Sn.u>=1&&(Sn=null)}Ce.update(),window.__seaU&&window.__seaU(t),window.__desU&&window.__desU(t),window.__serU&&window.__serU(t),SLx(),pz||(CYq.frame(),CYpace.f())});addEventListener("resize",()=>{Dd.uniforms.scale.value=qc.material.uniforms.scale.value=Gc.material.uniforms.scale.value=Hc.material.uniforms.scale.value=innerHeight*.5,De.aspect=innerWidth/innerHeight,De.updateProjectionMatrix(),Cn.setSize(innerWidth,innerHeight),Ta.setSize(innerWidth,innerHeight)});window.__set=i=>{i.season!==void 0&&Wc(i.season),Object.assign(Ct,{...i,season:Ct.season}),Ad=i.mode?1:0,Ui()};window.__cel=()=>({...Se,N:qt.night});window.__phase=ba;window.__warp=i=>{for(let t=0;t<i;t+=1/30)s0(1/30)};window.__ready=!0;
+Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpace();let i=Zy.getDelta(),t=Math.min(i,.05),e=Math.min(i,.25);s0(t),xa-=e;let n=Ia&&xa<=0&&!Sn?1:0;if(Ce.__ar=(Ce.__ar||0)+(n-(Ce.__ar||0))*Math.min(1,e*.8),Ce.__ar>.003){let s=e*6.2832/75*Ce.__ar,r=De.position.clone().sub(Ce.target).applyAxisAngle(new P(0,1,0),s);De.position.copy(Ce.target).add(r)}if(Sn){Sn.u=Math.min(1,Sn.u+t/1.2);let s=Sn.u*Sn.u*(3-2*Sn.u);De.position.lerpVectors(Sn.p0,Sn.p1,s),Ce.target.lerpVectors(Sn.t0,Sn.t1,s),Sn.u>=1&&(Sn=null)}Ce.update(),window.__seaU&&window.__seaU(t),window.__desU&&window.__desU(CYdesDt(t)),CYdrev(),window.__serU&&window.__serU(t),SLx(),pz||(CYq.frame(),CYpace.f())});addEventListener("resize",()=>{Dd.uniforms.scale.value=qc.material.uniforms.scale.value=Gc.material.uniforms.scale.value=Hc.material.uniforms.scale.value=innerHeight*.5,De.aspect=innerWidth/innerHeight,De.updateProjectionMatrix(),Cn.setSize(innerWidth,innerHeight),Ta.setSize(innerWidth,innerHeight)});window.__set=i=>{i.season!==void 0&&Wc(i.season),Object.assign(Ct,{...i,season:Ct.season}),Ad=i.mode?1:0,Ui()};window.__cel=()=>({...Se,N:qt.night});window.__phase=ba;window.__warp=i=>{for(let t=0;t<i;t+=1/30)s0(1/30)};window.__ready=!0;
 })();
 /*! Bundled license information:
 

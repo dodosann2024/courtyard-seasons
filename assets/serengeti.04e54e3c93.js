@@ -3530,10 +3530,10 @@ function locoHead(a,D,dt){const lc=D.lc,P=LOCO[a.k],R=D.rig;if(!lc||!lc.w||!P)re
     _lAx(e,_lU,sd*kk*(.06*Math.sin(TAU*2*ph)+.1*Math.pow(Math.max(0,Math.sin(ph*TAU+(sd>0?0:1.4))),4)),R)}}
 
 /* ---------- the male's mane: locks of hair in the wind ----------
-   The model's mane is a sculpted volume in its skin; over it grow some two thousand locks of hair (a few hundred on a phone),
+   The model's mane is a sculpted volume in its skin; over it grow some two thousand locks of hair (a thousand on a phone),
    each a tapered card of strands rooted on the mane where the skin is the mane's dark hair, never on the face or the body.
    Each lock is a short chain of points stepped every frame (its cards are laid out from them on the GPU): the root rides the skinned surface (the head, the neck, the
-   breath, a turn or a roar), the rest hangs under gravity, springs back towards the way the hair grows, and is dragged by
+   breath, a turn or a roar), the rest hangs under gravity, springs back towards the way the hair lies (off the skin at the root, falling below), and is dragged by
    the air: the same wind and the same gusts that run through the grass, read at the lock, with a ripple of its own, and the
    wind of his own pace. So the tips swing and cross each other while the roots stay put. Nothing of the skin moves. */
 const _mjh=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
@@ -3585,7 +3585,7 @@ function _mnW(X,i,p){let sw=0;for(let k=0;k<4;k++)if(X.still.has(X.SI.getCompone
    0). j: the streaks' jitter, -.5..5. Root and tip, sRGB */
 const _mnZ={bl:[[.6,.44,.24],[.92,.78,.52]],cr:[[.55,.39,.2],[.86,.68,.4]],cm:[[.72,.6,.42],[.95,.88,.7]],dk:[[.055,.035,.024],[.27,.17,.095]]};
 function _mnZone(X,p,j){const dy=p.y-X.C.y,ring=ss(.66,.8,p.z),crown=ss(.03,.12,dy)*ss(.5,.65,p.z),
-    dk=cl(((ss(.74,.5,p.z)+.6*ss(-.5,-.7,dy)*ss(.78,.58,p.z))*(1-.6*crown)*(1-.7*ring)-.5+j*.7)*2.4+.5,0,1),cm=ss(-.2,-.42,dy)*ss(.58,.74,p.z)*(1-dk);
+    dk=cl(((ss(.8,.55,p.z)+.6*ss(-.5,-.7,dy)*ss(.78,.58,p.z))*(1-.6*crown)*(1-.7*ring)-.5+j*.7)*2.4+.5,0,1),cm=ss(-.2,-.42,dy)*ss(.58,.74,p.z)*(1-dk);
   const m=(a,b,t)=>a.map((x,c)=>x+(b[c]-x)*t),zc=k=>{let c=m(_mnZ.bl[k],_mnZ.cr[k],crown);c=m(c,_mnZ.cm[k],cm);return m(c,_mnZ.dk[k],dk)};
   return{r:zc(0),t:zc(1),dk,ring,crown,dy}}
 const _mzQ=new V3(),_mnLin=v=>Math.pow(v,2.2);
@@ -3607,12 +3607,14 @@ function maneRoots(o,N){const X=_mnPrep(o);if(!X)return[];const{P,Nr,SI,SW,C,bk,
   return out.map(e=>{const i=e.i;p.fromBufferAttribute(P,i).applyMatrix4(bm);n.fromBufferAttribute(Nr,i).transformDirection(nm);
     const Zn=_mnZone(X,p,rnd1()-.5),{dk,ring,crown}=Zn;
     const vr_=.93+.14*rnd1(),tx=[0,1,2].map(k=>c[i*4+k]/255),cr=Zn.r.map((v,k)=>_mnLin(v*vr_)*.9+tx[k]*.1*(.6+.4*dk)),ct=Zn.t.map(v=>_mnLin(Math.min(1,v*vr_)));
-    /* the hair grows away from the face (up and back off the brow, out from the cheeks, down off the throat), back along the
-       neck and down; the ring stands out round the face more than it falls, so the mane is a round full frame about the head */
+    /* the hair leaves the skin at a low angle, away from the face and back along the neck, and then falls: its weight takes
+       it down over the neck, the shoulders and the chest (h, the way it hangs, before gravity's own down is added in
+       maneStep), the ring round the face lifting a little before it falls, so the face stays framed and the mane drapes */
     const fa=new V3().subVectors(nose,C),tq=cl(_v.subVectors(p,C).dot(fa)/fa.lengthSq(),-.8,1),out=new V3().subVectors(p,fa.multiplyScalar(tq).add(C)).normalize();
-    const d=new V3().copy(out).multiplyScalar((.75+.35*ring+.3*e.ck)*(1-.5*crown)).addScaledVector(n,.32+.12*ring).add(_v2.set(0,-.5+.3*ring+.25*crown,0)).addScaledVector(bk,(.45+.5*crown)*(1-.5*e.ck)).normalize();
-    const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.085+.085*ss(.12,.3,e.bd)+.1*chest+.04*e.ck)*(1+.25*dk)*(1-.2*ring*(1-dk))*(.7+.6*rnd1())*(1-.3*ss(-.16,-.02,e.fr)*(1-e.ck));
-    return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
+    const d=new V3().copy(out).multiplyScalar((.42+.22*ring+.2*e.ck)*(1-.5*crown)).addScaledVector(n,.16+.08*ring).add(_v2.set(0,-.55+.25*ring+.2*crown,0)).addScaledVector(bk,(.5+.45*crown)*(1-.5*e.ck)).normalize();
+    const h=new V3().copy(out).multiplyScalar(.3+.15*ring).addScaledVector(n,.18).addScaledVector(bk,.3+.9*crown);
+    const chest=ss(.85,.6,p.y)*ss(.2,.5,p.z),len=(.11+.11*ss(.12,.3,e.bd)+.15*chest+.05*e.ck)*(1+.45*dk)*(1-.4*crown)*(.75+.5*rnd1())*(1-.3*ss(-.16,-.02,e.fr)*(1-e.ck));
+    return{p:p.clone(),n:n.clone(),d:d.multiplyScalar(len),h,si:[0,1,2,3].map(k=>SI.getComponent(i,k)),sw:[0,1,2,3].map(k=>SW.getComponent(i,k)),
       cr,ct,dk,v:Math.floor(rnd1()*8),ph:rnd1()*6.2832,f:.8+.4*rnd1()}})}
 /* the coat under the hair takes the mane's colours as well (each LOD's own vertices), so where the strands part it is the dark
    of the neck or the cream of the chest that shows, not the model's one brown: aMz, the zone's root colour (linear) and how
@@ -3622,16 +3624,16 @@ function maneTint(o){const g=o.geometry;if(g.attributes.aMz)return true;const X=
     const Zn=_mnZone(X,p,_mjh(p.x*31,p.z*31+p.y*17)-.5),m=(Zn.r.map((v,k)=>v*.55+Zn.t[k]*.45));
     a[i*4]=_mnLin(m[0]);a[i*4+1]=_mnLin(m[1]);a[i*4+2]=_mnLin(m[2]);a[i*4+3]=1-ss(.05,.5,e.w)*(1-.4*e.ck)}
   g.setAttribute("aMz",new T.BA(a,4));return true}
-/* the strands on a card: eight kinds side by side in one texture, each some fifty fine hairs of uneven length (fainter and a little shorter towards the card's sides, so no card has an edge), width and
-   shade drawn root (top) to tip, near parallel, drawing a little together towards the tips, fading in at the root (no card's top edge shows) and out over their last half, (the coat under the hair is the mane's colour, so no broad strands are
+/* the strands on a card: eight kinds side by side in one texture, each thirty fine hairs of uneven length and weight, apart (fainter and a little shorter towards the card's sides, so no card has an edge), width and
+   shade drawn root (top) to tip, near parallel, drawing a little together towards the tips, each starting a little lower than the next (so the card has no top edge) and fading in over its first third and out over their last two thirds, so the tips are wisps, (the coat under the hair is the mane's colour, so no broad strands are
    needed to fill the card at the root, and none ends half way down as an edge); white for the vertex colour to tint */
 let _mnTex=null;
 function maneTex(){if(_mnTex)return _mnTex;const T3=MD.T3,W2=512,H2=1024,cv=document.createElement("canvas");cv.width=W2;cv.height=H2;const x=cv.getContext("2d");
   let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;x.lineCap="round";
   for(let v=0;v<8;v++){const x0=v*64,cl2=[x0+14+r()*36,x0+14+r()*36];
-    for(let k=0;k<52;k++){const cx=x0+32+(r()+r()-1)*29,ed=ss(0,.45,Math.min(cx-x0,x0+64-cx)/32),L=H2*(.62+.37*r())*(.86+.14*ed),w0=1.3+r()*1.6,g=cl2[k&1],pull=.03+.09*r(),b=Math.round(k%9===8?90+r()*40:150+r()*105),wv=(r()-.5)*7,ph=r()*6;
-      let px=cx,py=0;const st=36;
-      for(let j=1;j<=st;j++){const t=j/st,y=t*L,xx=cx+(g-cx)*pull*Math.pow(t,1.6)+Math.sin(t*4+ph)*wv,w=w0*(1-t*.85),al=(1-ss(.5,1,t))*ss(0,.07,t)*(.45+.55*ed);
+    for(let k=0;k<30;k++){const cx=x0+32+(r()+r()-1)*29,ed=ss(0,.45,Math.min(cx-x0,x0+64-cx)/32),L=H2*(.45+.54*r())*(.86+.14*ed),w0=.9+r()*1.3,g=cl2[k&1],pull=.03+.12*r(),b=Math.round(k%7===6?80+r()*40:140+r()*115),wv=(r()-.5)*9,ph=r()*6,a0=.55+.45*r(),y0=H2*.22*r()*r();
+      let px=cx,py=y0;const st=36;
+      for(let j=1;j<=st;j++){const t=j/st,y=y0+t*(L-y0),xx=cx+(g-cx)*pull*Math.pow(t,1.6)+Math.sin(t*4+ph)*wv,w=w0*(1-t*.85),al=a0*(1-ss(.35,1,t))*ss(0,.3,t)*(.45+.55*ed);
         x.strokeStyle=`rgba(${b},${b},${b},${al.toFixed(3)})`;x.lineWidth=w;x.beginPath();x.moveTo(px,py);x.lineTo(xx,y);x.stroke();px=xx;py=y}}}
   const t=new T3.CanvasTexture(cv);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T3.ClampToEdgeWrapping;return _mnTex=t}
 /* the strands are laid out on the GPU from their lock's points (uP: a row per lock, its points then the skin's normal there and
@@ -3644,7 +3646,7 @@ function maneTex(){if(_mnTex)return _mnTex;const T3=MD.T3,W2=512,H2=1024,cv=docu
    Hair light: the coat's lambert, darker deep in the mane (the roots), two highlights along the strand (Kajiya-Kay), a
    bright narrow one and a broad one in the hair's colour, both only where the sun reaches (the diffuse share of the sun,
    shadow and all), and the sun through the tips when it is behind them */
-function maneHairMat(U){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneTex(),vertexColors:true,roughness:.85,metalness:0,side:T3.DoubleSide,alphaTest:MSAA>0?.22:.4,alphaToCoverage:MSAA>0});
+function maneHairMat(U){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneTex(),vertexColors:true,roughness:.85,metalness:0,side:T3.DoubleSide,alphaTest:MSAA>0?.12:.4,alphaToCoverage:MSAA>0});
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform highp sampler2D uP;uniform vec3 uCm,uLd;uniform float uK;attribute vec3 aJI,aO;varying vec3 vTv;varying float vT;")
       .replace("#include <beginnormal_vertex>",`#include <beginnormal_vertex>
@@ -3657,7 +3659,7 @@ function maneHairMat(U){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneT
         hP=r0_+(hP-r0_)*aO.z+(B_*aO.x*(.5+.5*smoothstep(0.,.3,t_))+nn_*aO.y*smoothstep(0.,.4,t_))*(1.-(.45+.4*g_)*pow(t_,1.3));
         vec3 S_=normalize(cross(T_,normalize(normalize(uCm-hP)*.75+nn_*.25)));
         hP+=S_*sin(t_*4.+h_*6.28)*.006*t_+cross(T_,S_)*sin(t_*3.+h_*4.)*.004*t_;
-        if(i_==0)hP-=nn_*.01;hP+=S_*position.x*nw_.w*(1.-.5*t_)*.27;
+        if(i_==0)hP-=nn_*.02;hP+=S_*position.x*nw_.w*(1.-.5*t_)*.27;
         vec3 k_=uLd-dot(uLd,T_)*T_;objectNormal=normalize(nn_+normalize(k_+nn_*1e-4));vTv=(modelViewMatrix*vec4(T_,0.)).xyz;`)
       .replace("#include <begin_vertex>","vec3 transformed=hP;");
     sh.fragmentShader=softShadow(sh.fragmentShader).replace("#include <common>","#include <common>\nvarying vec3 vTv;varying float vT;")
@@ -3672,7 +3674,7 @@ function maneHairMat(U){const T3=MD.T3,mt=new T3.MeshStandardMaterial({map:maneT
       "float t1=dot(normalize(Tn-normal*.08),Hh),t2=dot(normalize(Tn+normal*.25),Hh);"+
       "reflectedLight.directSpecular+=Lc*sh_*(pow(sqrt(max(0.,1.-t1*t1)),110.)*.11+pow(sqrt(max(0.,1.-t2*t2)),20.)*.26*diffuseColor.rgb);"+
       "reflectedLight.directDiffuse+=diffuseColor.rgb*Lc*sh_*pow(max(0.,dot(-Vv,Ld)),3.)*.55*vT;}\n#endif")};
-  mt.customProgramCacheKey=()=>"serMane3"+(MSAA>0?"c":"");return mt}
+  mt.customProgramCacheKey=()=>"serMane4"+(MSAA>0?"c":"");return mt}
 /* the coat's outline sheen ruffles in a gust too, for both lions: a little brighter where a band of the wind's stir crosses the
    fur, nothing in a calm */
 function furMat(mt,U,tn){const ob=mt.onBeforeCompile,ck=mt.customProgramCacheKey;
@@ -3686,15 +3688,15 @@ function furMat(mt,U,tn){const ob=mt.onBeforeCompile,ck=mt.customProgramCacheKey
   mt.customProgramCacheKey=()=>ck()+"fur"+(tn?"t":"");mt.needsUpdate=true}
 /* the locks at each level: all of them on the full body, half on LOD1, a third on the phone level, none further out; the
    locks are in random order, so each share is spread over the whole mane. K: points per lock after the root; C: strands per lock */
-const MANE_N=MOB?700:1800,MANE_K=MOB?3:4,MANE_C=MOB?2:4,MANE_LV=[1,.5,.34,0];
+const MANE_N=MOB?1000:1800,MANE_K=4,MANE_C=MOB?4:5,MANE_LV=[1,.5,.34,0];
 function maneHair(D){const o=D.L.LOD0;if(!o)return null;const R=maneRoots(o,MANE_N);if(!R.length)return null;
   const T3=MD.T3,n=R.length,K=MANE_K,Cc=MANE_C,vr=2*(K+1),nv=n*Cc*vr,g=new T.BG();
   const pos=new Float32Array(nv*3),ji=new Float32Array(nv*3),col=new Float32Array(nv*3),uv=new Float32Array(nv*2),ao=new Float32Array(nv*3);
   /* the strands of a lock: one down its middle at its full length, the rest spread across it and off the skin, shorter; the
      deeper a strand lies the darker its root (the hair over it shades it) */
-  let s=3;const r=()=>(s=(s*16807)%2147483647)/2147483647,sp=MOB?.03:.026;
-  for(let j=0;j<n;j++){const L=R[j];for(let c=0;c<Cc;c++){const vv=(L.v+c*3)%8,ox=c?(r()-.5)*2*sp:0,oy=c?r()*sp*.9:sp*.45,lf=c?.62+.4*r():.92+.08*r(),
-      dp=oy/(sp*.9),br=.92+.16*r();
+  let s=3;const r=()=>(s=(s*16807)%2147483647)/2147483647,sp=MOB?.022:.02;
+  for(let j=0;j<n;j++){const L=R[j];for(let c=0;c<Cc;c++){const vv=(L.v+c*3)%8,ox=c?(r()-.5)*2*sp:0,oy=c?r()*sp*.5:sp*.2,lf=c?.62+.4*r():.92+.08*r(),
+      dp=oy/(sp*.5),br=.92+.16*r();
     for(let i=0;i<=K;i++){const t=i/K,f=Math.pow(t,.8),sh=br*(.62+.38*dp+(1-.62-.38*dp)*t);
     for(let e=0;e<2;e++){const q=(j*Cc+c)*vr+i*2+e;pos[q*3]=e?1:-1;ji[q*3]=j;ji[q*3+1]=i;ji[q*3+2]=c;ao[q*3]=ox;ao[q*3+1]=oy;ao[q*3+2]=lf;
       for(let ch=0;ch<3;ch++)col[q*3+ch]=(L.cr[ch]+(L.ct[ch]-L.cr[ch])*f)*sh;uv[q*2]=(vv+(e?.94:.06))/8;uv[q*2+1]=1-t*.98}}}}
@@ -3722,14 +3724,14 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
   /* the face, a capsule from the head bone to the nose, wider at the brow: a lock blown forward slides round it, never over it */
   const F=H.F,fo=F.hb>=0,M0=fo?H.Mb[F.hb].elements:null,fc=_mzF.copy(F.C),fn=_mzG.copy(F.N);let fs=1;
   if(fo){fc.applyMatrix4(H.Mb[F.hb]);fn.applyMatrix4(H.Mb[F.hb]);fs=Math.hypot(M0[0],M0[1],M0[2])}
-  const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1;
+  const fdx=fn.x-fc.x,fdy=fn.y-fc.y,fdz=fn.z-fc.z,fl2=fdx*fdx+fdy*fdy+fdz*fdz||1,fi_=1/Math.sqrt(fl2);
   const cam=W.worldToLocal(_mzE.copy(De.position)),ws=cl(WIND.d,0,1.2),g=windGust(a.x,a.z),wx=WIND.x,wz=WIND.z;
   /* the air: the breeze's speed (m/s) at the lion, more in a gust; his own pace runs against it */
   const U=(.2+3*ws*(.35+.65*g)),vx=Math.sin(a.yaw)*a.v,vz=Math.cos(a.yaw)*a.v,sub=dt>1/40?2:1,h=Math.min(dt,.05)/sub,h2=h*h,
-    wf=1.6+1.4*ws,wv0=2.2*_mjn(a.x*.05,a.z*.05),kR=_mzK;for(let i=1;i<=K;i++)kR[i]=1-Math.exp(-h*(13-7*(i-1)/Math.max(1,K-1)));
+    wf=1.6+1.4*ws,wv0=2.2*_mjn(a.x*.05,a.z*.05),kR=_mzK;for(let i=1;i<=K;i++)kR[i]=1-Math.exp(-h*(11-8*(i-1)/Math.max(1,K-1)));
   /* the sun in island axes, for the cards' normals (maneHairMat); the shadow map still darkens the locks the head shades */
   const sl_=_mzS.copy(st.lightDir||_mzS.set(0,1,0)).transformDirection(_mzW),lx=sl_.x,ly=sl_.y,lz=sl_.z;
-  for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
+  for(let j=0;j<n;j++){const L=R[j],r=_skin(H,L,L.p,1,_mzA),d=_skin(H,L,L.d,0,_mzB),hg=_skin(H,L,L.h,0,_mzC),nn=_skin(H,L,L.n,0,_mzN).normalize(),sl=d.length()/K,b=j*(K+1)*3;
     if(!H.ok[j]||Math.abs(P[b]-r.x)+Math.abs(P[b+2]-r.z)>.6){for(let i=0;i<=K;i++){const q=b+i*3;P[q]=Q[q]=r.x+d.x*i/K;P[q+1]=Q[q+1]=r.y+d.y*i/K;P[q+2]=Q[q+2]=r.z+d.z*i/K}H.ok[j]=1}
     /* the lock's own air, as the grass at its root has it: the grass's sway and its rolling waves (30-grass.js), at the grass's
        pace, run on down the wind across the mane a little faster, so a swell crosses it from the windward side; a slow drift
@@ -3737,7 +3739,7 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
     const dw=r.x*wx+r.z*wz,sw=Math.sin(t*wf-dw*3.5+L.ph*.25),wv=ss(.15,1,Math.sin(dw*.42-t*1.9+wv0)),
       gu=U*(.8+.32*sw+.45*(wv-.3)),fl=U*.16*Math.sin(t*wf*.71-dw*4+L.ph*.3);
     const ax=wx*gu-wz*fl-vx,az=wz*gu+wx*fl-vz,ay=.1*fl;
-    d.multiplyScalar(1/(K*sl||1));
+    d.multiplyScalar(1/(K*sl||1));hg.y-=1;hg.normalize();
     /* a lock rooted inside the face's capsule (the ring behind the cheeks) has it shrunk to its root, so it is not shoved off
        its own root every step */
     let kf=1;if(fo){const tq=cl(((r.x-fc.x)*fdx+(r.y-fc.y)*fdy+(r.z-fc.z)*fdz)/fl2,0,1),rl=Math.hypot(r.x-fc.x-fdx*tq,r.y-fc.y-fdy*tq,r.z-fc.z-fdz*tq),rr=(.2-.06*tq)*fs;if(rl<rr)kf=Math.max(0,rl-.01)/rr}
@@ -3746,16 +3748,21 @@ function maneStep(Mn,dt,t){const H=Mn.H,a=Mn.a,D=a.md,lvf=MANE_LV[Math.min(D.lv<
         /* drag towards the air's speed, gravity, and a spring to the way the hair lies off the point before, per second so it
            holds at any frame rate: firm at the root, soft at the tip, which so trails the root's swing */
         const cd=6*h,k=kR[i];
-        vx_+=(ax*h-vx_)*cd;vy_+=(ay*h-vy_)*cd-3.2*h2;vz_+=(az*h-vz_)*cd;
-        let tx=P[p0]+d.x*sl,ty=P[p0+1]+d.y*sl,tz=P[p0+2]+d.z*sl;
-        if(i>1){const pp=p0-3;tx=.5*tx+.5*(P[p0]+(P[p0]-P[pp]));ty=.5*ty+.5*(P[p0+1]+(P[p0+1]-P[pp+1]));tz=.5*tz+.5*(P[p0+2]+(P[p0+2]-P[pp+2]))}
+        vx_+=(ax*h-vx_)*cd;vy_+=(ay*h-vy_)*cd-7*h2;vz_+=(az*h-vz_)*cd;
+        /* the way the hair lies bends from the root's off the skin to the way it hangs, point by point */
+        const c_=.85*Math.pow((i-.5)/K,.8),gx=d.x+(hg.x-d.x)*c_,gy=d.y+(hg.y-d.y)*c_,gz=d.z+(hg.z-d.z)*c_,gl=Math.hypot(gx,gy,gz)||1;
+        let tx=P[p0]+gx/gl*sl,ty=P[p0+1]+gy/gl*sl,tz=P[p0+2]+gz/gl*sl;
+        if(i>1){const pp=p0-3;tx=.7*tx+.3*(P[p0]+(P[p0]-P[pp]));ty=.7*ty+.3*(P[p0+1]+(P[p0+1]-P[pp+1]));tz=.7*tz+.3*(P[p0+2]+(P[p0+2]-P[pp+2]))}
         let x=P[q]+vx_*.985+(tx-P[q])*k,y=P[q+1]+vy_*.985+(ty-P[q+1])*k,z=P[q+2]+vz_*.985+(tz-P[q+2])*k;
         /* never into the mane it lies on: no point further under the root's skin than a centimetre */
         const u=(x-r.x)*nn.x+(y-r.y)*nn.y+(z-r.z)*nn.z;if(u<-.01){const e=-.01-u;x+=nn.x*e;y+=nn.y*e;z+=nn.z*e}
         if(fo){const tq=cl(((x-fc.x)*fdx+(y-fc.y)*fdy+(z-fc.z)*fdz)/fl2,0,1),cx_=fc.x+fdx*tq,cy_=fc.y+fdy*tq,cz_=fc.z+fdz*tq,rr=(.2-.06*tq)*fs*kf;
-          let qx=x-cx_,qy=y-cy_,qz=z-cz_;const ql=Math.hypot(qx,qy,qz);if(ql<rr&&ql>1e-5){x=cx_+qx/ql*rr;y=cy_+qy/ql*rr;z=cz_+qz/ql*rr}}
+          let qx=x-cx_,qy=y-cy_,qz=z-cz_;const ql=Math.hypot(qx,qy,qz);if(ql<rr&&ql>1e-5){x=cx_+qx/ql*rr;y=cy_+qy/ql*rr;z=cz_+qz/ql*rr}
+          /* and none further ahead of its own root, along the face, than 3 cm: a wind from behind lifts the mane but never
+             pours it over the face (the long locks of the crown would fall over the brow like a fringe) */
+          const af=((x-r.x)*fdx+(y-r.y)*fdy+(z-r.z)*fdz)*fi_-.03*fs;if(af>0){x-=fdx*fi_*af;y-=fdy*fi_*af;z-=fdz*fi_*af}}
         const ex=x-P[p0],ey=y-P[p0+1],ez=z-P[p0+2],el=Math.hypot(ex,ey,ez)||1;P[q]=P[p0]+ex/el*sl;P[q+1]=P[p0+1]+ey/el*sl;P[q+2]=P[p0+2]+ez/el*sl}}
-    const w0=(MOB?.041:.036)*(.8+.4*L.f),o4=j*(K+2)*4,PT=H.PT;
+    const w0=(MOB?.024:.02)*(.8+.4*L.f),o4=j*(K+2)*4,PT=H.PT;
     for(let i=0;i<=K;i++){const q=b+i*3,u=o4+i*4;PT[u]=P[q];PT[u+1]=P[q+1];PT[u+2]=P[q+2]}
     const u=o4+(K+1)*4;PT[u]=nn.x;PT[u+1]=nn.y;PT[u+2]=nn.z;PT[u+3]=w0}
   H.U.uCm.value.copy(cam);H.U.uLd.value.set(lx,ly,lz);H.tex.needsUpdate=true}

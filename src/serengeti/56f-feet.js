@@ -168,7 +168,7 @@ function _lieFit(D,R){const C=D.C;if(C._lie)return C._lie;let m=null;
   const hf=R.feet.map((f,j)=>{if(!f.hind||!hl[j])return null;const p=_kwp(f.F,new V3()).applyMatrix4(_lzM);return new V3(hl[j][0]-p.x,hl[j][1]-p.y,hl[j][2]-p.z)});
   return C._lie={yc:c[0],zc:c[1],yh:h[0],zh:h[1],hf}}
 function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.lie],w=n&&n.enabled&&n.isScheduled()?n.getEffectiveWeight():0;
-  if(w<.01||!D.G.visible)return;const F=C._lie||(w>.95?_lieFit(D,R):null);if(!F)return;if(!D.lzc)D.lzc=new Float32Array(R.feet.length*2);
+  if(w<.01){D.lzS=null;return}if(!D.G.visible)return;const F=C._lie||(w>.95?_lieFit(D,R):null);if(!F)return;if(!D.lzc)D.lzc=new Float32Array(R.feet.length*2);
   const G=D.G,s=a.s,L=C.len,fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),sw=.1*L*s,at=(z,x)=>gSd(a.x+(fx*z+fz*x)*s,a.z+(fz*z-fx*x)*s,.06*L*s);
   /* the chest and the haunch each on the stone under it: the pitch that rests both, then the height; rolled as the stone falls
      away across the body */
@@ -181,10 +181,13 @@ function mdLie(a,D,dt){const R=D.rig,C=D.C,n=R&&C.clips.lie&&D.r.acts[C.clips.li
   /* the forelegs: the elbow behind the shoulder (or ahead) as the clip bends it, down at the stone, the forearm out from it to
      the paw; both paws put out as far from the shoulders, the mean of what each leg's reach gives. A shoulder that stands too
      high for its upper arm to reach the stone (the lioness's: her chain has a joint between it and the elbow) bends from that
-     joint instead */
+     joint instead. Which it bends from is held while she lies (it changes only well past the point where the shoulder
+     stops reaching, and by the clip and the stone alone, not by the skin's own settling below), else her breath across that
+     point would swap the two every few frames and the leg would jump */
   let k=0,fm=0;R.feet.forEach((f,j)=>{if(f.hind)return;_kwp(f.B,_lzB).applyMatrix4(_kWi);_kwp(f.F,_lzF).applyMatrix4(_kWi);const e=f.h0*s+D.lzc[j*2+1];
     let A=f.A;_kwp(A,_lzA).applyMatrix4(_kWi);const sx=_lzA.x,sz=_lzA.z;
-    if(f.k>1&&_lzA.y-gSd(_lzB.x,_lzB.z,.05*s)-e>_lzA.distanceTo(_lzB)*.97){A=f.ch[f.k-1];_kwp(A,_lzA).applyMatrix4(_kWi)}
+    const S=D.lzS||(D.lzS=[]);if(f.k>1){const r=_lzA.distanceTo(_lzB),o=(_lzA.y-gSd(_lzB.x,_lzB.z,.05*s)-f.h0*s)/(r||1)-.97;
+      S[k]=S[k]==null?o>0:S[k]?o>-.08:o>.04;if(S[k]){A=f.ch[f.k-1];_kwp(A,_lzA).applyMatrix4(_kWi)}}
     const l1=_lzA.distanceTo(_lzB),l2=_lzB.distanceTo(_lzF),sb=(_lzB.x-_lzA.x)*fx+(_lzB.z-_lzA.z)*fz<0?-1:1,ax=_lzA.x,az=_lzA.z;
     /* the stone under the elbow and under the paw, found again from where the last guess put them */
     let de=0,df=l2,yE=0;for(let it=0;it<3;it++){yE=gSd(ax+fx*sb*de,az+fz*sb*de,.05*s)+e;const v1=_lzA.y-yE;de=v1<l1?Math.sqrt(l1*l1-Math.max(0,v1)**2):0;

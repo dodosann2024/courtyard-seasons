@@ -5427,8 +5427,9 @@ var CYdesCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
    it would otherwise open tens of seconds into its life (a dust devil already up) where the screen has shown none of it. Not with ?debug=1: the checks run its life from the start.
    window.__desProg (the desert's own progress, read by ui.js, the dark checks and the tests) reports done only after that. A
    first draw that never comes leaves the desert not done until its half-minute fallback, all models in and none held back: the
-   frame is made ready then already (2 s on, where a normal load is done within a second) and drawn at the fallback; with a model
-   still held back at the fallback it is drawn at once as before */
+   frame is made ready then already (2 s on, where a normal load is done within a second) and the desert drawn from then on under
+   the loading screen, which waits for that fallback as before; with a model still held back at the fallback it is drawn at once
+   as before */
 function CYdesert(on){const was=CYdesert.on;CYdesert.on=on;if(on&&!was&&typeof CYdrev!=="undefined")CYdrev.arm();if(on&&!CYdesert.p&&(window.CY||{}).desert){CYdesert.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.desert||"");s.onload=()=>{try{window.__desInit&&window.__desInit(CYX)}catch(e){}CYdesProg();res()};s.onerror=()=>{CYdesert.p=null;res()};document.head.appendChild(s)})}
 if(CYdesert.p)CYdesert.p.then(()=>{window.__desShow&&window.__desShow(CYdesert.on);CYdesWarm()});window.__desShow&&window.__desShow(on)}
 const CYdesDt=t=>{if(CYdbg||!window.__desA||CYdesert.d||window.__desErr)return t;const g=CYdesert.gs||0,d=Math.max(0,Math.min(t,4-g));CYdesert.gs=g+d;return d};
@@ -5444,7 +5445,6 @@ function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)retur
       q=s.parsed&&!h?q||n:0;if(q&&n-q>2e3){fb=s.fb;break}
       await new Promise(r=>setTimeout(r,120))}
     CYdesert.wp=0;if(!await CYwarm(on,f=>{CYdesert.wp=f})){if(late())CYdesert.d=1;return}
-    while(!CYdesProg.g().done&&!window.__desErr){if(!CYdesert.on)return;await new Promise(r=>setTimeout(r,120))}
     CYdesert.d=1;const W=window.__cyWarmT;requestAnimationFrame(()=>requestAnimationFrame(()=>W.push(["shown p"+Cn.info.programs.length,performance.now()])))}
   catch(e){CYdesert.d=1}finally{CYdesert.w=null}})()}
 /* the next slice of a warm-up: at the next page frame (or in 50 ms). A slice is some 10 ms; when the page is held far longer than

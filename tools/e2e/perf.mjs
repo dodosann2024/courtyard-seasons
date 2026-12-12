@@ -62,12 +62,6 @@ async function run(origin) {
     await p.evaluate(() => { window.__ft = []; window.__ftOn = true; });
     await sleep(SEC * 1000);
     const f = await p.evaluate(() => { window.__ftOn = false; return window.__ft; });
-    console.log("DIAG", origin, JSON.stringify(await p.evaluate(() => { let rr = null; try { const c = document.createElement("canvas").getContext("webgl2"), e = c.getExtension("WEBGL_debug_renderer_info"); rr = c.getParameter(e.UNMASKED_RENDERER_WEBGL) } catch {}
-      return {now: Math.round(performance.now()), ff: Math.round(window.__firstFrame || 0), warm: (window.__cyWarmT || []).map(([k, t]) => k + "@" + Math.round(t)), slow: window.__cySlow && window.__cySlow(), ld: !!document.getElementById("ld"), rr, hc: navigator.hardwareConcurrency,
-        fog: (() => { const J = window.__C && window.__C().Jt; return J && J.fog ? [J.fog.near, J.fog.far] : null })(), cam: window.__C && window.__C().De.position.toArray().map(x => +x.toFixed(2)), ft: f0(window.__ft) }; function f0(a) { return a.map(x => Math.round(x)).join(",") } })));
-    await sleep(10000); await p.evaluate(() => { window.__ft = []; window.__ftOn = true; }); await sleep(SEC * 1000);
-    const f2 = await p.evaluate(() => { window.__ftOn = false; return window.__ft; });
-    console.log("DIAG2", origin, JSON.stringify({frames: f2.length, jsMean: +(f2.reduce((a, x) => a + x, 0) / Math.max(1, f2.length)).toFixed(1), ft: f2.map(x => Math.round(x)).join(",")}));
     const s = [...f].sort((a, b) => a - b);
     return {frames: f.length, jsMean: +(f.reduce((a, x) => a + x, 0) / Math.max(1, f.length)).toFixed(1),
       jsP95: +(s[Math.min(s.length - 1, Math.floor(s.length * .95))] || 0).toFixed(1), max: Math.round(s[s.length - 1] || 0),

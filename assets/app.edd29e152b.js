@@ -5422,20 +5422,26 @@ var CYdesCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
    minute and each first draw uploaded its textures and buffers in a task of its own (seconds). Now the desert is not drawn until
    every model is in and placed (CYdesert.d): the loading screen, or on a switch the desert's cover, stays up with the real
    progress, everything its first frame needs is made ready a little at a time (CYwarm), and it comes out of a warm haze (CYdrev).
-   window.__desProg (the desert's own progress, read by ui.js, the dark checks and the tests) reports done only after that. If the
-   models only count as done by the desert's half-minute fallback (a first draw that never came), it is drawn at once as before */
+   window.__desProg (the desert's own progress, read by ui.js, the dark checks and the tests) reports done only after that. A
+   first draw that never comes leaves the desert not done until its half-minute fallback, all models in and none held back: the
+   frame is made ready then already (2 s on, where a normal load is done within a second) and drawn at the fallback; with a model
+   still held back at the fallback it is drawn at once as before */
 function CYdesert(on){const was=CYdesert.on;CYdesert.on=on;if(on&&!was&&typeof CYdrev!=="undefined")CYdrev.arm();if(on&&!CYdesert.p&&(window.CY||{}).desert){CYdesert.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.desert||"");s.onload=()=>{try{window.__desInit&&window.__desInit(CYX)}catch(e){}CYdesProg();res()};s.onerror=()=>{CYdesert.p=null;res()};document.head.appendChild(s)})}
 if(CYdesert.p)CYdesert.p.then(()=>{window.__desShow&&window.__desShow(CYdesert.on);CYdesWarm()});window.__desShow&&window.__desShow(on)}
 function CYdesProg(){const g=window.__desProg;if(!g||CYdesProg.g)return;CYdesProg.g=window.__desProg0=g;
-  window.__desProg=()=>{const s=g();return{...s,p:s.done?.9+.1*(CYdesert.d?1:CYdesert.wp||0):.9*s.p,done:s.done&&(!!CYdesert.d||!!window.__desErr)}}}
+  window.__desProg=()=>{const s=g();return{...s,p:s.done||CYdesert.wp!=null?.9+.1*(CYdesert.d?1:CYdesert.wp||0):.9*s.p,done:s.done&&(!!CYdesert.d||!!window.__desErr)}}}
 /* a model the desert still holds back until its shaders are linked (the first batches when shown, a model just placed) */
 const CYdesHeld=()=>{let n=0;Jt.traverse(o=>{if(o.userData._lm!=null||o.layers.mask===0)n++});return n>0};
-function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)return;const on=()=>CYdesert.on&&!!window.__desA;
+function CYdesWarm(){if(CYdesert.d||CYdesert.w||!CYdesert.on||!CYdesProg.g)return;let fb=0;
+  const late=()=>fb>0&&performance.now()>fb+2e3,on=()=>CYdesert.on&&!!window.__desA&&!late();
   CYdesert.w=(async()=>{try{
-    for(;;){if(!CYdesert.on)return;if(window.__desErr){CYdesert.d=1;return}const s=CYdesProg.g();
-      if(s.done&&window.__desA){if(s.fb&&performance.now()>=s.fb){CYdesert.d=1;return}if(!CYdesHeld())break}
+    for(let q=0;;){if(!CYdesert.on)return;if(window.__desErr){CYdesert.d=1;return}const s=CYdesProg.g(),n=performance.now(),h=!window.__desA||CYdesHeld();
+      if(s.done&&window.__desA){if(s.fb&&n>=s.fb){CYdesert.d=1;return}if(!h)break}
+      q=s.parsed&&!h?q||n:0;if(q&&n-q>2e3){fb=s.fb;break}
       await new Promise(r=>setTimeout(r,120))}
-    CYdesert.wp=0;if(await CYwarm(on,f=>{CYdesert.wp=f})){CYdesert.d=1;const W=window.__cyWarmT;requestAnimationFrame(()=>requestAnimationFrame(()=>W.push(["shown p"+Cn.info.programs.length,performance.now()])))}}
+    CYdesert.wp=0;if(!await CYwarm(on,f=>{CYdesert.wp=f})){if(late())CYdesert.d=1;return}
+    while(!CYdesProg.g().done&&!window.__desErr){if(!CYdesert.on)return;await new Promise(r=>setTimeout(r,120))}
+    CYdesert.d=1;const W=window.__cyWarmT;requestAnimationFrame(()=>requestAnimationFrame(()=>W.push(["shown p"+Cn.info.programs.length,performance.now()])))}
   catch(e){CYdesert.d=1}finally{CYdesert.w=null}})()}
 const CYtick=()=>Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,50))]),CYSHS=[1,0,2];
 /* the shadow pass draws a caster with a depth material set up from its own (side, alpha map and test, map) or with its

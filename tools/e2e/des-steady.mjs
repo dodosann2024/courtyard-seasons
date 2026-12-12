@@ -4,7 +4,10 @@
 // difference per view, and the same for the reference build against itself (two loads), which is the floor of what differs
 // from load to load anyway (the animals are where the simulation had them when it was frozen). The page's clock is stopped for the
 // shots, and what the frame is drawn from besides the desert's own state (fog, camera, the fog its shaders copy, layers) is compared
-// exactly (inputs). Screenshots and a difference image per view go to OUT.
+// exactly (inputs). What moves with time is drawn from what the page has accumulated over its frames (the app's clock adds each
+// frame's time, at most 50 ms, and the desert its own likewise), so before the shots both are set to the same time in every load
+// (the cloud sea to within 1/30 s); the animals stay where each load's simulation had them. CONTROL=1 adds a3: A again run as
+// much longer as B took to load. Screenshots and a difference image per view go to OUT.
 // Usage (playwright from /tmp/pw): A=/tmp/main-checkout B=. OUT=/tmp/steady node tools/e2e/des-steady.mjs
 import http from "node:http";
 import {createRequire} from "node:module";
@@ -24,7 +27,7 @@ const serve = root => new Promise(res => { const s = http.createServer((q, r) =>
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return } r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); r.end(d); });
 }).listen(0, () => res(s)); });
 
-async function shots(root, tag) {
+async function shots(root, tag, extra = 0) {
   const srv = await serve(root), port = srv.address().port, browser = await chromium.launch({executablePath: CHROME, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
   try {
     const ctx = await browser.newContext({viewport: {width: 960, height: 540}, deviceScaleFactor: 1});
@@ -38,18 +41,26 @@ async function shots(root, tag) {
     const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 200)));
     await page.goto(`http://127.0.0.1:${port}/desert/?nosw=1&debug=1`, {timeout: 120000});
     await page.waitForFunction(() => window.__ready && window.__desQA && window.__desQA().ready && window.__desProg && window.__desProg().done && !document.getElementById("ld"), null, {timeout: 900000, polling: 500});
-    await sleep(4000);
-    const out = {};
+    const out = {ready: await page.evaluate(() => performance.now())};
+    await sleep(4000 + extra);
+    /* the same scene time in every load: the page's clock stopped, the app's (the cloud sea's time, which it adds up frame by
+       frame) brought forward to 900 s (to within its 1/30 s step) and the desert's set to 500 s, its wind let settle */
+    out.t = await page.evaluate(() => { window.__tf = 6e6; const {Jt} = window.__C(); let u = null;
+      Jt.traverse(o => { for (const m of [].concat(o.material || [])) if (!u && m.uniforms && m.uniforms.uTime) u = m.uniforms.uTime });
+      const t0 = u ? u.value : null; if (u && u.value < 900) window.__warp(900 - u.value);
+      const q = window.__desQA(); q.freeze(true); window.__set({weather: "sun", ct: "clear", wind: .8}); q.st.t = 500; q.sim(10);
+      return [t0, u && u.value, q.st.t]; });
     for (const [tod, pos, tgt] of VIEWS) {
-      await page.evaluate(([tod, pos, tgt]) => { const q = window.__desQA(); window.__tf = 6e6; q.freeze(true); q.tod(tod); window.__set({weather: "sun", ct: "clear", wind: .8}); window.__orbit(false);
+      await page.evaluate(([tod, pos, tgt]) => { const q = window.__desQA(); q.tod(tod); window.__set({weather: "sun", ct: "clear", wind: .8}); window.__orbit(false);
         const {De, Ce} = window.__C(); De.position.set(...pos); Ce.target.set(...tgt); Ce.update(); q.sim(2); }, [tod, pos, tgt]);
       await sleep(2500);
       const b = await page.screenshot({timeout: 240000}); fs.writeFileSync(path.join(OUT, `${tag}_${tod}.png`), b); out[tod] = b;
-      /* what the frame is drawn from, beyond the desert's own state: the fog, the camera, the fog the desert's shaders copy, the layers and passes */
+      /* what the frame is drawn from, beyond the desert's own state (its animals are where the simulation had them): the fog,
+         the camera, the fog the desert's shaders copy, the layers */
       out[tod + "_in"] = await page.evaluate(() => { const {De, Ce, Jt} = window.__C(), r = a => a.map(v => +v.toFixed(6)), u = new Set;
         Jt.traverse(o => { for (const m of [].concat(o.material || [])) m.uniforms && m.uniforms.uFogNF && u.add(m.uniforms) });
         return JSON.stringify({fog: Jt.fog && [Jt.fog.near, Jt.fog.far, Jt.fog.color.getHexString()], cam: r([...De.position.toArray(), ...De.quaternion.toArray(), De.fov]), tgt: r(Ce.target.toArray()),
-          layers: De.layers.mask, fogU: [...u].map(x => [...x.uFogNF.value.toArray(), x.uFogC.value.getHexString()].join()), vis: (() => { let n = 0; Jt.traverse(o => { o.visible && (o.layers.mask & De.layers.mask) && n++ }); return n })()}); });
+          layers: De.layers.mask, fogU: [...u].map(x => [...x.uFogNF.value.toArray(), x.uFogC.value.getHexString()].join())}); });
     }
     if (errs.length) console.log(tag, "page errors", errs);
     return out;
@@ -68,11 +79,14 @@ async function diff(page, a, b, name) {
   fs.writeFileSync(path.join(OUT, name + "_diff.png"), Buffer.from(r.png, "base64")); delete r.png; return r;
 }
 
-const a1 = await shots(A, "a1"), a2 = await shots(A, "a2"), b = await shots(B, "b"), res = {};
+/* a3: the reference again, left to run as much longer before its shots as B took longer to load (its animals walk and its
+   clouds drift meanwhile): what differs between A and A run that much longer, against what differs between A and B */
+const a1 = await shots(A, "a1"), a2 = await shots(A, "a2"), b = await shots(B, "b"), ex = Math.max(0, b.ready - a1.ready),
+  a3 = process.env.CONTROL ? await shots(A, "a3", ex) : null, res = {extra: Math.round(ex), t: {a1: a1.t, a2: a2.t, b: b.t}};
 /* compared in a page of its own once the three are closed (a desert page goes on drawing, seconds a frame in software GL) */
 const cmp = await chromium.launch({executablePath: CHROME}), page = await cmp.newPage();
-for (const [tod] of VIEWS) res[tod] = {aa: await diff(page, a1[tod], a2[tod], "aa_" + tod), ab: await diff(page, a1[tod], b[tod], "ab_" + tod),
-  inputs: {a1: a1[tod + "_in"], same_a2: a1[tod + "_in"] === a2[tod + "_in"], same_b: a1[tod + "_in"] === b[tod + "_in"], b: a1[tod + "_in"] === b[tod + "_in"] ? undefined : b[tod + "_in"]}};
+for (const [tod] of VIEWS) res[tod] = {aa: await diff(page, a1[tod], a2[tod], "aa_" + tod), ab: await diff(page, a1[tod], b[tod], "ab_" + tod), ...(a3 ? {aa_late: await diff(page, a1[tod], a3[tod], "aa_late_" + tod)} : {}),
+  inputs: {a1: a1[tod + "_in"], same_a2: a1[tod + "_in"] === a2[tod + "_in"], ...(a3 ? {same_a3: a1[tod + "_in"] === a3[tod + "_in"]} : {}), same_b: a1[tod + "_in"] === b[tod + "_in"], b: a1[tod + "_in"] === b[tod + "_in"] ? undefined : b[tod + "_in"]}};
 await cmp.close();
 fs.writeFileSync(path.join(OUT, "steady.json"), JSON.stringify(res, null, 1));
 console.log(JSON.stringify(res));

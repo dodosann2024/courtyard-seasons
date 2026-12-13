@@ -14,16 +14,17 @@ else await page.setViewport({width: 900, height: 560});
 await page.evaluateOnNewDocument(() => {window.__cyNoHold = true;try {localStorage.setItem("cyCol", "1")} catch {}});
 await page.goto(`${ORIGIN}/${Y === "def" ? "" : Y + "/"}?nosw=1`, {waitUntil: "domcontentloaded", timeout: 600000});
 await page.waitForFunction(() => window.__ready && window.__firstFrame, {timeout: 900000, polling: 250});
+await page.waitForFunction(() => !window.__XP || window.__XP.S.built && Object.values(window.__XP.S.yard).some(v => v !== null), {timeout: 900000, polling: 500});
 const s = arg("season", "");
 if (s) await page.evaluate(s => {document.querySelector(`[data-s="${s}"]`).click();window.__warp(25)}, s);
 await new Promise(r => setTimeout(r, 3000));
 const r = await page.evaluate(TOP => {
   const {Jt: root, Ci} = window.__C(), yx = window.__yx, out = [], grp = {};
-  const yardG = new Set([Ci, ...Object.values(yx.b).map(b => b && b.G)].filter(Boolean));
+  const yardG = new Set([Ci, ...Object.values(yx.b).map(b => b && b.G)].filter(Boolean)), xpR = window.__XP && window.__XP.S.root;
   root.updateMatrixWorld();
   root.traverse(o => {
     if (!(o.isMesh || o.isLine) || !o.visible) return;
-    let p = o, vis = true, g = "shared";while (p) {if (!p.visible) vis = false;if (yardG.has(p)) g = "yard";p = p.parent}if (!vis) return;
+    let p = o, vis = true, g = "shared";while (p) {if (!p.visible) vis = false;if (yardG.has(p)) g = "yard";if (p === xpR) g = "polish";p = p.parent}if (!vis) return;
     const G = o.geometry;if (!G || !G.attributes.position) return;
     const n = G.index ? G.index.count / 3 : G.attributes.position.count / 3, k = o.isInstancedMesh ? o.count : 1, t = Math.round(n * k);
     if (G.drawRange && G.drawRange.count !== Infinity && !o.isInstancedMesh) {}

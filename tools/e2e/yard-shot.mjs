@@ -72,6 +72,7 @@ async function run(y) {
   const t0 = Date.now();
   await page.goto(url, {waitUntil: "domcontentloaded", timeout: 600000});
   await page.waitForFunction(() => window.__ready && window.__firstFrame, {timeout: 900000, polling: 250});
+  await page.waitForFunction(() => !window.__XP || window.__XP.S.built && Object.values(window.__XP.S.yard).some(v => v !== null), {timeout: 900000, polling: 500});
   const load = await page.evaluate(() => +(window.__firstFrame / 1000).toFixed(2));
   await page.addStyleTag({content: ".p,#snd,#fab,#hd,header,.brand,#info,body>.t,#tp,#ld,.ld{display:none!important}"});
   /* the yard's own opening camera, held still (no auto orbit) for every overview */

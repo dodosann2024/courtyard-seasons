@@ -5683,13 +5683,17 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
    leaf litter and mushrooms on the open ground near the rim. Built after the first frame; other scenes draw other layers. */
 function XPinit(){
   const YARDS={def:1,jp:1,cn:1,kr:1,eu:1},MOB=kn,TAU=Math.PI*2,S={on:false,cur:"",built:false,se:-1,frz:0,yard:{}};
-  const root=new fe();root.visible=false;Jt.add(root);
+  const XPr=Xrng(4242),root=new fe();root.visible=false;Jt.add(root);S.root=root;
   const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
   const C=h=>new ie(h);
   /* the lip's outer radius round the island, shared by the cliff, its grass fringe and the icicles */
@@ -5772,7 +5776,7 @@ function XPinit(){
     m.customProgramCacheKey=()=>"xphang";return m}
   function withH(g,top){const p=g.attributes.position,h=new Float32Array(p.count);for(let k=0;k<p.count;k++)h[k]=Math.max(0,top-p.getY(k));g.setAttribute("aH",new Gt(h,1));return g}
   function buildLip(){
-    const R=XR,rng=Xrng(7741),rv=(a,b)=>a+(b-a)*rng();
+    const rng=Xrng(7741),rv=(a,b)=>a+(b-a)*rng();
     /* fringe: drooping blades hanging over the edge */
     {const B=new XB(),N=MOB?220:420,c0=C("#2c4418"),c1=C("#8fb05a"),cm=new ie();
       for(let k=0;k<N;k++){const a=(k+rng()*.8)/N*TAU,ca=Math.cos(a),sa=Math.sin(a),r=lipR(a)-.02,nb=3;
@@ -5827,8 +5831,9 @@ function XPinit(){
     const mt=softTex(64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,"rgba(255,255,255,.9)");g.addColorStop(.5,"rgba(255,255,255,.35)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)});
     S.mist=[];for(let k=0;k<(MOB?3:5);k++){const sm=new Hr({map:mt,transparent:true,depthWrite:false,opacity:.5,color:"#ffffff"}),sp=new Yo(sm);
       const t=.62+k*.07,r=9.5+k*.05;sp.position.set(ca*r+tx*(k%2?.3:-.3),-.3-5.4*Math.pow(t,1.2),sa*r+tz*(k%2?.3:-.3));const s=.9+k*.35;sp.scale.set(s*1.4,s,1);sp.userData.b=sp.position.y;sp.userData.s=s;root.add(sp);S.mist.push(sp)}
+    {const sm=new Hr({map:mt,transparent:true,depthWrite:false,opacity:.6}),sp=new Yo(sm);sp.position.set(ca*9.12,-.42,sa*9.12);sp.scale.set(.5,.32,1);sp.userData.b=-.42;sp.userData.s=.3;root.add(sp);S.mist.push(sp)}
     /* mossy stones at the outlet */
-    const rm=Ri(9076832);const B=new XB();for(let k=0;k<4;k++){const g=Xrock({det:2,amp:.3,scale:XV(.14+k*.03,.09+k*.02,.12+k*.02),seed:k*7.1});const o=(k-1.5)*.24;B.add(g,new ee().makeTranslation(ca*(8.94+(k%2)*.05)+tx*o,-.36-(k%2)*.08,sa*(8.94+(k%2)*.05)+tz*o))}
+    const rm=Ri(9076832);const B=new XB();for(let k=0;k<4;k++){const g=Xrock({det:2,amp:.3,scale:XV(.14+k*.03,.09+k*.02,.12+k*.02),seed:k*7.1+1});const o=(k-1.5)*.24;B.add(g,new ee().makeTranslation(ca*(8.94+(k%2)*.05)+tx*o,-.36-(k%2)*.08,sa*(8.94+(k%2)*.05)+tz*o))}
     const rs=new j(B.geo(),rm);rs.receiveShadow=true;root.add(rs);
   }
   /* ---------------- cloud wisps and floating islets below ---------------- */
@@ -5843,7 +5848,7 @@ function XPinit(){
     /* islets: a rock hanging under a grass cap, a tuft or a bush on top */
     S.isl=[];const rm=Ri(9076832),lst=[[-11.6,-1.4,-2.6,.95],[11.2,-2.4,-4.8,.7],[-8.6,-3.3,8.2,.6]];
     for(const[x,y,z,s]of lst){const G2=new fe();G2.position.set(x,y,z);
-      const g=new na(1,MOB?2:3),p=g.attributes.position,v=new P();
+      const g=MOB?new Ze(1,16,11):new Ze(1,30,20),p=g.attributes.position,v=new P();
       for(let k=0;k<p.count;k++){v.fromBufferAttribute(p,k);const n=Xfbm(v.x*1.6+x,v.y*1.6,v.z*1.6+z,3);let d=1+.35*(n-.5);v.multiplyScalar(d);
         if(v.y>.2)v.y=.2+(v.y-.2)*.12;else{const q=(.2-v.y)/1.2;v.x*=1-.35*q;v.z*=1-.35*q;v.y=.2+(v.y-.2)*(2.4+1.2*Math.abs(Xfbm(v.x*2+3,v.z*2,1,2)-.5))}v.x*=1.2;v.z*=1.2;p.setXYZ(k,v.x,v.y,v.z)}
       g.computeVertexNormals();const rk=new j(g,rm);rk.scale.setScalar(s);rk.castShadow=false;rk.receiveShadow=true;G2.add(rk);
@@ -5856,7 +5861,7 @@ function XPinit(){
     const N=MOB?6:10,P2=[0,0,0,.05,0,.06,.1,0,.075,.12,0,.035,.1,0,-.005,.07,0,-.035,.075,0,-.075,.04,0,-.08,.012,0,-.035],I2=[];for(let k=1;k<8;k++)I2.push(0,k,k+1);
     const g=new ge();g.setAttribute("position",new Gt(P2,3));g.setIndex(I2);g.computeVertexNormals();
     const cols=["#f6f1e2","#f3d65a","#f19a3e","#b9d0f5","#ffffff","#e9b0c8"].map(C),arr=[],cl=[],B=[];
-    for(let k=0;k<N;k++){const c=cols[k%cols.length];arr.push(new ee(),new ee());cl.push(c,c);B.push({x:0,y:.8,z:0,h:XR()*TAU,ph:XR()*9,f:9+XR()*5,tx:0,tz:0,ty:.8,yard:"",tt:0})}
+    for(let k=0;k<N;k++){const c=cols[k%cols.length];arr.push(new ee(),new ee());cl.push(c,c);B.push({x:0,y:.8,z:0,h:XPr()*TAU,ph:XPr()*9,f:9+XPr()*5,tx:0,tz:0,ty:.8,yard:"",tt:0})}
     const m=new xe({side:be,roughness:.7,emissive:"#111111"});const im=Xinst(g,m,arr,cl,false);im.receiveShadow=false;im.frustumCulled=false;root.add(im);S.but={im,B,N};
   }
   const _m=new ee(),_q3=new me(),_q=new me(),_q2=new me(),_e=new Oe(),_p=new P(),_s=new P(1,1,1),_s2=new P(-1,1,1);
@@ -5864,8 +5869,8 @@ function XPinit(){
     const zs=Xff.m&&Xff.m.zones[S.cur],act=zs&&Ct.season<=1&&night<.35&&!/rain|storm|hail|snow/.test(Ct.weather||"");
     U.im.visible=!!act;if(!act)return;
     for(let k=0;k<U.N;k++){const b=U.B[k],z=zs[k%zs.length],R=(z.r1||z.r||1.2)*.85;
-      if(b.yard!==S.cur){b.yard=S.cur;const a=XR()*TAU,r=XR()*R;b.x=z.x+Math.cos(a)*r;b.z=z.z+Math.sin(a)*r;b.tt=0}
-      b.tt-=dt;if(b.tt<=0){const a=XR()*TAU,r=Math.sqrt(XR())*R;b.tx=z.x+Math.cos(a)*r;b.tz=z.z+Math.sin(a)*r;b.ty=.35+XR()*1.1;b.tt=1.5+XR()*3}
+      if(b.yard!==S.cur){b.yard=S.cur;const a=XPr()*TAU,r=XPr()*R;b.x=z.x+Math.cos(a)*r;b.z=z.z+Math.sin(a)*r;b.tt=0}
+      b.tt-=dt;if(b.tt<=0){const a=XPr()*TAU,r=Math.sqrt(XPr())*R;b.tx=z.x+Math.cos(a)*r;b.tz=z.z+Math.sin(a)*r;b.ty=.35+XPr()*1.1;b.tt=1.5+XPr()*3}
       const want=Math.atan2(b.tz-b.z,b.tx-b.x);let d=want-b.h;d=Math.atan2(Math.sin(d),Math.cos(d));b.h+=d*Math.min(1,dt*2.2)+Math.sin(T*3.1+b.ph)*dt*1.5;
       const sp=.55+.25*Math.sin(T*1.7+b.ph);b.x+=Math.cos(b.h)*sp*dt;b.z+=Math.sin(b.h)*sp*dt;b.y+=(b.ty-b.y)*Math.min(1,dt*1.2);
       const fl=.15+1.05*Math.abs(Math.sin(T*b.f+b.ph)),bob=.05*Math.sin(T*b.f*.5+b.ph);
@@ -5873,13 +5878,31 @@ function XPinit(){
       _q2.setFromEuler(_e.set(0,0,fl));_m.compose(_p,_q3.copy(_q).multiply(_q2),_s);U.im.setMatrixAt(k*2,_m);
       _q2.setFromEuler(_e.set(0,0,-fl));_m.compose(_p,_q3.copy(_q).multiply(_q2),_s2);U.im.setMatrixAt(k*2+1,_m)}
     U.im.instanceMatrix.needsUpdate=true}
+  /* ---------------- petals in spring, leaves in autumn, drifting over the yard and off the rim (def has its own) ---------------- */
+  function buildDrift(){
+    const N=MOB?26:48,pg=Xpetal({len:.05,w:.04,cup:.35,seg:2,ci:"#ffffff",co:"#ffffff"}),lg=Xleaf({len:.07,w:.05,seg:2,c0:"#ffffff",c1:"#ffffff",curl:.12,fold:.3});
+    const m=Wt({vertexColors:true,side:be,roughness:.75},{snow:0,wet:0}),arr=[],cl=[];for(let k=0;k<N;k++){arr.push(new ee());cl.push(new ie(1,1,1))}
+    const P0=Xinst(pg,m,arr,cl,false),L0=Xinst(lg,m,arr,cl,false);P0.frustumCulled=L0.frustumCulled=false;P0.visible=L0.visible=false;root.add(P0,L0);
+    const D=[];for(let k=0;k<N;k++)D.push({x:0,y:-9,z:0,vy:0,ph:XPr()*9,sp:XPr(),rx:XPr()*6,ry:XPr()*6});
+    S.drift={P0,L0,D,N,mode:-1}}
+  const PCOL={jp:["#ffd3e0","#ffe6ee","#f7b8cc","#ffffff"],cn:["#ffe0ea","#ffffff","#f9c8d6","#fff4c9"],kr:["#ffe3ec","#ffffff","#f8cbd8","#f3e6ff"],eu:["#ffffff","#ffe7ef","#fff3c4","#f2d9ff"]},LCOL=["#d2602a","#e8932f","#b9352a","#e0b54a","#9a5a2e"];
+  function tickDrift(dt,T){const U=S.drift;if(!U)return;
+    const e=Ct.season,mode=S.cur==="def"||/storm|hail|snow/.test(Ct.weather||"")?-1:e===0?0:e===2?2:-1;
+    if(mode!==U.mode){U.mode=mode;U.P0.visible=mode===0;U.L0.visible=mode===2;const im=mode===0?U.P0:U.L0,cs=(mode===0?PCOL[S.cur]||PCOL.cn:LCOL).map(C);
+      if(mode>=0){for(let k=0;k<U.N;k++){im.setColorAt(k,cs[k%cs.length]);U.D[k].y=-9}im.instanceColor.needsUpdate=true}}
+    if(mode<0)return;const im=mode===0?U.P0:U.L0,w=Ue.uWind.value,wx=.35+w*1.1,wz=.12+w*.3;
+    for(let k=0;k<U.N;k++){const d=U.D[k];
+      if(d.y<-6||d.y<0&&Math.hypot(d.x,d.z)<8.9){const a=XPr()*TAU,r=Math.sqrt(XPr())*8.5;d.x=Math.cos(a)*r-wx*1.5;d.z=Math.sin(a)*r;d.y=2.2+XPr()*2.6;d.vy=.28+XPr()*.25}
+      d.x+=(wx+Math.sin(T*.7+d.ph)*.35)*dt;d.z+=(wz+Math.cos(T*.9+d.ph)*.3)*dt;d.y-=d.vy*(1+.5*Math.sin(T*2.3+d.ph))*dt;
+      _p.set(d.x,d.y,d.z);_q.setFromEuler(_e.set(d.rx+T*(1.3+d.sp),d.ry+T*.8,Math.sin(T*3+d.ph)*.8));_m.compose(_p,_q,_s);im.setMatrixAt(k,_m)}
+    im.instanceMatrix.needsUpdate=true}
   /* ---------------- seasonal scatter on the open ground near the rim ---------------- */
   function yardGroup(y){return y==="def"?Ud:y==="jp"?Ci:YX.b[y]&&YX.b[y].G}
   function freeMask(G){
     const N=192,E=9.6,hid=[],fv=[];G.updateMatrixWorld(true);
     G.traverse(o=>{if(!o.visible)return;if(o.isPoints||o.isSprite||o.isLine){hid.push(o);o.visible=false;return}
       if(o.isMesh&&o.geometry){let b;if(o.isInstancedMesh){o.computeBoundingBox();b=o.boundingBox.clone()}else{o.geometry.boundingBox||o.geometry.computeBoundingBox();b=o.geometry.boundingBox.clone()}
-        b.applyMatrix4(o.matrixWorld);if(b.max.y-b.min.y<.16&&b.max.y<.1&&b.max.x-b.min.x>10){hid.push(o);o.visible=false}}});
+        b.applyMatrix4(o.matrixWorld);if(b.min.y>.45||b.max.y-b.min.y<.16&&b.max.y<.1&&b.max.x-b.min.x>10){hid.push(o);o.visible=false}}});
     FNC.forEach(o=>{fv.push(o.visible);o.visible=true});
     const sc=new Gr(),par=G.parent,vis=G.visible;
     sc.overrideMaterial=freeMask.m||(freeMask.m=new Ne({side:be,vertexShader:"#include <common>\nvoid main(){\n#include <begin_vertex>\n#include <project_vertex>\n}",fragmentShader:"void main(){gl_FragColor=vec4(1.);}"}));
@@ -5927,7 +5950,7 @@ function XPinit(){
     v("tuft",true);v("fl0",e===0);v("fl1",e===1);v("peb",true);v("leaf",e===2);v("mush",e===2)}
   /* ---------------- show / update ---------------- */
   /* one piece per frame, so the build never holds a frame long */
-  function buildAll(){if(S.busy)return;S.busy=true;const steps=[buildCliff,buildLip,buildFall,buildSky,buildBut];S.t={};
+  function buildAll(){if(S.busy)return;S.busy=true;const steps=[buildCliff,buildLip,buildFall,buildSky,buildBut,buildDrift];S.t={};
     const next=()=>{const f=steps.shift();if(f){const t0=performance.now();try{f()}catch(e){window.__XPerr=e}S.t[f.name]=+(performance.now()-t0).toFixed(1);return void requestAnimationFrame(next)}
       const old=Jt.children.find(o=>o.userData.keep===1&&o.geometry&&o.geometry.type==="LatheGeometry");if(old&&S.cliffU)old.visible=false;
       S.built=true;S.se=-1;show(S.cur)};
@@ -5949,7 +5972,7 @@ function XPinit(){
     if(S.clouds){S.cloudG.rotation.y+=dt*.008;for(const sp of S.clouds){sp.material.color.copy(cc);sp.position.y=sp.userData.y+.25*Math.sin(T*.2+sp.userData.ph)}
       for(const m of S.mist)m.material.color.copy(cc).lerp(_wh,.4)}
     if(S.isl)for(const G of S.isl){const d=G.userData;G.position.y=d.y+.14*Math.sin(T*d.sp+d.ph);G.rotation.y+=dt*.03*d.sp}
-    tickBut(dt,T,night)}
+    tickBut(dt,T,night);tickDrift(dt,T)}
   const _cc=new ie(),_wh=new ie(1,1,1),_ic=new ie(.86,.94,1);
   window.__XP={show,u,S};
   const go=()=>{S.cur=Qc;buildAll()};

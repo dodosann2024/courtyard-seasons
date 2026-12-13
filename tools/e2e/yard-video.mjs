@@ -1,6 +1,7 @@
 // Frame-stepped fly-by of a courtyard for before/after videos: software GL draws far below real time, so every frame is
 // captured on its own (game time steps 50 ms per drawn frame) and ffmpeg plays them back at 20 fps, i.e. real time.
 // node tools/e2e/yard-video.mjs --origin URL --yard jp --season 0 [--mobile] --frames 120 --out file.mp4
+// KEYS='[[pos,target],...]' replaces the camera path (island metres).
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -25,8 +26,9 @@ await page.addStyleTag({content: ".p,#snd,#fab,#hd,header,.brand,#info,body>.t,#
 await page.evaluate(s => {window.__orbit && window.__orbit(false);document.querySelector(`[data-s="${s}"]`).click();
   const b = document.querySelector('[data-m="sun"]');b && b.click();window.__warp(25)}, SEASON);
 await new Promise(r => setTimeout(r, 3000));
+await page.waitForFunction(() => !window.__XP || !window.__XP.S.bq, {timeout: 900000, polling: 250});
 /* home view, a swing round to the front right, then down to the rim and the cliff below it */
-const K = mobile
+const K = process.env.KEYS ? JSON.parse(process.env.KEYS) : mobile
   ? [[[-9, 14, 43], [-0.3, 2.9, 0]], [[6, 7, 30], [2, 0.5, 3]], [[19, 1.2, 19], [7, -1.4, 4.6]]]
   : [[[-4.6, 11.6, 23], [-0.3, 2.4, 0]], [[6, 4.5, 19], [2, 0.2, 3]], [[15.5, 0.8, 13.5], [7.2, -1.8, 5.2]]];
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ease = t => t * t * (3 - 2 * t);

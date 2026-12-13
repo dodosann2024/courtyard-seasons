@@ -5720,6 +5720,19 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
@@ -6002,7 +6015,7 @@ function XPinit(){
      normal octant is part of the cluster key so two-sided petals and thin stems keep both faces), and dense swaying or
      two-sided instance sets (leaves, petals, flower heads, grass) keep a deterministic subset, scaled up slightly to hold
      their cover. Layout, colours and seasonal logic stay as built: thinned meshes map instance writes and counts. */
-  const BUD=MOB?{min:1500,near:4.5,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.6,sc:.3,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:60000}:{min:2500,near:6.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.8,sc:.25,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:80000};
+  const BUD=MOB?{min:1500,near:4.5,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:60000}:{min:2500,near:6.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:80000};
   const triN=g=>g.index?g.index.count/3:g.attributes.position.count/3;
   const _m4=new ee(),_m5=new ee(),_v1=new P(),_v2=new P(),_sc=new ee(),simpC=new Map();
   function instScale(o){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const w=(_v1.x+_v1.y+_v1.z)/3;if(!o.isInstancedMesh)return w;
@@ -6079,11 +6092,11 @@ function XPinit(){
         if(nm==="normal"){D[o*3]=nx/l;D[o*3+1]=ny/l;D[o*3+2]=nz/l}else if(nm==="color"&&is>=3){D[o*is]=cc[i*3]/cn[i];D[o*is+1]=cc[i*3+1]/cn[i];D[o*is+2]=cc[i*3+2]/cn[i];if(is>3)D[o*is+3]=S2.getW(v)}
         else{const get=[S2.getX,S2.getY,S2.getZ,S2.getW];for(let q=0;q<is;q++)D[o*is+q]=get[q].call(S2,v)}}}t++}
     out=new ge();for(const nm in g.attributes)out.setAttribute(nm,new Gt(at[nm].slice(0,t*3*g.attributes[nm].itemSize),g.attributes[nm].itemSize));out.userData=g.userData;out.computeBoundingSphere();ptC.set(g,out);return out}
-  function loGeo(g,s,d,fl){if(fl){const T=Math.max(24,BUD.d*3*Math.pow(d/.1,2));let ng=simp(g,BUD.hi*BUD.fc/s);if(triN(ng)>T*BUD.ft&&parts(g).n>=4&&parts(g).n<triN(g)*.5)ng=partTri(g);if(triN(ng)>T*2){const g2=compThin(ng,Math.max(BUD.cf,T*2/triN(ng)),"");if(g2!==ng)ng=g2}return ng}const T=Math.max(fl?24:6,BUD.d*(fl?3:1)*Math.pow(d/.1,2));let cell=Math.min(BUD.cell,d*BUD.rel*1.5),ng=g;
+  function loGeo(g,s,d,fl){if(fl&&triN(g)<=BUD.fkeep)return g;if(fl){const T=Math.max(24,BUD.d*3*Math.pow(d/.1,2));let ng=simp(g,BUD.hi*BUD.fc/s);if(triN(ng)>T*BUD.ft&&parts(g).n>=4&&parts(g).n<triN(g)*.5)ng=partTri(g);if(triN(ng)>T*2){const g2=compThin(ng,Math.max(BUD.cf,T*2/triN(ng)),"");if(g2!==ng)ng=g2}return ng}const T=Math.max(fl?24:6,BUD.d*(fl?3:1)*Math.pow(d/.1,2));let cell=Math.min(BUD.cell,d*BUD.rel*1.5),ng=g;
     for(let it=0;it<9;it++){ng=simp(g,cell/s,fl?.45:BUD.lpc,fl?0:1);if(triN(ng)<=T||cell*1.45>d*BUD.rel)break;cell*=1.45}
     if(triN(ng)>T*2){const g2=compThin(ng,Math.max(BUD.cf,T*2/triN(ng)),"");if(g2!==ng)ng=g2}return ng}
   const LOD=S.lod={},_c1=new ie(),ub=(a,v)=>{let l=0,h=a.length;while(l<h){const m=(l+h)>>1;if(a[m]<v)l=m+1;else h=m}return l};
-  const kid=(o,m)=>{m.castShadow=o.castShadow;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.userData._bud=1;o.add(m);return m};
+  const kid=(o,m)=>{m.castShadow=o.castShadow;m.customDepthMaterial=o.customDepthMaterial;m.customDistanceMaterial=o.customDistanceMaterial;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.userData._bud=1;o.add(m);return m};
   function lodReg(y,o,hi,lo,lc,r,keep){o.updateWorldMatrix(true,false);if(hi&&!keep)hi.visible=false;(LOD[y]||(LOD[y]=[])).push({hi,lo,keep,c:lc.applyMatrix4(o.matrixWorld),r})}
   /* instances split into ~2.4 m chunks (frustum culling), each drawn at full detail near the camera and as a thinned,
      simplified set further out; the original mesh stays as an undrawn proxy so instance writes, colours and counts
@@ -6126,8 +6139,8 @@ function XPinit(){
     const s=instScale(o);if(!(s>1e-5)){r.lo+=n*k;return}g.boundingBox||g.computeBoundingBox();const d=g.boundingBox.getSize(_v1).length()*s;
     if(!o.isInstancedMesh&&n>BUD.big){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const ws=(_v1.x+_v1.y+_v1.z)/3||1,SG=splitGeo(g,BUD.cs/ws),Q={n:SG.size,ms:[]};
       for(const sg of SG.values())BQ.unshift([o,y,sg,Q]);r.lo+=0;return}
-    const gHi=simp(g,BUD.hi/s),fl=isFl(o),gLo=loGeo(gHi,s,d,fl);
-    if(o.isInstancedMesh){let f=1;if(k>=48&&(M.userData.sw>0||M.userData.fl>0||M.side===be||M.userData.grass)){const n2=triN(gLo);f=Math.min(1,BUD.kmax/k);if(n2*k*f>BUD.cap)f=BUD.cap/(n2*k);f=Math.max(fl?BUD.ffl:BUD.fmin,f);if(f>.95)f=1}
+    const card=o.isInstancedMesh&&M.side===be&&n<=16,gHi=simp(g,BUD.hi/s),fl=isFl(o),gLo=card||o.isInstancedMesh&&M.side===be&&n<=200&&!fl?gHi:loGeo(gHi,s,d,fl);
+    if(o.isInstancedMesh){let f=1;if(k>=48&&(M.userData.sw>0||M.userData.fl>0||M.side===be||M.userData.grass)){const n2=triN(gLo);f=Math.min(1,BUD.kmax/k);if(n2*k*f>BUD.cap)f=BUD.cap/(n2*k);f=Math.max(fl?BUD.ffl:card?BUD.fcard:triN(gHi)>=64?BUD.fbig:BUD.fmin,f);if(f>.95||gLo===gHi&&f>.75)f=1}
       lodInst(y,o,gHi,gLo,f,fl&&gLo!==gHi?BUD.fb:1);r.lo+=triN(gLo)*Math.round(k*f)}
     else{lodMesh(y,o,gHi,gLo);r.lo+=triN(gLo)}}
   function budPump(){if(!BQ.length)return;S.bud=S.bud||{};const t0=performance.now();

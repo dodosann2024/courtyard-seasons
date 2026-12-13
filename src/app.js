@@ -5735,6 +5735,12 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
+
+
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
@@ -5983,6 +5989,24 @@ function XPinit(){
     finally{Cn.setRenderTarget(prev);Cn.setClearColor(cc,ca);Cn.shadowMap.autoUpdate=au;rt.dispose();par&&par.add(G);G.visible=vis;hid.forEach(o=>o.visible=true);FNC.forEach((o,k)=>o.visible=fv[k])}
     S.mask=S.mask||{};S.mask[S.cur]=px;
     return(x,z)=>{const i=Math.floor((x+E)/(2*E)*N),k=Math.floor((E-z)/(2*E)*N);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=i+dx,b=k+dy;if(a<0||b<0||a>=N||b>=N||px[(b*N+a)*4]>127)return false}return true}}
+  /* top-down height field of a yard (canopies, roofs and effects left out): 16-bit height per ~3.7 cm cell */
+  function heightField(G){
+    const N=MOB?384:512,E=9.6,H0=-.4,HR=1.2,hid=[];G.updateMatrixWorld(true);
+    G.traverse(o=>{if(!o.visible)return;if(o.isPoints||o.isSprite||o.isLine){hid.push(o);o.visible=false;return}
+      if(o.isMesh&&o.geometry&&o.layers.mask!==0){let b;if(o.isInstancedMesh){o.computeBoundingBox();b=o.boundingBox.clone()}else{o.geometry.boundingBox||o.geometry.computeBoundingBox();b=o.geometry.boundingBox.clone()}
+        b.applyMatrix4(o.matrixWorld);if(b.min.y>.45||o.material&&o.material.transparent&&!o.material.alphaTest){hid.push(o);o.visible=false}}});
+    const sc=new Gr(),par=G.parent,vis=G.visible;
+    sc.overrideMaterial=heightField.m||(heightField.m=new Ne({side:be,vertexShader:"#include <common>\nvarying float vY;\nvoid main(){\n#include <begin_vertex>\nvec4 wp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwp=instanceMatrix*wp;\n#endif\nvY=(modelMatrix*wp).y;\n#include <project_vertex>\n}",
+      fragmentShader:"varying float vY;void main(){float h=clamp((vY-("+H0.toFixed(2)+"))/"+HR.toFixed(2)+",0.,1.)*255.;gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.);}"}));
+    const cam=new Or(-E,E,E,-E,.1,80);cam.position.set(0,40,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+    const rt=new Ln(N,N),prev=Cn.getRenderTarget(),cc=new ie(),ca=Cn.getClearAlpha(),au=Cn.shadowMap.autoUpdate,px=new Uint8Array(N*N*4);Cn.getClearColor(cc);
+    const pc=new Uint8Array(N*N*4),hl=new Fl("#ffffff","#ffffff",2.6);
+    try{G.visible=true;sc.add(G);Cn.shadowMap.autoUpdate=false;Cn.setRenderTarget(rt);Cn.setClearColor(0,0);Cn.clear();Cn.render(sc,cam);Cn.readRenderTargetPixels(rt,0,0,N,N,px);
+      sc.overrideMaterial=null;sc.add(hl);Cn.clear();Cn.render(sc,cam);Cn.readRenderTargetPixels(rt,0,0,N,N,pc);sc.overrideMaterial=heightField.m}
+    finally{Cn.setRenderTarget(prev);Cn.setClearColor(cc,ca);Cn.shadowMap.autoUpdate=au;rt.dispose();par&&par.add(G);G.visible=vis;hid.forEach(o=>o.visible=true)}
+    const gr=new Uint8Array(N*N);for(let k=0;k<N*N;k++){const r=pc[k*4],g=pc[k*4+1],b=pc[k*4+2];gr[k]=g>r*1.04&&g>b*1.12?1:0}
+    const h=new Float32Array(N*N);for(let k=0;k<N*N;k++)h[k]=px[k*4+3]?H0+(px[k*4]+px[k*4+1]/255)/255*HR:-9;
+    return{N,E,h,gr,at:(x,z)=>{const i=Math.floor((x+E)/(2*E)*N),k=Math.floor((E-z)/(2*E)*N);return i<0||k<0||i>=N||k>=N?-9:h[k*N+i]}}}
   let SG=null;
   function scatterGeos(){if(SG)return SG;const rng=Xrng(912),rv=(a,b)=>a+(b-a)*rng();SG={};
     {const B=new XB(),c0=C("#55702e"),c1=C("#c3d98a"),cm=new ie();for(let b=0;b<6;b++){const a=b/6*TAU+rv(-.4,.4),L=rv(.1,.2),lean=rv(.25,.6),P2=[],Cl=[],I2=[],w=.012;
@@ -6016,9 +6040,50 @@ function XPinit(){
     mk("leaf",g.leaf,lm,p=>p[2]>=.76,p=>[new ee().compose(XV(p[0],.004,p[1]),new me().setFromEuler(new Oe(rv(-.25,.25),rng()*TAU,rv(-.25,.25))),XV(1,1,1).multiplyScalar(rv(.7,1.3))),lc[Math.floor(rng()*5)]]);
     const mm=Wt({vertexColors:true,roughness:.6},{snow:1,wet:1}),mc=["#a8432c","#c99a62","#8a5a36"].map(C);
     mk("mush",g.mush,mm,p=>p[2]>=.68&&p[2]<.72,p=>[sc(p[0],p[1],rv(.7,1.4),rng()*TAU,1,rv(-.15,.15)),mc[Math.floor(rng()*3)]]);
+    buildInner(y,out,M);
     out.visible=false;root.add(out);S.n=S.n||{};S.n[y]=pts.length;return{G:out,M}}
+  /* ground close-up detail inside the walled yards: wear on paving, moss cushions and small plants in joints and along
+     wall and stone bases, and fallen petals or leaves by season, all placed from the yard's height field */
+  const INNER={jp:{r:8.2,pet:["#f4b6c8","#f8cfdc","#fbe6ee"],lv:["#c8321e","#e0602a","#b8281e","#d98a2e"]},cn:{r:8.3,pet:["#f2a9be","#f7c8d6","#fde3ea"],lv:["#d9a531","#c8782a","#a8522a","#e3c45a"]},kr:{r:8.1,pet:["#f1a6bd","#f6c4d4","#fbdce6"],lv:["#e2b53a","#d6922c","#c45a2a","#ebcf5a"]}};
+  function innerGeos(){if(SG.moss)return;const rng=Xrng(77),rv=(a,b)=>a+(b-a)*rng();
+    {const B=new XB(),c0=C("#2a4019"),c1=C("#5f7c2c");for(let k=0;k<5;k++){const g=new na(1,0),p=g.attributes.position,v=new P(),cl=[];
+        for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.y<0)v.y*=.15;v.y*=.45;p.setXYZ(i,v.x,v.y,v.z);const c=c0.clone().lerp(c1,Math.max(0,v.y)*1.6+rv(0,.2));cl.push(c.r,c.g,c.b)}
+        g.setAttribute("color",new Gt(cl,3));g.computeVertexNormals();const a=k/5*TAU,d=k?rv(.5,.9):0,s=k?rv(.45,.7):1;B.add(g,new ee().compose(XV(Math.cos(a)*d,0,Math.sin(a)*d),new me(),XV(s,s,s)))}
+      SG.moss=B.geo()}
+    {const B=new XB();for(let k=0;k<3;k++){const lf=Xleaf({len:.035,w:.03,seg:2,c0:"#3e6a24",c1:"#6f9a3c"});B.add(lf,new ee().makeRotationY(k/3*TAU).multiply(new ee().makeRotationX(1.2)))}SG.clover=B.geo()}
+    {SG.petal=Xleaf({len:.034,w:.027,seg:2,c0:"#ffffff",c1:"#ffffff",curl:.15,fold:.2})}
+    {const g=new An(1,10);g.rotateX(-Math.PI/2);SG.disc=g}}
+  function buildInner(y,out,M){const cfg=INNER[y];if(!cfg)return;innerGeos();
+    const G=yardGroup(y),F=heightField(G),N=F.N,E=F.E,h=F.h,cs=2*E/N,rng=Xrng(611+y.charCodeAt(0)*7),rv=(a,b)=>a+(b-a)*rng(),Q=MOB?.55:1;
+    const hs=[];for(let k=0;k<N*N;k+=7){const i=k%N,j=k/N|0,x=-E+(i+.5)*cs,z=E-(j+.5)*cs;if(x*x+z*z<cfg.r*cfg.r&&h[k]>-8)hs.push(h[k])}hs.sort((a,b)=>a-b);const gnd=hs[hs.length*.35|0];
+    const cell=(x,z)=>[Math.floor((x+E)/cs),Math.floor((E-z)/cs)],H=(i,j)=>i<0||j<0||i>=N||j>=N?-9:h[j*N+i];
+    const nb=(i,j,R)=>{let lo=9,hi=-9;for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){const v=H(i+a,j+b);if(v<-8)continue;lo=Math.min(lo,v);hi=Math.max(hi,v)}return[lo,hi]};
+    const CM=N>>3,tall=new Uint8Array(CM*CM),prox=new Uint8Array(CM*CM);for(let j=0;j<N;j++)for(let i=0;i<N;i++){const v=h[j*N+i];if(v>gnd+.3)tall[(j>>3)*CM+(i>>3)]=1}
+    for(let j=0;j<CM;j++)for(let i=0;i<CM;i++){let q=0;for(let b=-2;b<=2&&!q;b++)for(let a=-2;a<=2;a++){const x=i+a,z=j+b;if(x>=0&&z>=0&&x<CM&&z<CM&&tall[z*CM+x]){q=1;break}}prox[j*CM+i]=q&&!tall[j*CM+i]?1:0}
+    const pave=[],joint=[],soil=[],grass=[],drift=[],gr=F.gr,GR=(i,j)=>i>=0&&j>=0&&i<N&&j<N&&gr[j*N+i];
+    for(let n=0;n<40000*Q;n++){const r=Math.sqrt(rng())*cfg.r,a=rng()*TAU,x=Math.cos(a)*r,z=Math.sin(a)*r,[i,j]=cell(x,z),v=H(i,j);if(v<gnd-.03||v>gnd+.22)continue;
+      const[lo,hi]=nb(i,j,1),d=hi-lo;if(hi>gnd+.3)continue;const g=GR(i,j);
+      if(d>.008&&d<.14){let bi=i,bj=j,bv=9;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const w=H(i+a,j+b);if(w>-8&&w<bv){bv=w;bi=i+a;bj=j+b}}joint.push([-E+(bi+.5)*cs+rv(-.01,.01),E-(bj+.5)*cs+rv(-.01,.01),bv,g]);continue}
+      if(prox[(j>>3)*CM+(i>>3)])drift.push([x,z,v,g]);
+      if(g)grass.push([x,z,v]);else if(v>gnd+.006){const[l3,h3]=nb(i,j,3);(h3-l3<.004?pave:soil).push([x,z,v])}else soil.push([x,z,v])}
+    const sh=(arr,n)=>{for(let k=arr.length-1;k>0;k--){const q=Math.floor(rng()*(k+1)),t=arr[k];arr[k]=arr[q];arr[q]=t}return arr.slice(0,n)};
+    const add=(key,geo,mat,list,f)=>{if(!list.length)return;const arr=[],cl=[];for(const p of list){const r=f(p);arr.push(r[0]);cl.push(r[1])}const im=Xinst(geo,mat,arr,cl,false);im.receiveShadow=true;out.add(im);M[key]=im};
+    const R=(x,yy,z,s,ry,tx,tz,sy)=>new ee().compose(XV(x,yy,z),new me().setFromEuler(new Oe(tx||0,ry,tz||0)),XV(s,s*(sy||1),s));
+    const mm=Wt({vertexColors:true,roughness:.95},{snow:1,wet:1});
+    add("imoss",SG.moss,mm,sh(joint.concat(joint),1500*Q),p=>[R(p[0]+rv(-.03,.03),p[2]-.006,p[1]+rv(-.03,.03),rv(.012,.034),rng()*TAU,0,0,rv(.6,1.1)),new ie().setRGB(rv(.7,.95),rv(.8,1.05),rv(.6,.85))]);
+    const gm=grassMat();grassMats.push(gm);
+    add("itft",SG.tuft,gm,sh(joint.slice(),220*Q),p=>[R(p[0],p[2]-.01,p[1],rv(.35,.7),rng()*TAU),new ie().setScalar(rv(.8,1.1))]);
+    add("iclv",SG.clover,Wt({vertexColors:true,side:be,roughness:.8},{snow:1,wet:1}),sh(joint.filter(p=>p[3]).concat(grass.slice(0,600)),300*Q),p=>[R(p[0],p[2]+.002,p[1],rv(.45,.85),rng()*TAU),new ie().setScalar(rv(.7,.95))]);
+    const wt=softTex(64,(c,w,hh)=>{const g=c.createRadialGradient(w/2,hh/2,0,w/2,hh/2,w/2);g.addColorStop(0,"rgba(255,255,255,.9)");g.addColorStop(.55,"rgba(255,255,255,.45)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,hh)});
+    const wm=new Bn({color:"#ffffff",alphaMap:wt,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexColors:false});
+    add("iwear",SG.disc,wm,sh(pave.slice(),260*Q),p=>{const s=rv(.03,.08);return[new ee().compose(XV(p[0],p[2]+.0015,p[1]),new me().setFromEuler(new Oe(0,rng()*TAU,0)),XV(s*rv(1,1.6),1,s)),new ie().setRGB(.22,.2,.17).multiplyScalar(rv(.8,1.2))]});
+    M.iwear&&(M.iwear.castShadow=false,M.iwear.renderOrder=2,wm.opacity=.24);
+    const pm=Wt({vertexColors:true,side:be,roughness:.7},{snow:1,wet:1}),lm=Wt({vertexColors:true,side:be,roughness:.8},{snow:1,wet:1}),fall=sh(drift.slice(),drift.length).concat(sh(drift.slice(),drift.length),sh(joint.slice(),joint.length),sh(pave.concat(soil),2200)),pc=cfg.pet.map(C),lc=cfg.lv.map(C);
+    const lay=(key,geo,mat,n,cols,sz)=>add(key,geo,mat,sh(fall.slice(),n),p=>[R(p[0]+rv(-.07,.07),p[2]+.003,p[1]+rv(-.07,.07),rv(sz[0],sz[1]),rng()*TAU,rv(-.3,.3),rv(-.3,.3)),cols[Math.floor(rng()*cols.length)].clone().multiplyScalar(rv(.85,1.05))]);
+    lay("ipet",SG.petal,pm,2600*Q,pc,[.8,1.4]);lay("ileaf",SG.leaf,lm,1300*Q,lc,[.6,1.1]);lay("igrn",SG.leaf,lm,120*Q,["#5f8a34","#7a9a3e","#4f7a2c"].map(C),[.5,.9]);
+    S.inner=S.inner||{};S.inner[y]={gnd:+gnd.toFixed(3),pave:pave.length,joint:joint.length,soil:soil.length,grass:grass.length,drift:drift.length}}
   function seasonScatter(Y,e){if(!Y)return;const M=Y.M,v=(k,on)=>{M[k]&&(M[k].visible=on)};
-    v("tuft",true);v("fl0",e===0);v("fl1",e===1);v("peb",true);v("leaf",e===2);v("mush",e===2)}
+    v("tuft",true);v("fl0",e===0);v("fl1",e===1);v("peb",true);v("leaf",e===2);v("mush",e===2);v("ipet",e===0);v("ileaf",e===2);v("igrn",e===1);v("iclv",e!==3);v("itft",e!==3)}
   /* ---------------- triangle budget ----------------
      Each yard is built with far more triangles than a phone or a laptop GPU needs at this viewing distance: flower heads of
      ~10k triangles, leaf cards of 36, tens of thousands of instances. When a yard is first shown, every mesh in it is
@@ -6146,7 +6211,7 @@ function XPinit(){
     const hi=new j(gHi,o.material),lo=gLo!==gHi?new j(gLo,o.material):null;Q.ms.push([hi,lo]);if(--Q.n)return;
     for(const[h,l]of Q.ms){kid(o,h);l&&kid(o,l);const bs=h.geometry.boundingSphere||(h.geometry.computeBoundingSphere(),h.geometry.boundingSphere);lodReg(y,o,h,l,bs.center.clone(),bs.radius*s,!l)}o.layers.mask=0}
   function bud1(o,y,sg,Q){if(sg)return budPart(o,y,sg,Q);const g=o.geometry,n=triN(g),k=o.isInstancedMesh?Math.max(o.count,o.instanceMatrix.count):1,M=o.material;const r=S.bud[y]||(S.bud[y]={before:0,lo:0,ms:0,max:0});r.before+=n*k;
-    if(Array.isArray(M)||g.groups.length>1||g.morphAttributes&&Object.keys(g.morphAttributes).length||g.attributes.position.usage===35048||n*k<BUD.min){r.lo+=n*k;return}
+    if(Array.isArray(M)||M.isShaderMaterial||M.transparent&&!M.alphaTest||Object.prototype.hasOwnProperty.call(o,"onBeforeRender")||Object.getPrototypeOf(o).onBeforeRender!==j.prototype.onBeforeRender||g.groups.length>1||g.morphAttributes&&Object.keys(g.morphAttributes).length||g.attributes.position.usage===35048||n*k<BUD.min){r.lo+=n*k;return}
     const s=instScale(o);if(!(s>1e-5)){r.lo+=n*k;return}g.boundingBox||g.computeBoundingBox();const d=g.boundingBox.getSize(_v1).length()*s;
     if(!o.isInstancedMesh&&n>BUD.big){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const ws=(_v1.x+_v1.y+_v1.z)/3||1,SG=splitGeo(g,BUD.cs/ws),Q={n:SG.size,ms:[]};
       for(const sg of SG.values())BQ.unshift([o,y,sg,Q]);r.lo+=0;return}

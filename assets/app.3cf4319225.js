@@ -5741,6 +5741,12 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
+
+
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
@@ -6067,7 +6073,7 @@ function XPinit(){
       if(prox[(j>>3)*CM+(i>>3)])drift.push([x,z,v,g]);
       if(g)grass.push([x,z,v]);else if(v>gnd+.006){const[l3,h3]=nb(i,j,3);(h3-l3<.004?pave:soil).push([x,z,v])}else soil.push([x,z,v])}
     const sh=(arr,n)=>{for(let k=arr.length-1;k>0;k--){const q=Math.floor(rng()*(k+1)),t=arr[k];arr[k]=arr[q];arr[q]=t}return arr.slice(0,n)};
-    const add=(key,geo,mat,list,f)=>{if(!list.length)return;const arr=[],cl=[];for(const p of list){const r=f(p);arr.push(r[0]);cl.push(r[1])}const im=Xinst(geo,mat,arr,cl,false);im.receiveShadow=true;out.add(im);M[key]=im};
+    const add=(key,geo,mat,list,f)=>{if(!list.length)return;const arr=[],cl=[];for(const p of list){const r=f(p);arr.push(r[0]);cl.push(r[1])}const im=Xinst(geo,mat,arr,cl,false);im.name=key;im.receiveShadow=true;out.add(im);M[key]=im};
     const R=(x,yy,z,s,ry,tx,tz,sy)=>new ee().compose(XV(x,yy,z),new me().setFromEuler(new Oe(tx||0,ry,tz||0)),XV(s,s*(sy||1),s));
     const mm=Wt({vertexColors:true,roughness:.95},{snow:1,wet:1});
     add("imoss",SG.moss,mm,sh(joint.concat(joint),1500*Q),p=>[R(p[0]+rv(-.03,.03),p[2]-.006,p[1]+rv(-.03,.03),rv(.012,.034),rng()*TAU,0,0,rv(.6,1.1)),new ie().setRGB(rv(.7,.95),rv(.8,1.05),rv(.6,.85))]);
@@ -6078,9 +6084,9 @@ function XPinit(){
     const wm=new Bn({color:"#ffffff",alphaMap:wt,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexColors:false});
     add("iwear",SG.disc,wm,sh(pave.slice(),260*Q),p=>{const s=rv(.03,.08);return[new ee().compose(XV(p[0],p[2]+.0015,p[1]),new me().setFromEuler(new Oe(0,rng()*TAU,0)),XV(s*rv(1,1.6),1,s)),new ie().setRGB(.22,.2,.17).multiplyScalar(rv(.8,1.2))]});
     M.iwear&&(M.iwear.castShadow=false,M.iwear.renderOrder=2,wm.opacity=.24);
-    const pm=Wt({vertexColors:true,side:be,roughness:.7},{snow:1,wet:1}),lm=Wt({vertexColors:true,side:be,roughness:.8},{snow:1,wet:1}),fall=sh(drift.slice(),drift.length).concat(sh(drift.slice(),drift.length),sh(joint.slice(),joint.length),sh(pave.concat(soil),2200)),pc=cfg.pet.map(C),lc=cfg.lv.map(C);
-    const lay=(key,geo,mat,n,cols,sz)=>add(key,geo,mat,sh(fall.slice(),n),p=>[R(p[0]+rv(-.07,.07),p[2]+.003,p[1]+rv(-.07,.07),rv(sz[0],sz[1]),rng()*TAU,rv(-.3,.3),rv(-.3,.3)),cols[Math.floor(rng()*cols.length)].clone().multiplyScalar(rv(.85,1.05))]);
-    lay("ipet",SG.petal,pm,2600*Q,pc,[.8,1.4]);lay("ileaf",SG.leaf,lm,1300*Q,lc,[.6,1.1]);lay("igrn",SG.leaf,lm,120*Q,["#5f8a34","#7a9a3e","#4f7a2c"].map(C),[.5,.9]);
+    const pm=Wt({vertexColors:true,side:be,roughness:1},{snow:1,wet:1}),lm=Wt({vertexColors:true,side:be,roughness:.8},{snow:1,wet:1}),fall=sh(drift.slice(),drift.length).concat(sh(drift.slice(),drift.length),sh(joint.slice(),joint.length),sh(pave.concat(soil),2200)),pc=cfg.pet.map(C),lc=cfg.lv.map(C);
+    const lay=(key,geo,mat,n,cols,sz)=>add(key,geo,mat,sh(fall.slice(),n),p=>[R(p[0]+rv(-.07,.07),p[2]+.003,p[1]+rv(-.07,.07),rv(sz[0],sz[1]),rng()*TAU,rv(-.15,.15),rv(-.15,.15)),cols[Math.floor(rng()*cols.length)].clone().multiplyScalar(rv(.68,.86))]);
+    lay("ipet",SG.petal,pm,2600*Q,pc,[.6,1.05]);lay("ileaf",SG.leaf,lm,1300*Q,lc,[.6,1.1]);lay("igrn",SG.leaf,lm,120*Q,["#5f8a34","#7a9a3e","#4f7a2c"].map(C),[.5,.9]);
     S.inner=S.inner||{};S.inner[y]={gnd:+gnd.toFixed(3),pave:pave.length,joint:joint.length,soil:soil.length,grass:grass.length,drift:drift.length}}
   function seasonScatter(Y,e){if(!Y)return;const M=Y.M,v=(k,on)=>{M[k]&&(M[k].visible=on)};
     v("tuft",true);v("fl0",e===0);v("fl1",e===1);v("peb",true);v("leaf",e===2);v("mush",e===2);v("ipet",e===0);v("ileaf",e===2);v("igrn",e===1);v("iclv",e!==3);v("itft",e!==3)}
@@ -6091,7 +6097,7 @@ function XPinit(){
      normal octant is part of the cluster key so two-sided petals and thin stems keep both faces), and dense swaying or
      two-sided instance sets (leaves, petals, flower heads, grass) keep a deterministic subset, scaled up slightly to hold
      their cover. Layout, colours and seasonal logic stay as built: thinned meshes map instance writes and counts. */
-  const BUD=MOB?{min:1500,near:4.5,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:60000}:{min:2500,near:6.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:80000};
+  const BUD=MOB?{min:1500,near:4.5,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:16000}:{min:2500,near:6.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:24000};
   const triN=g=>g.index?g.index.count/3:g.attributes.position.count/3;
   const _m4=new ee(),_m5=new ee(),_v1=new P(),_v2=new P(),_sc=new ee(),simpC=new Map();
   function instScale(o){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const w=(_v1.x+_v1.y+_v1.z)/3;if(!o.isInstancedMesh)return w;
@@ -6191,16 +6197,19 @@ function XPinit(){
     o.setMatrixAt=function(k,m){proto.setMatrixAt.call(this,k,m);for(const V of Ls){const c=V.ch[k];if(c<0)continue;const M=V.ms[c];_m5.copy(m);if(V===L&&sLo!==1)_m5.multiply(SL);_m5.toArray(M.instanceMatrix.array,V.sl[k]*16);M.instanceMatrix.needsUpdate=true;M.boundingSphere=null}};
     o.setColorAt=function(k,col){proto.setColorAt.call(this,k,col);for(const V of Ls){const c=V.ch[k];if(c<0)continue;const M=V.ms[c];proto.setColorAt.call(M,V.sl[k],col);M.instanceColor.needsUpdate=true}};
     Object.defineProperty(o,"count",{configurable:true,get:()=>cnt,set:v=>{cnt=v;for(const V of Ls)V.ms.forEach((M,i)=>M.count=ub(V.ix[i],v))}})}
-  function splitGeo(g,cs){const pos=g.attributes.position,P0=pos.array,ps=pos.itemSize,idx=g.index?g.index.array:null,nv=pos.count,nt=idx?idx.length/3:nv/3,cells=new Map(),tc=new Float64Array(nt);
+  const BA=Object.getPrototypeOf(Gt.prototype).constructor;
+  function*splitGen(g,cs){const pos=g.attributes.position,P0=pos.array,ps=pos.itemSize,idx=g.index?g.index.array:null,nv=pos.count,nt=idx?idx.length/3:nv/3,cells=new Map(),tc=new Float64Array(nt);
     for(let t=0;t<nt;t++){let x=0,y=0,z=0;for(let i=0;i<3;i++){const v=(idx?idx[t*3+i]:t*3+i)*ps;x+=P0[v];y+=P0[v+1];z+=P0[v+2]}
-      const key=(Math.floor(x/3/cs)+512)*1048576+(Math.floor(y/3/cs)+512)*1024+Math.floor(z/3/cs)+512;tc[t]=key;cells.set(key,(cells.get(key)||0)+1)}
+      const key=(Math.floor(x/3/cs)+512)*1048576+(Math.floor(y/3/cs)+512)*1024+Math.floor(z/3/cs)+512;tc[t]=key;cells.set(key,(cells.get(key)||0)+1);if(t%40000===39999)yield}
     const out=new Map(),remap=new Int32Array(nv).fill(-1),names=Object.keys(g.attributes).filter(nm=>!g.attributes[nm].isInterleavedBufferAttribute);
-    const lists=new Map();for(const[key,c]of cells)lists.set(key,{T:new Int32Array(c),n:0});for(let t=0;t<nt;t++){const L=lists.get(tc[t]);L.T[L.n++]=t}
+    const lists=new Map();for(const[key,c]of cells)lists.set(key,{T:new Int32Array(c),n:0});for(let t=0;t<nt;t++){const L=lists.get(tc[t]);L.T[L.n++]=t}yield;
     for(const[key,L]of lists){const I=new Uint32Array(L.n*3),used=[];
       for(let q=0;q<L.n;q++){const t=L.T[q];for(let i=0;i<3;i++){const v=idx?idx[t*3+i]:t*3+i;let w=remap[v];if(w<0){w=remap[v]=used.length;used.push(v)}I[q*3+i]=w}}
       const sg=new ge();for(const nm of names){const B=g.attributes[nm],is=B.itemSize,src=B.array,D=new Float32Array(used.length*is),gt=[B.getX,B.getY,B.getZ,B.getW];for(let u=0;u<used.length;u++){const o=used[u]*is;for(let j=0;j<is;j++)D[u*is+j]=B.normalized?gt[j].call(B,used[u]):src[o+j]}sg.setAttribute(nm,new Gt(D,is))}
-      for(const v of used)remap[v]=-1;sg.setIndex(Array.from(I));sg.computeBoundingSphere();out.set(key,sg)}
+      for(const v of used)remap[v]=-1;sg.setIndex(new BA(I,1));sg.computeBoundingSphere();out.set(key,sg);if(L.n>4000)yield}
     return out}
+  function splitGeo(g,cs){const it=splitGen(g,cs);let r=it.next();while(!r.done)r=it.next();return r.value}
+  function*splitDeep(g,cs,out){out=out||new Map();for(const sg of(yield*splitGen(g,cs)).values()){if(triN(sg)>BUD.big&&cs>.05)yield*splitDeep(sg,cs/2,out);else out.set(out.size,sg)}return out}
   function lodMesh(y,o,gHi,gLo){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const cs=BUD.cs/((_v1.x+_v1.y+_v1.z)/3||1),SH=splitGeo(gHi,cs),SL=gLo===gHi?SH:splitGeo(gLo,cs);
     for(const[key,hg]of SH){const hi=kid(o,new j(hg,o.material)),lg=SL.get(key),lo=lg&&lg!==hg?kid(o,new j(lg,o.material)):null;const bs=hg.boundingSphere;lodReg(y,o,hi,lo,bs.center.clone(),bs.radius*((_v1.x+_v1.y+_v1.z)/3),!lo)}
     for(const[key,lg]of SL)if(!SH.has(key)){const lo=kid(o,new j(lg,o.material)),bs=lg.boundingSphere;lodReg(y,o,null,lo,bs.center.clone(),bs.radius)}
@@ -6213,14 +6222,13 @@ function XPinit(){
   function bud1(o,y,sg,Q){if(sg)return budPart(o,y,sg,Q);const g=o.geometry,n=triN(g),k=o.isInstancedMesh?Math.max(o.count,o.instanceMatrix.count):1,M=o.material;const r=S.bud[y]||(S.bud[y]={before:0,lo:0,ms:0,max:0});r.before+=n*k;
     if(Array.isArray(M)||M.isShaderMaterial||M.transparent&&!M.alphaTest||Object.prototype.hasOwnProperty.call(o,"onBeforeRender")||Object.getPrototypeOf(o).onBeforeRender!==j.prototype.onBeforeRender||g.groups.length>1||g.morphAttributes&&Object.keys(g.morphAttributes).length||g.attributes.position.usage===35048||n*k<BUD.min){r.lo+=n*k;return}
     const s=instScale(o);if(!(s>1e-5)){r.lo+=n*k;return}g.boundingBox||g.computeBoundingBox();const d=g.boundingBox.getSize(_v1).length()*s;
-    if(!o.isInstancedMesh&&n>BUD.big){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const ws=(_v1.x+_v1.y+_v1.z)/3||1,SG=splitGeo(g,BUD.cs/ws),Q={n:SG.size,ms:[]};
-      for(const sg of SG.values())BQ.unshift([o,y,sg,Q]);r.lo+=0;return}
+    if(!o.isInstancedMesh&&n>BUD.big){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const ws=(_v1.x+_v1.y+_v1.z)/3||1,it=splitDeep(g,BUD.cs/ws);BQ.unshift([o,y,null,null,(function*(){const SG=yield*it,Q={n:SG.size,ms:[]};for(const sg of SG.values())BQ.push([o,y,sg,Q])})()]);return}
     const card=o.isInstancedMesh&&M.side===be&&n<=16,gHi=simp(g,BUD.hi/s),fl=isFl(o),gLo=card||o.isInstancedMesh&&M.side===be&&n<=200&&!fl?gHi:loGeo(gHi,s,d,fl);
     if(o.isInstancedMesh){let f=1;if(k>=48&&(M.userData.sw>0||M.userData.fl>0||M.side===be||M.userData.grass)){const n2=triN(gLo);f=Math.min(1,BUD.kmax/k);if(n2*k*f>BUD.cap)f=BUD.cap/(n2*k);f=Math.max(fl?BUD.ffl:card?BUD.fcard:triN(gHi)>=64?BUD.fbig:BUD.fmin,f);if(f>.95||gLo===gHi&&f>.75)f=1}
       lodInst(y,o,gHi,gLo,f,fl&&gLo!==gHi?BUD.fb:1);r.lo+=triN(gLo)*Math.round(k*f)}
     else{lodMesh(y,o,gHi,gLo);r.lo+=triN(gLo)}}
   function budPump(){if(!BQ.length)return;S.bud=S.bud||{};const t0=performance.now();
-    while(BQ.length&&performance.now()-t0<BUD.ms){const[o,y,sg,Q]=BQ.shift(),t1=performance.now();try{bud1(o,y,sg,Q)}catch(e){window.__XPerr=e}const dt=performance.now()-t1,r=S.bud[y];if(r){r.ms=+(r.ms+dt).toFixed(1);r.max=Math.max(r.max,+dt.toFixed(1))}}
+    while(BQ.length&&performance.now()-t0<BUD.ms){const it0=BQ[0],[o,y,sg,Q,G]=it0,t1=performance.now();if(G){let d=true;try{d=G.next().done}catch(e){window.__XPerr=e}if(d)BQ.shift()}else{BQ.shift();try{bud1(o,y,sg,Q)}catch(e){window.__XPerr=e}}const dt=performance.now()-t1,r=S.bud[y];if(r){r.ms=+(r.ms+dt).toFixed(1);r.max=Math.max(r.max,+dt.toFixed(1))}}
     S.bq=BQ.length}
   const _cp=new P();
   function lodTick(y){const L=LOD[y];if(!L)return;_cp.setFromMatrixPosition(De.matrixWorld);

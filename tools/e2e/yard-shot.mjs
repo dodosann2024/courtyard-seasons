@@ -39,7 +39,7 @@ const count = page => page.evaluate(() => {
   };
   let scene = 0, drawn = 0, meshes = 0;
   root.traverse(o => {
-    if (!(o.isMesh || o.isPoints || o.isLine) || !o.visible) return;
+    if (!(o.isMesh || o.isPoints || o.isLine) || !o.visible || o.layers.mask === 0) return;
     let p = o, vis = true;while (p) {if (!p.visible) vis = false;p = p.parent}if (!vis) return;
     const g = o.geometry;if (!g || !g.attributes.position) return;
     const n = o.isPoints ? 0 : g.index ? g.index.count / 3 : g.attributes.position.count / 3, k = o.isInstancedMesh ? o.count : 1, t = Math.round(n * k);
@@ -92,6 +92,8 @@ async function run(y) {
        frames hold back (a frame steps at most 50 ms): step 25 s of it at once, then let a few frames draw */
     await page.evaluate(() => window.__warp(25));
     await sleep(3000);
+    /* the triangle budget pass runs time-sliced after a yard or season first shows */
+    await page.waitForFunction(() => !window.__XP || !window.__XP.S.bq, {timeout: 900000, polling: 250});
     const xe = await page.evaluate(() => window.__XPerr ? String(window.__XPerr.stack || window.__XPerr) : null);
     if (xe) console.log("  [XPerr]", xe.slice(0, 600));
     const sv = out.seasons[s] = {};

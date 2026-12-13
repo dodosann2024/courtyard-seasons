@@ -18,12 +18,14 @@ await page.waitForFunction(() => !window.__XP || window.__XP.S.built && Object.v
 const s = arg("season", "");
 if (s) await page.evaluate(s => {document.querySelector(`[data-s="${s}"]`).click();window.__warp(25)}, s);
 await new Promise(r => setTimeout(r, 3000));
+await page.waitForFunction(() => !window.__XP || !window.__XP.S.bq, {timeout: 900000, polling: 250});
 const r = await page.evaluate(TOP => {
   const {Jt: root, Ci} = window.__C(), yx = window.__yx, out = [], grp = {};
   const yardG = new Set([Ci, ...Object.values(yx.b).map(b => b && b.G)].filter(Boolean)), xpR = window.__XP && window.__XP.S.root;
   root.updateMatrixWorld();
   root.traverse(o => {
-    if (!(o.isMesh || o.isLine) || !o.visible) return;
+    /* layer-0 meshes are the triangle budget's undrawn proxies; their LOD chunks are counted instead */
+    if (!(o.isMesh || o.isLine) || !o.visible || o.layers.mask === 0) return;
     let p = o, vis = true, g = "shared";while (p) {if (!p.visible) vis = false;if (yardG.has(p)) g = "yard";if (p === xpR) g = "polish";p = p.parent}if (!vis) return;
     const G = o.geometry;if (!G || !G.attributes.position) return;
     const n = G.index ? G.index.count / 3 : G.attributes.position.count / 3, k = o.isInstancedMesh ? o.count : 1, t = Math.round(n * k);

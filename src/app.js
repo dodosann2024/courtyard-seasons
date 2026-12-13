@@ -5733,6 +5733,8 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
@@ -5865,25 +5867,34 @@ function XPinit(){
   /* ---------------- a spring spilling off the rim ---------------- */
   function softTex(n,f){return ze(n,n,(c,w,h)=>{c.clearRect(0,0,w,h);f(c,w,h)})}
   function buildFall(){
-    const a=WFA,ca=Math.cos(a),sa=Math.sin(a),tx=-sa,tz=ca,NR=30;
-    const st=ze(64,256,(c,w,h)=>{c.fillStyle="#000";c.fillRect(0,0,w,h);for(let k=0;k<70;k++){const x=Math.random()*w,ww=1+Math.random()*4,l=40+Math.random()*160,y=Math.random()*h,g=c.createLinearGradient(0,y,0,y+l),v=120+Math.random()*135|0;
-        g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.5,`rgb(${v},${v},${v})`);g.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=g;for(const o of[-h,0,h])c.fillRect(x,y+o,ww,l)}});
-    st.colorSpace="";
-    const mk=(wid0,core,speed)=>{const wid=wid0*1.5;return mk0(wid,core,speed)},mk0=(wid,core,speed)=>{const P2=[],Cl=[],U2=[],I2=[];
-      for(let i=0;i<=NR;i++){const t=i/NR,r=8.98+.55*(1-Math.exp(-5*t)),y=-.3-5.4*Math.pow(t,1.2),w=(wid+.5*t)*(core?.55:1),al=ss(0,.03,t)*(1-ss(.5,.95,t))*(core?1:.8);
-        for(const e of[-1,0,1]){const rr=r+(e===0?.06:0);P2.push(ca*rr+tx*w*.5*e,y,sa*rr+tz*w*.5*e);U2.push((e+1)/2,t*5.5);Cl.push(1,1,1,al*(e===0?1:.35))}}
-      for(let i=0;i<NR;i++)for(let e=0;e<2;e++){const q=i*3+e;I2.push(q,q+3,q+1,q+1,q+3,q+4)}
+    const a=WFA,ca=Math.cos(a),sa=Math.sin(a),tx=-sa,tz=ca,NR=MOB?24:34,NE=MOB?5:7;
+    /* streak textures: a dense sheet and a sparse one for the fast front threads */
+    const streak=(n,w0,w1,v0)=>{const t=ze(64,256,(c,w,h)=>{c.fillStyle="#000";c.fillRect(0,0,w,h);for(let k=0;k<n;k++){const x=Math.random()*w,ww=w0+Math.random()*w1,l=50+Math.random()*170,y=Math.random()*h,g=c.createLinearGradient(0,y,0,y+l),v=v0+Math.random()*(255-v0)|0;
+        g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.5,`rgb(${v},${v},${v})`);g.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=g;for(const ox of[-w,0,w])for(const o of[-h,0,h])c.fillRect(x+ox,y+o,ww,l)}});t.colorSpace="";return t};
+    const st=streak(150,1.5,4,110),sp2=streak(26,1,2,170);
+    /* a curved sheet leaving the outlet, bowed out from the cliff, widening and thinning as it falls and breaking into spray */
+    const mk=(wid,spread,dr,al0,col,speed,tex,rep)=>{const P2=[],Cl=[],U2=[],I2=[];
+      for(let i=0;i<=NR;i++){const t=i/NR,r=8.98+.62*(1-Math.exp(-4.5*t))+dr,y=-.3-5.4*Math.pow(t,1.2),w=wid*(1+spread*t),al=ss(0,.04,t)*(1-ss(.55,.97,t))*al0;
+        for(let k=0;k<NE;k++){const e=k/(NE-1)*2-1,bow=.09*(1-e*e)*(1+t),rr=r+bow;P2.push(ca*rr+tx*w*.5*e,y,sa*rr+tz*w*.5*e);U2.push((e+1)/2*rep*(1+spread*t*.5),t*5.5);Cl.push(1,1,1,al*Math.pow(1-Math.abs(e),.6)*(.35+.65*(1-Math.abs(e))))}}
+      for(let i=0;i<NR;i++)for(let e=0;e<NE-1;e++){const q=i*NE+e;I2.push(q,q+NE,q+1,q+1,q+NE,q+NE+1)}
       const g=new ge();g.setAttribute("position",new Gt(P2,3));g.setAttribute("color",new Gt(Cl,4));g.setAttribute("uv",new Gt(U2,2));g.setIndex(I2);g.computeVertexNormals();
-      const t=st.clone();t.needsUpdate=true;t.wrapS=t.wrapT=Dr;
-      const m=new ps({color:core?"#f4fbff":"#d6e8f2",alphaMap:t,transparent:true,depthWrite:false,side:be,vertexColors:true,emissive:"#203038"});
-      const ms=new j(g,m);ms.renderOrder=3;root.add(ms);return{m,t,speed}};
-    S.fall=[mk(.22,false,1.15),mk(.22,true,1.7)];
+      const t=tex.clone();t.needsUpdate=true;t.wrapS=t.wrapT=Dr;t.offset.x=Math.random();
+      const m=new ps({color:col,alphaMap:t,transparent:true,depthWrite:false,side:be,vertexColors:true,emissive:"#203038"});
+      const ms=new j(g,m);ms.renderOrder=3;root.add(ms);return{m,t,speed,col}};
+    S.fall=[mk(1.15,1.2,-.03,.55,"#c9dfeb",1.0,st,2.6),mk(.86,1.0,0,.9,"#d6e8f2",1.3,st,2),mk(.4,.9,.04,1,"#f4fbff",1.85,st,1),mk(.95,1.1,.08,.75,"#ffffff",2.5,sp2,1.9)];
+    /* white crest where the water tips over the outlet */
+    {const ct=softTex(64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,"rgba(255,255,255,.95)");g.addColorStop(.6,"rgba(255,255,255,.4)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)});
+      const g=new Ze(1,12,8);g.scale(.6,.12,.22);const m=new ps({color:"#ffffff",map:ct,transparent:true,depthWrite:false,opacity:.75,emissive:"#2a3a44"}),cr=new j(g,m);cr.position.set(ca*9.04,-.33,sa*9.04);cr.rotation.y=-a;cr.renderOrder=4;root.add(cr);S.crest=cr}
+    /* spray: droplets shed from the lower sheet, falling and fading (positions stepped on the CPU, one draw call) */
+    {const N=MOB?70:150,pos=new Float32Array(N*3),D=[];for(let k=0;k<N;k++)D.push({t:Math.random(),e:Math.random()*2-1,v:.6+Math.random()*.8,o:Math.random()*.5});
+      const g=new ge();g.setAttribute("position",new Gt(pos,3));const pm=new qr({color:"#f4fbff",size:MOB?.07:.06,map:softTex(32,(c,w,h)=>{const q=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);q.addColorStop(0,"rgba(255,255,255,1)");q.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=q;c.fillRect(0,0,w,h)}),transparent:true,opacity:.7,depthWrite:false});
+      const pts=new Si(g,pm);pts.frustumCulled=false;pts.renderOrder=4;root.add(pts);S.spray={pts,D,pos,ca,sa,tx,tz}}
     const mt=softTex(64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,"rgba(255,255,255,.9)");g.addColorStop(.5,"rgba(255,255,255,.35)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)});
     S.mist=[];for(let k=0;k<(MOB?3:5);k++){const sm=new Hr({map:mt,transparent:true,depthWrite:false,opacity:.5,color:"#ffffff"}),sp=new Yo(sm);
       const t=.62+k*.07,r=9.5+k*.05;sp.position.set(ca*r+tx*(k%2?.3:-.3),-.3-5.4*Math.pow(t,1.2),sa*r+tz*(k%2?.3:-.3));const s=.9+k*.35;sp.scale.set(s*1.4,s,1);sp.userData.b=sp.position.y;sp.userData.s=s;root.add(sp);S.mist.push(sp)}
     {const sm=new Hr({map:mt,transparent:true,depthWrite:false,opacity:.6}),sp=new Yo(sm);sp.position.set(ca*9.12,-.42,sa*9.12);sp.scale.set(.5,.32,1);sp.userData.b=-.42;sp.userData.s=.3;root.add(sp);S.mist.push(sp)}
     /* mossy stones at the outlet */
-    const rm=Ri(9076832);const B=new XB();for(let k=0;k<4;k++){const g=Xrock({det:2,amp:.3,scale:XV(.14+k*.03,.09+k*.02,.12+k*.02),seed:k*7.1+1});const o=(k-1.5)*.24;B.add(g,new ee().makeTranslation(ca*(8.94+(k%2)*.05)+tx*o,-.36-(k%2)*.08,sa*(8.94+(k%2)*.05)+tz*o))}
+    const rm=Ri(9076832);const B=new XB();for(let k=0;k<6;k++){const g=Xrock({det:2,amp:.3,scale:XV(.13+(k%3)*.03,.09+(k%2)*.03,.12+(k%3)*.02),seed:k*7.1+1});const o=(k-2.5)*.27+(k<3?-.08:.08);B.add(g,new ee().makeTranslation(ca*(8.94+(k%2)*.05)+tx*o,-.36-(k%2)*.08,sa*(8.94+(k%2)*.05)+tz*o))}
     const rs=new j(B.geo(),rm);rs.receiveShadow=true;root.add(rs);
   }
   /* ---------------- cloud wisps and floating islets below ---------------- */
@@ -6167,7 +6178,10 @@ function XPinit(){
     S.cliffU&&S.cliffU.uGr.value.copy(qt.grass).multiplyScalar(.9);
     const sn=Ue.uSnow.value;if(S.ice){S.ice.visible=sn>.05;S.ice.scale.y=Math.max(.01,ss(.05,.8,sn))}
     const fz=e===3&&sn>.4?1:0;S.frz+=(fz-S.frz)*Math.min(1,dt*.5);
-    if(S.fall){const rn=qt.rain||0;for(const f of S.fall){f.t.offset.y-=dt*f.speed*(1-S.frz)*(1+.6*rn);f.m.opacity=(.85+.15*rn)*(1-.25*S.frz);f.m.color.set(f.speed>1.5?"#f4fbff":"#d6e8f2").lerp(_ic,S.frz*.7)}
+    if(S.fall){const rn=qt.rain||0;for(const f of S.fall){f.t.offset.y-=dt*f.speed*(1-S.frz)*(1+.6*rn);f.m.opacity=(.85+.15*rn)*(1-.25*S.frz);f.m.color.set(f.col).lerp(_ic,S.frz*.7)}
+      if(S.crest){S.crest.material.opacity=(.6+.15*Math.sin(T*5))*(1-S.frz);S.crest.scale.set(1+.06*Math.sin(T*3.1),1+.12*Math.sin(T*4.3),1)}
+      if(S.spray){const Q=S.spray,v=dt*(1-S.frz);for(let k=0;k<Q.D.length;k++){const d=Q.D[k];d.t+=v*.22*d.v;if(d.t>1)d.t-=1;const t=.42+.5*d.t,r=9.6+.25*d.t+d.o*.4,y=-.3-5.4*Math.pow(t,1.2)-d.t*d.t*.6,w=.86*(1+t)*.5*d.e*(1+.5*d.t);Q.pos[k*3]=Q.ca*r+Q.tx*w;Q.pos[k*3+1]=y;Q.pos[k*3+2]=Q.sa*r+Q.tz*w}
+        Q.pts.geometry.attributes.position.needsUpdate=true;Q.pts.material.opacity=.65*(1-S.frz)}
       for(const sp of S.mist){sp.material.opacity=(.38+.12*Math.sin(T*1.3+sp.userData.s*3))*(1-S.frz);sp.position.y=sp.userData.b+.15*Math.sin(T*.7+sp.userData.s)}}
     const cc=_cc.copy(Jt.fog.color).lerp(_wh,.5*(1-night));
     if(S.clouds){S.cloudG.rotation.y+=dt*.008;for(const sp of S.clouds){sp.material.color.copy(cc);sp.position.y=sp.userData.y+.25*Math.sin(T*.2+sp.userData.ph)}

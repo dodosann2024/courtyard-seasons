@@ -5747,6 +5747,8 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
@@ -5896,7 +5898,7 @@ function XPinit(){
     S.fall=[mk(1.15,1.2,-.03,.55,"#c9dfeb",1.0,st,2.6),mk(.86,1.0,0,.9,"#d6e8f2",1.3,st,2),mk(.4,.9,.04,1,"#f4fbff",1.85,st,1),mk(.95,1.1,.08,.75,"#ffffff",2.5,sp2,1.9)];
     /* white crest where the water tips over the outlet */
     {const ct=softTex(64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,"rgba(255,255,255,.95)");g.addColorStop(.6,"rgba(255,255,255,.4)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)});
-      const g=new Ze(1,12,8);g.scale(.6,.12,.22);const m=new ps({color:"#ffffff",map:ct,transparent:true,depthWrite:false,opacity:.75,emissive:"#2a3a44"}),cr=new j(g,m);cr.position.set(ca*9.04,-.33,sa*9.04);cr.rotation.y=-a;cr.renderOrder=4;root.add(cr);S.crest=cr}
+      const g=new Ze(1,12,8);g.scale(.6,.06,.2);const m=new ps({color:"#e2eff6",map:ct,transparent:true,depthWrite:false,opacity:.4,emissive:"#1e2c34"}),cr=new j(g,m);cr.position.set(ca*9.04,-.33,sa*9.04);cr.rotation.y=-a;cr.renderOrder=4;root.add(cr);S.crest=cr}
     /* spray: droplets shed from the lower sheet, falling and fading (positions stepped on the CPU, one draw call) */
     {const N=MOB?70:150,pos=new Float32Array(N*3),D=[];for(let k=0;k<N;k++)D.push({t:Math.random(),e:Math.random()*2-1,v:.6+Math.random()*.8,o:Math.random()*.5});
       const g=new ge();g.setAttribute("position",new Gt(pos,3));const pm=new qr({color:"#f4fbff",size:MOB?.07:.06,map:softTex(32,(c,w,h)=>{const q=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);q.addColorStop(0,"rgba(255,255,255,1)");q.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=q;c.fillRect(0,0,w,h)}),transparent:true,opacity:.7,depthWrite:false});
@@ -6119,7 +6121,7 @@ function XPinit(){
     if(g.groups.length>1||g.morphAttributes&&Object.keys(g.morphAttributes).length||!(cell>0))return g;
     cell=Math.pow(2,Math.round(Math.log2(cell)*4)/4);const key=g.uuid+"|"+cell+"|"+pc+(np?"n":"");if(simpC.has(key))return simpC.get(key);
     const pos=g.attributes.position,nor=g.attributes.normal,nv=pos.count,cid=new Int32Array(nv),ids=new Map(),PT=parts(g);let nc=0;
-    for(let k=0;k<nv;k++){let b=0;if(nor&&!np)b=(nor.getX(k)>0?1:0)|(nor.getY(k)>0?2:0)|(nor.getZ(k)>0?4:0);const pi_=np?0:PT.pid[k],ce=np?cell:Math.min(cell,PT.diag[pi_]*pc);
+    for(let k=0;k<nv;k++){let b=0;if(nor&&!np){const ny=nor.getY(k);b=(nor.getX(k)>0?1:0)|(ny>0?2:0)|(nor.getZ(k)>0?4:0)|(ny>.94?8:ny<-.94?16:0)}const pi_=np?0:PT.pid[k],ce=np?cell:Math.min(cell,PT.diag[pi_]*pc);
       const h=pi_+","+Math.floor(pos.getX(k)/ce)+","+Math.floor(pos.getY(k)/ce)+","+Math.floor(pos.getZ(k)/ce)+","+b;let c=ids.get(h);if(c===void 0){c=nc++;ids.set(h,c)}cid[k]=c}
     const idx=g.index?g.index.array:null,nt=idx?idx.length/3:nv/3,tri=[],seen=new Set();
     for(let t=0;t<nt;t++){const a=cid[idx?idx[t*3]:t*3],b=cid[idx?idx[t*3+1]:t*3+1],c=cid[idx?idx[t*3+2]:t*3+2];if(a===b||b===c||a===c)continue;const lo=Math.min(a,b,c),hi=Math.max(a,b,c),tk=lo*nc*nc+(a+b+c-lo-hi)*nc+hi;if(seen.has(tk))continue;seen.add(tk);tri.push(a,b,c)}
@@ -6252,7 +6254,7 @@ function XPinit(){
     const sn=Ue.uSnow.value;if(S.ice){S.ice.visible=sn>.05;S.ice.scale.y=Math.max(.01,ss(.05,.8,sn))}
     const fz=e===3&&sn>.4?1:0;S.frz+=(fz-S.frz)*Math.min(1,dt*.5);
     if(S.fall){const rn=qt.rain||0;for(const f of S.fall){f.t.offset.y-=dt*f.speed*(1-S.frz)*(1+.6*rn);f.m.opacity=(.85+.15*rn)*(1-.25*S.frz);f.m.color.set(f.col).lerp(_ic,S.frz*.7)}
-      if(S.crest){S.crest.material.opacity=(.6+.15*Math.sin(T*5))*(1-S.frz);S.crest.scale.set(1+.06*Math.sin(T*3.1),1+.12*Math.sin(T*4.3),1)}
+      if(S.crest){S.crest.material.opacity=(.34+.08*Math.sin(T*5))*(1-S.frz);S.crest.scale.set(1+.06*Math.sin(T*3.1),1+.12*Math.sin(T*4.3),1)}
       if(S.spray){const Q=S.spray,v=dt*(1-S.frz);for(let k=0;k<Q.D.length;k++){const d=Q.D[k];d.t+=v*.22*d.v;if(d.t>1)d.t-=1;const t=.42+.5*d.t,r=9.6+.25*d.t+d.o*.4,y=-.3-5.4*Math.pow(t,1.2)-d.t*d.t*.6,w=.86*(1+t)*.5*d.e*(1+.5*d.t);Q.pos[k*3]=Q.ca*r+Q.tx*w;Q.pos[k*3+1]=y;Q.pos[k*3+2]=Q.sa*r+Q.tz*w}
         Q.pts.geometry.attributes.position.needsUpdate=true;Q.pts.material.opacity=.65*(1-S.frz)}
       for(const sp of S.mist){sp.material.opacity=(.38+.12*Math.sin(T*1.3+sp.userData.s*3))*(1-S.frz);sp.position.y=sp.userData.b+.15*Math.sin(T*.7+sp.userData.s)}}

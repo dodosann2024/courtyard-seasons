@@ -5687,6 +5687,9 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 
 
+
+
+
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
    winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
@@ -5697,7 +5700,7 @@ function XPinit(){
   const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
   const C=h=>new ie(h);
   /* the lip's outer radius round the island, shared by the cliff, its grass fringe and the icicles */
-  const lipR=a=>9.065+.03*(Xfbm(Math.cos(a)*2.2+1.3,Math.sin(a)*2.2+2.1,.7,2)-.5)*2;
+  const lipR=a=>9.04+.025*(Xfbm(Math.cos(a)*2.2+1.3,Math.sin(a)*2.2+2.1,.7,2)-.5)*2;
   const WFA=.62;
   function grassMat(){const m=Wt({vertexColors:true,side:be,roughness:.9},{snow:1,wet:1});m.userData.grass=1;return m}
   const grassMats=[];
@@ -5710,7 +5713,7 @@ function XPinit(){
       const dep=1+.6*(Xfbm(ca*1.4+3.1,sa*1.4+7.3,.5,3)-.5)*2,yb=-.42-(1.25+.5*dep),rb=8.72+.12*(Xfbm(ca*3+5,sa*3+1,.2,2)-.5);
       const wf=Math.exp(-Math.pow(Math.atan2(Math.sin(a-WFA),Math.cos(a-WFA))/.05,2));
       for(let j=0;j<NJ;j++){let r,y,k;
-        if(j<NL){const L=[[9.005,-.004],[RL,-.06],[RL-.035,-.17],[8.97,-.31]][j];r=L[0];y=L[1];k=j<2?0:1;
+        if(j<NL){const L=[[9.005,-.004],[RL,-.045],[RL-.04,-.15],[8.97,-.3]][j];r=L[0];y=L[1];k=j<2?0:1;
           c.copy(soil);if(j===0)r=9.005;r-=wf*.06*(j>0?1:0)}
         else if(j<NL+NC){const t=(j-NL)/(NC-1);y=-.42+t*(yb+.42);
           const n=Xfbm(ca*4+a*.3,y*1.2,sa*4,3),bp=y/.24+n*1.5+20,bi=Math.floor(bp),bf=bp-bi;
@@ -5757,7 +5760,7 @@ function XPinit(){
         moss*=uMoss;vec3 mc=mix(vec3(.035,.075,.012),vec3(.11,.19,.03),n3(xWP*17.));c=mix(c,mc,clamp(moss,0.,.85)*(1.-uSnow));
         float gr=1.-smoothstep(.35,.95,vK);
         float bl=fbx(vec3(ang*140.,xWP.y*9.,3.)),cl=fbx(vec3(ang*22.,1.,xWP.y*3.));
-        vec3 gc=uGr*(.5+.7*bl)*(.7+.45*cl)*(.5+.5*up);gc*=mix(1.,.4,smoothstep(-.02,-.12,xWP.y));
+        vec3 gc=uGr*(.45+.7*bl)*(.6+.5*cl)*(.32+.5*up);gc*=mix(1.,.4,smoothstep(-.02,-.12,xWP.y));
         vec3 so=vec3(.06,.035,.02)*(.75+.5*g2);
         c=mix(c,so,step(.5,vK)*(1.-rk));c=mix(c,gc,gr);
         c*=mix(1.,.5,rk*(1.-smoothstep(-.6,-.38,xWP.y)*0.)*smoothstep(-.48,-.36,xWP.y));
@@ -5788,6 +5791,10 @@ function XPinit(){
           const g=new ge();g.setAttribute("position",new Gt(P2,3));g.setAttribute("color",new Gt(Cl,3));g.setIndex(I2);g.computeVertexNormals();
           B.add(g,new ee().makeTranslation(ca*r,-.03-rng()*.03,sa*r).multiply(new ee().makeRotationY(-a+tw*.3)))}}
       const m=grassMat();grassMats.push(m);const ms=new j(B.geo(),m);ms.receiveShadow=true;root.add(ms)}
+    /* tufts along the very edge, leaning out over it */
+    {const g=scatterGeos().tuft,N=MOB?260:520,arr=[],cl=[];
+      for(let k=0;k<N;k++){const a=(k+rng())/N*TAU,r=rv(8.93,9.0);arr.push(new ee().compose(XV(Math.cos(a)*r,-.012,Math.sin(a)*r),new me().setFromAxisAngle(XV(-Math.sin(a),0,Math.cos(a)),-rv(.35,.85)).multiply(new me().setFromAxisAngle(XUP,rng()*TAU)),XV(1,1,1).multiplyScalar(rv(.9,1.7))));cl.push(new ie().setScalar(rv(.75,1.1)))}
+      const m=grassMat();grassMats.push(m);root.add(Xinst(g,m,arr,cl,false))}
     /* roots */
     {const B=new XB(),N=MOB?28:52,bc=C("#7a5c40"),bc2=C("#5a4330");
       for(let k=0;k<N;k++){const a=rng()*TAU,ca=Math.cos(a),sa=Math.sin(a),r=8.93,y0=-.3-rng()*.12,L=rv(.25,1.25),pts=[];let x=ca*r,z=sa*r,y=y0,ox=ca*.06,oz=sa*.06;
@@ -5854,6 +5861,16 @@ function XPinit(){
       g.computeVertexNormals();const rk=new j(g,rm);rk.scale.setScalar(s);rk.castShadow=false;rk.receiveShadow=true;G2.add(rk);
       const cg=new An(1.16,MOB?14:22);cg.rotateX(-Math.PI/2);const cm=grassMat();cm.vertexColors=false;cm.color.set("#7a9a46");grassMats.push(cm);cm.userData.flat=1;
       const cap=new j(cg,cm);cap.position.y=.215*s;cap.scale.setScalar(s);cap.receiveShadow=true;G2.add(cap);
+      {const B=new XB(),c0=C("#2c4418"),c1=C("#8fb05a"),cm=new ie(),nb=MOB?26:44;
+        for(let k=0;k<nb;k++){const a=k/nb*TAU+rv(-.06,.06),L=rv(.06,.2)*s,w=rv(.012,.022)*s,P2=[],Cl=[],I2=[],r=1.16*s;
+          for(let q=0;q<=3;q++){const t=q/3;for(const e of[-1,1])P2.push(.25*L*t,-L*t*t*.9+.03*t,w*(1-t*.85)*e);cm.copy(c0).lerp(c1,t);Cl.push(cm.r,cm.g,cm.b,cm.r,cm.g,cm.b)}
+          for(let q=0;q<3;q++){const o=q*2;I2.push(o,o+2,o+1,o+1,o+2,o+3)}
+          const g2=new ge();g2.setAttribute("position",new Gt(P2,3));g2.setAttribute("color",new Gt(Cl,3));g2.setIndex(I2);g2.computeVertexNormals();
+          B.add(g2,new ee().makeTranslation(Math.cos(a)*r*.98,.21*s,Math.sin(a)*r*.98).multiply(new ee().makeRotationY(-a)))}
+        const fm=grassMat();grassMats.push(fm);G2.add(new j(B.geo(),fm))}
+      if(s>.8){const bg=new Ze(.32,MOB?8:12,MOB?6:9),bm=Wt({color:"#4f7a2c",roughness:.85},{snow:1,wet:1});const bp=bg.attributes.position,v2=new P();
+        for(let k=0;k<bp.count;k++){v2.fromBufferAttribute(bp,k);v2.multiplyScalar(1+.25*(Xnoise(v2.x*9,v2.y*9,v2.z*9)-.5));if(v2.y<0)v2.y*=.4;bp.setXYZ(k,v2.x,v2.y,v2.z)}bg.computeVertexNormals();
+        for(const[o1,o2,sc2]of[[-.25,.15,1],[.2,-.18,.75],[.32,.25,.55]]){const b2=new j(bg,bm);b2.position.set(o1*s,.22*s,o2*s);b2.scale.setScalar(sc2*s);b2.receiveShadow=true;G2.add(b2)}}
       G2.userData={y,ph:rng()*6,sp:rv(.25,.45)};root.add(G2);S.isl.push(G2)}
   }
   /* ---------------- butterflies ---------------- */

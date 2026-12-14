@@ -1611,8 +1611,8 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   const cut=(v,FP,s)=>{for(const f of FP){const e=v.dot(f.n)-f.d;if(e<=0)continue;const w=f.span?1-ss(f.span*.5,f.span,Math.abs(s-f.s)):1;if(w>0)v.addScaledVector(f.n,-e*w)}};
   const PC=[];
   for(const p of PRS){if(p.k==="pil")continue;const sl=p.k==="slab",sm=p.k==="blk"&&p.l<1.2,fn=sl?slab:p.k==="pil"?pil:blk,r=lcg(p.sd*97+5),len=p.k==="pil"?pT.distanceTo(pB):p.l,
-      N0=sl?Math.round(p.l*(MOB?4:9)):p.k==="pil"?(MOB?7:11):sm?(MOB?6:8):(MOB?8:13),
-      M=sl?(MOB?26:54):p.k==="pil"?(MOB?13:22):sm?(MOB?12:22):(MOB?16:30),QB=p.k==="pil"?.24:sl?.11:.1,E=sl?3.6:p.k==="pil"?3:2.7,
+      N0=sl?Math.round(p.l*(MOB?4:9)):p.k==="pil"?(MOB?7:11):sm?(MOB?6:8):(MOB?8:11),
+      M=sl?(MOB?24:44):p.k==="pil"?(MOB?13:22):sm?(MOB?10:18):(MOB?14:24),QB=p.k==="pil"?.24:sl?.11:.1,E=sl?3.6:p.k==="pil"?3:2.7,
       P=[],Ix=[],X4=[],SB=[],JT=p.k==="pil"?[]:sl?[.2+.12*r(),.45+.1*r(),.93+.03*r()]:[.3+.4*r()];
     /* the rings: evenly along it, and crowded round each joint so its cleft has a floor and two walls */
     let ts=[];for(let i=0;i<=N0;i++)ts.push(i/N0);for(const j of JT)for(const d of[-.12,-.06,-.025,0,.025,.06,.12])ts.push(j+d/len);
@@ -1691,7 +1691,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   for(const{p,g,X4,SB,tal}of PC){const Pg=g.attributes.position,Nn=g.attributes.normal,Cc=[];
     for(let i=0;i<Pg.count;i++){const X=Pg.getX(i),Y=Pg.getY(i),Z=Pg.getZ(i),gh=gH(X,Z),n1=fbm3(X*.6+(p?p.sd:3),Y*.8,Z*.6,3);nn.fromBufferAttribute(Nn,i);const ny=nn.y;
       let ao=occl(X,Y,Z,nn)*(.8+.2*ss(-.75,.55,ny))*(.72+.28*ss(-.1,.6,Y-gh));if(p&&p.k==="pil")ao*=.85;
-      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.6,.55,.5).lerp(sC(.76,.66,.55),warm);
+      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.54,.48,.42).lerp(sC(.7,.6,.49),warm);
       c.multiplyScalar(.85+.3*fbm3(X*1.6,Y*1.6,Z*1.6,2));c.lerp(sC(.42,.35,.3),ss(-.15,-.75,ny)*.5);
       /* the faces the weather comes from have gone grey */
       c.lerp(sC(.52,.5,.47),ss(.2,.7,-nn.dot(wd))*ss(.4,.65,n1)*.35);
@@ -1709,7 +1709,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   const tufts=[];
   /* o.half: one half of a block split down a joint, [angle of the joint's normal in the boulder's frame, gap in metres, ±1] */
   const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown,o)=>{o=o||{};const big=Math.max(rx,rz)>=1.05,huge=!under&&Math.max(rx,ry,rz)>=1.6,lifted=!!o.lifted,hf=o.half,
-      ws=under?(MOB?9:12):MOB?(huge?20:big?17:13):(huge?34:big?30:20),hs=under?(MOB?6:8):MOB?(huge?12:big?10:8):(huge?22:big?18:12),th=under||lifted?Math.PI:Math.PI*.74,
+      kp=o.kop?.78:1,ws=Math.round(kp*(under?(MOB?9:12):MOB?(huge?20:big?17:13):(huge?34:big?30:20))),hs=Math.round(kp*(under?(MOB?6:8):MOB?(huge?12:big?10:8):(huge?22:big?18:12))),th=under||lifted?Math.PI:Math.PI*.74,
       g=new T.Sphere(1,hf?Math.round(ws*.8):ws,hf?Math.round(hs*.85):hs,0,TAU,0,th),P=g.attributes.position,yC=Math.cos(th)+1e-4,
       ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1),
       /* corestones weather out of the jointed granite as rounded blocks: a superellipse between a ball and a box */
@@ -1725,7 +1725,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
       if(_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(rim){_v.x*=.85;_v.z*=.85;_v.y=-.8}
       /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off flat */
       const e=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z-jd+.1;if(e>0)_v.addScaledVector(jn,-(e>.2?e-.1:e*e*2.5)*.9);
-      if(big&&!crown){const e3=_v.x*jn.z-_v.z*jn.x-jd-.05;if(e3>0)_v.x-=jn.z*(e3>.2?e3-.1:e3*e3*2.5)*.8,_v.z+=jn.x*(e3>.2?e3-.1:e3*e3*2.5)*.8}
+      if((big||o.kop)&&!crown){const e3=_v.x*jn.z-_v.z*jn.x-jd-.05;if(e3>0)_v.x-=jn.z*(e3>.2?e3-.1:e3*e3*2.5)*.8,_v.z+=jn.x*(e3>.2?e3-.1:e3*e3*2.5)*.8}
       if(hn){const e2=hf[2]*_v.dot(hn)+.02;if(e2>0)_v.addScaledVector(hn,-hf[2]*(e2>.2?e2-.1:e2*e2*2.5))}
       if(crown){const w=.24,t=_v.y-crown+w;if(t>2*w)_v.y=crown+(_v.y-crown)*.16;else if(t>0)_v.y-=.84*t*t/(4*w)}
       P.setXYZ(i,_v.x,_v.y,_v.z)}
@@ -1737,7 +1737,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
       let ao=1,mg=9;if(!under){const gh=gH(X,Z);[ao,mg]=occ(X,Y,Z,nw.x,nw.y,nw.z,o.self);ao*=.55+.45*ss(-.05,.55,Y-gh);
         if(hn)ao*=.3+.7*ss(-.05,.3,-lh*(rx+rz)*.5-hf[1]*.5);
         if(ao<.7&&nw.y>.3&&Y-gh>.15&&mg>.03&&!LION_BEDS.some(b=>Math.hypot(X-b[0],Z-b[1])<.95))tufts.push([X,Y,Z,ao])}
-      const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),tn=fr(sd*3.3),c=tn<.4?sC(.55,.5,.46):tn<.75?sC(.58,.53,.46):sC(.52,.5,.48);c.multiplyScalar(.8+.34*n);
+      const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),tn=fr(sd*3.3),c=tn<.4?sC(.55,.5,.46):tn<.75?sC(.58,.53,.46):sC(.52,.5,.48);c.multiplyScalar(.8+.34*n);if(o.kop)c.multiplyScalar(.84).lerp(sC(.5,.4,.32),.18);
       if(under)c.multiplyScalar(.5).lerp(sC(.3,.23,.17),ss(.2,-.6,Y-underY(X,Z,islandF(X,Z)))*.5);c.lerp(sC(.22,.2,.19),ss(.32,.12,n)*.35);
       /* the foot of a boulder is stained with the soil and the wet it stands in, the crevices hold soil and shade */
       if(!under){c.lerp(sC(.34,.27,.19),ss(.45,0,Y-gH(X,Z))*.6);c.multiplyScalar(.42+.58*ao);c.lerp(sC(.28,.21,.14),(1-ao)*ss(.1,.6,nw.y)*.5)}

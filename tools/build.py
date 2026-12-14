@@ -84,11 +84,12 @@ def main():
     assert not missing, f"theme songs named in app.js but not in assets/music: {missing}"
     for fn in themes:
         written.add(os.path.normpath(os.path.join(mudir, fn)))
-    # desert sky panorama (built by tools/skypano.py)
-    tdir=os.path.join(ASSETS,"tex")
-    if os.path.isdir(tdir):
-        for fn in os.listdir(tdir):
-            written.add(os.path.normpath(os.path.join(tdir,fn)))
+    # desert sky panorama (built by tools/skypano.py) and the yard trees (tools/trees/bake.mjs), fetched by fixed name
+    for sub in ("tex", "trees"):
+        tdir = os.path.join(ASSETS, sub)
+        if os.path.isdir(tdir):
+            for fn in os.listdir(tdir):
+                written.add(os.path.normpath(os.path.join(tdir, fn)))
     # self-hosted three + GLTFLoader for desert Tripo GLBs (no CDN)
     vsrc=os.path.join(SRC,"vendor")
     vdst=os.path.join(ASSETS,"vendor")

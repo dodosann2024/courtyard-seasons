@@ -6295,8 +6295,8 @@ function XPinit(){
     while(BQ.length&&performance.now()-t0<BUD.ms){const it0=BQ[0],[o,y,sg,Q,G,df]=it0,t1=performance.now();if(G){let d=true;try{d=G.next().done}catch(e){window.__XPerr=e}if(d)BQ.shift()}else{BQ.shift();try{bud1(o,y,sg,Q,df)}catch(e){window.__XPerr=e}}const dt=performance.now()-t1,r=S.bud[y];if(r){r.ms=+(r.ms+dt).toFixed(1);r.max=Math.max(r.max,+dt.toFixed(1))}}
     S.bq=BQ.length+IMP.length}
   const _cp=new P();
-  function lodTick(y){const L=LOD[y];if(!L)return;_cp.setFromMatrixPosition(De.matrixWorld);
-    for(const e of L){if(e.keep)continue;const ok=e.im&&(!e.im.isInstancedMesh||!e.im.material.userData||e.im.material.userData.rdy!==false&&!e.im.material.userData.bad),d=_cp.distanceTo(e.c)-e.r,lv=d<BUD.near?0:d<BUD.far||!ok?1:2;e.hi&&(e.hi.visible=lv===0||lv===1&&!e.lo);e.lo&&(e.lo.visible=lv===1);e.im&&(e.im.visible=lv===2)}
+  function lodTick(y){const L=LOD[y];if(!L)return;const sn=Ct.season===3||/snow/.test(Ct.weather||"");_cp.setFromMatrixPosition(De.matrixWorld);
+    for(const e of L){if(e.keep)continue;const ok=e.im&&(e.im.isInstancedMesh?e.im.material.userData.rdy!==false&&!e.im.material.userData.bad:!sn||!!e.im.material.map),d=_cp.distanceTo(e.c)-e.r,lv=d<BUD.near?0:d<BUD.far||!ok?1:2;e.hi&&(e.hi.visible=lv===0||lv===1&&!e.lo);e.lo&&(e.lo.visible=lv===1);e.im&&(e.im.visible=lv===2)}
     const I=IMS[y];if(I)for(const q of I){q.m.color.copy(q.M.color);q.M.emissive&&q.m.emissive.copy(q.M.emissive);q.m.visible=q.M.visible}}
   /* ---------------- show / update ---------------- */
   /* one piece per frame, so the build never holds a frame long */

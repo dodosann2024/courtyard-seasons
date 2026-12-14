@@ -4,7 +4,7 @@
 // three's frustum test (the models and other unculled meshes always count).
 // Views: overview (the default orbit), lion (the closest the orbit lets one come to the male's head on Pride Rock: 1.2 m,
 // four island metres), herd (as close to the elephant cow), low (a wide look across the plain from near the ground).
-// --shots DIR also saves each view, the panel hidden, as DIR/<view>_<mobile|desktop>.png
+// Each view also reports calls, the GL draw calls of a drawn frame (all passes; the most of the view's last ten). --shots DIR also saves each view, the panel hidden, as DIR/<view>_<mobile|desktop>.png
 import path from "node:path";
 import fs from "node:fs";
 import {serve, open, sleep} from "./ser-lib.mjs";
@@ -18,6 +18,10 @@ const views = want === "all" ? ["overview", "lion", "herd", "low"] : [want];
 const srv = await serve(ROOT);
 const {browser, page} = await open(`${srv.url}/serengeti/?debug=1`, {mobile, log: false});
 await page.waitForFunction(() => window.__serReady || window.__serErr, {timeout: 1200000, polling: 500});
+/* draw calls: every draw the GL makes, summed per drawn frame (the shadow map's and the mirror's passes too), the most of the last ten */
+await page.evaluate(() => {const gl = document.querySelector("canvas").getContext("webgl2");window.__dc = 0;window.__dcF = 0;
+  for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {const f = gl[k].bind(gl);gl[k] = (...x) => {window.__dc++;return f(...x)}}
+  const L = window.__dcL = [];const t = () => {if (window.__dc) {L.push(window.__dc);if (L.length > 10) L.shift();window.__dcF = Math.max(...L);window.__dc = 0}requestAnimationFrame(t)};requestAnimationFrame(t)});
 await page.waitForFunction(() => window.__serMd, {timeout: 300000, polling: 500}).catch(() => {});
 await sleep(4000);
 /* --freeze: the clock is held once the models are in (as ser-closeup does), so the herds stand still and two builds count
@@ -70,11 +74,13 @@ for (const v of views) {
   /* after a drawn frame, which brings the held clock's idea of where the eye is up to the move */
   if (FREEZE) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {window.__serQA().step(30, 1 / 30);r()}))));
   /* held, the count waits for drawn frames rather than wall time (a busy machine draws fewer in the same seconds) */
+  await page.evaluate(() => {window.__dcL.length = 0;window.__dcF = 0});
   if (FREEZE) await fresh(3);else if (v !== "overview") await sleep(12000);
   const r = await count(), rows = Object.entries(r).sort((a, b) => b[1].drawn - a[1].drawn);
   console.log(`-- ${v} (${mobile ? "mobile" : "desktop"})`);
   for (const [k, x] of rows) console.log(k.padEnd(14), JSON.stringify(x));
-  res[v] = {scene: rows.reduce((s, [, x]) => s + x.tris, 0), drawn: rows.reduce((s, [, x]) => s + x.drawn, 0)};
+  res[v] = {scene: rows.reduce((s, [, x]) => s + x.tris, 0), drawn: rows.reduce((s, [, x]) => s + x.drawn, 0), calls: 0};
+  if (FREEZE) await fresh(10);else await sleep(3000);res[v].calls = await page.evaluate(() => window.__dcF);
   console.log("total", res[v].scene, "drawn", res[v].drawn);
   console.log("lions", JSON.stringify(await page.evaluate(() => {const Q = window.__serQA();return Q.AG.filter(a => a.lion).map(a => ({lv: a._lv, off: !!a.off, px: Math.round(a.px), scr: Q.onScr && +Q.onScr(a.x, a.md.gy + a._sz * a.s * .5, a.z, a._sz * a.s * .5).toFixed(2), area: Q.onScr && +Q.onScr.area().toFixed(3)}))})));
   if (SHOTS) {await fresh(3);if (v === "overview") {await sleep(4000);await fresh(2)}await page.screenshot({path: path.join(SHOTS, `${v}_${mobile ? "mobile" : "desktop"}.png`)})}

@@ -364,8 +364,8 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG,u
         d3=abs(fract(p.y*.62+.7*dn3(p*.5+8.)+vA.z*.83)-.5)/.62,
         k1=smoothstep(.58,.66,dn3(p*.45+2.)),k2=smoothstep(.68,.74,dn3(p*.5+12.)),k3=smoothstep(.74,.79,dn3(p*.55+22.))*stp;
       float ck=min(1.,(1.-smoothstep(cw,aw,d1))*k1+(1.-smoothstep(cw,aw,d2))*k2+(1.-smoothstep(cw,aw,d3))*k3)*(1.-inst),
-        gv=min(1.,(1.-smoothstep(.0,.045,d1))*k1+(1.-smoothstep(.0,.045,d2))*k2+(1.-smoothstep(.0,.045,d3))*k3)*(1.-inst);
-      c*=(1.-.8*ck*fd(px,.04))*(1.-.22*gv);
+        gv=min(1.,(1.-smoothstep(.0,.02,d1))*k1+(1.-smoothstep(.0,.02,d2))*k2+(1.-smoothstep(.0,.045,d3))*k3)*(1.-inst);
+      c*=(1.-.8*ck*fd(px,.04))*(1.-.12*gv);
       float sf=vA.x,fw=max(fwidth(sf),1e-4),sh0=0.,lip=0.,fr=0.,stA=0.;
       for(int i=0;i<2;i++){float d=sf-(i==0?.3:.62),a0=smoothstep(-fw,fw,d),wt=i==0?.5:1.;stA+=a0*wt;
         sh0+=wt*(1.-a0)*smoothstep(-.1,0.,d)*smoothstep(-.1,0.,d);lip+=wt*a0*(1.-smoothstep(0.,.015+fw,d));fr+=(1.-a0)*smoothstep(-.3,-.04,d);}

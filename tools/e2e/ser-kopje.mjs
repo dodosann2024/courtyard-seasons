@@ -1,5 +1,6 @@
 // Pride Rock's kopje, framed the same way on any build: node ser-kopje.mjs [--mobile|--iphone] [--shots DIR] [--out file.mp4] [--frames 48].
-// --shots saves wide_a/b/c (the whole outcrop from three sides at 15 m) and lions (both lions on their ledges, 6.5 m) as
+// --shots saves wide_a/b/c (the whole outcrop from three sides at 15 m) and lions (both lions on their ledges, 6.5 m; a phone
+// stands half as far again back) as
 // DIR/<name>_<desktop|mobile|iphone>.png. --out films the eye swinging 80° round the two lions at 8 m while the held clock
 // steps 1/24 s a frame. The eye aims between the male (top slab) and the lioness (low ledge). ROOT=/other/checkout for main.
 import path from "node:path";
@@ -29,6 +30,8 @@ await page.evaluate(() => {
 });
 /* each placement steps the held clock a little and waits for fresh frames, so levels and shadows settle on the new view */
 const put = async (yo, r, up, frames = 3, dt = 1 / 24) => {
+  /* a phone held upright sees a narrow slice: it stands back further */
+  if (mobile) r *= 1.5;
   const f0 = await page.evaluate(([yo, r, up, dt]) => {const Q = window.__serQA(), K = window.__kop, y = K.yaw + yo;Q.step(1, dt);
     Q.lookAt(K.x + Math.sin(y) * r, K.y + up, K.z + Math.cos(y) * r, K.x, K.y - .3, K.z);return window.__fr}, [yo, r, up, dt]);
   await page.waitForFunction(f => window.__fr >= f, {timeout: 900000, polling: 100}, f0 + frames);

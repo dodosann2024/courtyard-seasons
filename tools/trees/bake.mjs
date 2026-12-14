@@ -1,6 +1,6 @@
 // Bakes the courtyard trees from TreeGen Studio (MIT, https://github.com/SamG-Coder/ProcThreeTree) into compact files
 // that app.js loads per yard: assets/trees/<id>.bin (wood and leaf cards, quantised; app.js thins the cards for distance)
-// and /tmp/<id>.rgba (the leaf atlas; tools/trees/pack.py turns it into assets/trees/<id>.webp).
+// and /tmp/<id>.rgba, /tmp/<id>_bark.rgba (leaf atlas and bark; tools/trees/pack.py writes them as assets/trees/<id>.webp, <id>_bark.webp).
 // Usage: TREEGEN=/path/to/ProcThreeTree/src node tools/trees/bake.mjs && python3 tools/trees/pack.py
 // (three@0.187 must resolve from that folder)
 import fs from 'node:fs'
@@ -28,7 +28,6 @@ export const TREES = {
 }
 const LOD = 0.02, NA = 160, OFS = 0.004
 
-const s2l = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const l2s = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
 const u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)))
 const i8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)))
@@ -53,22 +52,15 @@ for (const [id, recipe] of Object.entries(TREES)) {
   const Q = (v, k) => Math.round((v - min.getComponent(k)) / q) - 32767
   const w = new W()
 
-  /* wood: bark colour sampled per vertex from a blurred albedo, so a vertex never lands on a single dark fleck */
-  const bark = generateMaps(recipe, 'bark').albedo.image, bn = bark.width
-  const blur = new Float32Array(bn * bn * 3)
-  for (let y = 0; y < bn; y++) for (let x = 0; x < bn; x++) for (let c = 0; c < 3; c++) {
-    let s = 0
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) s += s2l(bark.data[(((y + dy + bn) % bn) * bn + ((x + dx + bn) % bn)) * 4 + c] / 255)
-    blur[(y * bn + x) * 3 + c] = s / 49
-  }
+  /* wood: TreeGen's vertex colour (age and moss shading, around 0.3) lifted toward 1, and the bark uv for the tiling bark map */
   {
     const p = wg.attributes.position, n = wg.attributes.normal, c = wg.attributes.color, uv = wg.attributes.uv, ix = wg.index.array
     w.u32(p.count); w.u32(ix.length)
     for (let i = 0; i < p.count; i++) {
       for (let k = 0; k < 3; k++) w.i16(Q(p.getComponent(i, k), k))
       w.i8(i8(n.getX(i))); w.i8(i8(n.getY(i))); w.i8(i8(n.getZ(i)))
-      const u = ((uv.getX(i) % 1) + 1) % 1, v = ((uv.getY(i) % 1) + 1) % 1, b = (Math.floor(v * bn) * bn + Math.floor(u * bn)) * 3
-      for (let k = 0; k < 3; k++) w.u8(u8(l2s(blur[b + k] * (c ? c.getComponent(i, k) : 1))))
+      for (let k = 0; k < 3; k++) w.u8(u8(l2s(Math.min(1, (c ? c.getComponent(i, k) : 0.42) / 0.42))))
+      w.i16(Math.round(uv.getX(i) * 1024)); w.i16(Math.round(uv.getY(i) * 1024))
     }
     for (const v of ix) w.u16(v)
   }
@@ -101,12 +93,14 @@ for (const [id, recipe] of Object.entries(TREES)) {
   w.u32(anchors.length)
   for (const a of anchors) { for (let k = 0; k < 3; k++) w.i16(Q(a.p[k], k)); for (const v of a.d) w.i8(i8(v)) }
 
-  const meta = { v: 1, species: recipe.species, min: min.toArray(), q, ofs: OFS, height: size.y, width: Math.max(size.x, size.z), crown: { min: lo, max: hi }, wood: wg.index.count / 3, leaf: nc }
+  const meta = { v: 2, species: recipe.species, min: min.toArray(), q, ofs: OFS, height: size.y, width: Math.max(size.x, size.z), crown: { min: lo, max: hi }, wood: wg.index.count / 3, leaf: nc }
   const json = Buffer.from(JSON.stringify(meta))
   const head = Buffer.alloc(8); head.write('TG1\0', 0); head.writeUInt32LE(json.length, 4)
   const bin = Buffer.concat([head, json, w.out()])
   fs.writeFileSync(path.join(OUT, id + '.bin'), bin)
-  const leafMap = generateMaps(recipe, 'leaf').albedo.image
-  fs.writeFileSync(path.join('/tmp', id + '.rgba'), Buffer.concat([Buffer.from(Uint32Array.of(leafMap.width).buffer), Buffer.from(leafMap.data.buffer, leafMap.data.byteOffset, leafMap.data.byteLength)]))
+  for (const [kind, suf] of [['leaf', ''], ['bark', '_bark']]) {
+    const im = generateMaps(recipe, kind).albedo.image
+    fs.writeFileSync(path.join('/tmp', id + suf + '.rgba'), Buffer.concat([Buffer.from(Uint32Array.of(im.width).buffer), Buffer.from(im.data.buffer, im.data.byteOffset, im.data.byteLength)]))
+  }
   console.log(id.padEnd(13), recipe.species.padEnd(20), 'wood', meta.wood, 'cards', nc, 'h', size.y.toFixed(1), 'w', meta.width.toFixed(1), 'bytes', bin.length)
 }

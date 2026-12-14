@@ -1,4 +1,4 @@
-"""Turns the leaf atlases bake.mjs leaves in /tmp/<id>.rgba into assets/trees/<id>.webp (256 px, alpha kept)."""
+"""Turns the maps bake.mjs leaves in /tmp into assets/trees/<id>.webp (leaf atlas, alpha kept) and <id>_bark.webp, both 256 px."""
 import glob, os, struct
 from PIL import Image
 
@@ -17,4 +17,9 @@ for bin_path in sorted(glob.glob(os.path.join(ROOT, "assets", "trees", "*.bin"))
     out = out.resize((256, 256), Image.LANCZOS)
     p = os.path.join(ROOT, "assets", "trees", tid + ".webp")
     out.save(p, "WEBP", quality=82, method=6)
-    print(tid, os.path.getsize(p))
+    with open(f"/tmp/{tid}_bark.rgba", "rb") as f:
+        n = struct.unpack("<I", f.read(4))[0]
+        bark = Image.frombytes("RGBA", (n, n), f.read(n * n * 4)).convert("RGB").resize((256, 256), Image.LANCZOS)
+    pb = os.path.join(ROOT, "assets", "trees", tid + "_bark.webp")
+    bark.save(pb, "WEBP", quality=80, method=6)
+    print(tid, os.path.getsize(p), os.path.getsize(pb))

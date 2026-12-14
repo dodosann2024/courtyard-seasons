@@ -6059,7 +6059,7 @@ function XPinit(){
   function innerGeos(){if(SG.moss)return;const rng=Xrng(77),rv=(a,b)=>a+(b-a)*rng();
     {const B=new XB(),c0=C("#2a4019"),c1=C("#5f7c2c");for(let k=0;k<5;k++){const g=new na(1,0),p=g.attributes.position,v=new P(),cl=[];
         for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(v.y<0)v.y*=.15;v.y*=.45;p.setXYZ(i,v.x,v.y,v.z);const c=c0.clone().lerp(c1,Math.max(0,v.y)*1.6+rv(0,.2));cl.push(c.r,c.g,c.b)}
-        g.setAttribute("color",new Gt(cl,3));g.computeVertexNormals();const a=k/5*TAU,d=k?rv(.5,.9):0,s=k?rv(.45,.7):1;B.add(g,new ee().compose(XV(Math.cos(a)*d,0,Math.sin(a)*d),new me(),XV(s,s,s)))}
+        g.setAttribute("color",new Gt(cl,3));g.computeVertexNormals();const a=k/5*TAU,d=k?rv(.5,.9):0,s=k?rv(.45,.7):1;if(k<(MOB?1:3))B.add(g,new ee().compose(XV(Math.cos(a)*d,0,Math.sin(a)*d),new me(),XV(s,s,s)))}
       SG.moss=B.geo()}
     {const B=new XB();for(let k=0;k<3;k++){const lf=Xleaf({len:.035,w:.03,seg:2,c0:"#3e6a24",c1:"#6f9a3c"});B.add(lf,new ee().makeRotationY(k/3*TAU).multiply(new ee().makeRotationX(1.2)))}SG.clover=B.geo()}
     {SG.petal=Xleaf({len:.034,w:.027,seg:2,c0:"#ffffff",c1:"#ffffff",curl:.15,fold:.2})}
@@ -6102,7 +6102,7 @@ function XPinit(){
      normal octant is part of the cluster key so two-sided petals and thin stems keep both faces), and dense swaying or
      two-sided instance sets (leaves, petals, flower heads, grass) keep a deterministic subset, scaled up slightly to hold
      their cover. Layout, colours and seasonal logic stay as built: thinned meshes map instance writes and counts. */
-  const BUD=MOB?{min:1500,near:4.5,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:16000,ct:30000}:{min:2500,near:6.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:24000,ct:50000};
+  const BUD=MOB?{min:1500,near:4,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:16000,ct:30000,far:9,ir:64,ik:.65,kf:.75,is:.8,kl:1,fi:.4,f2:.25}:{min:2500,near:5.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:24000,ct:50000,far:13,ir:96,ik:.65,kf:.75,is:.8,kl:1,fi:.6,f2:.4};
   const triN=g=>g.index?g.index.count/3:g.attributes.position.count/3;
   const _m4=new ee(),_m5=new ee(),_v1=new P(),_v2=new P(),_sc=new ee(),simpC=new Map();
   function instScale(o){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const w=(_v1.x+_v1.y+_v1.z)/3;if(!o.isInstancedMesh)return w;
@@ -6184,22 +6184,71 @@ function XPinit(){
     if(triN(ng)>T*2){const g2=compThin(ng,Math.max(BUD.cf,T*2/triN(ng)),"");if(g2!==ng)ng=g2}return ng}
   const LOD=S.lod={},_c1=new ie(),ub=(a,v)=>{let l=0,h=a.length;while(l<h){const m=(l+h)>>1;if(a[m]<v)l=m+1;else h=m}return l};
   const kid=(o,m)=>{m.castShadow=o.castShadow;m.customDepthMaterial=o.customDepthMaterial;m.customDistanceMaterial=o.customDistanceMaterial;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.userData._bud=1;o.add(m);return m};
-  function lodReg(y,o,hi,lo,lc,r,keep){o.updateWorldMatrix(true,false);if(hi&&!keep)hi.visible=false;(LOD[y]||(LOD[y]=[])).push({hi,lo,keep,c:lc.applyMatrix4(o.matrixWorld),r})}
+  function lodReg(y,o,hi,lo,lc,r,keep,im){o.updateWorldMatrix(true,false);if(hi&&!keep)hi.visible=false;if(im)im.visible=false;(LOD[y]||(LOD[y]=[])).push({hi,lo,im,keep,c:lc.applyMatrix4(o.matrixWorld),r})}
   /* instances split into ~2.4 m chunks (frustum culling), each drawn at full detail near the camera and as a thinned,
      simplified set further out; the original mesh stays as an undrawn proxy so instance writes, colours and counts
      from the yard's own seasonal code reach both levels */
-  function lodInst(y,o,gHi,gLo,f,fb){
+  /* far impostors: the real geometry rendered at runtime into a small albedo atlas (one view for flat leaves and petals,
+     three axis views for bushy heads and tufts), drawn as one or three alpha-tested quads with the source material's own
+     shader hooks (sway, snow, wet), its colour kept in step and instance colours preserved */
+  const impC=new Map(),IMS={};
+  function impGeo(g,M){const key=g.uuid+"|"+M.uuid;if(impC.has(key))return impC.get(key);let out=null,pend=null;
+    try{g.computeBoundingBox();const b=g.boundingBox,sz=b.getSize(new P()),c=b.getCenter(new P()),S3=[sz.x,sz.y,sz.z],mx=Math.max(...S3),mn=Math.min(...S3);
+      if(mx>1e-5){const ai=S3.indexOf(mx),mi=S3.indexOf(mn),md=S3[3-ai-mi],fl0=mn<.22*mx&&md>.45*mx,lng=!fl0&&md<.45*mx,tiny=triN(g)<=16,flat=fl0||tiny,views=flat?[mi]:lng?[0,1,2].filter(a=>a!==ai):[0,2,1],nV=views.length,R0=BUD.ir,HU=[2,0,0],VV=[1,2,1],AX=[new P(1,0,0),new P(0,1,0),new P(0,0,1)];
+        const rt=new Ln(R0*nV,R0,{minFilter:1008,magFilter:1006,generateMipmaps:true}),C=g.attributes.color,ac=new ie(1,1,1);
+        if(C){let r=0,gg=0,bb=0,n=0;for(let k=0;k<C.count;k+=Math.max(1,C.count>>6)){r+=C.getX(k);gg+=C.getY(k);bb+=C.getZ(k);n++}ac.setRGB(r/n,gg/n,bb/n)}if(M.map)ac.multiplyScalar(.5);
+        const bm=new Bn({vertexColors:!!C,map:M.map||null,alphaMap:M.alphaMap||null,alphaTest:M.alphaTest||0,side:be});if(!flat&&g.attributes.normal){bm.onBeforeCompile=sh=>{sh.vertexShader="varying float vNY;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvNY=normalize(mat3(modelMatrix)*normal).y;");sh.fragmentShader="varying float vNY;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=0.3+0.7*clamp(0.5+0.5*vNY,0.,1.);")};bm.customProgramCacheKey=()=>"impbake"}const sc=new Gr(),me_=new j(g,bm);sc.add(me_);
+        const pos=[],nor=[],uv=[],ix=[],cams=[],prev=Cn.getRenderTarget(),cc=new ie(),ca=Cn.getClearAlpha(),au=Cn.shadowMap.autoUpdate;Cn.getClearColor(cc);
+        for(let i=0;i<nV;i++){const a=views[i],hu=S3[HU[a]]/2,hv=S3[VV[a]]/2,cam=new Or(-hu*1.02,hu*1.02,hv*1.02,-hv*1.02,.001,S3[a]*2+2);cam.position.copy(c).addScaledVector(AX[a],S3[a]+1);cam.up.copy(a===1?new P(0,0,-1):AX[1]);cam.lookAt(c);cam.updateMatrixWorld();cam.updateProjectionMatrix();cams.push(cam);
+          const U=AX[HU[a]],V=AX[VV[a]],b0=pos.length/3;for(const[su,sv]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const q=c.clone().addScaledVector(U,su*hu).addScaledVector(V,sv*hv),ks=flat?1:BUD.is;pos.push(c.x+(q.x-c.x)*ks,c.y+(q.y-c.y)*ks,c.z+(q.z-c.z)*ks);
+            const nn=flat?AX[a].clone():q.clone().sub(c).multiplyScalar(.45/mx).add(AX[1]).normalize();nor.push(nn.x,nn.y,nn.z);const pj=q.clone().project(cam);uv.push((i+pj.x*.5+.5)/nV,pj.y*.5+.5)}
+          U.clone().cross(V).dot(AX[a])>0?ix.push(b0,b0+1,b0+2,b0,b0+2,b0+3):ix.push(b0,b0+2,b0+1,b0,b0+3,b0+2)}
+        const W=R0*nV;
+        try{Cn.shadowMap.autoUpdate=false;Cn.setRenderTarget(rt);Cn.setClearColor(ac,0);Cn.clear();
+          for(let i=0;i<nV;i++){rt.viewport.set(i*R0,0,R0,R0);rt.scissor.set(i*R0,0,R0,R0);rt.scissorTest=true;Cn.setRenderTarget(rt);Cn.render(sc,cams[i])}}
+        finally{rt.viewport.set(0,0,W,R0);rt.scissorTest=false;pend=readAsync(rt,W,R0);Cn.setRenderTarget(prev);Cn.setClearColor(cc,ca);Cn.shadowMap.autoUpdate=au;bm.dispose()}
+        const tex=rt.texture;
+        const ig=new ge();ig.setAttribute("position",new Gt(new Float32Array(pos),3));ig.setAttribute("normal",new Gt(new Float32Array(nor),3));ig.setAttribute("uv",new Gt(new Float32Array(uv),2));ig.setIndex(ix);ig.computeBoundingSphere();
+        const cm=M.clone(),ck=M.customProgramCacheKey?M.customProgramCacheKey():"";const ob=M.onBeforeCompile;cm.onBeforeCompile=function(sh,r){ob&&ob.call(this,sh,r);if(flat){sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*="+(fl0?BUD.kf:lng?.78:BUD.kl).toFixed(3)+";");return}sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*="+BUD.ik.toFixed(3)+";").replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif")};cm.customProgramCacheKey=()=>ck+(fl0?"impf":flat?"impl"+(lng?1:0):"impb");
+        cm.map=tex;cm.alphaMap=null;cm.alphaTest=.5;cm.vertexColors=false;cm.side=be;cm.transparent=false;cm.userData.rdy=false;if(!flat&&"roughness" in cm)cm.roughness=1;out={g:ig,m:cm,M,flat,fl0,lng,lt:lng&&!tiny};if(pend){pend.I=out;IMP.push(pend)}else rt.dispose()}}
+    catch(e){window.__XPerr=e;out=null}impC.set(key,out);return out}
+  /* atlas mip chain built on the CPU: colour spread into empty texels (no dark fringes) and each level's alpha rescaled to keep
+     the base level's coverage, so thin petals and leaves do not thin out with distance under the alpha test */
+  function covTex(px,W,H){let n0=0;for(let k=3;k<px.length;k+=4)if(px[k]>127)n0++;if(!n0)return null;const c0=n0/(W*H);
+    let ar=0,ag=0,ab=0;for(let k=0;k<px.length;k+=4)if(px[k+3]>127){ar+=px[k];ag+=px[k+1];ab+=px[k+2]}ar/=n0;ag/=n0;ab/=n0;
+    let cur=new Uint8ClampedArray(px);for(let it=0;it<3;it++){const nx=new Uint8ClampedArray(cur);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4;if(cur[k+3]>127)continue;let r=0,g=0,b=0,n=0;
+        for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const q=(Y*W+X)*4;if(cur[q+3]>127||cur[q+3]===1){r+=cur[q];g+=cur[q+1];b+=cur[q+2];n++}}
+        if(n){nx[k]=r/n;nx[k+1]=g/n;nx[k+2]=b/n;nx[k+3]=nx[k+3]>0?nx[k+3]:1}}cur=nx}
+    for(let k=0;k<cur.length;k+=4){if(cur[k+3]<=1){if(cur[k+3]===0){cur[k]=ar;cur[k+1]=ag;cur[k+2]=ab}cur[k+3]=0}}
+    const lv=[new ImageData(cur,W,H)];let w=W,h=H;
+    while(w>1||h>1){const nw=Math.max(1,w>>1),nh=Math.max(1,h>>1),A=new Float32Array(nw*nh),C3=new Float32Array(nw*nh*3);
+      for(let y=0;y<nh;y++)for(let x=0;x<nw;x++){let a=0,r=0,g=0,b=0,rr=0,gg=0,bb=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const X=Math.min(w-1,x*2+i),Y=Math.min(h-1,y*2+j),q=(Y*w+X)*4,al=cur[q+3];a+=al;r+=cur[q]*al;g+=cur[q+1]*al;b+=cur[q+2]*al;rr+=cur[q];gg+=cur[q+1];bb+=cur[q+2]}
+        const t=y*nw+x;A[t]=a/4;if(a>0){C3[t*3]=r/a;C3[t*3+1]=g/a;C3[t*3+2]=b/a}else{C3[t*3]=rr/4;C3[t*3+1]=gg/4;C3[t*3+2]=bb/4}}
+      let lo=1,hi=8;for(let it=0;it<10;it++){const m=(lo+hi)/2;let n=0;for(let t=0;t<A.length;t++)if(A[t]*m>127.5)n++;if(n/A.length<c0)lo=m;else hi=m}
+      const nx=new Uint8ClampedArray(nw*nh*4);for(let t=0;t<A.length;t++){nx[t*4]=C3[t*3];nx[t*4+1]=C3[t*3+1];nx[t*4+2]=C3[t*3+2];nx[t*4+3]=Math.min(255,A[t]*hi)}
+      lv.push(new ImageData(nx,nw,nh));cur=nx;w=nw;h=nh}
+    const t=new Ko(lv[0]);t.mipmaps=lv;t.generateMipmaps=false;t.minFilter=1008;t.magFilter=1006;t.flipY=false;t.needsUpdate=true;return t}
+  /* the atlas is read back without stalling: a pixel-pack buffer and a fence, polled once a frame; until it lands the cards stay
+     hidden and the regular level draws */
+  const IMP=[];function readAsync(rt,W,H){const gl=Cn.getContext();if(!(typeof WebGL2RenderingContext!=="undefined"&&gl instanceof WebGL2RenderingContext)){const px=new Uint8Array(W*H*4);Cn.setRenderTarget(rt);Cn.readRenderTargetPixels(rt,0,0,W,H,px);return{px,W,H,rt}}
+    Cn.setRenderTarget(rt);const buf=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buf);gl.bufferData(gl.PIXEL_PACK_BUFFER,W*H*4,gl.STREAM_READ);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+    const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);return{gl,buf,sync,W,H,rt}}
+  function impPoll(){if(!IMP.length)return;const p=IMP[0],gl=p.gl;if(!p.px){const st=gl.clientWaitSync(p.sync,0,0);if(st===gl.TIMEOUT_EXPIRED)return;if(st===gl.WAIT_FAILED){IMP.shift();return}
+      p.px=new Uint8Array(p.W*p.H*4);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,p.buf);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,p.px);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(p.buf);gl.deleteSync(p.sync)}
+    IMP.shift();const m=p.I.m;let n0=0;for(let k=3;k<p.px.length;k+=4)if(p.px[k]>127)n0++;const tex=n0>=p.W*p.H*.15?covTex(p.px,p.W,p.H):null;
+    if(tex){m.map=tex;m.userData.rdy=true}else m.userData.bad=true;p.rt.dispose()}
+  function lodInst(y,o,gHi,gLo,f,fb,I){
     o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const wsc=(_v1.x+_v1.y+_v1.z)/3||1,N0=o.instanceMatrix.count,n=o.count,A=o.instanceMatrix.array,IC=o.instanceColor,want=Math.max(1,Math.ceil(triN(gHi)*N0/BUD.ct));let cs=BUD.cs/wsc,cells;
     for(let it=0;it<6;it++){cells=new Map();for(let k=0;k<N0;k++){const key=(Math.floor(A[k*16+12]/cs)+512)*1048576+(Math.floor(A[k*16+13]/cs)+512)*1024+Math.floor(A[k*16+14]/cs)+512;let c=cells.get(key);if(!c){c=[];cells.set(key,c)}c.push(k)}if(cells.size<=want)break;cs*=it<5?Math.SQRT2*Math.sqrt(cells.size/want):1e6}
-    const sLo=(f<1?Math.pow(f,-BUD.sc):1)*(fb||1),SL=new ee().makeScale(sLo,sLo,sLo),hash=k=>{const h=Math.sin(k*12.9898+N0*.37)*43758.5453;return h-Math.floor(h)};
-    const mkL=()=>({ch:new Int32Array(N0).fill(-1),sl:new Int32Array(N0),ms:[],ix:[]}),H=mkL(),L=mkL();
-    const fill=(V,idx,geo,sc)=>{const m=new Ve(geo,o.material,idx.length);idx.forEach((k,j)=>{V.ch[k]=V.ms.length;V.sl[k]=j;_m4.fromArray(A,k*16);if(sc)_m4.multiply(SL);_m4.toArray(m.instanceMatrix.array,j*16);if(IC)m.setColorAt(j,_c1.fromArray(IC.array,k*3))});
-      if(m.instanceColor)m.instanceColor.needsUpdate=true;m.count=ub(idx,n);V.ms.push(m);V.ix.push(Int32Array.from(idx));return kid(o,m)};
-    const same=f>=1&&gLo===gHi;for(const idx of cells.values()){const hi=fill(H,idx,gHi,false),li=f<1?idx.filter(k=>hash(k)<f):idx,lo=li.length&&!same?fill(L,li,gLo,sLo!==1):null;
+    const sLo=(f<1?Math.pow(f,-BUD.sc):1)*(fb||1),SL=new ee().makeScale(sLo,sLo,sLo),fi=I?Math.min(1,I.fl0||I.lng&&I.flat?f*BUD.fi:f):1,sIm=(fi<1?Math.pow(fi,I.flat?-.5:-.3):1)*(fb||1),SI=new ee().makeScale(sIm,sIm,sIm),hash=k=>{const h=Math.sin(k*12.9898+N0*.37)*43758.5453;return h-Math.floor(h)};
+    const mkL=()=>({ch:new Int32Array(N0).fill(-1),sl:new Int32Array(N0),ms:[],ix:[]}),H=mkL(),L=mkL(),IM=mkL();if(I)(IMS[y]||(IMS[y]=[])).push(I);
+    const fill=(V,idx,geo,sc,mat,SM=SL)=>{const m=new Ve(geo,mat||o.material,idx.length);idx.forEach((k,j)=>{V.ch[k]=V.ms.length;V.sl[k]=j;_m4.fromArray(A,k*16);if(sc)_m4.multiply(SM);_m4.toArray(m.instanceMatrix.array,j*16);if(IC)m.setColorAt(j,_c1.fromArray(IC.array,k*3))});
+      if(m.instanceColor)m.instanceColor.needsUpdate=true;m.count=ub(idx,n);V.ms.push(m);V.ix.push(Int32Array.from(idx));if(mat){kid(o,m);m.customDepthMaterial=m.customDistanceMaterial=void 0;return m}return kid(o,m)};
+    const same=f>=1&&gLo===gHi;for(const idx of cells.values()){const hi=fill(H,idx,gHi,false),li=f<1?idx.filter(k=>hash(k)<f):idx,lo=li.length&&!same?fill(L,li,gLo,sLo!==1):null,lim=fi<1?idx.filter(k=>hash(k)<fi):idx,im=I&&lim.length?fill(IM,lim,I.g,sIm!==1,I.m,SI):null;
       const lc=new P();for(const k of idx)lc.x+=A[k*16+12],lc.y+=A[k*16+13],lc.z+=A[k*16+14];lc.multiplyScalar(1/idx.length);
-      let r=0;for(const k of idx)r=Math.max(r,Math.hypot(A[k*16+12]-lc.x,A[k*16+13]-lc.y,A[k*16+14]-lc.z));lodReg(y,o,hi,lo,lc,r*wsc,same)}
-    o.layers.mask=0;const proto=Object.getPrototypeOf(o),Ls=[H,L];let cnt=n;
-    o.setMatrixAt=function(k,m){proto.setMatrixAt.call(this,k,m);for(const V of Ls){const c=V.ch[k];if(c<0)continue;const M=V.ms[c];_m5.copy(m);if(V===L&&sLo!==1)_m5.multiply(SL);_m5.toArray(M.instanceMatrix.array,V.sl[k]*16);M.instanceMatrix.needsUpdate=true;M.boundingSphere=null}};
+      let r=0;for(const k of idx)r=Math.max(r,Math.hypot(A[k*16+12]-lc.x,A[k*16+13]-lc.y,A[k*16+14]-lc.z));lodReg(y,o,hi,lo,lc,r*wsc,same&&!im,im)}
+    o.layers.mask=0;const proto=Object.getPrototypeOf(o),Ls=[H,L,IM];let cnt=n;
+    o.setMatrixAt=function(k,m){proto.setMatrixAt.call(this,k,m);for(const V of Ls){const c=V.ch[k];if(c<0)continue;const M=V.ms[c];_m5.copy(m);if(V===L&&sLo!==1)_m5.multiply(SL);else if(V===IM&&sIm!==1)_m5.multiply(SI);_m5.toArray(M.instanceMatrix.array,V.sl[k]*16);M.instanceMatrix.needsUpdate=true;M.boundingSphere=null}};
     o.setColorAt=function(k,col){proto.setColorAt.call(this,k,col);for(const V of Ls){const c=V.ch[k];if(c<0)continue;const M=V.ms[c];proto.setColorAt.call(M,V.sl[k],col);M.instanceColor.needsUpdate=true}};
     Object.defineProperty(o,"count",{configurable:true,get:()=>cnt,set:v=>{cnt=v;for(const V of Ls)V.ms.forEach((M,i)=>M.count=ub(V.ix[i],v))}})}
   const BA=Object.getPrototypeOf(Gt.prototype).constructor;
@@ -6215,38 +6264,40 @@ function XPinit(){
     return out}
   function splitGeo(g,cs){const it=splitGen(g,cs);let r=it.next();while(!r.done)r=it.next();return r.value}
   function*splitDeep(g,cs,out){out=out||new Map();for(const sg of(yield*splitGen(g,cs)).values()){if(triN(sg)>BUD.big&&cs>.05)yield*splitDeep(sg,cs/2,out);else out.set(out.size,sg)}return out}
-  function lodMesh(y,o,gHi,gLo){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const tn=triN(gHi),cs=(tn<=BUD.ct?1e6:BUD.cs*Math.sqrt(tn/BUD.ct))/((_v1.x+_v1.y+_v1.z)/3||1),SH=splitGeo(gHi,cs),SL=gLo===gHi?SH:splitGeo(gLo,cs);
-    for(const[key,hg]of SH){const hi=kid(o,new j(hg,o.material)),lg=SL.get(key),lo=lg&&lg!==hg?kid(o,new j(lg,o.material)):null;const bs=hg.boundingSphere;lodReg(y,o,hi,lo,bs.center.clone(),bs.radius*((_v1.x+_v1.y+_v1.z)/3),!lo)}
+  function farGeo(gh,gl,s,d,M){if(!gl||gl===gh||BUD.f2>=1)return null;const o_=[BUD.d,BUD.rel,BUD.cell];BUD.d*=BUD.f2;BUD.rel*=1.7;BUD.cell*=1.7;let g2=null;try{g2=loGeo(gh,s,d,false)}finally{BUD.d=o_[0];BUD.rel=o_[1];BUD.cell=o_[2]}return g2&&g2!==gh&&triN(g2)<triN(gl)*.75?g2:null}
+  function lodMesh(y,o,gHi,gLo,gFar){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const tn=triN(gHi),cs=(tn<=BUD.ct?1e6:BUD.cs*Math.sqrt(tn/BUD.ct))/((_v1.x+_v1.y+_v1.z)/3||1),SH=splitGeo(gHi,cs),SL=gLo===gHi?SH:splitGeo(gLo,cs),SF=gFar?splitGeo(gFar,cs):null;
+    for(const[key,hg]of SH){const hi=kid(o,new j(hg,o.material)),lg=SL.get(key),lo=lg&&lg!==hg?kid(o,new j(lg,o.material)):null,fg=SF&&lo&&SF.get(key),fm=fg?kid(o,new j(fg,o.material)):null;const bs=hg.boundingSphere;lodReg(y,o,hi,lo,bs.center.clone(),bs.radius*((_v1.x+_v1.y+_v1.z)/3),!lo,fm)}
     for(const[key,lg]of SL)if(!SH.has(key)){const lo=kid(o,new j(lg,o.material)),bs=lg.boundingSphere;lodReg(y,o,null,lo,bs.center.clone(),bs.radius)}
     o.layers.mask=0}
   /* queued and time-sliced so showing a yard never stalls a frame; unprocessed meshes keep drawing as they are */
   const BQ=[];function budget(G,y){if(!G)return;G.traverse(o=>{if(!o.isMesh||o.userData._bud||!o.geometry||!o.geometry.attributes.position||o.isSkinnedMesh)return;o.userData._bud=1;BQ.push([o,y])});S.bq=BQ.length}
   function budPart(o,y,sg,Q){const r=S.bud[y],s=instScale(o);sg.computeBoundingBox();const d=sg.boundingBox.getSize(_v1).length()*s,gHi=simp(sg,BUD.hi/s),gLo=loGeo(gHi,s,d,false);r.lo+=triN(gLo);
-    Q.ms.push([gHi,gLo!==gHi?gLo:null]);if(--Q.n)return;
+    Q.ms.push([gHi,gLo!==gHi?gLo:null,farGeo(gHi,gLo,s,d,o.material)]);if(--Q.n)return;
     o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const c2=BUD.cs*2/((_v1.x+_v1.y+_v1.z)/3||1),grp=new Map();
     for(const q of Q.ms){const bs=q[0].boundingSphere||(q[0].computeBoundingSphere(),q[0].boundingSphere),c=bs.center,key=(Math.floor(c.x/c2)+512)*1048576+(Math.floor(c.y/c2)+512)*1024+Math.floor(c.z/c2)+512;(grp.get(key)||grp.set(key,[]).get(key)).push(q)}
-    let left=grp.size;const reg=(gh,gl)=>{const h=kid(o,new j(gh,o.material)),l=gl?kid(o,new j(gl,o.material)):null,bs=gh.boundingSphere||(gh.computeBoundingSphere(),gh.boundingSphere);lodReg(y,o,h,l,bs.center.clone(),bs.radius*s,!l)};
-    for(const arr of grp.values())BQ.unshift([o,y,null,null,(function*(){yield;const H=arr.length>1?mergeG(arr.map(q=>q[0])):arr[0][0],anyL=arr.some(q=>q[1]),L=!anyL?null:arr.length>1?mergeG(arr.map(q=>q[1]||q[0])):arr[0][1];
-      if(H&&(!anyL||L))reg(H,L);else for(const q of arr)reg(q[0],q[1]);if(--left===0)o.layers.mask=0})()])}
+    let left=grp.size;const reg=(gh,gl,gf)=>{const h=kid(o,new j(gh,o.material)),l=gl?kid(o,new j(gl,o.material)):null,fm=l&&gf?kid(o,new j(gf,o.material)):null,bs=gh.boundingSphere||(gh.computeBoundingSphere(),gh.boundingSphere);lodReg(y,o,h,l,bs.center.clone(),bs.radius*s,!l,fm)};
+    for(const arr of grp.values())BQ.unshift([o,y,null,null,(function*(){yield;const H=arr.length>1?mergeG(arr.map(q=>q[0])):arr[0][0],anyL=arr.some(q=>q[1]),L=!anyL?null:arr.length>1?mergeG(arr.map(q=>q[1]||q[0])):arr[0][1],anyF=anyL&&arr.some(q=>q[2]),F=!anyF?null:arr.length>1?mergeG(arr.map(q=>q[2]||q[1]||q[0])):arr[0][2];
+      if(H&&(!anyL||L))reg(H,L,F);else for(const q of arr)reg(q[0],q[1],q[2]);if(--left===0)o.layers.mask=0})()])}
   function mergeG(gs){const nm=Object.keys(gs[0].attributes);let nv=0,ni=0;
     for(const g of gs){if(!g.index||Object.keys(g.attributes).length!==nm.length)return null;for(const a of nm){const B=g.attributes[a];if(!B||B.isInterleavedBufferAttribute||B.normalized||!(B.array instanceof Float32Array)||B.itemSize!==gs[0].attributes[a].itemSize||B.array.length!==B.count*B.itemSize)return null}nv+=g.attributes.position.count;ni+=g.index.count}
     const out=new ge();for(const a of nm){const is=gs[0].attributes[a].itemSize,D=new Float32Array(nv*is);let off=0;for(const g of gs){D.set(g.attributes[a].array,off);off+=g.attributes[a].array.length}out.setAttribute(a,new Gt(D,is))}
     const I=new Uint32Array(ni);let io=0,vo=0;for(const g of gs){const X=g.index.array;for(let k=0;k<X.length;k++)I[io+k]=X[k]+vo;io+=X.length;vo+=g.attributes.position.count}
     out.setIndex(new BA(I,1));out.computeBoundingSphere();return out}
-  function bud1(o,y,sg,Q){if(sg)return budPart(o,y,sg,Q);const g=o.geometry,n=triN(g),k=o.isInstancedMesh?Math.max(o.count,o.instanceMatrix.count):1,M=o.material;const r=S.bud[y]||(S.bud[y]={before:0,lo:0,ms:0,max:0});r.before+=n*k;
-    if(Array.isArray(M)||M.isShaderMaterial||M.transparent&&!M.alphaTest||Object.prototype.hasOwnProperty.call(o,"onBeforeRender")||Object.getPrototypeOf(o).onBeforeRender!==j.prototype.onBeforeRender||g.groups.length>1||g.morphAttributes&&Object.keys(g.morphAttributes).length||g.attributes.position.usage===35048||n*k<BUD.min){r.lo+=n*k;return}
+  function bud1(o,y,sg,Q,df){if(sg)return budPart(o,y,sg,Q);const g=o.geometry,n=triN(g),k=o.isInstancedMesh?Math.max(o.count,o.instanceMatrix.count):1,M=o.material;const r=S.bud[y]||(S.bud[y]={before:0,lo:0,ms:0,max:0});r.before+=n*k;
+    if(Array.isArray(M)||M.isShaderMaterial||M.transparent&&!M.alphaTest||Object.prototype.hasOwnProperty.call(o,"onBeforeRender")||Object.getPrototypeOf(o).onBeforeRender!==j.prototype.onBeforeRender||g.groups.length>1&&M.map||g.morphAttributes&&Object.keys(g.morphAttributes).length||g.attributes.position.usage===35048||n*k<BUD.min){r.lo+=n*k;return}
     const s=instScale(o);if(!(s>1e-5)){r.lo+=n*k;return}g.boundingBox||g.computeBoundingBox();const d=g.boundingBox.getSize(_v1).length()*s;
     if(!o.isInstancedMesh&&n>BUD.big){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const ws=(_v1.x+_v1.y+_v1.z)/3||1,it=splitDeep(g,BUD.cs/ws);BQ.unshift([o,y,null,null,(function*(){const SG=yield*it,Q={n:SG.size,ms:[]};for(const sg of SG.values())BQ.push([o,y,sg,Q])})()]);return}
     const card=o.isInstancedMesh&&M.side===be&&n<=16,gHi=simp(g,BUD.hi/s),fl=isFl(o),gLo=card||o.isInstancedMesh&&M.side===be&&n<=200&&!fl?gHi:loGeo(gHi,s,d,fl);
     if(o.isInstancedMesh){let f=1;if(k>=48&&(M.userData.sw>0||M.userData.fl>0||M.side===be||M.userData.grass)){const n2=triN(gLo);f=Math.min(1,BUD.kmax/k);if(n2*k*f>BUD.cap)f=BUD.cap/(n2*k);f=Math.max(fl?BUD.ffl:card?BUD.fcard:triN(gHi)>=64?BUD.fbig:BUD.fmin,f);if(f>.95||gLo===gHi&&f>.75)f=1}
-      lodInst(y,o,gHi,gLo,f,fl&&gLo!==gHi?BUD.fb:1);r.lo+=triN(gLo)*Math.round(k*f)}
-    else{lodMesh(y,o,gHi,gLo);r.lo+=triN(gLo)}}
-  function budPump(){if(!BQ.length)return;S.bud=S.bud||{};const t0=performance.now();
-    while(BQ.length&&performance.now()-t0<BUD.ms){const it0=BQ[0],[o,y,sg,Q,G]=it0,t1=performance.now();if(G){let d=true;try{d=G.next().done}catch(e){window.__XPerr=e}if(d)BQ.shift()}else{BQ.shift();try{bud1(o,y,sg,Q)}catch(e){window.__XPerr=e}}const dt=performance.now()-t1,r=S.bud[y];if(r){r.ms=+(r.ms+dt).toFixed(1);r.max=Math.max(r.max,+dt.toFixed(1))}}
-    S.bq=BQ.length}
+      const want=n>=8&&d<1.5&&!/^i[a-z]+$/.test(o.name)&&(M.side===be||M.userData.sw>0||fl||M.userData.grass);if(want&&!df&&!impC.has(g.uuid+"|"+M.uuid)){r.before-=n*k;o.userData._bud=1;BQ.push([o,y,null,null,null,1]);return}const I=want?impGeo(g,M):null;lodInst(y,o,gHi,gLo,f,fl&&gLo!==gHi?BUD.fb:1,I);r.lo+=triN(gLo)*Math.round(k*f)}
+    else{lodMesh(y,o,gHi,gLo,farGeo(gHi,gLo,s,d,M));r.lo+=triN(gLo)}}
+  function budPump(){try{impPoll()}catch(e){window.__XPerr=e;IMP.shift()}S.bq=BQ.length+IMP.length;if(!BQ.length)return;S.bud=S.bud||{};const t0=performance.now();
+    while(BQ.length&&performance.now()-t0<BUD.ms){const it0=BQ[0],[o,y,sg,Q,G,df]=it0,t1=performance.now();if(G){let d=true;try{d=G.next().done}catch(e){window.__XPerr=e}if(d)BQ.shift()}else{BQ.shift();try{bud1(o,y,sg,Q,df)}catch(e){window.__XPerr=e}}const dt=performance.now()-t1,r=S.bud[y];if(r){r.ms=+(r.ms+dt).toFixed(1);r.max=Math.max(r.max,+dt.toFixed(1))}}
+    S.bq=BQ.length+IMP.length}
   const _cp=new P();
-  function lodTick(y){const L=LOD[y];if(!L)return;_cp.setFromMatrixPosition(De.matrixWorld);
-    for(const e of L){if(e.keep)continue;const near=_cp.distanceTo(e.c)-e.r<BUD.near;e.hi&&(e.hi.visible=near);e.lo&&(e.lo.visible=!near)}}
+  function lodTick(y){const L=LOD[y];if(!L)return;const sn=Ct.season===3||/snow/.test(Ct.weather||"");_cp.setFromMatrixPosition(De.matrixWorld);
+    for(const e of L){if(e.keep)continue;const ok=e.im&&(e.im.isInstancedMesh?e.im.material.userData.rdy!==false&&!e.im.material.userData.bad:!sn||!!e.im.material.map),d=_cp.distanceTo(e.c)-e.r,lv=d<BUD.near?0:d<BUD.far||!ok?1:2;e.hi&&(e.hi.visible=lv===0||lv===1&&!e.lo);e.lo&&(e.lo.visible=lv===1);e.im&&(e.im.visible=lv===2)}
+    const I=IMS[y];if(I)for(const q of I){q.m.color.copy(q.M.color);q.M.emissive&&q.m.emissive.copy(q.M.emissive);q.m.visible=q.M.visible}}
   /* ---------------- show / update ---------------- */
   /* one piece per frame, so the build never holds a frame long */
   function buildAll(){if(S.busy)return;S.busy=true;const steps=[buildCliff,buildLip,buildFall,buildSky,buildBut,buildDrift];S.t={};

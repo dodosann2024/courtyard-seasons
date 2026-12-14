@@ -6102,7 +6102,7 @@ function XPinit(){
      normal octant is part of the cluster key so two-sided petals and thin stems keep both faces), and dense swaying or
      two-sided instance sets (leaves, petals, flower heads, grass) keep a deterministic subset, scaled up slightly to hold
      their cover. Layout, colours and seasonal logic stay as built: thinned meshes map instance writes and counts. */
-  const BUD=MOB?{min:400,near:4,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:16000,ct:30000,far:9,ir:64,ik:.65,kf:.75,is:.8,kl:1,fi:.4,f2:.25}:{min:1000,near:5.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:24000,ct:50000,far:13,ir:96,ik:.65,kf:.75,is:.8,kl:1,fi:.6,f2:.4};
+  const BUD=MOB?{min:1500,near:4,cs:2.4,hi:.008,pc:.7,lpc:1.3,cf:.5,rel:.8,d:3,cell:.035,kmax:5000,cap:14000,fmin:.4,fbig:.65,fcard:.55,fkeep:24,sc:.45,fc:4,ft:6,ffl:.7,fb:1.25,ms:6,big:16000,ct:30000,far:9,ir:64,ik:.65,kf:.75,is:.8,kl:1,fi:.4,f2:.25}:{min:2500,near:5.5,cs:2.4,hi:.005,pc:.5,lpc:1.0,cf:.6,rel:.6,d:4,cell:.02,kmax:12000,cap:30000,fmin:.55,fbig:.8,fcard:.7,fkeep:40,sc:.45,fc:3,ft:8,ffl:.9,fb:1.2,ms:8,big:24000,ct:50000,far:13,ir:96,ik:.65,kf:.75,is:.8,kl:1,fi:.6,f2:.4};
   const triN=g=>g.index?g.index.count/3:g.attributes.position.count/3;
   const _m4=new ee(),_m5=new ee(),_v1=new P(),_v2=new P(),_sc=new ee(),simpC=new Map();
   function instScale(o){o.updateWorldMatrix(true,false);_v1.setFromMatrixScale(o.matrixWorld);const w=(_v1.x+_v1.y+_v1.z)/3;if(!o.isInstancedMesh)return w;

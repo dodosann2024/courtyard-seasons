@@ -390,11 +390,18 @@ const BURNS=[];
 /* burrows [x,z,yaw]: none, their dark mouths read as holes in the plain */
 const BURROWS=[];
 /* lone granite boulders out on the plain, the size of a hut: [x,z,rx,ry,rz,yaw,crown,lift] (crown flattens the top above that
-   height in the boulder's own radii, lift sets one onto another). The kopje's boulders gave way to the pride rock below */
-const NKOP=0;
-const BOULD=[[-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
+   height in the boulder's own radii, lift sets one onto another). The first NKOP are the kopje's corestones round the pride
+   rock, laid in its frame (s along, u across, in metres, prW): a pile on the far side that the sheeted slab juts out of, a
+   stone balanced on the pile's crown and another stacked on its neighbour, one split down a joint, the wedge under the
+   overhang the slab rests on (in the leaning pillar's place: the pillar keeps its footprint but is not drawn), a flat-topped one by the nose and one in front of the ledge;
+   none on the lions' ways up (the slab's tail at s 0, the ledge's root) or by their beds */
+const NKOP=10;
+const BOULD=[...[[1.5,-2.85,1.6,1.3,1.35,.3,0,0],[3.45,-2.6,1.1,.95,1,1.1,.55,0],[1.85,-2.85,.55,.48,.5,2,0,1],[-.75,-2.4,.8,.66,.75,.6,0,0],
+  [3,-.4,.9,1.05,.85,.9,0,0],[5.4,-2,.75,.6,.65,2.4,0,0],[3.55,-2.65,.6,.5,.55,.5,0,1],[2.75,3.5,.55,.42,.5,1.7,.3,0],
+  [4.6,-3.45,.7,.58,.62,.2,0,0],[.1,-3.75,.75,.58,.66,1.3,0,0]].map(([s,u,...b])=>[...prW(s,u),...b]),
+  [-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
 /* the blocks split down a joint into two halves with a crevice between: {index:[angle of the joint in the block's frame, gap]} */
-const KSPLIT={};
+const KSPLIT={3:[.5,.08]};
 /* the pride rock, in its frame (PR, 10-terrain.js), laid out at full size and scaled by PRV, PRL and PRB: s metres along its heading, u across, a turned from the heading toward n.
    slab: a bedded plate whose top climbs from the ground to h metres over its length l, l0..l1 wide, t0..t1 thick; its
    underside lies in the ground up to the fraction c0 of its length and sweeps up under the overhang by c1; lip turns its
@@ -1407,11 +1414,11 @@ const rockM=new T.MSM({vertexColors:true,roughness:.84,metalness:0});
    (two upright sets and the flat sheeting) as dark cracks, and the lip of each exfoliation sheet with its shadow under it.
    aRk carries, per vertex of the big stones: the sheet field (a sheet edge wherever it crosses .3 or .62), how much sky the
    crevices let in, the boulder's own seed and its height in its own radii */
-rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG});
+rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG,uHasT:prU.uHasT,uTt:prU.uTt});
   /* the grain is laid in island metres: pebbles are instances of a unit stone, so theirs comes through the instance matrix */
-  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk;varying float vUp;varying vec4 vA;\n#ifndef USE_INSTANCING\nattribute vec4 aRk;\n#endif")
-    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vUp=normal.y;\n#ifdef USE_INSTANCING\nvRk=(instanceMatrix*vec4(position,1.)).xyz;vUp=normalize(mat3(instanceMatrix)*normal).y;vA=vec4(-1.,1.,fract(instanceMatrix[3].x*3.7),position.y);\n#else\nvA=aRk;\n#endif");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uG;varying vec3 vRk;varying float vUp;varying vec4 vA;"+GLSL_NOISE+FD_GLSL)
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRk,vRN;varying float vUp;varying vec4 vA;\n#ifndef USE_INSTANCING\nattribute vec4 aRk;\n#endif")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nvRk=position;vUp=normal.y;vRN=normal;\n#ifdef USE_INSTANCING\nvRk=(instanceMatrix*vec4(position,1.)).xyz;vUp=normalize(mat3(instanceMatrix)*normal).y;vA=vec4(-1.,1.,fract(instanceMatrix[3].x*3.7),position.y);\n#else\nvA=aRk;\n#endif");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uG,uHasT;uniform sampler2D uTt;varying vec3 vRk,vRN;varying float vUp;varying vec4 vA;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vRk;float px=length(fwidth(p)),up=vUp,ao=vA.y,inst=0.;
       #ifdef USE_INSTANCING
@@ -1419,32 +1426,39 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG})
       #endif
       float m1=dn3(p*.32+vA.z*7.),m2=dn3(p*1.4+3.);
       vec3 c=diffuseColor.rgb*mix(vec3(.92,.96,1.03),vec3(1.07,1.,.89),m1)*(.88+.24*m2);
+      /* the big stones take the pride rock's photographed granite relief (its light and shade only), the pebbles are too small to */
+      float tl=1.;
+      #ifndef USE_INSTANCING
+      if(uHasT>.5){vec3 bw=pow(abs(normalize(vRN)),vec3(4.));bw/=bw.x+bw.y+bw.z;float o=vA.z*5.;
+        tl=dot(texture2D(uTt,p.zy/1.4+o).rgb*bw.x+texture2D(uTt,p.xy/1.4+o).rgb*bw.z+texture2D(uTt,p.xz/1.25+o).rgb*bw.y,vec3(.2126,.7152,.0722))/.3474;
+        c*=mix(1.,clamp(tl,.3,2.),.6);}
+      #endif
       float g3=dn3(p*34.+1.3),g1=dn3(p*95.+5.),g2=dn3(p*190.+9.),g4=dn3(p*120.+3.);
       float fe=(.55*smoothstep(.62,.68,g1)+.45*smoothstep(.8,.84,g3))*fd(px,.025),qz=smoothstep(.6,.66,g4)*(1.-fe)*fd(px,.02),
         mi=smoothstep(.2,.14,g2)*fd(px,.012),spk=(dh3(floor(p*320.))-.5)*fd(px,.003);
       c=mix(c,c*vec3(1.3,1.18,1.05)+vec3(.03,.02,.012),fe*.8);c=mix(c,c*vec3(.72,.75,.8),qz*.6);c*=(1.-.7*mi)*(1.+.35*spk);
       float stp=1.-smoothstep(.35,.8,abs(up));
       c=mix(c,c*vec3(1.12,.93,.74),smoothstep(.5,.72,dn3(p*1.1+60.))*stp*.45);
-      float sk=smoothstep(.48,.74,dn3(vec3(p.x*7.,p.y*.38,p.z*7.)+vA.z*3.))*(.5+.5*dn3(vec3(p.x*27.,p.y*1.2,p.z*27.)));
-      sk*=stp*smoothstep(-.4,.25,vA.w)*(1.-.7*inst);c*=1.-.55*sk;
+      float sk=smoothstep(.5,.78,dn3(vec3(p.x*3.2,p.y*.3,p.z*3.2)+vA.z*3.))*(.6+.4*dn3(vec3(p.x*14.,p.y*1.,p.z*14.)));
+      sk*=stp*smoothstep(-.4,.25,vA.w)*(1.-.7*inst);c*=1.-.42*sk;
       float pn=dn3(p*4.6+17.+.9*dn3(p*13.)),pt=smoothstep(.8,.86,pn)*smoothstep(.75,.95,up)*(1.-inst),pr=0.,
         pp=smoothstep(.82,.86,dn3(p*48.+40.))*fd(px,.02);
       c=mix(c*(1.-.2*pp),c*vec3(.8,.76,.72),pt*.7);
       float lfn=dn3(p*85.+7.),lo=smoothstep(.9,.93,dn3(p*4.4+11.)+.3*dn3(p*14.+2.)+.14*dn3(p*45.)+.08*(lfn-.5))*smoothstep(.3,.75,up)*(.4+.6*smoothstep(.35,.6,dn3(p*.6+9.))),
         lg=smoothstep(.95,.98,dn3(p*3.6+29.)+.32*dn3(p*12.+6.)+.16*dn3(p*40.+1.)+.08*(lfn-.5))*smoothstep(-.35,.35,up)*smoothstep(.3,.55,dn3(p*.7+3.));
       lo*=(1.-.6*inst)*ao*(.55+.45*smoothstep(.25,.55,dn3(p*60.+3.)));lg*=(1.-.5*inst)*ao*(.6+.4*smoothstep(.3,.6,lfn));float lc=max(lo,lg);
-      c=mix(c,vec3(.3,.32,.23)*(.75+.5*dn3(p*60.+4.)),lg*.8);c=mix(c,mix(vec3(.66,.34,.05),vec3(.52,.4,.12),smoothstep(.4,.7,dn3(p*9.+5.)))*(.65+.7*dn3(p*70.)),lo*.88);
+      c=mix(c,vec3(.3,.32,.23)*(.75+.5*dn3(p*60.+4.)),lg*.55);c=mix(c,mix(vec3(.66,.34,.05),vec3(.52,.4,.12),smoothstep(.4,.7,dn3(p*9.+5.)))*(.65+.7*dn3(p*70.)),lo*.88);
       /* moss cushions on the tops where rain lies longest: green and plump in the rains, olive-brown and shrunk in the dry */
-      float mo=smoothstep(.56,.7,dn3(p*.8+41.)+.28*dn3(p*5.+3.)+.1*dn3(p*28.))*smoothstep(.55,.9,up)*(1.-inst)*(.6+.4*ao)*(.55+.45*uG);
-      c=mix(c,mix(vec3(.16,.14,.07),vec3(.13,.22,.05),uG)*(.7+.6*dn3(p*36.+8.)),mo*.72);lc=max(lc,mo);
+      float mo=smoothstep(.74,.84,dn3(p*1.6+41.)+.3*dn3(p*7.+3.)+.12*dn3(p*28.))*smoothstep(.55,.9,up)*(1.-inst)*(.6+.4*ao)*(.55+.45*uG);
+      c=mix(c,mix(vec3(.16,.14,.07),vec3(.13,.22,.05),uG)*(.7+.6*dn3(p*36.+8.)),mo*.4);lc=max(lc,mo);
       float cw=.004+.004*dn3(p*6.),aw=cw+px*.8,
         d1=abs(fract(dot(p.xz,vec2(.81,.59))*.6+.22*dn3(p*.8+1.)+vA.z*.61)-.5)/.6,
         d2=abs(fract(dot(p.xz,vec2(-.59,.81))*.45+.25*dn3(p*.7+5.)+vA.z*.37)-.5)/.45,
         d3=abs(fract(p.y*.62+.7*dn3(p*.5+8.)+vA.z*.83)-.5)/.62,
         k1=smoothstep(.58,.66,dn3(p*.45+2.)),k2=smoothstep(.68,.74,dn3(p*.5+12.)),k3=smoothstep(.74,.79,dn3(p*.55+22.))*stp;
       float ck=min(1.,(1.-smoothstep(cw,aw,d1))*k1+(1.-smoothstep(cw,aw,d2))*k2+(1.-smoothstep(cw,aw,d3))*k3)*(1.-inst),
-        gv=min(1.,(1.-smoothstep(.0,.045,d1))*k1+(1.-smoothstep(.0,.045,d2))*k2+(1.-smoothstep(.0,.045,d3))*k3)*(1.-inst);
-      c*=(1.-.8*ck*fd(px,.04))*(1.-.22*gv);
+        gv=min(1.,(1.-smoothstep(.0,.02,d1))*k1+(1.-smoothstep(.0,.02,d2))*k2+(1.-smoothstep(.0,.045,d3))*k3)*(1.-inst);
+      c*=(1.-.8*ck*fd(px,.04))*(1.-.12*gv);
       float sf=vA.x,fw=max(fwidth(sf),1e-4),sh0=0.,lip=0.,fr=0.,stA=0.;
       for(int i=0;i<2;i++){float d=sf-(i==0?.3:.62),a0=smoothstep(-fw,fw,d),wt=i==0?.5:1.;stA+=a0*wt;
         sh0+=wt*(1.-a0)*smoothstep(-.1,0.,d)*smoothstep(-.1,0.,d);lip+=wt*a0*(1.-smoothstep(0.,.015+fw,d));fr+=(1.-a0)*smoothstep(-.3,-.04,d);}
@@ -1452,7 +1466,7 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG})
       c=mix(c,vec3(.15,.11,.08),(1.-ao)*(1.-ao)*.55*smoothstep(-.2,.6,up));
       diffuseColor.rgb=c*(1.-.5*uWet*(1.-.4*lc));`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      {float h=(g1-.5)*.0004*fd(px,.015)+(g3-.5)*.0008*fd(px,.04)-mi*.00015+(dn3(p*7.)-.5)*.006*fd(px,.12)+(dn3(p*2.)-.5)*.025*fd(px,.4)
+      {float h=(g1-.5)*.0004*fd(px,.015)+(g3-.5)*.0008*fd(px,.04)+(tl-1.)*.003*fd(px,.03)-mi*.00015+(dn3(p*7.)-.5)*.006*fd(px,.12)+(dn3(p*2.)-.5)*.025*fd(px,.4)
         -ck*.008-gv*.005-pt*.008-pp*.0008+lc*.0015+stA*.004;${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
       roughnessFactor=clamp(.86-.1*fe-.28*qz-.45*mi+.1*lc+.1*ck,.3,1.);roughnessFactor=mix(roughnessFactor,mix(.34,.08,pt),uWet*(1.-lc));`)};
@@ -1483,13 +1497,14 @@ function rkH(x,z){const{x0,z0,d,nx,nz,a}=RK,fx=(x-x0)/d,fz=(z-z0)/d;if(fx<0||fz<
   return p>-90&&q>-90&&r>-90&&s>-90?(p*(1-tx)+q*tx)*(1-tz)+(r*(1-tx)+s*tx)*tz:Math.max(p,q,r,s)}
 /* what an animal stands on: the ground, or the rock where a boulder top rises above it */
 const gS=(x,z)=>Math.max(gH(x,z),rkH(x,z));
-/* the pride rock's stone: a bedded sandstone weathering out of the granite, triplanar-mapped from two photographed CC0 sets
-   (Poly Haven's cliff_side, a bedded sandstone face, on the flanks; rock_boulder_cracked, a sun-baked cracked top, on the
-   flats): colour, normal and AO/roughness, the flanks' strata laid along the rock's own beds so they follow its dip.
-   aSt carries, per vertex: depth below the piece's top along its bedding, the occlusion baked from the rock itself, the
-   piece's seed, how much sky it sees; aSb the bed it is in (whole beds of uneven thickness). Over the photographs: each bed
-   its own tone, some rusted with iron oxide, grey weathered faces, dark damp joints, lichen and moss on the tops, dust blown
-   onto the flats, sun-polished tops and rough dusty sides, and the dark varnish that stains the faces under an overhang */
+/* the pride rock's stone: the kopje's granite, peeling in sheets. Triplanar-mapped on every face from a photographed CC0 set
+   (Poly Haven's rock_boulder_cracked, a sun-baked cracked boulder): its relief, normal and AO/roughness, with the hue left
+   to the vertex colour (the cliff_side set loaded with it is the terrain's, for the island's cliffs). aSt carries, per
+   vertex: depth below the piece's top, the occlusion baked from the rock itself, the piece's seed, how much sky it sees;
+   aSb the sheet it is in (sheets thicken with depth, as the unloading joints of a dome do). Over the photograph: the
+   coarse crystals, each sheet's seam with its shade and spalled lip, iron stains bleeding from the seams, grey weathered
+   faces, dark damp joints, orange and grey-green lichen and moss on the tops, dust blown onto the flats, sun-polished tops
+   and rough dusty sides, and the dark varnish that stains the faces under an overhang */
 const prU={uWet:terU.uWet,uG:trU.uG,uHasT:terU.uHasT,uTs:terU.uTs,uNs:terU.uNs,uRs:terU.uRs,uTt:{value:null},uNt:{value:null},uRt:{value:null}};
 {const K=[["uTs","side_c",1],["uNs","side_n",0],["uRs","side_r",0],["uTt","top_c",1],["uNt","top_n",0],["uRt","top_r",0]];
   Promise.all(K.map(([,f,s])=>loadTex("assets/tex/ser_rock_"+f+".jpg").then(t=>{if(!s){t.colorSpace="";t.needsUpdate=true}return t})))
@@ -1498,34 +1513,42 @@ const prM=new T.MSM({vertexColors:true,roughness:.9,metalness:0});
 prM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,prU);
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aSt;attribute float aSb;varying vec3 vPr,vON,vAX,vAY,vAZ;varying float vUp,vSb;varying vec4 vS;")
     .replace("#include <begin_vertex>","#include <begin_vertex>\nvPr=position;vUp=normal.y;vS=aSt;vSb=aSb;vON=normal;vAX=normalize(normalMatrix*vec3(1.,0.,0.));vAY=normalize(normalMatrix*vec3(0.,1.,0.));vAZ=normalize(normalMatrix*vec3(0.,0.,1.));");
-  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uG,uHasT;uniform sampler2D uTs,uNs,uRs,uTt,uNt,uRt;varying vec3 vPr,vON,vAX,vAY,vAZ;varying float vUp,vSb;varying vec4 vS;"+GLSL_NOISE+FD_GLSL)
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uWet,uG,uHasT;uniform sampler2D uTt,uNt,uRt;varying vec3 vPr,vON,vAX,vAY,vAZ;varying float vUp,vSb;varying vec4 vS;"+GLSL_NOISE+FD_GLSL)
     .replace("#include <color_fragment>",`#include <color_fragment>
       vec3 p=vPr;float px=length(fwidth(p)),tp=vS.w,up=vUp*(.3+.7*tp),ao=vS.y,sd=vS.z,stp=1.-smoothstep(.45,.85,abs(vUp))*tp;
       /* the photographs, projected along the three axes and blended by the normal, mirrored on the far faces */
       vec3 on=normalize(vON),bw=pow(abs(on),vec3(4.));bw/=bw.x+bw.y+bw.z;vec3 sg=sign(on+1e-4);vec2 o2=vec2(sd*7.3,sd*3.1);
       vec2 uX=vec2(p.z*sg.x,-vS.x)/2.3+o2,uZ=vec2(-p.x*sg.z,-vS.x)/2.3+o2.yx,uY=vec2(p.x*sg.y,p.z)/1.25+o2;
       vec3 tA=vec3(1.),tN=on;float tAo=1.,tR=.9;
-      if(uHasT>.5){vec3 cs=texture2D(uTs,uX).rgb*bw.x+texture2D(uTs,uZ).rgb*bw.z,ct=texture2D(uTt,uY).rgb;
-        vec3 rx=texture2D(uRs,uX).rgb,rz=texture2D(uRs,uZ).rgb,ry=texture2D(uRt,uY).rgb;
-        float ls=dot(cs,vec3(.2126,.7152,.0722))/(.1124*(bw.x+bw.z)+1e-4),lt=dot(ct,vec3(.2126,.7152,.0722))/.3474;
-        vec3 ds=mix(vec3(ls),cs/(vec3(.216,.09,.03)*(bw.x+bw.z)+1e-4),.3),dt=mix(vec3(lt),ct/vec3(.521,.313,.17),.08);
-        tA=clamp(ds*(bw.x+bw.z)+dt*bw.y,.15,2.6);tAo=rx.r*bw.x+rz.r*bw.z+ry.r*bw.y;tR=rx.g*bw.x+rz.g*bw.z+ry.g*bw.y;
-        vec3 nX=texture2D(uNs,uX).xyz*2.-1.,nZ=texture2D(uNs,uZ).xyz*2.-1.,nY=texture2D(uNt,uY).xyz*2.-1.;
-        nX.x*=sg.x;nZ.x*=-sg.z;nY.x*=sg.y;nX.xy*=1.1;nZ.xy*=1.1;nY.xy*=1.2;
+      if(uHasT>.5){vec2 uXt=vec2(p.z*sg.x,p.y)/1.4+o2,uZt=vec2(-p.x*sg.z,p.y)/1.4+o2.yx;
+        vec3 cx=texture2D(uTt,uXt).rgb,cz=texture2D(uTt,uZt).rgb,cy=texture2D(uTt,uY).rgb,ct=cx*bw.x+cz*bw.z+cy*bw.y;
+        vec3 rx=texture2D(uRt,uXt).rgb,rz=texture2D(uRt,uZt).rgb,ry=texture2D(uRt,uY).rgb;
+        float lt=dot(ct,vec3(.2126,.7152,.0722))/.3474;tA=clamp(mix(vec3(lt),ct/vec3(.521,.313,.17),.06),.2,2.4);
+        tAo=rx.r*bw.x+rz.r*bw.z+ry.r*bw.y;tR=rx.g*bw.x+rz.g*bw.z+ry.g*bw.y;
+        vec3 nX=texture2D(uNt,uXt).xyz*2.-1.,nZ=texture2D(uNt,uZt).xyz*2.-1.,nY=texture2D(uNt,uY).xyz*2.-1.;
+        nX.x*=sg.x;nZ.x*=-sg.z;nY.x*=sg.y;nX.xy*=1.15;nZ.xy*=1.15;nY.xy*=1.2;
         nX=vec3(nX.xy+on.zy,abs(nX.z)*on.x);nY=vec3(nY.xy+on.xz,abs(nY.z)*on.y);nZ=vec3(nZ.xy+on.xy,abs(nZ.z)*on.z);
         tN=normalize(nX.zyx*bw.x+nY.xzy*bw.y+nZ.xyz*bw.z);}
+      /* the sheets: each its own faint tone; vS.x counts down through them, so a seam follows the curve of the top */
       float Ln=vSb+.04*dn3(p*3.),bi=floor(Ln),lf=fract(Ln),bt=dh2(vec2(bi,sd*13.));
-      vec3 c=diffuseColor.rgb*mix(vec3(1.),tA,.9)*mix(1.,tAo,.55)*mix(vec3(.96,.96,.98),vec3(1.07,1.,.9),bt)*(.92+.16*dh2(vec2(bi*1.7,sd)));
-      /* beds rusted by iron oxide, each a warmer band, and a thin rust line where some part */
-      float ir=smoothstep(.7,.88,dh2(vec2(bi*3.1,sd*7.)))*stp;c*=mix(vec3(1.),vec3(1.18,.86,.64),ir*.75);
-      float pw=fwidth(Ln)+1e-4,pl=(1.-smoothstep(0.,.03+pw,min(lf,1.-lf)))*(.5+.5*smoothstep(.3,.6,dn3(p*.6+sd*3.)));
-      float rc=smoothstep(.6,.97,lf)*stp,lt2=smoothstep(.2,0.,lf)*stp*.5;
-      c*=(1.-.4*pl*stp*fd(px,.03))*(1.-.3*rc)*(1.+.06*lt2);
-      float g1=dn3(p*60.+5.);c*=.95+.1*g1*fd(px,.03);
+      vec3 c=diffuseColor.rgb*mix(vec3(1.),tA,.75)*mix(1.,tAo,.5)*mix(vec3(.97,.98,1.),vec3(1.03,1.,.96),bt);
+      /* coarse granite: cream-pink feldspar crystals, grey glassy quartz between them, black mica flecks */
+      float g3=dn3(p*30.+1.3),g1=dn3(p*85.+5.),g2=dn3(p*170.+9.),g4=dn3(p*110.+3.);
+      float fe=(.55*smoothstep(.62,.68,g1)+.45*smoothstep(.8,.84,g3))*fd(px,.025),qz=smoothstep(.6,.66,g4)*(1.-fe)*fd(px,.02),
+        mi=smoothstep(.2,.14,g2)*fd(px,.012),spk=(dh3(floor(p*300.))-.5)*fd(px,.003);
+      c=mix(c,c*vec3(1.26,1.15,1.04)+vec3(.025,.017,.01),fe*.7);c=mix(c,c*vec3(.74,.77,.82),qz*.55);c*=(1.-.65*mi)*(1.+.3*spk);
+      c*=.94+.12*dn3(p*1.3+sd*5.);
+      /* the sheeting joint along each sheet's top: a dark open seam with the shade of the lip over it, the sheet's foot
+         a paler fresh break where its edge has spalled; iron leaches out of the seams as rusty stains running down */
+      float pw=fwidth(Ln)+1e-4,sv=smoothstep(.35,.65,dn3(p*.5+sd*3.)),pl=(1.-smoothstep(0.,.025+pw,lf))*(.6+.4*sv)*smoothstep(1.4,.35,vS.x),
+        sh=smoothstep(.16,0.,lf)*(1.-pl)*smoothstep(1.4,.35,vS.x),fb2=smoothstep(.8,.98,lf)*smoothstep(.4,.7,dn3(p*1.7+sd))*stp;
+      c*=(1.-.7*pl*stp*fd(px,.03))*(1.-.22*sh*stp);c=mix(c,c*vec3(1.1,1.07,1.03),fb2*.5);
+      float ir=smoothstep(.62,.8,dn3(vec3(p.x*1.4,p.y*.25,p.z*1.4)+sd*7.))*smoothstep(.55,0.,lf)*stp;c*=mix(vec3(1.),vec3(1.12,.88,.7),ir*.6);
+      float g0=dn3(p*60.+5.);
       /* faces turned to the weather go grey; the tops bake paler in the sun and take the dust */
       float gw=smoothstep(.42,.68,dn3(p*.55+sd*4.)+.15*dn3(p*3.))*(1.-smoothstep(.45,.85,up));c=mix(c,vec3(dot(c,vec3(.36,.4,.24)))*vec3(1.04,1.,.97)*1.12,gw*.38);
       float sb=smoothstep(.6,.95,up);c*=mix(vec3(1.),vec3(1.08,1.,.9),sb);
-      c=mix(c,vec3(.56,.44,.32)*(.85+.3*g1),smoothstep(.5,.9,up)*smoothstep(.35,.65,dn3(p*.9+20.)+.2*dn3(p*6.))*.32);
+      c=mix(c,vec3(.56,.44,.32)*(.85+.3*g0),smoothstep(.5,.9,up)*smoothstep(.35,.65,dn3(p*.9+20.)+.2*dn3(p*6.))*.36);
       /* rain streaks down the faces from the lips, and desert varnish under the overhangs */
       float sk=smoothstep(.5,.75,dn3(vec3(p.x*6.,p.y*.35,p.z*6.)+sd*3.))*(.5+.5*dn3(vec3(p.x*24.,p.y*1.1,p.z*24.)))*stp;c=mix(c,c*vec3(.42,.38,.36),sk*.6);
       float ov=smoothstep(-.15,-.65,vUp);c=mix(c,c*vec3(.5,.44,.4),ov*.7);
@@ -1547,9 +1570,9 @@ prM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,prU);
       diffuseColor.rgb=c*(1.-.5*uWet*(1.-.4*lc));`)
     .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
       if(uHasT>.5)normal=normalize(mat3(vAX,vAY,vAZ)*tN);
-      {float h=(g1-.5)*.0005*fd(px,.02)+(dn3(p*7.)-.5)*.004*fd(px,.12)-ck*.006-gv*.004+lc*.0015;${DBUMP}}`)
+      {float h=(g1-.5)*.0004*fd(px,.015)+(g3-.5)*.0007*fd(px,.04)-mi*.00015+(dn3(p*7.)-.5)*.004*fd(px,.12)-ck*.006-gv*.004-pl*stp*.006+lc*.0015;${DBUMP}}`)
     .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(mix(.55+.5*tR,.42+.4*tR,sb)+.08*gw+.06*lc+.05*(1.-sb)*(1.-ov),.35,1.);
+      roughnessFactor=clamp(mix(.55+.5*tR,.42+.4*tR,sb)+.08*gw+.06*lc+.05*(1.-sb)*(1.-ov)-.22*qz-.4*mi,.3,1.);
       roughnessFactor=mix(roughnessFactor,.45,wc*.6);roughnessFactor=mix(roughnessFactor,.3,uWet*(1.-lc));`)};
 withSoft(prM,"serPrideS");
 /* the pride rock (PRS, 15-layout.js), each piece lofted through rings across its length. A ring is a rounded box (a
@@ -1587,15 +1610,15 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   /* a flat break: everything past the plane is pressed back onto it, only within span metres along the piece of where it was struck */
   const cut=(v,FP,s)=>{for(const f of FP){const e=v.dot(f.n)-f.d;if(e<=0)continue;const w=f.span?1-ss(f.span*.5,f.span,Math.abs(s-f.s)):1;if(w>0)v.addScaledVector(f.n,-e*w)}};
   const PC=[];
-  for(const p of PRS){const sl=p.k==="slab",sm=p.k==="blk"&&p.l<1.2,fn=sl?slab:p.k==="pil"?pil:blk,r=lcg(p.sd*97+5),len=p.k==="pil"?pT.distanceTo(pB):p.l,
-      N0=sl?Math.round(p.l*(MOB?4:9)):p.k==="pil"?(MOB?7:11):sm?(MOB?6:8):(MOB?8:13),
-      M=sl?(MOB?26:54):p.k==="pil"?(MOB?13:22):sm?(MOB?12:22):(MOB?16:30),QB=p.k==="pil"?.24:sl?.11:.1,E=sl?7:p.k==="pil"?5:4.2,
+  for(const p of PRS){if(p.k==="pil")continue;const sl=p.k==="slab",sm=p.k==="blk"&&p.l<1.2,fn=sl?slab:p.k==="pil"?pil:blk,r=lcg(p.sd*97+5),len=p.k==="pil"?pT.distanceTo(pB):p.l,
+      N0=sl?Math.round(p.l*(MOB?4:9)):p.k==="pil"?(MOB?7:11):sm?(MOB?6:8):(MOB?8:11),
+      M=sl?(MOB?24:44):p.k==="pil"?(MOB?13:22):sm?(MOB?10:18):(MOB?14:24),QB=p.k==="pil"?.24:sl?.11:.1,E=sl?3.6:p.k==="pil"?3:2.7,
       P=[],Ix=[],X4=[],SB=[],JT=p.k==="pil"?[]:sl?[.2+.12*r(),.45+.1*r(),.93+.03*r()]:[.3+.4*r()];
     /* the rings: evenly along it, and crowded round each joint so its cleft has a floor and two walls */
     let ts=[];for(let i=0;i<=N0;i++)ts.push(i/N0);for(const j of JT)for(const d of[-.12,-.06,-.025,0,.025,.06,.12])ts.push(j+d/len);
     ts=ts.filter(t=>t>=0&&t<=1).sort((a,b)=>a-b).filter((t,i,a)=>!i||t-a[i-1]>.004);const N=ts.length-1;
-    /* beds of uneven thickness, counted down from the piece's top */
-    const BT=[0];for(let k=0;BT[BT.length-1]<9;k++)BT.push(BT[BT.length-1]+(.1+.24*fr(k*7.31+p.sd*1.9))*(sl?1:.85));
+    /* the sheets granite peels in, counted down from the piece's top: a forearm to a stride thick, thicker the deeper */
+    const BT=[0];for(let k=0;BT[BT.length-1]<9;k++)BT.push(BT[BT.length-1]+(.2+.22*fr(k*7.31+p.sd*1.9)+.05*k)*(sl?1:.8));
     const bed=L=>{L=Math.max(0,L);let i=0;while(i<BT.length-2&&BT[i+1]<=L)i++;return[i,(L-BT[i])/(BT[i+1]-BT[i])]};
     /* the breaks: chips off the top and bottom edges and the flanks, and the ends broken square (the slab's nose, both ends of a block);
        the top corners of the main slab stay whole where the lions climb its tail and lie on it */
@@ -1614,10 +1637,12 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
         _v.copy(f.C).addScaledVector(f.L,x*f.hw).addScaledVector(f.U,y*f.hh);
         const L0=f.yr-_v.y,Ld=L0+.07*Math.sin(L0*6.1+p.sd)+.06*fb(_v.x*.8,_v.y*.5,_v.z*.8,p.sd),[bi,bf]=bed(Ld),
           bh=fr(bi*7.31+p.sd*1.9),sw=ss(.5,.88,Math.abs(x))*(1-ss(.88,.99,y));
-        const pr=bf<.6?(bf/.6)**2:1-ss(.6,1,bf),jt=JT.reduce((s,j)=>s+Math.exp(-((((t-j)*len)/.075)**2)),0);
-        /* soft beds sit back and hollow out, hard ones stand as fins */
-        const hol=ss(.62,.16,wor(_v.x/.3,_v.y/.2,_v.z/.3))*ss(.4,.62,fbm3(_v.x*.5+p.sd,_v.y*.5,_v.z*.5,2))*(1-ss(.55,.9,y))*(bh<.6?1:.35);
-        const ins=((.015+.05*(1-bh))*pr+.035*fb(_v.x*2,_v.y*4,_v.z*2,p.sd*3)*(.6+bh)+.2*jt*Math.min(1,f.hw/1.1)*(1-.75*ss(.5,.9,y))-(bh>.74?.03*(1-pr):0)+.1*hol*Math.min(1,f.hw/.6))*sw;
+        const jt=JT.reduce((s,j)=>s+Math.exp(-((((t-j)*len)/.075)**2)),0);
+        /* each sheet's top edge is a joint the face is set back along, its foot a lip standing proud of the sheet below
+           where that one has spalled; a few weathering pits (tafoni) on the shaded faces */
+        const hol=ss(.55,.14,wor(_v.x/.34,_v.y/.26,_v.z/.34))*ss(.5,.68,fbm3(_v.x*.5+p.sd,_v.y*.5,_v.z*.5,2))*(1-ss(.4,.8,y))*(bh<.5?1:.3);
+        const sj=1-ss(0,.22,bf),lp=ss(.72,.97,bf)*(bh>.45?1:.4);
+        const ins=(.045*sj-.03*lp+.03*fb(_v.x*1.2,_v.y*1.6,_v.z*1.2,p.sd*3)+.2*jt*Math.min(1,f.hw/1.1)*(1-.75*ss(.5,.9,y))+.07*hol*Math.min(1,f.hw/.6))*sw;
         _v.addScaledVector(f.L,-Math.sign(x)*ins);
         if(y>.55&&jt>.04)_v.y-=.17*jt*ss(.55,.9,y)*(.45+.55*ss(.2,.9,Math.abs(x)));
         _v.addScaledVector(f.L,x*(.14*fb(_v.x*.7,_v.y*.7,_v.z*.7,p.sd*9)*f.hw/2+.06*fb(_v.x*1.8,_v.y*6,_v.z*1.8,p.sd*4)*sw));
@@ -1666,7 +1691,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   for(const{p,g,X4,SB,tal}of PC){const Pg=g.attributes.position,Nn=g.attributes.normal,Cc=[];
     for(let i=0;i<Pg.count;i++){const X=Pg.getX(i),Y=Pg.getY(i),Z=Pg.getZ(i),gh=gH(X,Z),n1=fbm3(X*.6+(p?p.sd:3),Y*.8,Z*.6,3);nn.fromBufferAttribute(Nn,i);const ny=nn.y;
       let ao=occl(X,Y,Z,nn)*(.8+.2*ss(-.75,.55,ny))*(.72+.28*ss(-.1,.6,Y-gh));if(p&&p.k==="pil")ao*=.85;
-      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.64,.5,.38).lerp(sC(.8,.63,.45),warm);
+      const warm=cl(.75*ss(.25,.85,ny)*X4[i*4+3]+.45*ss(.45,.7,n1)*ss(-.5,0,ny),0,1),c=sC(.54,.48,.42).lerp(sC(.7,.6,.49),warm);
       c.multiplyScalar(.85+.3*fbm3(X*1.6,Y*1.6,Z*1.6,2));c.lerp(sC(.42,.35,.3),ss(-.15,-.75,ny)*.5);
       /* the faces the weather comes from have gone grey */
       c.lerp(sC(.52,.5,.47),ss(.2,.7,-nn.dot(wd))*ss(.4,.65,n1)*.35);
@@ -1684,23 +1709,23 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   const tufts=[];
   /* o.half: one half of a block split down a joint, [angle of the joint's normal in the boulder's frame, gap in metres, ±1] */
   const add=(x,y,z,rx,ry,rz,yaw,sd,under,crown,o)=>{o=o||{};const big=Math.max(rx,rz)>=1.05,huge=!under&&Math.max(rx,ry,rz)>=1.6,lifted=!!o.lifted,hf=o.half,
-      ws=under?(MOB?9:12):MOB?(huge?20:big?17:13):(huge?34:big?30:20),hs=under?(MOB?6:8):MOB?(huge?12:big?10:8):(huge?22:big?18:12),th=under||lifted?Math.PI:Math.PI*.74,
+      kp=o.kop?.78:1,ws=Math.round(kp*(under?(MOB?9:12):MOB?(huge?20:big?17:13):(huge?34:big?30:20))),hs=Math.round(kp*(under?(MOB?6:8):MOB?(huge?12:big?10:8):(huge?22:big?18:12))),th=under||lifted?Math.PI:Math.PI*.74,
       g=new T.Sphere(1,hf?Math.round(ws*.8):ws,hf?Math.round(hs*.85):hs,0,TAU,0,th),P=g.attributes.position,yC=Math.cos(th)+1e-4,
       ja=sd*2.4,jn=new V3(Math.cos(ja),.25*Math.sin(sd*1.7),Math.sin(ja)).normalize(),jd=.62+.12*Math.sin(sd*3.1),
       /* corestones weather out of the jointed granite as rounded blocks: a superellipse between a ball and a box */
-      pE=under?2:crown?2.1+.15*fr(sd):2.2+.55*fr(sd*1.7),kE=1+.55*(Math.pow(3,.5-1/pE)-1),
+      pE=under?2:o.kop?2.6+.5*fr(sd*1.7):crown?2.1+.15*fr(sd):2.2+.55*fr(sd*1.7),kE=1+.55*(Math.pow(3,.5-1/pE)-1),
       sa=new V3(.22*Math.sin(sd*5.1),1,.22*Math.cos(sd*3.7)).normalize(),hn=hf?new V3(Math.cos(hf[0]),0,Math.sin(hf[0])):null,F=new Float32Array(P.count);
     for(let i=0;i<P.count;i++){_v.fromBufferAttribute(P,i);const rim=th<3&&_v.y<yC;
       if(under){const n=fbm3(_v.x*1.3+sd,_v.y*1.3,_v.z*1.3,4)-.5;_v.multiplyScalar((1+.3*n)*Math.pow(Math.pow(Math.abs(_v.x),2.6)+Math.pow(Math.abs(_v.y),2.6)+Math.pow(Math.abs(_v.z),2.6),-1/2.6)*.9);if(_v.y>.4)_v.y=.4+(_v.y-.4)*.3;F[i]=-1;P.setXYZ(i,_v.x,_v.y,_v.z);continue}
-      const ax=Math.abs(_v.x),ay=Math.abs(_v.y),az=Math.abs(_v.z),f=_v.dot(sa)*.8+1.3*(fbm3(_v.x*1.5+sd*3,_v.y*1.5,_v.z*1.5,3)-.5);
+      const ax=Math.abs(_v.x),ay=Math.abs(_v.y),az=Math.abs(_v.z),f=_v.dot(sa)*(o.kop?.65:.8)+(o.kop?1.9:1.3)*(fbm3(_v.x*1.5+sd*3,_v.y*1.5,_v.z*1.5,3)-.5);
       let r=Math.pow(Math.pow(ax,pE)+Math.pow(ay,pE)+Math.pow(az,pE),-1/pE)/kE;
-      r*=1+(big?.2:.14)*(fbm3(_v.x*1.1+sd,_v.y*1.1,_v.z*1.1,2)-.5)+.035*(fbm3(_v.x*3.3,_v.y*3.3+sd,_v.z*3.3,2)-.5);
+      r*=1+(o.kop?.27:big?.2:.14)*(fbm3(_v.x*1.1+sd,_v.y*1.1,_v.z*1.1,2)-.5)+.035*(fbm3(_v.x*3.3,_v.y*3.3+sd,_v.z*3.3,2)-.5);
       /* the onion skin: two sheets still cap the crown, each ending in a ragged lip where the next one has spalled away */
-      r*=1+.05*ss(.27,.33,f)+.04*ss(.59,.65,f);F[i]=f;_v.multiplyScalar(r);
+      r*=1+(o.kop?.065:.05)*ss(.27,.33,f)+(o.kop?.05:.04)*ss(.59,.65,f);F[i]=f;_v.multiplyScalar(r);
       if(_v.y<-.35)_v.y=-.35+(_v.y+.35)*.25;if(rim){_v.x*=.85;_v.z*=.85;_v.y=-.8}
       /* granite parts along joints: one flat face cut through each boulder, and its crown flaked off flat */
       const e=_v.x*jn.x+_v.y*jn.y+_v.z*jn.z-jd+.1;if(e>0)_v.addScaledVector(jn,-(e>.2?e-.1:e*e*2.5)*.9);
-      if(big&&!crown){const e3=_v.x*jn.z-_v.z*jn.x-jd-.05;if(e3>0)_v.x-=jn.z*(e3>.2?e3-.1:e3*e3*2.5)*.8,_v.z+=jn.x*(e3>.2?e3-.1:e3*e3*2.5)*.8}
+      if((big||o.kop)&&!crown){const e3=_v.x*jn.z-_v.z*jn.x-jd-.05;if(e3>0)_v.x-=jn.z*(e3>.2?e3-.1:e3*e3*2.5)*.8,_v.z+=jn.x*(e3>.2?e3-.1:e3*e3*2.5)*.8}
       if(hn){const e2=hf[2]*_v.dot(hn)+.02;if(e2>0)_v.addScaledVector(hn,-hf[2]*(e2>.2?e2-.1:e2*e2*2.5))}
       if(crown){const w=.24,t=_v.y-crown+w;if(t>2*w)_v.y=crown+(_v.y-crown)*.16;else if(t>0)_v.y-=.84*t*t/(4*w)}
       P.setXYZ(i,_v.x,_v.y,_v.z)}
@@ -1712,14 +1737,14 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
       let ao=1,mg=9;if(!under){const gh=gH(X,Z);[ao,mg]=occ(X,Y,Z,nw.x,nw.y,nw.z,o.self);ao*=.55+.45*ss(-.05,.55,Y-gh);
         if(hn)ao*=.3+.7*ss(-.05,.3,-lh*(rx+rz)*.5-hf[1]*.5);
         if(ao<.7&&nw.y>.3&&Y-gh>.15&&mg>.03&&!LION_BEDS.some(b=>Math.hypot(X-b[0],Z-b[1])<.95))tufts.push([X,Y,Z,ao])}
-      const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),tn=fr(sd*3.3),c=tn<.4?sC(.55,.5,.46):tn<.75?sC(.58,.53,.46):sC(.52,.5,.48);c.multiplyScalar(.8+.34*n);
+      const n=fbm3(X*.9+sd,Y*.9,Z*.9,3),tn=fr(sd*3.3),c=tn<.4?sC(.55,.5,.46):tn<.75?sC(.58,.53,.46):sC(.52,.5,.48);c.multiplyScalar(.8+.34*n);if(o.kop)c.multiplyScalar(.84).lerp(sC(.5,.4,.32),.18);
       if(under)c.multiplyScalar(.5).lerp(sC(.3,.23,.17),ss(.2,-.6,Y-underY(X,Z,islandF(X,Z)))*.5);c.lerp(sC(.22,.2,.19),ss(.32,.12,n)*.35);
       /* the foot of a boulder is stained with the soil and the wet it stands in, the crevices hold soil and shade */
       if(!under){c.lerp(sC(.34,.27,.19),ss(.45,0,Y-gH(X,Z))*.6);c.multiplyScalar(.42+.58*ao);c.lerp(sC(.28,.21,.14),(1-ao)*ss(.1,.6,nw.y)*.5)}
       Cc.push([c.r,c.g,c.b]);X4.push([F[i],ao,fr(sd*9.1),ly])}
     accAdd(under?AU:A,g,M,i=>Cc[i],{aRk:{n:4,v:i=>X4[i]}});if(!under)rkRaster(g,M)};
   /* a tor perched on the others is set down on the highest rock under its middle */
-  BOULD.forEach(([x,z,rx,ry,rz,yaw,crown,lift],i)=>{let y=gH(x,z)+ry*.42+(lift||0);const o={self:i,lifted:lift>0},s=KSPLIT[i];
+  BOULD.forEach(([x,z,rx,ry,rz,yaw,crown,lift],i)=>{let y=gH(x,z)+ry*.42+(lift||0);const o={self:i,lifted:lift>0,kop:i<NKOP},s=KSPLIT[i];
     if(lift>0){let b=-99;for(let k=0;k<16;k++){const a=k/8*TAU,d=k<8?.55:.25;b=Math.max(b,rkH(x+Math.cos(a)*d*rx,z+Math.sin(a)*d*rz))}if(b>-90){y=b+ry*.42;KB[i].y=y}}
     if(s){add(x,y,z,rx,ry,rz,yaw,i+13,false,crown,{...o,half:[s[0],s[1],1]});add(x,y,z,rx,ry,rz,yaw,i+13,false,crown,{...o,half:[s[0],s[1],-1]})}
     else add(x,y,z,rx,ry,rz,yaw,i+13,false,crown,o)});
@@ -1743,7 +1768,7 @@ function prideRock(tufts){const A=acc(),I4=new T.M4(),main=PRS[0],up=new V3(0,1,
   /* grass rooted in the crevices, where soil has washed in between the boulders: tufts of arching blades, a few gone to straw,
      greening and drying with the season like the sward below and swaying in the wind */
   const r=lcg(1616),S=[],TF={P:[],N:[],C:[],I:[],W:[]};tufts.sort((a,b)=>a[3]-b[3]);
-  for(const t of tufts){if(S.length>=(MOB?22:40))break;if(S.every(s=>Math.hypot(t[0]-s[0],t[2]-s[2])>.5))S.push(t)}
+  for(const t of tufts){if(S.length>=(MOB?30:56))break;if(S.every(s=>Math.hypot(t[0]-s[0],t[2]-s[2])>.5))S.push(t)}
   for(const[X,Y,Z]of S){const nb=MOB?7:10+Math.floor(r()*5),k=.7+.6*r();
     for(let b=0;b<nb;b++){const a=r()*TAU,dx=Math.cos(a),dz=Math.sin(a),ln=.2+.5*r(),h=(.16+.26*r())*k,w=.009+.008*r(),dry=r()<.3,o=TF.P.length/3,
         bx=X+dx*.04*r(),bz=Z+dz*.04*r(),c0=dry?sC(.42,.34,.18):sC(.2,.27,.09),c1=dry?sC(.72,.6,.36):sC(.42,.5,.2);

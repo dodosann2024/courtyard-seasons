@@ -19,11 +19,18 @@ const BURNS=[];
 /* burrows [x,z,yaw]: none, their dark mouths read as holes in the plain */
 const BURROWS=[];
 /* lone granite boulders out on the plain, the size of a hut: [x,z,rx,ry,rz,yaw,crown,lift] (crown flattens the top above that
-   height in the boulder's own radii, lift sets one onto another). The kopje's boulders gave way to the pride rock below */
-const NKOP=0;
-const BOULD=[[-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
+   height in the boulder's own radii, lift sets one onto another). The first NKOP are the kopje's corestones round the pride
+   rock, laid in its frame (s along, u across, in metres, prW): a pile on the far side that the sheeted slab juts out of, a
+   stone balanced on the pile's crown and another stacked on its neighbour, one split down a joint, the wedge under the
+   overhang the slab rests on (in the leaning pillar's place: the pillar keeps its footprint but is not drawn), a flat-topped one by the nose and one in front of the ledge;
+   none on the lions' ways up (the slab's tail at s 0, the ledge's root) or by their beds */
+const NKOP=10;
+const BOULD=[...[[1.5,-2.85,1.6,1.3,1.35,.3,0,0],[3.45,-2.6,1.1,.95,1,1.1,.55,0],[1.85,-2.85,.55,.48,.5,2,0,1],[-.75,-2.4,.8,.66,.75,.6,0,0],
+  [3,-.4,.9,1.05,.85,.9,0,0],[5.4,-2,.75,.6,.65,2.4,0,0],[3.55,-2.65,.6,.5,.55,.5,0,1],[2.75,3.5,.55,.42,.5,1.7,.3,0],
+  [4.6,-3.45,.7,.58,.62,.2,0,0],[.1,-3.75,.75,.58,.66,1.3,0,0]].map(([s,u,...b])=>[...prW(s,u),...b]),
+  [-20.6,-8.6,1.7,1.35,1.45,.4],[6.4,-16.2,1.3,1.05,1.15,2.2]];
 /* the blocks split down a joint into two halves with a crevice between: {index:[angle of the joint in the block's frame, gap]} */
-const KSPLIT={};
+const KSPLIT={3:[.5,.08]};
 /* the pride rock, in its frame (PR, 10-terrain.js), laid out at full size and scaled by PRV, PRL and PRB: s metres along its heading, u across, a turned from the heading toward n.
    slab: a bedded plate whose top climbs from the ground to h metres over its length l, l0..l1 wide, t0..t1 thick; its
    underside lies in the ground up to the fraction c0 of its length and sweeps up under the overhang by c1; lip turns its

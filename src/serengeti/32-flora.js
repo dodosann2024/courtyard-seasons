@@ -346,8 +346,8 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG,u
       c=mix(c,c*vec3(1.3,1.18,1.05)+vec3(.03,.02,.012),fe*.8);c=mix(c,c*vec3(.72,.75,.8),qz*.6);c*=(1.-.7*mi)*(1.+.35*spk);
       float stp=1.-smoothstep(.35,.8,abs(up));
       c=mix(c,c*vec3(1.12,.93,.74),smoothstep(.5,.72,dn3(p*1.1+60.))*stp*.45);
-      float sk=smoothstep(.48,.74,dn3(vec3(p.x*7.,p.y*.38,p.z*7.)+vA.z*3.))*(.5+.5*dn3(vec3(p.x*27.,p.y*1.2,p.z*27.)));
-      sk*=stp*smoothstep(-.4,.25,vA.w)*(1.-.7*inst);c*=1.-.55*sk;
+      float sk=smoothstep(.5,.78,dn3(vec3(p.x*3.2,p.y*.3,p.z*3.2)+vA.z*3.))*(.6+.4*dn3(vec3(p.x*14.,p.y*1.,p.z*14.)));
+      sk*=stp*smoothstep(-.4,.25,vA.w)*(1.-.7*inst);c*=1.-.42*sk;
       float pn=dn3(p*4.6+17.+.9*dn3(p*13.)),pt=smoothstep(.8,.86,pn)*smoothstep(.75,.95,up)*(1.-inst),pr=0.,
         pp=smoothstep(.82,.86,dn3(p*48.+40.))*fd(px,.02);
       c=mix(c*(1.-.2*pp),c*vec3(.8,.76,.72),pt*.7);
@@ -357,7 +357,7 @@ rockM.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uWet:terU.uWet,uG:trU.uG,u
       c=mix(c,vec3(.3,.32,.23)*(.75+.5*dn3(p*60.+4.)),lg*.55);c=mix(c,mix(vec3(.66,.34,.05),vec3(.52,.4,.12),smoothstep(.4,.7,dn3(p*9.+5.)))*(.65+.7*dn3(p*70.)),lo*.88);
       /* moss cushions on the tops where rain lies longest: green and plump in the rains, olive-brown and shrunk in the dry */
       float mo=smoothstep(.74,.84,dn3(p*1.6+41.)+.3*dn3(p*7.+3.)+.12*dn3(p*28.))*smoothstep(.55,.9,up)*(1.-inst)*(.6+.4*ao)*(.55+.45*uG);
-      c=mix(c,mix(vec3(.16,.14,.07),vec3(.13,.22,.05),uG)*(.7+.6*dn3(p*36.+8.)),mo*.5);lc=max(lc,mo);
+      c=mix(c,mix(vec3(.16,.14,.07),vec3(.13,.22,.05),uG)*(.7+.6*dn3(p*36.+8.)),mo*.4);lc=max(lc,mo);
       float cw=.004+.004*dn3(p*6.),aw=cw+px*.8,
         d1=abs(fract(dot(p.xz,vec2(.81,.59))*.6+.22*dn3(p*.8+1.)+vA.z*.61)-.5)/.6,
         d2=abs(fract(dot(p.xz,vec2(-.59,.81))*.45+.25*dn3(p*.7+5.)+vA.z*.37)-.5)/.45,

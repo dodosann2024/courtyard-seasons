@@ -31,8 +31,23 @@ jobs:
         run: node tools/e2e/desert-nan.mjs
         env:
           CHROME: /usr/bin/google-chrome
-      - name: Scene-switch stress on an emulated iPhone (every scene in turn and back; none hangs, no page error, no context loss, memory flat)
-        run: node tools/e2e/switch-stress.mjs --cpu 1 --order desert,serengeti,cn,eu,jp,kr,def,sea,cn,serengeti,def --max-switch 240000 --max-task 15000 --max-growth 150
+      - name: Scene-switch stress on an emulated iPhone (15 switches through every scene; none hangs, no page error, no context loss, memory flat)
+        run: node tools/e2e/switch-stress.mjs --cpu 1 --order desert,serengeti,cn,eu,jp,kr,def,sea,cn,serengeti,def,jp,kr,eu,def --max-switch 240000 --max-task 15000 --max-growth 150
+        env:
+          CHROME: /usr/bin/google-chrome
+  instant-switch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the browser driver
+        working-directory: tools/e2e
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Switching to a neighbour made ready in the background prepares nothing and shows no pill within 1 s
+        run: node tools/e2e/switch-stress.mjs --cpu 1 --pace --settle 480000 --order jp,cn,jp,def --all-warm --max-prep 500 --max-first 30000 --max-warm 60000 --max-growth 100
         env:
           CHROME: /usr/bin/google-chrome
   music-level:

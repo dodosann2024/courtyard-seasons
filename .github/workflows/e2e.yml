@@ -6,7 +6,7 @@ on:
 jobs:
   scene-panel:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +29,10 @@ jobs:
           CHROME: /usr/bin/google-chrome
       - name: Desert stays drawn with a NaN pixel in the scene (Chrome on a Mac went black)
         run: node tools/e2e/desert-nan.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
+      - name: Scene-switch stress on an emulated iPhone (every scene in turn and back; none hangs, no page error, no context loss, memory flat)
+        run: node tools/e2e/switch-stress.mjs --cpu 1 --order desert,serengeti,cn,eu,jp,kr,def,sea,cn,serengeti,def --max-switch 240000 --max-task 15000 --max-growth 150
         env:
           CHROME: /usr/bin/google-chrome
   music-level:

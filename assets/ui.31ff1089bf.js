@@ -348,8 +348,10 @@ async function go(y,dir,push){
        (the snapshot draws its own frame) and the pill goes up first, so the click shows as soon as the GPU can show anything.
        The snapshot waits until the frames already on the GPU are done (a scene frame, seconds long early in a session), then
        two page frames: drawn sooner, it would go ahead of the pill on the GPU and hold it off the screen until it is done. The
-       pill comes up without its fade: the next frame on the screen may be seconds away, and should show it whole */
-    if(!flat&&window.__cySlow&&window.__cySlow()){slow=true;window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
+       pill comes up without its fade: the next frame on the screen may be seconds away, and should show it whole (not for a
+       scene made ready beside the last one, which has nothing to prepare: only the 1 s fallback can bring it up) */
+    const rdy=(q=>!!(q&&q.warm&&q.warm[y]))(window.__cyPrep&&window.__cyPrep());
+    if(!flat&&window.__cySlow&&window.__cySlow()){slow=true;window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";rdy||pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
     const oldS=flat?null:await snap();ph("snap");
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
        so a slow scene frame does not keep the turn off the screen */

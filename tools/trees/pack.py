@@ -1,10 +1,14 @@
 """Turns the maps bake.mjs leaves in /tmp into assets/trees/<id>.webp (leaf atlas, alpha kept) and <id>_bark.webp, both 256 px."""
 import glob, os, struct
+
+ONLY = [t for t in os.environ.get("ONLY", "").split(",") if t]
 from PIL import Image
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 for bin_path in sorted(glob.glob(os.path.join(ROOT, "assets", "trees", "*.bin"))):
     tid = os.path.basename(bin_path)[:-4]
+    if ONLY and tid not in ONLY:
+        continue
     with open(f"/tmp/{tid}.rgba", "rb") as f:
         n = struct.unpack("<I", f.read(4))[0]
         im = Image.frombytes("RGBA", (n, n), f.read(n * n * 4))

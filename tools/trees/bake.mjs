@@ -2,6 +2,7 @@
 // that app.js loads per yard: assets/trees/<id>.bin (wood and leaf cards, quantised; app.js thins the cards for distance)
 // and /tmp/<id>.rgba, /tmp/<id>_bark.rgba (leaf atlas and bark; tools/trees/pack.py writes them as assets/trees/<id>.webp, <id>_bark.webp).
 // Usage: TREEGEN=/path/to/ProcThreeTree/src node tools/trees/bake.mjs && python3 tools/trees/pack.py
+// (ONLY=kr_pine,eu_oak for those alone; the others' files are left as they are)
 // (three@0.187 must resolve from that folder)
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +19,7 @@ fs.mkdirSync(OUT, { recursive: true })
 /* each yard's species: TreeGen presets, with the summer leaf colour set where the preset is a red or bronze cultivar */
 export const TREES = {
   kr_persimmon: { species: 'American Persimmon', seed: 11 },
-  kr_pine: { species: 'Japanese Black Pine', bark: '#7a5242' },
+  kr_pine: { species: 'Japanese Red Pine' },
   kr_maple: { species: 'Japanese Maple', leaf: '#4c7a2c', tips: '#a3c24c' },
   cn_plum: { species: 'Japanese Cherry', seed: 5, leaf: '#4f7a2e', tips: '#8fb04a' },
   cn_crab: { species: 'Japanese Cherry', seed: 23, leaf: '#4a762c', tips: '#94b44c' },
@@ -43,7 +44,9 @@ class W {
   out() { return this.b.subarray(0, this.o) }
 }
 
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 for (const [id, recipe] of Object.entries(TREES)) {
+  if (ONLY && !ONLY.includes(id)) continue
   const t = new ThreeJSTreeGen(recipe)
   const L = createMeshLOD(t, recipe.lod || LOD), wg = L.children[0].geometry, lg = L.children[1].geometry
   const box = t.bounds.clone()

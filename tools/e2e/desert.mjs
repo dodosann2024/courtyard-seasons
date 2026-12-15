@@ -404,6 +404,11 @@ try {
         for (let t = 0; t < 72 && !walking(); t++) { const th = t / 72 * Math.PI * 2, d = 10 + t % 4 * 2, x = c.x + Math.sin(th) * d, z = c.z + Math.cos(th) * d;
           if (free(x, z)) q.camelGo(c, {x, z}, "idle"); }
         if (walking()) break; } }
+    /* a camel standing where the walk grid finds no path out (it failed on main too, both camels left at "job:idle") is
+       walked a short step straight across the snow: camelGo takes a goal under 1.6 m away with a via as a straight path */
+    for (const c of CM) { for (let t = 0; t < 12 && !walking(); t++) { const th = t / 12 * Math.PI * 2, x = c.x + Math.sin(th) * 1.5, z = c.z + Math.cos(th) * 1.5;
+        q.camelGo(c, {x, z, via: {x, z}}, "idle"); }
+      if (walking()) break; }
     r.wokeTo = CM.map(c => c.mode + ":" + c.job); r.snowAtWalk = q.WX.sc;
     q.audCap(true); q.sim(20, .1); r.crunch = q.audCap(false).filter(e => e[1] === "S" && e[2] === "dCrn").length;
     r.wetPeak = q.WX.mw; for (let i = 0; i < 24; i++) { q.sim(10, .5); r.wetPeak = Math.max(r.wetPeak, q.WX.mw); } r.coverAt300 = q.WX.sc; r.iceDay = q.WX.ice; r.frostDay = q.WX.frost;

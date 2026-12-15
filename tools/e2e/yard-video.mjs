@@ -1,7 +1,7 @@
 // Frame-stepped fly-by of a courtyard for before/after videos: software GL draws far below real time, so every frame is
 // captured on its own (game time steps 50 ms per drawn frame) and ffmpeg plays them back at 20 fps, i.e. real time.
 // node tools/e2e/yard-video.mjs --origin URL --yard jp --season 0 [--mobile] --frames 120 --out file.mp4
-// KEYS='[[pos,target],...]' replaces the camera path (island metres).
+// KEYS='[[pos,target],...]' replaces the camera path (island metres); PRE='js' runs after the season is set (e.g. raise the wind).
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -25,6 +25,7 @@ await page.waitForFunction(() => !window.__XP || window.__XP.S.built && Object.v
 await page.addStyleTag({content: ".p,#snd,#fab,#hd,header,.brand,#info,body>.t,#tp,#ld,.ld{display:none!important}"});
 await page.evaluate(s => {window.__orbit && window.__orbit(false);document.querySelector(`[data-s="${s}"]`).click();
   const b = document.querySelector('[data-m="sun"]');b && b.click();window.__warp(25)}, SEASON);
+if (process.env.PRE) await page.evaluate(process.env.PRE);
 await new Promise(r => setTimeout(r, 3000));
 await page.waitForFunction(() => !window.__XP || !window.__XP.S.bq, {timeout: 900000, polling: 250});
 /* home view, a swing round to the front right, then down to the rim and the cliff below it */

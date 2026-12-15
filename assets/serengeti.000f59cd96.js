@@ -3021,7 +3021,8 @@ const MD_LV=["LOD0","LOD1","LODM","LOD2"],MD_XF=.4;
 function mdDz(D,i,m,f){const u=D.L.u[i];if(u){u.value.x=m;u.value.y=f}}
 function mdLv(a,lv,fade){const D=a.md,L=D.L;if(lv===2&&!L.LODM)lv=3;if(D.lv===lv)return;const from=D.lv;
   if(D.xf){mdDz(D,D.xf.from,0,0);if(L[MD_LV[D.xf.from]]&&D.xf.from!==lv)L[MD_LV[D.xf.from]].visible=false;D.xf=null}
-  D.lv=lv;MD_LV.forEach((n,i)=>{if(L[n])L[n].visible=i===lv||fade&&i===from});
+  /* a boolean: three skips only visible===false, so an undefined from a call without fade would still draw the level */
+  D.lv=lv;MD_LV.forEach((n,i)=>{if(L[n])L[n].visible=i===lv||!!fade&&i===from});
   if(fade&&from>=0&&L[MD_LV[from]]){D.xf={from,t:0};mdDz(D,lv,1,0);mdDz(D,from,-1,0)}else mdDz(D,lv,0,0);
   if(L.e)for(const e of L.e)e.visible=lv===0}
 function mdFade(a,dt){const D=a.md,X=D.xf;if(!X)return;X.t+=dt/MD_XF;const f=Math.min(1,X.t);mdDz(D,D.lv,1,f);mdDz(D,X.from,-1,f);
@@ -4911,7 +4912,9 @@ const _rv=new V3(),slowGPU=()=>!window.__cyNoHold&&!!(window.__cySlow&&window.__
 function reveal(){const n=performance.now(),sl=slowGPU();
   if(!REV.t0){if(sl){REV.k=1;return}const ld=document.getElementById("ld");if(window.__cyTurn||window.__cyFade||ld&&!ld.classList.contains("gone"))return;REV.t0=n;
     if(REV.cam&&Ce)REV.d=De.position.distanceTo(Ce.target)*.08}
-  REV.k=sl?1:ss(0,1,(n-REV.t0)/2000);
+  /* from .3 (the island already in its colours under a light haze, never a white shape), a drawn frame taking it on by an
+     eighth at most so a stalled frame does not jump it, and through within five seconds */
+  const k=.3+.7*ss(0,1,(n-REV.t0)/2000);REV.k=sl||k>=1||n-REV.t0>5e3?1:Math.min(k,Math.max(REV.k,.3)+.125);
   if(REV.cam&&Ce){const o=REV.d*(1-REV.k);_rv.copy(De.position).sub(Ce.target).normalize().multiplyScalar(o-REV.o);De.position.add(_rv);REV.o=o}}
 if(Cn)for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{REV.cam=false},{passive:true});
 function update(dt){
@@ -5113,8 +5116,10 @@ UPD.push(audioUpdate);
 HIDE.push(on=>{const x=SXs();if(!on&&SA.bus&&x&&x.s){SA.bus.gain.setTargetAtTime(0,x.s.currentTime,.25);const L=SA.lp;SA.lp={};setTimeout(()=>{for(const k in L)try{L[k].s.stop()}catch(e){}},1500)}});
 
 /* the heavy builds (animal bodies, trees) run one after another, handing the main thread back between them */
+/* how far the savanna's first visit is (its builds, then its warm-up), for the pill of the switch */
+let _bi=0,_wp=0;window.__serProg=()=>.6*_bi/(BUILD.length||1)+.4*_wp;
 const READY=(async()=>{window.__serBusy=1;
-  for(const f of BUILD){try{await f()}catch(e){window.__serErr=String(e&&e.stack||e)}_yt=0;await breathe()}
+  for(const f of BUILD){try{await f()}catch(e){window.__serErr=String(e&&e.stack||e)}_bi++;_yt=0;await breathe()}
   onSer(root);
   window.__serBusy=0;window.__serReady=true})();
 /* the savanna's first drawn frame linked every one of its shaders and uploaded every texture and buffer in one task: seconds
@@ -5132,19 +5137,19 @@ window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
     const dk=new Set(),put=o=>{if(!o.material||seen.has(o))return;seen.add(o);objs.push([o,0]);const q=depthTwin(o,dk);if(q)objs.push([q,1])};
     root.traverse(put);Jt.traverseVisible(o=>{if(o.layers.test(De.layers))put(o)});
     for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([gradeM]):[])objs.push([q,sc?2:3]);
-    const slice=async(n,f)=>{for(let i=0;i<n;){if(!on())return false;const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);
+    const slice=async(n,f,a,b)=>{for(let i=0;i<n;){if(!on())return false;_wp=Math.max(_wp,a+(b-a)*i/(n||1));const t=performance.now(),prt=Cn.getRenderTarget(),fg=Jt.fog;Cn.setRenderTarget(rt);
       try{for(;i<n&&performance.now()-t<10;i++)f(i)}finally{Jt.fog=fg;Cn.setRenderTarget(prt)}await tick()}return on()};
     const fog=Jt.fog;
     if(!await slice(objs.length,i=>{const[o,d]=objs[i];Jt.fog=d?null:fog;if(d===2)Cn.setRenderTarget(null);
-      for(const m of Cn.compile(o,De,d>1?o:Jt))mats.add(m);if(d===2)Cn.setRenderTarget(rt)}))return;
+      for(const m of Cn.compile(o,De,d>1?o:Jt))mats.add(m);if(d===2)Cn.setRenderTarget(rt)},0,.3))return;
     for(const m of mats){const p=P.get(m);if(p.programs)for(const g of p.programs.values())progs.add(g);else if(p.currentProgram)progs.add(p.currentProgram)}
     const L=[...progs],t0=performance.now();
     while(L.length){if(!on())return;const t=performance.now(),late=!PAR||t-t0>(MOB?9000:6000);
       for(let i=0;i<L.length&&performance.now()-t<10;)if(late||L[i].isReady()){L[i].getUniforms();L.splice(i,1)}else i++;
-      await tick()}
+      _wp=Math.max(_wp,.3+.3*(1-L.length/(progs.size||1)));await tick()}
     const add=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&v.image&&v.image.complete!==false)tex.add(v)};
     for(const m of mats){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms)add(m.uniforms[k]&&m.uniforms[k].value)}
-    const tl=[...tex];if(!await slice(tl.length,i=>Cn.initTexture(tl[i])))return;
+    const tl=[...tex];if(!await slice(tl.length,i=>Cn.initTexture(tl[i]),.6,.75))return;
     /* the buffers come with a first draw: draws into a target of one pixel like the composer's (programs do not depend on its
        size or samples), the savanna's meshes some 60k vertices at a time (the rest hidden for it), then all of it with its shadows */
     if(!rt)return;const r=rt.clone();r.samples=0;r.setSize(1,1);
@@ -5156,7 +5161,7 @@ window.__serWarm=async on=>{if(!Cn||!on())return;window.__serBusy=1;
       for(;i<ms.length&&performance.now()-t<12;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<6e4);e++){const g=ms[e].geometry,a=g.attributes.position;nv+=a?a.count:0}
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=false;for(let k=i;k<e;k++)ms[k].visible=vis[k];
         try{px(false)}finally{ms.forEach((o,k)=>o.visible=vis[k])}i=e}
-      if(i>j)await tick()}
+      _wp=Math.max(_wp,.75+.2*i/(ms.length||1));if(i>j)await tick()}
     if(!on())return;px(true)}finally{r.dispose()}
     /* the app paces its frames on the GPU (a frame over a second there holds the next ones back for three times as long): the
        first one is drawn once all this is done there */

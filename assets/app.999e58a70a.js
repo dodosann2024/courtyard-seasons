@@ -4803,12 +4803,12 @@ function XbuildCN(){const G=new fe;G.visible=!1;Jt.add(G);const Q=XQ,U={};
  const bark=c=>Xmat({vertexColors:!0,color:c||"#ffffff",roughness:.95},{sway:.012});
  /* plum 梅 (v110 TreeGen Japanese Cherry bake: pink blossom cells on bare boughs in winter, 3D flowers and red buds on its anchors) */
  {const fm2=Xmat({vertexColors:!0,roughness:.6,side:be},{sway:.02}),fl=Xflower({rings:[{n:5,len:.018,w:.019,tilt:1.25,cup:.4,ci:"#fff7f8",co:"#f3b7c4",gp:1.5}],stamens:.012,ns:16,sc:"#fff",ac:"#e8b23a",center:.003,cc:"#c8a040"}),bud=new Ze(.008,6,5);
-  const T=XTG(U,G,"cn","cn_plum",{at:[[-4.0,3.0,3.6,.4,0,0,.8]],drift:[0],pal:["#c9a23a","#b8862e","#8f8a3a"],sea:[{k:.45,a:.5,p:["#9cc45a","#88b84c","#a4cc62"],f:.35,fc:"#fbe1e8"},{k:1},{k:.6,a:1},{k:0,f:1,fc:"#fbe1e8"}],
+  const T=XTG(U,G,"cn","cn_plum",{at:[[-4.0,3.0,3.6,.4,0,0,.8]],drift:[0],pal:["#c9a23a","#b8862e","#8f8a3a"],sea:[{k:.45,a:.5,p:["#9cc45a","#88b84c","#a4cc62"],f:.35,fc:"#fbe1e8"},{k:1},{k:.8,a:1},{k:0,f:1,fc:"#fbe1e8"}],
    ready:({A})=>{const F=Xfol(A,fl,fm2,{per:2,s:1.2,jit:.035,pitch0:-1.2,pitch1:.3,cx:-4,cz:3,cols:["#ffffff"]}),Bd=Xfol(A,bud,Xmat({color:"#c2304a",roughness:.6},{sway:.02}),{per:1,s:1,jit:.03});for(const m of[F,Bd])m.customDepthMaterial=XswayDepth(.02,0);G.add(F,Bd);
     T.late(e=>{Xrecol(F,["#ffffff"],e===3?1:e===0?.25:0);Bd.visible=e===3})}})}
  /* crabapple 海棠 (v110 TreeGen Japanese Cherry bake, second seed: blossom with the leaves in spring, red fruit in autumn) */
  {const fm2=Xmat({vertexColors:!0,roughness:.6,side:be},{sway:.02}),fl=Xflower({rings:[{n:5,len:.022,w:.02,tilt:1.0,cup:.5,ci:"#fff",co:"#f6b7c8",gp:1.2}],stamens:.012,ns:14,sc:"#fff8e0",ac:"#f0c040"}),bd=Xpetal({len:.02,w:.014,cup:1.2,ci:"#e8507a",co:"#c8204a"}),fr=new Ze(.014,8,6);
-  const T=XTG(U,G,"cn","cn_crab",{at:[[-2.75,-3.25,4.0,2.2,0,0,.7]],drift:[0,2],pal:["#d8a23a","#c8742a","#b8562a"],sea:[{k:.6,a:.5,p:["#8cbf4c","#7aae44","#96c856"],f:1,fc:"#f9c6d6"},{k:1},{k:.75,a:1},{k:0}],
+  const T=XTG(U,G,"cn","cn_crab",{at:[[-2.75,-3.25,4.5,2.2,0,0,.7]],drift:[0,2],pal:["#f08a24","#e8a032","#d8661e"],sea:[{k:.6,a:.5,p:["#8cbf4c","#7aae44","#96c856"],f:1,fc:"#f9c6d6"},{k:1},{k:1,a:1},{k:0}],
    ready:({A})=>{const F=Xfol(A,fl,fm2,{per:2,s:1.2,jit:.06,cx:-2.75,cz:-3.25,cols:["#ffffff"]}),Bd=Xfol(A.filter((_,k)=>k%2),bd,fm2,{per:2,s:1,jit:.05,cols:["#ffffff"]}),Fr=Xfol(A,fr,Xmat({color:"#ffffff",roughness:.4},{sway:.02}),{per:1,s:1,p:.5,jit:.04,dy:-.03});for(const m of[F,Bd,Fr])m.customDepthMaterial=XswayDepth(.02,0);G.add(F,Bd,Fr);
     T.late(e=>{Xrecol(F,["#ffffff","#fde6ee","#f9d3df"],e===0?1:0);Bd.visible=e===0;Xrecol(Fr,e===1?["#8ea84a"]:["#c8281e","#d8402a","#b82020"],e===1?.5:e===2?1:e===3?.15:0)})}})}
  /* osmanthus 桂花 (evergreen) */

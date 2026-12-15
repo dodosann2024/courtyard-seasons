@@ -141,8 +141,9 @@ function initGL(){
 function upload(i,img){const{gl,tx}=G;gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tx[i]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)}
 function fit(){const{cv}=G,W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}}
 /* the turn's canvas made and sized once the page is idle after its first frame: sizing a WebGL canvas waits for all the GPU has
-   queued, which at a switch's click (the scene's frames in flight) held the page for seconds */
-{const pre=()=>{if(!window.__firstFrame)return void setTimeout(pre,1e3);const f=()=>{try{initGL();G&&!G.fail&&fit()}catch{}};window.requestIdleCallback?requestIdleCallback(f,{timeout:5e3}):setTimeout(f,500)};setTimeout(pre,2e3)}
+   queued, which at a switch's click (the scene's frames in flight) held the page for seconds; done once the GPU is through
+   what the scene has queued by then */
+{const pre=()=>{if(!window.__firstFrame)return void setTimeout(pre,1e3);const f=()=>(window.__cyIdle?window.__cyIdle(8e3):Promise.resolve()).then(()=>{try{initGL();G&&!G.fail&&fit()}catch{}});window.requestIdleCallback?requestIdleCallback(f,{timeout:5e3}):setTimeout(f,500)};setTimeout(pre,2e3)}
 function draw(c,R,mode,shf=0){
   const{gl,U,cv}=G,W=innerWidth,H=innerHeight;fit();
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

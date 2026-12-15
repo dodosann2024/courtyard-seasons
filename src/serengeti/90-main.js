@@ -29,7 +29,9 @@ const _rv=new V3(),slowGPU=()=>!window.__cyNoHold&&!!(window.__cySlow&&window.__
 function reveal(){const n=performance.now(),sl=slowGPU();
   if(!REV.t0){if(sl){REV.k=1;return}const ld=document.getElementById("ld");if(window.__cyTurn||window.__cyFade||ld&&!ld.classList.contains("gone"))return;REV.t0=n;
     if(REV.cam&&Ce)REV.d=De.position.distanceTo(Ce.target)*.08}
-  REV.k=sl?1:ss(0,1,(n-REV.t0)/2000);
+  /* from .3 (the island already in its colours under a light haze, never a white shape), a drawn frame taking it on by an
+     eighth at most so a stalled frame does not jump it, and through within five seconds */
+  const k=.3+.7*ss(0,1,(n-REV.t0)/2000);REV.k=sl||k>=1||n-REV.t0>5e3?1:Math.min(k,Math.max(REV.k,.3)+.125);
   if(REV.cam&&Ce){const o=REV.d*(1-REV.k);_rv.copy(De.position).sub(Ce.target).normalize().multiplyScalar(o-REV.o);De.position.add(_rv);REV.o=o}}
 if(Cn)for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{REV.cam=false},{passive:true});
 function update(dt){

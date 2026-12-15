@@ -5953,7 +5953,7 @@ Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpac
 
 /* courtyard polish, shared by the five courtyards (def jp cn kr eu): a stratified, mossy cliff and lobed underside in
    place of the plain lathe bowl, a grass lip with hanging roots and vines, a spring spilling off the rim that freezes in
-   winter, icicles, cloud wisps and floating islets below, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
+   winter, icicles, butterflies, and a seasonal scatter of tufts, flowers, pebbles,
    leaf litter and mushrooms on the open ground near the rim. Built after the first frame; other scenes draw other layers. */
 function XPinit(){
   const YARDS={def:1,jp:1,cn:1,kr:1,eu:1},MOB=kn,TAU=Math.PI*2,S={on:false,cur:"",built:false,se:-1,frz:0,yard:{}};
@@ -6112,36 +6112,6 @@ function XPinit(){
     /* mossy stones at the outlet */
     const rm=Ri(9076832);const B=new XB();for(let k=0;k<6;k++){const g=Xrock({det:2,amp:.3,scale:XV(.13+(k%3)*.03,.09+(k%2)*.03,.12+(k%3)*.02),seed:k*7.1+1});const o=(k-2.5)*.27+(k<3?-.08:.08);B.add(g,new ee().makeTranslation(ca*(8.94+(k%2)*.05)+tx*o,-.36-(k%2)*.08,sa*(8.94+(k%2)*.05)+tz*o))}
     const rs=new j(B.geo(),rm);rs.receiveShadow=true;root.add(rs);
-  }
-  /* ---------------- cloud wisps and floating islets below ---------------- */
-  function buildSky(){
-    const rng=Xrng(3301),rv=(a,b)=>a+(b-a)*rng();
-    const ct=softTex(128,(c,w,h)=>{for(let k=0;k<26;k++){const x=w*(.18+.64*Math.random()),y=h*(.35+.3*Math.random()),r=w*(.1+.16*Math.random()),g=c.createRadialGradient(x,y,0,x,y,r);
-        g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,w,h)}});
-    const G=new fe();S.clouds=[];
-    for(let k=0;k<(MOB?6:10);k++){const m=new Hr({map:ct,transparent:true,depthWrite:false,opacity:rv(.45,.7),fog:true}),sp=new Yo(m);
-      const a=k/(MOB?6:10)*TAU+rv(-.3,.3),r=rv(4,12.5);sp.position.set(Math.cos(a)*r,rv(-7.6,-4.6),Math.sin(a)*r);const s=rv(6,11);sp.scale.set(s,s*.5,1);sp.userData.y=sp.position.y;sp.userData.ph=rng()*6;sp.renderOrder=-1;G.add(sp);S.clouds.push(sp)}
-    root.add(G);S.cloudG=G;
-    /* islets: a rock hanging under a grass cap, a tuft or a bush on top */
-    S.isl=[];const rm=Ri(9076832),lst=[[-11.6,-1.4,-2.6,.95],[11.2,-2.4,-4.8,.7],[-8.6,-3.3,8.2,.6]];
-    for(const[x,y,z,s]of lst){const G2=new fe();G2.position.set(x,y,z);
-      const g=MOB?new Ze(1,16,11):new Ze(1,30,20),p=g.attributes.position,v=new P();
-      for(let k=0;k<p.count;k++){v.fromBufferAttribute(p,k);const n=Xfbm(v.x*1.6+x,v.y*1.6,v.z*1.6+z,3);let d=1+.35*(n-.5);v.multiplyScalar(d);
-        if(v.y>.2)v.y=.2+(v.y-.2)*.12;else{const q=(.2-v.y)/1.2;v.x*=1-.35*q;v.z*=1-.35*q;v.y=.2+(v.y-.2)*(2.4+1.2*Math.abs(Xfbm(v.x*2+3,v.z*2,1,2)-.5))}v.x*=1.2;v.z*=1.2;p.setXYZ(k,v.x,v.y,v.z)}
-      g.computeVertexNormals();const rk=new j(g,rm);rk.scale.setScalar(s);rk.castShadow=false;rk.receiveShadow=true;G2.add(rk);
-      const cg=new An(1.16,MOB?14:22);cg.rotateX(-Math.PI/2);const cm=grassMat();cm.vertexColors=false;cm.color.set("#7a9a46");grassMats.push(cm);cm.userData.flat=1;
-      const cap=new j(cg,cm);cap.position.y=.215*s;cap.scale.setScalar(s);cap.receiveShadow=true;G2.add(cap);
-      {const B=new XB(),c0=C("#2c4418"),c1=C("#8fb05a"),cm=new ie(),nb=MOB?26:44;
-        for(let k=0;k<nb;k++){const a=k/nb*TAU+rv(-.06,.06),L=rv(.06,.2)*s,w=rv(.012,.022)*s,P2=[],Cl=[],I2=[],r=1.16*s;
-          for(let q=0;q<=3;q++){const t=q/3;for(const e of[-1,1])P2.push(.25*L*t,-L*t*t*.9+.03*t,w*(1-t*.85)*e);cm.copy(c0).lerp(c1,t);Cl.push(cm.r,cm.g,cm.b,cm.r,cm.g,cm.b)}
-          for(let q=0;q<3;q++){const o=q*2;I2.push(o,o+2,o+1,o+1,o+2,o+3)}
-          const g2=new ge();g2.setAttribute("position",new Gt(P2,3));g2.setAttribute("color",new Gt(Cl,3));g2.setIndex(I2);g2.computeVertexNormals();
-          B.add(g2,new ee().makeTranslation(Math.cos(a)*r*.98,.21*s,Math.sin(a)*r*.98).multiply(new ee().makeRotationY(-a)))}
-        const fm=grassMat();grassMats.push(fm);G2.add(new j(B.geo(),fm))}
-      if(s>.8){const bg=new Ze(.32,MOB?8:12,MOB?6:9),bm=Wt({color:"#4f7a2c",roughness:.85},{snow:1,wet:1});const bp=bg.attributes.position,v2=new P();
-        for(let k=0;k<bp.count;k++){v2.fromBufferAttribute(bp,k);v2.multiplyScalar(1+.25*(Xnoise(v2.x*9,v2.y*9,v2.z*9)-.5));if(v2.y<0)v2.y*=.4;bp.setXYZ(k,v2.x,v2.y,v2.z)}bg.computeVertexNormals();
-        for(const[o1,o2,sc2]of[[-.25,.15,1],[.2,-.18,.75],[.32,.25,.55]]){const b2=new j(bg,bm);b2.position.set(o1*s,.22*s,o2*s);b2.scale.setScalar(sc2*s);b2.receiveShadow=true;G2.add(b2)}}
-      G2.userData={y,ph:rng()*6,sp:rv(.25,.45)};root.add(G2);S.isl.push(G2)}
   }
   /* ---------------- butterflies ---------------- */
   function buildBut(){
@@ -6518,7 +6488,7 @@ function XPinit(){
     const I=IMS[y];if(I)for(const q of I){q.m.color.copy(q.M.color);q.M.emissive&&q.m.emissive.copy(q.M.emissive);q.m.visible=q.M.visible}}
   /* ---------------- show / update ---------------- */
   /* one piece per frame, so the build never holds a frame long */
-  function buildAll(){if(S.busy)return;S.busy=true;const steps=[buildCliff,buildLip,buildFall,buildSky,buildBut,buildDrift];S.t={};
+  function buildAll(){if(S.busy)return;S.busy=true;const steps=[buildCliff,buildLip,buildFall,buildBut,buildDrift];S.t={};
     const next=()=>{const f=steps.shift();if(f){const t0=performance.now();try{f()}catch(e){window.__XPerr=e}S.t[f.name]=+(performance.now()-t0).toFixed(1);return void requestAnimationFrame(next)}
       const old=Jt.children.find(o=>o.userData.keep===1&&o.geometry&&o.geometry.type==="LatheGeometry");if(old&&S.cliffU)old.visible=false;
       S.built=true;S.se=-1;show(S.cur)};
@@ -6552,9 +6522,7 @@ function XPinit(){
         Q.pts.geometry.attributes.position.needsUpdate=true;Q.pts.material.opacity=.65*(1-S.frz)}
       for(const sp of S.mist){sp.material.opacity=(.38+.12*Math.sin(T*1.3+sp.userData.s*3))*(1-S.frz);sp.position.y=sp.userData.b+.15*Math.sin(T*.7+sp.userData.s)}}
     const cc=_cc.copy(Jt.fog.color).lerp(_wh,.5*(1-night));
-    if(S.clouds){S.cloudG.rotation.y+=dt*.008;for(const sp of S.clouds){sp.material.color.copy(cc);sp.position.y=sp.userData.y+.25*Math.sin(T*.2+sp.userData.ph)}
-      for(const m of S.mist)m.material.color.copy(cc).lerp(_wh,.4)}
-    if(S.isl)for(const G of S.isl){const d=G.userData;G.position.y=d.y+.14*Math.sin(T*d.sp+d.ph);G.rotation.y+=dt*.03*d.sp}
+    if(S.mist)for(const m of S.mist)m.material.color.copy(cc).lerp(_wh,.4);
     const XQ=window.__XTQ;if(XQ&&XQ.length){const ys=new Set();for(const q of XQ.splice(0)){lodReg(q.y,q.o,q.hi,q.lo,q.c,q.r,false,q.im);ys.add(q.y)}for(const y of ys)try{budget(yardGroup(y),y)}catch(er){window.__XPerr=er}}
     budPump();lodTick(S.cur);tickBut(dt,T,night);tickDrift(dt,T)}
   const _cc=new ie(),_wh=new ie(1,1,1),_ic=new ie(.86,.94,1);

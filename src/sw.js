@@ -1,6 +1,9 @@
-const V="{{VERSION}}",CORE={{CORE}};
+const V="{{VERSION}}",CORE={{CORE}},WARM={{WARM}};
 self.addEventListener("install",e=>{e.waitUntil(caches.open("cy-"+V).then(c=>c.addAll(CORE)).catch(()=>{}).then(()=>self.skipWaiting()))});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("cy-")&&k!=="cy-"+V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+/* once active, the walled yards' trees and textures and the sea's and savanna's scripts are cached too, two at a time, so a
+   scene made ready beside the one in view (or a first switch to one) reads them from here */
+const warm=c=>{const q=WARM.slice(),one=()=>{const u=q.shift();return u?c.match(u).then(h=>h||fetch(u).then(r=>{if(keep(r))return c.put(u,r)})).catch(()=>{}).then(one):null};return Promise.all([one(),one()])};
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("cy-")&&k!=="cy-"+V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>caches.open("cy-"+V)).then(warm).catch(()=>{}))});
 /* only whole, non-empty same-origin 200s are kept: a failed, partial or empty response must never be served again from the cache */
 const keep=res=>res.ok&&res.status===200&&res.type==="basic"&&res.headers.get("content-length")!=="0";
 self.addEventListener("fetch",e=>{

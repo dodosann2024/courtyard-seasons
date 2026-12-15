@@ -169,7 +169,9 @@ def main():
     # the cache is named after the desert bundle (the hash the panel shows) plus everything else that was written
     dh = re.search(r"desert\.(\w{6})", desert_rel).group(1)
     version = dh + "-" + vh.hexdigest()[:10]
-    sw = rd("sw.js").replace("{{VERSION}}", version).replace("{{CORE}}", json.dumps(core))
+    warm = sorted("assets/" + os.path.relpath(os.path.join(d, f), ASSETS).replace(os.sep, "/")
+                  for sub in ("trees", "tex") for d, _, fs in os.walk(os.path.join(ASSETS, sub)) for f in fs) + [sea_rel, serengeti_rel]
+    sw = rd("sw.js").replace("{{VERSION}}", version).replace("{{CORE}}", json.dumps(core)).replace("{{WARM}}", json.dumps(warm))
     write("sw.js", sw)
 
     for d, _, files in os.walk(ASSETS):

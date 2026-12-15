@@ -5733,7 +5733,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   Cn.domElement.addEventListener("webglcontextrestored",()=>{lost=0;st.p=0;st.busy=1;st.hold=1;setTimeout(()=>{prep(Qc,"restored").then(()=>document.dispatchEvent(new CustomEvent("cy-gl",{detail:"ready"})))},50)});
   return{
     /* a switch to y (nr): prepared from now on; the first load (nr's first call) is left to its own path */
-    go(y,prev){prev&&(seen.add(prev),res[prev]=1,WY.has(prev)&&!st.busy&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
+    go(y,prev){const L=st.log[st.log.length-1];prev&&(seen.add(prev),res[prev]=1,WY.has(prev)&&!st.busy&&!(L&&L.y===prev&&(L.wd||L.err||!(L.hit||L.t.some(t=>t[0]==="warm"))))&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
     own(y,pre){const a=Jt.children.filter(c=>!pre.has(c));own[y]=[...new Set([...(own[y]||[]),...a])]},
     mark(y){res[y]=1;WY.has(y)&&(warm[y]=1);bgKick(2500)},
     lazy:()=>!!st.sw,hold:()=>!!st.hold,release,wait:()=>st.w||null,

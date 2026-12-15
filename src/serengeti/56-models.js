@@ -194,7 +194,8 @@ const MD_LV=["LOD0","LOD1","LODM","LOD2"],MD_XF=.4;
 function mdDz(D,i,m,f){const u=D.L.u[i];if(u){u.value.x=m;u.value.y=f}}
 function mdLv(a,lv,fade){const D=a.md,L=D.L;if(lv===2&&!L.LODM)lv=3;if(D.lv===lv)return;const from=D.lv;
   if(D.xf){mdDz(D,D.xf.from,0,0);if(L[MD_LV[D.xf.from]]&&D.xf.from!==lv)L[MD_LV[D.xf.from]].visible=false;D.xf=null}
-  D.lv=lv;MD_LV.forEach((n,i)=>{if(L[n])L[n].visible=i===lv||fade&&i===from});
+  /* a boolean: three skips only visible===false, so an undefined from a call without fade would still draw the level */
+  D.lv=lv;MD_LV.forEach((n,i)=>{if(L[n])L[n].visible=i===lv||!!fade&&i===from});
   if(fade&&from>=0&&L[MD_LV[from]]){D.xf={from,t:0};mdDz(D,lv,1,0);mdDz(D,from,-1,0)}else mdDz(D,lv,0,0);
   if(L.e)for(const e of L.e)e.visible=lv===0}
 function mdFade(a,dt){const D=a.md,X=D.xf;if(!X)return;X.t+=dt/MD_XF;const f=Math.min(1,X.t);mdDz(D,D.lv,1,f);mdDz(D,X.from,-1,f);

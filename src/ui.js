@@ -6,7 +6,6 @@ const reduceM=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const narrow=()=>innerWidth<=600;
 const title=y=>(y==="def"?"":C.names[y]+" · ")+"天空之境 | Sky Haven";
-const built=new Set();
 /* Run the app only after the loading screen has been painted: its first frame
    (shader compilation) can block the main thread for a long time on phones. */
 requestAnimationFrame(()=>setTimeout(()=>{let w="x";try{w=sessionStorage.getItem("cyWd")}catch{}
@@ -167,11 +166,11 @@ async function turn(oldS,newS,dir,reduce){
   if(reduce||!oldS||!newS||!G||G.fail){
     if(G&&G.cv&&G.cv.classList.contains("on")){G.cv.style.transition="opacity .38s ease";G.cv.style.opacity="0";await sleep(400)}
     hideGL();return}
-  setTex(oldS,newS,dir);const g=geom(),T=920,mode=dir>0?1:-1;
+  setTex(oldS,newS,dir);const g=geom(),T=600,mode=dir>0?1:-1;
   window.__turnP=0;
   /* the clock starts on the frame after the first curl frame (uploading the snapshots can take most of a turn on a slow GPU),
      and a frame advances it at most a sixth: where frames are that slow the turn takes longer rather than skipping to its end */
-  frameAt(dir>0?0:1,g,mode);
+  frameAt(dir>0?0:1,g,mode);window.__cySw&&!window.__cySw.tf&&(window.__cySw.tf=performance.now());
   await new Promise(res=>{let t=0,last=0;const step=now=>{t=last?Math.min(1,t+Math.min(1/6,(now-last)/T)):0;last=now;window.__turnP=t;frameAt(dir>0?t:1-t,g,mode);if(t<1)requestAnimationFrame(step);else res()};requestAnimationFrame(step)});
   if(dir<0){draw(g.c0,g.R0,mode);await raf()}
   hideGL();window.__turnP=1;
@@ -333,7 +332,7 @@ async function go(y,dir,push){
   if(y===cur)return;
   busy=true;
   /* not ready while a switch runs: true again once the new yard has drawn (__cySw holds its start and end) */
-  window.__ready=false;window.__cySw={y,t0:performance.now(),t1:0};
+  window.__ready=false;const sw=window.__cySw={y,t0:performance.now(),t1:0,ph:[]},ph=k=>sw.ph.push([k,Math.round(performance.now()-sw.t0)]);
   const toD=y==="desert";desWant=toD;if(toD)desPre(1);
   /* the desert comes in without the page turn, and the old scene stops drawing at once: its snapshot, the turn's context and
      the desert's canvas resize all wait behind the frame the old scene has on the GPU, and a snapshot needs a fresh frame
@@ -351,35 +350,44 @@ async function go(y,dir,push){
        two page frames: drawn sooner, it would go ahead of the pill on the GPU and hold it off the screen until it is done. The
        pill comes up without its fade: the next frame on the screen may be seconds away, and should show it whole */
     if(!flat&&window.__cySlow&&window.__cySlow()){slow=true;window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
-    const oldS=flat?null:await snap();
+    const oldS=flat?null:await snap();ph("snap");
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
        so a slow scene frame does not keep the turn off the screen */
     const shown=oldS?showFlat(oldS):false;window.__cyTurn=shown?1:0;
     cover(toD);
-    const cold=!built.has(y);
     /* the old page can stay up for seconds while the new yard builds and draws (software GL): the pill shows that the switch
-       is under way, on a warm switch only once it has taken longer than a moment */
+       is under way, only once it has taken longer than a second (a yard kept ready beside the last one shows none) */
     await nx();await nx();
-    try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);if(toD)unveil();
-    if(!toD){const f=window.__cyPrep&&window.__cyPrep();if(f&&f.busy)twT=setTimeout(()=>prog(y),cold?0:250);else if(shown)twT=setTimeout(()=>pill(1,y),450)}
-    {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}
+    try{window.__style(y)}finally{window.__cyHold=0}cur=y;ph("style");if(toD)unveil();
+    if(!toD){const f=window.__cyPrep&&window.__cyPrep();if(f&&f.busy)twT=setTimeout(()=>prog(y),1e3);else if(shown)twT=setTimeout(()=>pill(1,y),1e3)}
+    {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}ph("ready");
     if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
     document.title=title(y);document.documentElement.dataset.yard=y;
     await nx();await nx();
-    const newS=shown?await snap():null;
+    const newS=shown?await snap():null;ph("snap2");
     /* the copies queue on the GPU behind the new scene's frame (its first: seconds on a slow GPU, shaders compiling), and so
        would every frame of the turn: it starts once that frame is done, the old page staying up meanwhile, or after 2.5 s
        whatever the GPU (software GL can take far longer, and the page would look stuck) */
-    if(newS&&window.__cyIdle){const t=performance.now();await window.__cyIdle(2500);window.__cyTW=[t,performance.now()]}
+    if(newS&&window.__cyIdle){const t=performance.now();await window.__cyIdle(2500);window.__cyTW=[t,performance.now()]}ph("idle");
     /* a click on the desert while this switch finishes has already put up its loading pill: leave it */
     clearTimeout(twT);if(!toD&&!desWant)pill(0);{const p=tp();if(p)p.style.transition=""}
     if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newS];
     await turn(shown?oldS:null,newS,dir,reduce);
     window.__turnP=1;if(slow&&window.__cyRest)window.__cyRest();
   }catch{clearTimeout(twT);hideGL();if(!desWant)pill(0);const p=tp();if(p)p.style.transition=""}
-  window.__cyHold=0;window.__cyTurn=0;busy=false;window.__cySw.t1=performance.now();window.__ready=true;
-  if(pending){const p=pending;pending=null;go(...p)}
+  window.__cyHold=0;window.__cyTurn=0;busy=false;{const s=window.__cySw;s.t1=performance.now();s.tf=s.tf||s.t1}window.__ready=true;
+  if(pending){const p=pending;pending=null;go(...p)}else netPre()
 }
+/* the scripts and model files of the scenes beside this one in the panel (the sea, the desert, the savanna: app.js keeps the
+   walled yards beside it built and ready) pulled into the cache while the page is idle, a few at a time and at low priority, so
+   a switch to one only parses them */
+function netPre(){const cn=navigator.connection||{};if(cn.saveData||/2g/.test(cn.effectiveType||""))return;
+  (window.requestIdleCallback||setTimeout)(()=>{if(busy)return;const i=Y.indexOf(cur),mob=/Mobi|iPhone|Android/i.test(navigator.userAgent),q=[];
+    for(const y of[Y[i+1],Y[i-1]]){if(!y||netPre[y])continue;netPre[y]=1;
+      if(y==="sea"&&C.sea)q.push(C.sea);
+      if(y==="desert"){desWarm();const ms=C.ms||{};if(!window.__desPre)for(const k in ms)if(/_mobile$/.test(k)?mob:!(mob&&ms[k+"_mobile"]))q.push("assets/models/"+k+".glb")}
+      if(y==="serengeti"){q.push(C.serengeti,...gltfMods());const sm=C.sm||[];if(!window.__serPre)for(const k of sm){if(/_mobile$/.test(k))continue;const f=k+(mob?"_mobile":"");sm.includes(f)&&q.push("assets/models/"+f+".glb")}}}
+    let n=0;const run=()=>{while(n<2&&q.length){const f=q.shift();if(!f)continue;n++;fetch(C.root+f,{priority:"low"}).then(r=>r.arrayBuffer()).catch(()=>{}).then(()=>{n--;run()})}};run()},{timeout:4e3})}
 window.__go=(y,dir=1)=>go(y,dir,true);
 /* the desert is a long cold load: the panel gets out of the way at once so the progress pill and the island show */
 document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-y]");if(!b)return;e.stopImmediatePropagation();e.preventDefault();
@@ -415,8 +423,8 @@ window.__cyLoad=()=>{if(swPend)return window.__serBusy||window.__cyPrep&&window.
 (async function wait(){if(!window.__ready){setTimeout(wait,25);return}
   const on=document.querySelector("[data-y].on");if(on&&on.dataset.y!==cur&&window.__style)window.__style(cur);
   {const w=window.__styleWait&&window.__styleWait(cur);if(w){swPend=true;try{await w}finally{swPend=false}}}
-  ready=true;window.__cyIdleWarm();
-  built.add(cur);document.title=title(cur);
+  ready=true;window.__cyIdleWarm();setTimeout(netPre,4e3);
+  document.title=title(cur);
   try{const s=history.state||{};history.replaceState({cy:cur,i:typeof s.i=="number"?s.i:0},"",C.canon&&cur===C.cur?C.canon:location.href)}catch{}
   panels();
   if(cur==="desert"){cover(1);window.__cyCheck&&window.__cyCheck();if(desBusy()){desWant=true;desLoad()}}

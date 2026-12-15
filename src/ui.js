@@ -139,9 +139,12 @@ function initGL(){
   return G={cv,gl,pr,U,tx,vb,ib,qb,al,n:ix.length};
 }
 function upload(i,img){const{gl,tx}=G;gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tx[i]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)}
+function fit(){const{cv}=G,W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}}
+/* the turn's canvas made and sized once the page is idle after its first frame: sizing a WebGL canvas waits for all the GPU has
+   queued, which at a switch's click (the scene's frames in flight) held the page for seconds */
+{const pre=()=>{if(!window.__firstFrame)return void setTimeout(pre,1e3);const f=()=>{try{initGL();G&&!G.fail&&fit()}catch{}};window.requestIdleCallback?requestIdleCallback(f,{timeout:5e3}):setTimeout(f,500)};setTimeout(pre,2e3)}
 function draw(c,R,mode,shf=0){
-  const{gl,U,cv}=G,W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
-  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const{gl,U,cv}=G,W=innerWidth,H=innerHeight;fit();
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const n=G.nv;gl.uniform2f(U.uSize,W,H);gl.uniform2f(U.uN,n[0],n[1]);gl.uniform1f(U.uC,c);gl.uniform1f(U.uR,R);gl.uniform1f(U.uUnOn,mode<0?1:0);gl.uniform1f(U.uFF,G.ff);gl.uniform1f(U.uSh,shf);gl.uniform2f(U.uBT,G.bt[0],G.bt[1]);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
@@ -176,7 +179,27 @@ window.__turnFrame=async(t,dir=1)=>{if(!G||!G.last)return;setTex(G.last[0],G.las
 
 /* ---------- yard switching ---------- */
 const tp=()=>$("#tp");
-function pill(on,y){const p=tp();if(!p)return;clearTimeout(desT);cancelAnimationFrame(desRaf);clearInterval(desI);p.classList.remove("pr");if(on)p.querySelector("span").textContent="前往 · "+C.names[y];p.classList.toggle("on",!!on)}
+function pill(on,y){const p=tp();if(!p)return;clearTimeout(desT);cancelAnimationFrame(desRaf);clearInterval(desI);cancelAnimationFrame(prR);p.classList.remove("pr");if(on)p.querySelector("span").textContent="前往 · "+C.names[y];p.classList.toggle("on",!!on)}
+/* the pill of a switch (and of a lost context coming back) follows the scene's preparation in app.js (window.__cyPrep: its
+   build, its trees and polish, its programs linked, textures and buffers uploaded): the bar and the number are drawn from one
+   eased value and reach the end only once the scene is ready. It comes up only once the preparation has taken a moment, so a
+   quick return to a scene shows none */
+let prR=0;
+function prog(y,label){const p=tp();if(!p)return;cancelAnimationFrame(prR);const sp=p.querySelector("span");let sh=0,last=performance.now(),txt="";
+  const tick=now=>{const f=window.__cyPrep&&window.__cyPrep(),dt=Math.min(.25,Math.max(0,now-last)/1e3);last=now;
+    const live=!!f&&f.busy&&(!y||f.y===y),t=live?f.p:1;sh=Math.max(sh,sh+(t-sh)*(1-Math.exp(-dt*(live?6:14))));
+    const n=Math.min(live?99:100,Math.floor(sh*100)),s=(label||"前往 · "+C.names[y])+" · "+n+"%";
+    if(s!==txt){sp.textContent=txt=s;p.style.setProperty("--p",(3+97*n/100).toFixed(1)+"%")}p.classList.add("pr","on");
+    if(live||n<100)prR=requestAnimationFrame(tick)};
+  prR=requestAnimationFrame(tick)}
+/* a switch whose preparation stops moving (no progress for 12 s, 45 s on a slow GPU, or 90 s in all) is let go: app.js draws
+   the scene with what it has, and the switch finishes, instead of a cover that never lifts */
+function watch(w){return new Promise(res=>{let lp=-1,lt=performance.now();const t0=lt,slow=()=>!!(window.__cySlow&&window.__cySlow());
+  let done=false;w.then(()=>{done=true;res(0)},()=>{done=true;res(0)});
+  const iv=setInterval(()=>{if(done){clearInterval(iv);return}const f=window.__cyPrep&&window.__cyPrep(),n=performance.now();
+    if(f&&f.p!==lp){lp=f.p;lt=n}
+    if(n-lt>(slow()?45e3:12e3)||n-t0>9e4){clearInterval(iv);(window.__cyWD||(window.__cyWD=[])).push({y:f&&f.y,p:f&&f.p,ms:Math.round(n-t0)});
+      console.warn("[cy] switch watchdog: scene drawn as it is",f&&f.y);window.__cyPrepRelease&&window.__cyPrepRelease();res(1)}},500)})}
 /* ---------- when the scene cannot be shown ----------
    app.js reports (cy-gl events) no WebGL, a lost context, its return, and frames that never reach the screen; a context
    that is not given back, or none at all, leaves the yard's picture and a note instead of a black page */
@@ -197,7 +220,8 @@ document.addEventListener("cy-gl",e=>{const k=e.detail,p=tp();
   clearTimeout(glT);
   if(k==="lost"){if(p){pill(0);p.querySelector("span").textContent="场景恢复中…";p.classList.add("on")}
     glT=setTimeout(()=>fallback("场景暂时无法显示","设备图形内存不足，画面已暂停。",1),8000)}
-  else if(k==="restored"){if(cur==="desert"&&desBusy()){desWant=true;desLoad()}else pill(0)}
+  else if(k==="restored"){if(cur==="desert"&&desBusy()){desWant=true;desLoad()}else prog(null,"场景恢复中")}
+  else if(k==="ready"){if(!(cur==="desert"&&desBusy())&&!busy)setTimeout(()=>pill(0),300)}
   else if(k==="nogl")fallback(C.names[cur],"此浏览器未能启用 WebGL，暂时无法显示 3D 场景。",0)
   else if(k==="black")fallback("场景未能显示","设备未能完成绘制。",1)});
 /* ---------- desert cover (phone WebKit) ----------
@@ -334,10 +358,10 @@ async function go(y,dir,push){
     const cold=!built.has(y);
     /* the old page can stay up for seconds while the new yard builds and draws (software GL): the pill shows that the switch
        is under way, on a warm switch only once it has taken longer than a moment */
-    if(cold&&!toD)pill(1,y);else if(shown)twT=setTimeout(()=>pill(1,y),450);
     await nx();await nx();
     try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);if(toD)unveil();
-    {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await w}finally{swPend=false}}}
+    if(!toD){const f=window.__cyPrep&&window.__cyPrep();if(f&&f.busy)twT=setTimeout(()=>prog(y),cold?0:250);else if(shown)twT=setTimeout(()=>pill(1,y),450)}
+    {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}
     if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
     document.title=title(y);document.documentElement.dataset.yard=y;
     await nx();await nx();
@@ -382,7 +406,7 @@ function panels(){
    main thread busy, not a stall; what can stall is a script that never runs: the app's, a yard's (sea, desert), or the
    desert's model parsing */
 let swPend=false;
-window.__cyLoad=()=>{if(swPend)return window.__serBusy?"work":"sw";if(!ready)return sceneCanvas()?"work":"boot";if(busy)return"work";if(cur!=="desert"||!desBusy())return null;
+window.__cyLoad=()=>{if(swPend)return window.__serBusy||window.__cyPrep&&window.__cyPrep().busy?"work":"sw";if(!ready)return sceneCanvas()?"work":"boot";if(busy)return"work";if(cur!=="desert"||!desBusy())return null;
   const f=window.__desProg;if(f){const s=f();return s.parsed?"parsed":"d"+Math.round(s.p*1e3)}
   const s=desPreProg();return"p"+(s?Math.round(s.p*1e3):0)};
 

@@ -86,7 +86,7 @@ console.log(`start ${START}: heap ${h0.toFixed(0)} MB, gpu ${g0.toFixed(0)} MB`)
 for (let r = 0; r < ROUNDS; r++) for (const y of ORDER) {
   if (y === cur) continue;
   if (SETTLE) {const w0 = Date.now();while (Date.now() - w0 < SETTLE && !(await page.evaluate(c => {const q = window.__cyPrep && window.__cyPrep();
-    if (!q || q.busy || q.pre) return false;const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
+    if (q && !q.warm) return true;if (!q || q.busy || q.pre) return false;const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
     return [k[i - 1], k[i + 1]].filter(n => Y.includes(n)).every(n => q.warm[n])}, cur).catch(() => false))) await sleep(5000)
     if (Date.now() - w0 >= SETTLE) console.log(`settle timed out in ${cur}:`, JSON.stringify(await page.evaluate(() => {const q = window.__cyPrep();return {warm: q.warm, pre: q.pre, log: q.prelog}})))}
   const t0 = await page.evaluate(y => {const n = performance.now();document.body.classList.remove("col");

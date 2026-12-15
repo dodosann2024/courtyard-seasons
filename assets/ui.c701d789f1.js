@@ -360,11 +360,11 @@ async function go(y,dir,push){
     /* the old page can stay up for seconds while the new yard builds and draws (software GL): the pill shows that the switch
        is under way, on a warm switch only once it has taken longer than a moment */
     await nx();await nx();
-    try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);document.documentElement.dataset.yard=y;if(toD)unveil();
+    try{window.__style(y)}finally{window.__cyHold=0}cur=y;built.add(y);if(toD)unveil();
     if(!toD){const f=window.__cyPrep&&window.__cyPrep();if(f&&f.busy)twT=setTimeout(()=>prog(y),cold?0:250);else if(shown)twT=setTimeout(()=>pill(1,y),450)}
     {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}
     if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
-    document.title=title(y);
+    document.title=title(y);document.documentElement.dataset.yard=y;
     await nx();await nx();
     const newS=shown?await snap():null;
     /* the copies queue on the GPU behind the new scene's frame (its first: seconds on a slow GPU, shaders compiling), and so

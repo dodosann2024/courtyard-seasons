@@ -118,7 +118,8 @@ try {
     const hidden = () => CL.every(c => c.mode === "in" || c.mode === "down" || c.mode === "sub");
     window.__set({weather: "sun", ct: "clear", wind: .4}); q.tod("day");
     const seen = new Set(), side = [];
-    for (let i = 0; i < 40; i++) {
+    /* the sideways mean is of the walks sampled: carry on until there are enough of them for it to settle */
+    for (let i = 0; i < 40 || side.length < 60 && i < 160; i++) {
       q.sim(3, .1);
       for (const c of CL) { seen.add(c.mode); if (c.mode === "walk" && c.v > .03) { const m = Math.atan2(c.tx - c.x, c.tz - c.z); side.push(Math.abs(Math.sin(c.yaw - m))); } }
     }

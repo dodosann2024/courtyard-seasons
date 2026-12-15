@@ -4,11 +4,14 @@
 // allocation counted in and every delete counted out) and the JS heap after a forced GC; then optionally the savanna's orbit
 // (frames drawn per second and main-thread ms per frame).
 // node tools/e2e/switch-stress.mjs [--origin URL] [--order a,b,c] [--rounds 1] [--cpu 4] [--orbit 10] [--out file.json]
-//   [--settle ms] [--max-task ms] [--max-switch ms] [--max-growth MB] [--max-first ms] [--max-warm ms]   (limits make it exit 1, for CI)
+//   [--settle ms] [--max-task ms] [--max-switch ms] [--max-growth MB] [--max-first ms] [--max-warm ms] [--max-prep ms]
+//   [--all-warm] [--pace]   (limits make it exit 1, for CI; --all-warm: every switch must find its scene ready)
 // --settle: before each click, wait (at most that long) until the scene in view has made its neighbours ready in the background,
 // as a visitor looking at a scene for a while gives it time to. Per switch: first = click to the first frame of the new scene on
 // the screen (the page turn starting), ms = click to the switch done; warm = the new scene was ready beforehand (nothing to
-// prepare); the --max-first and --max-warm limits apply to warm switches into walled yards.
+// prepare), prep = the scene's own preparation (app.js), pill = when the progress pill came up; the --max-first, --max-warm and
+// --max-prep limits apply to warm switches into walled yards, which must also show no pill before the 1 s fallback.
+// --pace keeps the page's own pacing of software-GL frames (without it every frame is drawn, to measure their cost).
 // Without --origin it serves this checkout. SHOTS=dir saves a screenshot after each switch.
 import fs from "node:fs";
 import path from "node:path";
@@ -23,12 +26,12 @@ const ORIGIN = arg("origin", srv && srv.url);
 const ORDER = arg("order", "desert,serengeti,cn,eu,jp,kr,def,sea,kr,jp,eu,cn,serengeti,desert,def").split(",");
 const ROUNDS = +arg("rounds", 1), CPU = +arg("cpu", 4), ORBIT = +arg("orbit", 0), OUT = arg("out", "");
 const MAXT = +arg("max-task", 0), MAXS = +arg("max-switch", 0), MAXG = +arg("max-growth", 0), START = arg("start", "def");
-const SETTLE = +arg("settle", 0), MAXF = +arg("max-first", 0), MAXW = +arg("max-warm", 0);
+const ALLWARM = process.argv.includes("--all-warm"), PACE = process.argv.includes("--pace"), SETTLE = +arg("settle", 0), MAXF = +arg("max-first", 0), MAXW = +arg("max-warm", 0), MAXP = +arg("max-prep", 0);
 const SW_MS = +(process.env.SWITCH_MS || 300000), SHOTS = process.env.SHOTS;
 
 /* in the page before any script: long tasks, and a ledger of the bytes each WebGL object holds */
-function probe() {
-  window.__cyNoHold = true;try {localStorage.setItem("cyCol", "1");localStorage.removeItem("cyStyle")} catch {}
+function probe(noHold) {
+  if (noHold) window.__cyNoHold = true;try {localStorage.setItem("cyCol", "1");localStorage.removeItem("cyStyle")} catch {}
   const LT = window.__lt = [];try {new PerformanceObserver(l => {for (const e of l.getEntries()) LT.push([e.startTime, e.duration])}).observe({type: "longtask", buffered: true})} catch {}
   const M = window.__gpuM = {bytes: 0, peak: 0, lost: 0, restored: 0}, sz = new Map(), lv = new WeakMap();
   const add = (o, k, b) => {let m = lv.get(o);if (!m) lv.set(o, m = new Map());const p = m.get(k) || 0;m.set(k, b);const t = (sz.get(o) || 0) + b - p;sz.set(o, t);M.bytes += b - p;M.peak = Math.max(M.peak, M.bytes)};
@@ -53,6 +56,8 @@ function probe() {
     w("renderbufferStorageMultisample", function (a) {const o = bound(this).rb;if (o) add(o, 0, a[3] * a[4] * BPP(a[2]) * Math.max(1, a[1]))});
     for (const k of ["deleteBuffer", "deleteTexture", "deleteRenderbuffer"]) w(k, a => del(a[0]));
   }
+  /* when the progress pill comes up (a switch that has to prepare for over a second) */
+  window.__pillAt = [];addEventListener("DOMContentLoaded", () => {const tp = document.getElementById("tp");if (tp) new MutationObserver(() => {tp.classList.contains("on") && window.__pillAt.push(performance.now())}).observe(tp, {attributes: true, attributeFilter: ["class"]})});
   addEventListener("webglcontextlost", () => M.lost++, true);addEventListener("webglcontextrestored", () => M.restored++, true);
 }
 
@@ -62,7 +67,7 @@ await page.emulate(IPHONE);
 const errs = [];
 page.on("pageerror", e => {errs.push(String(e).slice(0, 300));console.log("  [pageerror]", String(e).slice(0, 300))});
 page.on("console", m => {if (m.type() === "error") console.log("  [console]", m.text().slice(0, 200))});
-await page.evaluateOnNewDocument(probe);
+await page.evaluateOnNewDocument(probe, !PACE);
 const cdp = await page.createCDPSession();
 await page.goto(`${ORIGIN}/${START === "def" ? "" : START + "/"}?nosw=1`, {waitUntil: "domcontentloaded", timeout: 600000});
 await page.waitForFunction(() => window.__ready && window.__firstFrame, {timeout: SW_MS, polling: 250});
@@ -82,7 +87,8 @@ for (let r = 0; r < ROUNDS; r++) for (const y of ORDER) {
   if (y === cur) continue;
   if (SETTLE) {const w0 = Date.now();while (Date.now() - w0 < SETTLE && !(await page.evaluate(c => {const q = window.__cyPrep && window.__cyPrep();
     if (!q || q.busy || q.pre) return false;const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
-    return [k[i - 1], k[i + 1]].filter(n => Y.includes(n)).every(n => q.warm[n])}, cur).catch(() => false))) await sleep(500)}
+    return [k[i - 1], k[i + 1]].filter(n => Y.includes(n)).every(n => q.warm[n])}, cur).catch(() => false))) await sleep(5000)
+    if (Date.now() - w0 >= SETTLE) console.log(`settle timed out in ${cur}:`, JSON.stringify(await page.evaluate(() => {const q = window.__cyPrep();return {warm: q.warm, pre: q.pre, log: q.prelog}})))}
   const t0 = await page.evaluate(y => {const n = performance.now();document.body.classList.remove("col");
     const b = document.querySelector(`#gy [data-y="${y}"]`);b.click();return n}, y);
   let t1 = 0;const w0 = Date.now();
@@ -91,10 +97,10 @@ for (let r = 0; r < ROUNDS; r++) for (const y of ORDER) {
   const m = await page.evaluate((t0) => {const L = window.__lt.filter(e => e[0] + e[1] >= t0);return {maxTask: Math.round(Math.max(0, ...L.map(e => e[1]))), tasks: L.length,
     over50: Math.round(L.reduce((s, e) => s + Math.max(0, e[1] - 50), 0)), gpu: window.__gpuM.bytes / 1048576, lost: window.__gpuM.lost}}, t0);
   const hp = await heap();
-  const ex = await page.evaluate(() => {const s = window.__cySw, q = window.__cyPrep && window.__cyPrep(), L = q && q.log[q.log.length - 1];
-    return {tf: s && s.tf || 0, warm: !!(L && L.hit), ph: (L && L.y === s.y ? L.t.map(([k, t]) => k + ":" + t).join(" ") : "") + " | ui " + (s.ph || []).map(([k, t]) => k + ":" + t).join(" ")}});
-  const row = {from: cur, to: y, ms: t1 ? Math.round(t1 - t0) : -1, first: ex.tf ? Math.round(ex.tf - t0) : -1, warm: ex.warm, ph: ex.ph, ...m, gpu: +m.gpu.toFixed(1), heap: +hp.toFixed(1)};
-  res.push(row);console.log(`${cur}->${y}: ${row.ms} ms (first frame ${row.first} ms${row.warm ? ", warm" : ""}) [${row.ph}], longest task ${row.maxTask} ms (${row.tasks} tasks, ${row.over50} ms over 50), gpu ${row.gpu} MB, heap ${row.heap} MB${row.lost ? ", LOST " + row.lost : ""}`);
+  const ex = await page.evaluate(t0 => {const s = window.__cySw, q = window.__cyPrep && window.__cyPrep(), L = q && q.log[q.log.length - 1], d = L && L.t.find(e => e[0] === "done");
+    return {tf: s && s.tf || 0, warm: !!(L && L.hit), prep: L && L.y === s.y && d ? d[1] : -1, pill: (a => a.length ? Math.round(Math.min(...a) - t0) : -1)(window.__pillAt.filter(t => t >= t0)), ph: (L && L.y === s.y ? L.t.map(([k, t]) => k + ":" + t).join(" ") : "") + " | ui " + (s.ph || []).map(([k, t]) => k + ":" + t).join(" ")}}, t0);
+  const row = {from: cur, to: y, ms: t1 ? Math.round(t1 - t0) : -1, first: ex.tf ? Math.round(ex.tf - t0) : -1, warm: ex.warm, prep: ex.prep, pill: ex.pill, ph: ex.ph, ...m, gpu: +m.gpu.toFixed(1), heap: +hp.toFixed(1)};
+  res.push(row);console.log(`${cur}->${y}: ${row.ms} ms (first frame ${row.first} ms${row.warm ? ", warm" : ""}${row.pill >= 0 ? `, pill at ${row.pill} ms` : ""}) [${row.ph}], longest task ${row.maxTask} ms (${row.tasks} tasks, ${row.over50} ms over 50), gpu ${row.gpu} MB, heap ${row.heap} MB${row.lost ? ", LOST " + row.lost : ""}`);
   if (SHOTS) {fs.mkdirSync(SHOTS, {recursive: true});await page.screenshot({path: `${SHOTS}/${String(res.length).padStart(2, "0")}_${y}.png`}).catch(() => {})}
   cur = y;
   if (!t1) {console.log("switch did not finish");break}
@@ -117,7 +123,7 @@ const sum = {origin: ORIGIN, cpu: CPU, switches: res.length, maxTask: Math.max(0
   heap0: +h0.toFixed(1), gpu0: +g0.toFixed(1), errs: errs.length, lost: Math.max(0, ...res.map(r => r.lost)), orbit};
 const half = Math.floor(res.length / 2);
 if (res.length >= 4) {sum.heapGrowth = +(res[res.length - 1].heap - res[half - 1].heap).toFixed(1);sum.gpuGrowth = +(res[res.length - 1].gpu - res[half - 1].gpu).toFixed(1)}
-const W = res.filter(r => r.warm);sum.warm = W.length;sum.maxWarmFirst = Math.max(0, ...W.map(r => r.first));sum.maxWarm = Math.max(0, ...W.map(r => r.ms));
+const W = res.filter(r => r.warm);sum.warm = W.length;sum.maxWarmFirst = Math.max(0, ...W.map(r => r.first));sum.maxWarm = Math.max(0, ...W.map(r => r.ms));sum.maxWarmPrep = Math.max(0, ...W.map(r => r.prep));sum.warmPills = W.filter(r => r.pill >= 0).length;sum.earlyPills = W.filter(r => r.pill >= 0 && r.pill < 950).length;
 console.log("SUMMARY", JSON.stringify(sum));
 if (OUT) fs.writeFileSync(OUT, JSON.stringify({sum, res}, null, 1));
 await browser.close();srv && srv.close();
@@ -126,8 +132,11 @@ if (MAXT && sum.maxTask > MAXT) bad.push(`longest task ${sum.maxTask} ms > ${MAX
 if (MAXS && (sum.maxSwitch > MAXS || ok.length < res.length)) bad.push(`switch ${sum.maxSwitch} ms > ${MAXS} or unfinished`);
 if (MAXG && (sum.heapGrowth > MAXG || sum.gpuGrowth > MAXG)) bad.push(`memory grew ${sum.heapGrowth}/${sum.gpuGrowth} MB > ${MAXG}`);
 if ((MAXF || MAXW) && !W.length) bad.push("no switch into a scene made ready beforehand");
+if (ALLWARM && W.length < res.length) bad.push(`${res.length - W.length} switch(es) into a scene not made ready beforehand`);
 if (MAXF && sum.maxWarmFirst > MAXF) bad.push(`first frame of a warm switch ${sum.maxWarmFirst} ms > ${MAXF}`);
 if (MAXW && sum.maxWarm > MAXW) bad.push(`warm switch ${sum.maxWarm} ms > ${MAXW}`);
+if (MAXP && sum.maxWarmPrep > MAXP) bad.push(`preparation of a warm switch ${sum.maxWarmPrep} ms > ${MAXP}`);
+if ((MAXF || MAXW || MAXP) && sum.earlyPills) bad.push(`progress pill shown within 1 s on ${sum.earlyPills} warm switch(es)`);
 if (errs.length) bad.push(errs.length + " page errors");
 if (sum.lost) bad.push("context lost");
 if (bad.length) {console.log("FAIL", bad.join("; "));process.exit(1)}

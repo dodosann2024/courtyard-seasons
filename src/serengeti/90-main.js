@@ -16,10 +16,10 @@ skyDome.onBeforeRender=(ren,scn,cam)=>{if(cam===De&&!(_shF++&1))ren.shadowMap.ne
    made by then, so the shadow-only stand-ins on L6 are let in for that pass alone. */
 /* three fills the shadow map before it sets up the frame's lights, so the first frame after another scene would draw the
    casters with that scene's lights (the yard's lanterns) and link depth programs for them: that frame, under the page
-   turn's full haze, keeps the map for the next one (a slow GPU, shown without the haze, draws it) */
+   turn, keeps the map for the next one (a slow GPU, shown without the haze, draws it) */
 let _shFresh=false;
 if(Cn){const sr=Cn.shadowMap.render;Cn.shadowMap.render=function(l,s,c){
-  if(_shFresh&&c===De&&!window.__serBusy){_shFresh=false;if(REV.k<.05)return}
+  if(_shFresh&&c===De&&!window.__serBusy){_shFresh=false;if(!REV.t0)return}
   if(c!==De||c.layers.mask!==LMASK)return sr.call(this,l,s,c);c.layers.mask=LMASK|SHMASK;try{sr.call(this,l,s,c)}finally{c.layers.mask=LMASK}}}
 /* the scene is not cut in: it comes out of a haze (applyLighting) over two seconds while the view eases in from a little
    further out, from when nothing covers it (the loading screen starting to fade, the page turn done). A press or the wheel
@@ -29,7 +29,9 @@ const _rv=new V3(),slowGPU=()=>!window.__cyNoHold&&!!(window.__cySlow&&window.__
 function reveal(){const n=performance.now(),sl=slowGPU();
   if(!REV.t0){if(sl){REV.k=1;return}const ld=document.getElementById("ld");if(window.__cyTurn||window.__cyFade||ld&&!ld.classList.contains("gone"))return;REV.t0=n;
     if(REV.cam&&Ce)REV.d=De.position.distanceTo(Ce.target)*.08}
-  REV.k=sl?1:ss(0,1,(n-REV.t0)/2000);
+  /* from .6 (the island already in its colours under a light haze, never a white shape), a drawn frame taking it on by a
+     tenth at most so a stalled frame does not jump it, and through within five seconds */
+  const k=.6+.4*ss(0,1,(n-REV.t0)/2000);REV.k=sl||k>=1||n-REV.t0>5e3?1:Math.min(k,Math.max(REV.k,.6)+.1);
   if(REV.cam&&Ce){const o=REV.d*(1-REV.k);_rv.copy(De.position).sub(Ce.target).normalize().multiplyScalar(o-REV.o);De.position.add(_rv);REV.o=o}}
 if(Cn)for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{REV.cam=false},{passive:true});
 function update(dt){
@@ -78,7 +80,7 @@ let _relT=0,_rel=false;
 const REL_MS=()=>window.__serRelMs!=null?+window.__serRelMs:MOB?60000:-1;
 window.__serRewarm=on=>{if(!_rel||!window.__serWarm)return null;_rel=false;return window.__serWarm(on)};
 function show(on){
-  if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:0,t0:0,o:0,d:0,cam:!X.dbg});
+  if(on&&!root.visible)Object.assign(REV,{k:slowGPU()?1:.6,t0:0,o:0,d:0,cam:!X.dbg});
   if(on&&!root.visible)_shFresh=true;root.visible=on;if(on)De.layers.mask=LMASK;else if(De.layers.mask===LMASK)De.layers.mask=1;window.__serA=on;grade.enabled=on;composerSamples(on?MSAA:0);
   if(bloom){if(on){if(!_bloomSave)_bloomSave={t:bloom.threshold,s:bloom.strength,r:bloom.radius};bloom.threshold=.9;bloom.strength=.2;bloom.radius=.45}
     else if(_bloomSave){bloom.threshold=_bloomSave.t;bloom.strength=_bloomSave.s;bloom.radius=_bloomSave.r;_bloomSave=null}}

@@ -4,7 +4,11 @@
 // allocation counted in and every delete counted out) and the JS heap after a forced GC; then optionally the savanna's orbit
 // (frames drawn per second and main-thread ms per frame).
 // node tools/e2e/switch-stress.mjs [--origin URL] [--order a,b,c] [--rounds 1] [--cpu 4] [--orbit 10] [--out file.json]
-//   [--max-task ms] [--max-switch ms] [--max-growth MB]   (limits make it exit 1, for CI)
+//   [--settle ms] [--max-task ms] [--max-switch ms] [--max-growth MB] [--max-first ms] [--max-warm ms]   (limits make it exit 1, for CI)
+// --settle: before each click, wait (at most that long) until the scene in view has made its neighbours ready in the background,
+// as a visitor looking at a scene for a while gives it time to. Per switch: first = click to the first frame of the new scene on
+// the screen (the page turn starting), ms = click to the switch done; warm = the new scene was ready beforehand (nothing to
+// prepare); the --max-first and --max-warm limits apply to warm switches into walled yards.
 // Without --origin it serves this checkout. SHOTS=dir saves a screenshot after each switch.
 import fs from "node:fs";
 import path from "node:path";
@@ -19,6 +23,7 @@ const ORIGIN = arg("origin", srv && srv.url);
 const ORDER = arg("order", "desert,serengeti,cn,eu,jp,kr,def,sea,kr,jp,eu,cn,serengeti,desert,def").split(",");
 const ROUNDS = +arg("rounds", 1), CPU = +arg("cpu", 4), ORBIT = +arg("orbit", 0), OUT = arg("out", "");
 const MAXT = +arg("max-task", 0), MAXS = +arg("max-switch", 0), MAXG = +arg("max-growth", 0), START = arg("start", "def");
+const SETTLE = +arg("settle", 0), MAXF = +arg("max-first", 0), MAXW = +arg("max-warm", 0);
 const SW_MS = +(process.env.SWITCH_MS || 300000), SHOTS = process.env.SHOTS;
 
 /* in the page before any script: long tasks, and a ledger of the bytes each WebGL object holds */
@@ -75,6 +80,9 @@ const res = [];let cur = START;const h0 = await heap();const g0 = await page.eva
 console.log(`start ${START}: heap ${h0.toFixed(0)} MB, gpu ${g0.toFixed(0)} MB`);
 for (let r = 0; r < ROUNDS; r++) for (const y of ORDER) {
   if (y === cur) continue;
+  if (SETTLE) {const w0 = Date.now();while (Date.now() - w0 < SETTLE && !(await page.evaluate(c => {const q = window.__cyPrep && window.__cyPrep();
+    if (!q || q.busy || q.pre) return false;const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
+    return [k[i - 1], k[i + 1]].filter(n => Y.includes(n)).every(n => q.warm[n])}, cur).catch(() => false))) await sleep(500)}
   const t0 = await page.evaluate(y => {const n = performance.now();document.body.classList.remove("col");
     const b = document.querySelector(`#gy [data-y="${y}"]`);b.click();return n}, y);
   let t1 = 0;const w0 = Date.now();
@@ -83,8 +91,10 @@ for (let r = 0; r < ROUNDS; r++) for (const y of ORDER) {
   const m = await page.evaluate((t0) => {const L = window.__lt.filter(e => e[0] + e[1] >= t0);return {maxTask: Math.round(Math.max(0, ...L.map(e => e[1]))), tasks: L.length,
     over50: Math.round(L.reduce((s, e) => s + Math.max(0, e[1] - 50), 0)), gpu: window.__gpuM.bytes / 1048576, lost: window.__gpuM.lost}}, t0);
   const hp = await heap();
-  const row = {from: cur, to: y, ms: t1 ? Math.round(t1 - t0) : -1, ...m, gpu: +m.gpu.toFixed(1), heap: +hp.toFixed(1)};
-  res.push(row);console.log(`${cur}->${y}: ${row.ms} ms, longest task ${row.maxTask} ms (${row.tasks} tasks, ${row.over50} ms over 50), gpu ${row.gpu} MB, heap ${row.heap} MB${row.lost ? ", LOST " + row.lost : ""}`);
+  const ex = await page.evaluate(() => {const s = window.__cySw, q = window.__cyPrep && window.__cyPrep(), L = q && q.log[q.log.length - 1];
+    return {tf: s && s.tf || 0, warm: !!(L && L.hit), ph: (L && L.y === s.y ? L.t.map(([k, t]) => k + ":" + t).join(" ") : "") + " | ui " + (s.ph || []).map(([k, t]) => k + ":" + t).join(" ")}});
+  const row = {from: cur, to: y, ms: t1 ? Math.round(t1 - t0) : -1, first: ex.tf ? Math.round(ex.tf - t0) : -1, warm: ex.warm, ph: ex.ph, ...m, gpu: +m.gpu.toFixed(1), heap: +hp.toFixed(1)};
+  res.push(row);console.log(`${cur}->${y}: ${row.ms} ms (first frame ${row.first} ms${row.warm ? ", warm" : ""}) [${row.ph}], longest task ${row.maxTask} ms (${row.tasks} tasks, ${row.over50} ms over 50), gpu ${row.gpu} MB, heap ${row.heap} MB${row.lost ? ", LOST " + row.lost : ""}`);
   if (SHOTS) {fs.mkdirSync(SHOTS, {recursive: true});await page.screenshot({path: `${SHOTS}/${String(res.length).padStart(2, "0")}_${y}.png`}).catch(() => {})}
   cur = y;
   if (!t1) {console.log("switch did not finish");break}
@@ -107,6 +117,7 @@ const sum = {origin: ORIGIN, cpu: CPU, switches: res.length, maxTask: Math.max(0
   heap0: +h0.toFixed(1), gpu0: +g0.toFixed(1), errs: errs.length, lost: Math.max(0, ...res.map(r => r.lost)), orbit};
 const half = Math.floor(res.length / 2);
 if (res.length >= 4) {sum.heapGrowth = +(res[res.length - 1].heap - res[half - 1].heap).toFixed(1);sum.gpuGrowth = +(res[res.length - 1].gpu - res[half - 1].gpu).toFixed(1)}
+const W = res.filter(r => r.warm);sum.warm = W.length;sum.maxWarmFirst = Math.max(0, ...W.map(r => r.first));sum.maxWarm = Math.max(0, ...W.map(r => r.ms));
 console.log("SUMMARY", JSON.stringify(sum));
 if (OUT) fs.writeFileSync(OUT, JSON.stringify({sum, res}, null, 1));
 await browser.close();srv && srv.close();
@@ -114,6 +125,9 @@ const bad = [];
 if (MAXT && sum.maxTask > MAXT) bad.push(`longest task ${sum.maxTask} ms > ${MAXT}`);
 if (MAXS && (sum.maxSwitch > MAXS || ok.length < res.length)) bad.push(`switch ${sum.maxSwitch} ms > ${MAXS} or unfinished`);
 if (MAXG && (sum.heapGrowth > MAXG || sum.gpuGrowth > MAXG)) bad.push(`memory grew ${sum.heapGrowth}/${sum.gpuGrowth} MB > ${MAXG}`);
+if ((MAXF || MAXW) && !W.length) bad.push("no switch into a scene made ready beforehand");
+if (MAXF && sum.maxWarmFirst > MAXF) bad.push(`first frame of a warm switch ${sum.maxWarmFirst} ms > ${MAXF}`);
+if (MAXW && sum.maxWarm > MAXW) bad.push(`warm switch ${sum.maxWarm} ms > ${MAXW}`);
 if (errs.length) bad.push(errs.length + " page errors");
 if (sum.lost) bad.push("context lost");
 if (bad.length) {console.log("FAIL", bad.join("; "));process.exit(1)}

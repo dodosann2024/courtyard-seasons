@@ -5865,11 +5865,20 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
       Cn.getPixelRatio()!==r&&(Cn.setPixelRatio(r),Ta.setPixelRatio(r));
       t.sh?(sh0||(sh0=pi.shadow.mapSize.x),shadow(Math.min(sh0,t.sh))):sh0&&(shadow(sh0),sh0=0)},
     arm=ms=>{let n=performance.now();chk=n+250,end=Math.max(end,n+ms),good=0,ok=!1},
-    drawn=()=>{let o=Ta.passes[Ta.passes.length-1],lo=765,hi=0;if(!o||o.enabled===!1)return!0;
-      let s=o.renderToScreen;Cn.setRenderTarget(T8),Cn.clear(),o.renderToScreen=!1,o.render(Cn,T8,Ta.writeBuffer,0,!1),o.renderToScreen=s;
-      Cn.readRenderTargetPixels(T8,0,0,8,8,px),Cn.setRenderTarget(null);
-      for(let[x,y]of P){let i=((y*8|0)*8+(x*8|0))*4,v=px[i]+px[i+1]+px[i+2];lo=Math.min(lo,v),hi=Math.max(hi,v)}
+    rend=()=>{let o=Ta.passes[Ta.passes.length-1];if(!o||o.enabled===!1)return!1;
+      let s=o.renderToScreen;Cn.setRenderTarget(T8),Cn.clear(),o.renderToScreen=!1,o.render(Cn,T8,Ta.writeBuffer,0,!1),o.renderToScreen=s;return!0},
+    judge=()=>{let lo=765,hi=0;for(let[x,y]of P){let i=((y*8|0)*8+(x*8|0))*4,v=px[i]+px[i+1]+px[i+2];lo=Math.min(lo,v),hi=Math.max(hi,v)}
       return hi>=60||hi-lo>12},
+    drawn=()=>{if(!rend())return!0;Cn.readRenderTargetPixels(T8,0,0,8,8,px),Cn.setRenderTarget(null);return judge()},
+    /* the same, read back without waiting: the pixels go to a buffer behind a fence and are taken at a later check once the GPU
+       is through them (null till then); a plain read waits for the whole frame queue, a hitch every check in the desert */
+    W2=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let pb=null,pf=null;
+  const drawnA=()=>{if(!W2)return drawn();
+      if(pf){if(gl.getSyncParameter(pf,gl.SYNC_STATUS)!==gl.SIGNALED)return null;gl.deleteSync(pf),pf=null;
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pb),gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,px,0,256),gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);return judge()}
+      if(!rend())return!0;pb||(pb=gl.createBuffer(),gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pb),gl.bufferData(gl.PIXEL_PACK_BUFFER,256,gl.STREAM_READ));
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pb),gl.readPixels(0,0,8,8,gl.RGBA,gl.UNSIGNED_BYTE,0),gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null),Cn.setRenderTarget(null);
+      pf=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush();return null},
     rebuild=()=>{for(let p of Ta.passes)for(let k in p){let m=p[k];for(let x of Array.isArray(m)?m:[m])x&&x.isMaterial&&(x.needsUpdate=!0)}};
   let fs=0,pw=0,pm=0;
   if(typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext){const R0=Cn.render.bind(Cn),
@@ -5881,7 +5890,7 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
         p._outputColorSpace=Cn.outputColorSpace,p._toneMapping=t,m.defines={},_e.getTransfer(p._outputColorSpace)===ke&&(m.defines.SRGB_TRANSFER=""),d&&(m.defines[d+"_TONE_MAPPING"]=""),m.needsUpdate=!0}
       for(let k in p){let m=p[k];for(let x of Array.isArray(m)?m:[m])x&&x.isMaterial&&(fin(x),L.push([new j(ty,x),p.renderToScreen]))}}return L}}
   Cn.domElement.addEventListener("webglcontextlost",()=>ev("lost"));
-  Cn.domElement.addEventListener("webglcontextrestored",()=>{lost++,lv=Math.min(2,lv+1),apply(),bad=0,direct=!1,gone=!1,wk&&des&&arm(15e3),ev("restored")});
+  Cn.domElement.addEventListener("webglcontextrestored",()=>{pb=pf=null,lost++,lv=Math.min(2,lv+1),apply(),bad=0,direct=!1,gone=!1,wk&&des&&arm(15e3),ev("restored")});
   /* the composer's passes' materials as their first run leaves them (and those of a yard's own passes, given), each on the quad
      it is drawn with and whether it is drawn to the screen: for a yard to have their programs made before its first frame */
   window.__cyPassMats=X=>pm?pm(X):[];
@@ -5901,8 +5910,8 @@ var CYq=(()=>{const ua=navigator.userAgent,wk=/^Apple/.test(navigator.vendor||""
       if((window.CY||{}).cur==="serengeti"&&!CYser.d)return;pw&&pw();if(direct&&des)Cn.setRenderTarget(null),Cn.render(Jt,De);else if(des)Ta.render();else{const h=CYgate.pre();try{Ta.render()}finally{CYgate.post(h)}}window.__cyVeil&&window.__desA&&!window.__cyDF&&(window.__cyDF=CYpace.ok?-1:1);
       if(!wk||!des||gl.isContextLost())return;let n=performance.now();
       if(!dd&&window.__desProg&&window.__desProg().done){dd=!0,t0=n,arm(3e4);return}
-      if(n<chk)return;
-      if(drawn()){bad=0,good++,!ok&&good>=2&&(ok=!0,ev("ok"));chk=n+(!ok||n-t0<5e3?250:n<end?1e3:2e3);return}
+      if(n<chk)return;const dr=drawnA();if(dr===null){chk=n+50;return}
+      if(dr){bad=0,good++,!ok&&good>=2&&(ok=!0,ev("ok"));chk=n+(!ok||n-t0<5e3?250:n<end?1e3:2e3);return}
       bad++,heal++,good=0,ok=!1,chk=n+250,log.length<20&&log.push([bad,t0?+((n-t0)/1e3).toFixed(1):null]),ev("dark");
       bad===8&&rebuild(),bad===16&&(direct=!0),bad>=24&&!gone&&(gone=!0,ev("black"))}}})();
 CYq.style(Qc);window.__cyq=CYq.q;window.__cyCheck=CYq.check;

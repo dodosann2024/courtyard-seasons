@@ -49,6 +49,11 @@ jobs:
         timeout-minutes: 50
         if: always()
         run: node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
+      - name: Before/after
+        if: always()
+        run: |
+          python3 tools/perf/compare.py perf-main-webkit.json perf-webkit.json --md "$GITHUB_STEP_SUMMARY"
+          python3 tools/perf/compare.py perf-main-webkit-iphone.json perf-webkit-iphone.json --md "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

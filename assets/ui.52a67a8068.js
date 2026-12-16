@@ -93,7 +93,8 @@ function snap(){return new Promise(res=>requestAnimationFrame(()=>{
 /* a page for the turn from any picture: fitted to the screen's shape (cover, centred) at most 1200 px tall, with the small
    blurred copy the curl's back and shadow sample */
 function page(img,iw,ih,g){const W=innerWidth,H=innerHeight,ch=Math.min(1200,Math.round(H*Math.min(devicePixelRatio||1,2))),cw=Math.max(2,Math.round(ch*W/H));
-  const a=document.createElement("canvas");a.width=cw;a.height=ch;const x=a.getContext("2d"),k=Math.max(cw/iw,ch/ih);
+  /* kept in memory, not on the GPU: uploading a GPU canvas to the turn's context waits behind the scene's frame in flight */
+  const a=document.createElement("canvas");a.width=cw;a.height=ch;const x=a.getContext("2d",{willReadFrequently:true}),k=Math.max(cw/iw,ch/ih);
   x.imageSmoothingQuality="high";x.drawImage(img,(cw-iw*k)/2,(ch-ih*k)/2,iw*k,ih*k);
   if(g&&g.w){x.globalCompositeOperation="saturation";x.fillStyle="rgba(128,128,128,.55)";x.fillRect(0,0,cw,ch);
     x.globalCompositeOperation="source-over";x.fillStyle=g.w>1?"rgba(225,230,238,.28)":"rgba(150,160,172,.3)";x.fillRect(0,0,cw,ch)}
@@ -101,7 +102,7 @@ function page(img,iw,ih,g){const W=innerWidth,H=innerHeight,ch=Math.min(1200,Mat
     x.globalCompositeOperation="source-over";x.fillStyle=`rgba(6,10,26,${g.n*.3})`;x.fillRect(0,0,cw,ch)}
   x.globalCompositeOperation="source-over";
   let b=a,bw=cw,bh=ch;
-  while(bw>96){const nw=Math.max(48,bw>>1),nh=Math.max(24,Math.round(bh*nw/bw)),c=document.createElement("canvas");c.width=nw;c.height=nh;const cx=c.getContext("2d");cx.imageSmoothingQuality="high";cx.drawImage(b,0,0,nw,nh);b=c;bw=nw;bh=nh}
+  while(bw>96){const nw=Math.max(48,bw>>1),nh=Math.max(24,Math.round(bh*nw/bw)),c=document.createElement("canvas");c.width=nw;c.height=nh;const cx=c.getContext("2d",{willReadFrequently:true});cx.imageSmoothingQuality="high";cx.drawImage(b,0,0,nw,nh);b=c;bw=nw;bh=nh}
   return{sharp:a,blur:b,w:W,h:H}}
 /* the scene as it is, made small: the old page of a switch. A fresh frame is drawn for it (the drawing buffer is not kept) */
 function snapLow(){return new Promise(res=>requestAnimationFrame(()=>{
@@ -135,9 +136,12 @@ function poGrade(){const c=window.__cel&&window.__cel(),m=($("[data-m].on")||{da
 /* the posters of the scenes beside this one are decoded ahead (the neighbours in the panel and the walled yards) */
 function poWarm(){if(!C.po)return;const i=Y.indexOf(cur);for(const y of Y)if(y!==cur){const u=poUrl(y);if(u!==C.th[y])poBlob(u)}
   for(const y of[Y[i-1],Y[i+1]])if(y){const u=poUrl(y);if(u!==C.th[y])poImg(u)}}
-function preCap(){if(busy||!ready||!window.__firstFrame)return;const n=performance.now();if(PRE&&PRE.y===cur&&n-PRE.t<1500&&PRE.at>=touchT)return;
-  const p={y:cur,t:n,at:n};p.p=snapLow().catch(()=>null);p.p.then(v=>p.ok=!!v);PRE=p}
-window.__cyPreOk=()=>!!(PRE&&PRE.ok&&PRE.y===cur&&PRE.at>=touchT);
+/* a capture stays good while the view is untouched and the season, night and weather unchanged; the panel opening retakes one
+   older than 1.5 s, a press on a scene button only when there is none (it would draw the scene just before the click) */
+const preOk=a=>!!(PRE&&PRE.y===cur&&PRE.at>=touchT&&PRE.k===stKey()&&performance.now()-PRE.t<a);
+function preCap(a=1500){if(busy||!ready||!window.__firstFrame||preOk(a))return;const n=performance.now();
+  const p={y:cur,t:n,at:n,k:stKey()};p.p=snapLow().catch(()=>null);p.p.then(v=>p.ok=!!v);PRE=p}
+window.__cyPreOk=()=>preOk(3e4)&&!!PRE.ok;
 /* the scene captured once it is in, from its default view and with nothing turned by hand, for the next switch back to it */
 function sesCap(y){const k=stKey(),t0=touchT;setTimeout(()=>(window.requestIdleCallback||setTimeout)(async()=>{
   if(cur!==y||busy||touchT!==t0||document.hidden||stKey()!==k)return;if(window.__cySlow&&window.__cySlow())return;
@@ -145,7 +149,7 @@ function sesCap(y){const k=stKey(),t0=touchT;setTimeout(()=>(window.requestIdleC
 /* a touch, drag or wheel on the scene moves the view off its default: captures taken before it are stale */
 for(const e of["pointerdown","wheel"])addEventListener(e,ev=>{if(ev.target===sceneCanvas())touchT=performance.now()},{capture:true,passive:true});
 /* the old page is taken as the panel opens or a scene button is pressed */
-addEventListener("pointerdown",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-y]");if(b){preCap();b.dataset.y!==cur&&poster(b.dataset.y)}},{capture:true,passive:true});
+addEventListener("pointerdown",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-y]");if(b){preCap(3e4);b.dataset.y!==cur&&poster(b.dataset.y)}},{capture:true,passive:true});
 new MutationObserver(()=>{if(!document.body.classList.contains("col")){preCap();poWarm()}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
 
 /* ---------- page-curl renderer (raw WebGL on an overlay canvas) ---------- */
@@ -416,7 +420,7 @@ async function go(y,dir,push){
        poster was decoded ahead (its decode is given a quarter of a second, else the switch takes the path below) */
     const newP=flat||reduce?null:await Promise.race([poster(y),sleep(250).then(()=>null)]);
     if(newP){
-      const pre=PRE&&PRE.y===cur&&PRE.at>=touchT&&performance.now()-PRE.t<1e4?PRE.p:null;PRE=null;
+      const pre=preOk(3e4)?PRE.p:null;PRE=null;
       const oldS=(pre&&await pre)||await snapLow();ph("snap");
       if(oldS&&showFlat(oldS)){window.__cyTurn=1;
         if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newP];

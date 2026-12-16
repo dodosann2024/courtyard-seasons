@@ -50,12 +50,16 @@ const log = [];let cur = START;
 for (const y of ORDER) {
   if (SETTLE) {if (rec) {await rec.stop();rec = null}const w0 = Date.now();while (Date.now() - w0 < SETTLE && !(await ready(cur))) await sleep(5000);await film()}
   await page.evaluate(() => document.body.classList.remove("col"));
-  /* the sheet slides up: its button is pressed once it stands still on the screen */
-  const box = await page.waitForFunction(y => {const b = document.querySelector(`#gy [data-y="${y}"]`), r = b.getBoundingClientRect(), k = r.top + "," + r.left;
-    const ok = r.bottom < innerHeight - 8 && window.__vk === k;window.__vk = k;return ok && [r.left + r.width / 2, r.top + r.height / 2]}, {timeout: 60000, polling: 300}, y).then(h => h.jsonValue());
+  /* the sheet slides up: its button is pressed once it stands still on the screen and is what a press there lands on (a
+     software-GL frame can hold the slide for a moment, so standing still between two looks alone does not mean it is up) */
+  const at = () => page.waitForFunction(y => {const b = document.querySelector(`#gy [data-y="${y}"]`), r = b.getBoundingClientRect(), k = r.top + "," + r.left;
+    const x = r.left + r.width / 2, z = r.top + r.height / 2, e = document.elementFromPoint(x, z);
+    const ok = r.bottom < innerHeight - 8 && window.__vk === k && !!e && e.closest("[data-y]") === b;window.__vk = k;return ok && [x, z]}, {timeout: 60000, polling: 300}, y).then(h => h.jsonValue());
+  let box = await at();
   /* the page takes the scene in view for the turn as the panel opens */
   {const w0 = Date.now();while (Date.now() - w0 < 3e4 && !(await page.evaluate(() => !window.__cyPreOk || window.__cyPreOk()).catch(() => true))) await sleep(200)}
   await sleep(300);await glide(box[0], box[1]);await sleep(250);
+  for (let i = 0; i < 5; i++) {const b2 = await at();if (Math.abs(b2[0] - box[0]) < 2 && Math.abs(b2[1] - box[1]) < 2) break;box = b2;await glide(box[0], box[1]);await sleep(250)}
   const t0 = await page.evaluate(() => performance.now());
   await page.mouse.down();await sleep(70);await page.mouse.up();
   await sleep(350);await page.evaluate(() => document.body.classList.add("col"));await glide(215, 860, 14);

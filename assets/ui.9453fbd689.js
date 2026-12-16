@@ -142,8 +142,9 @@ const preOk=a=>!!(PRE&&PRE.y===cur&&PRE.at>=touchT&&PRE.k===stKey()&&performance
 function preCap(a=1500){if(busy||!ready||!window.__firstFrame||preOk(a))return;const n=performance.now();
   const p={y:cur,t:n,at:n,k:stKey()};p.p=snapLow().catch(()=>null);p.p.then(v=>p.ok=!!v);PRE=p}
 window.__cyPreOk=()=>preOk(3e4)&&!!PRE.ok;
-/* the scene captured once it is in, from its default view and with nothing turned by hand, for the next switch back to it */
-function sesCap(y){const k=stKey(),t0=touchT;setTimeout(()=>(window.requestIdleCallback||setTimeout)(async()=>{
+/* the scene captured once it is in, from its default view and with nothing turned by hand, for the next switch back to it (not
+   the desert: a switch to it shows its cover over the poster instead) */
+function sesCap(y){if(y==="desert")return;const k=stKey(),t0=touchT;setTimeout(()=>(window.requestIdleCallback||setTimeout)(async()=>{
   if(cur!==y||busy||touchT!==t0||document.hidden||stKey()!==k)return;if(window.__cySlow&&window.__cySlow())return;
   const p=await snapLow();if(p&&cur===y&&touchT===t0){delete SES[y];SES[y]={k,p};const ks=Object.keys(SES);if(ks.length>4)delete SES[ks[0]]}},{timeout:3e3}),2500)}
 /* a touch, drag or wheel on the scene moves the view off its default: captures taken before it are stale */

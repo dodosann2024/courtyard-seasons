@@ -5710,12 +5710,12 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
       const R=roots(y),H=Y.filter(k=>k!==y).flatMap(roots);if(await CYwarm(on,()=>{},R,sea?null:pd(R),H)&&on()){warm[y]=res[y]=1;ph("warm")}}
     catch(e){L.err=String(e&&e.message||e)}
     finally{sea&&Qc===cur&&(De.layers.mask=lm);bg.y=null;on()&&bgKick(400)}}
-  /* with the walled yards beside it ready, the module scene beside the one in view is loaded and built hidden: the sea beside
-     the eu yard or the desert, the savanna beside the desert once the desert is all in (its models parsed) */
-  function modPre(cur){const i=Y.indexOf(cur),n=[Y[i+1],Y[i-1]],cn=navigator.connection||{};if(cn.saveData||window.__cyNoPre)return!1;
-    const m=n.includes("sea")&&!CYsea.p&&(window.CY||{}).sea?"sea":n.includes("serengeti")&&!CYser.p&&cur==="desert"&&CYdesert.d?"serengeti":null;if(!m)return!1;
+  /* with the walled yards beside it ready, the sea beside the eu yard is loaded and built hidden. Not beside the desert: a
+     module's script runs in one long task, which shows in the desert's frames, and under a switch's poster it does not */
+  function modPre(cur){const cn=navigator.connection||{};if(cn.saveData||window.__cyNoPre)return!1;
+    const m=cur==="eu"&&!CYsea.p&&(window.CY||{}).sea?"sea":null;if(!m)return!1;
     const g=bg.g,t0=performance.now(),L={y:m,from:cur,mod:1,t:[]};bg.y=m;bg.log.push(L);bg.log.length>24&&bg.log.shift();
-    const p=m==="sea"?CYsea(Qc==="sea",!0):CYser(Qc==="serengeti",!0);
+    const p=CYsea(Qc==="sea",!0);
     Promise.resolve(p).then(()=>{L.t.push(["module",Math.round(performance.now()-t0)])},()=>{}).then(()=>{bg.y=null;g===bg.g&&!st.busy&&Qc===cur&&bgKick(400)});return!0}
   /* then, while a walled yard is in view (the module scenes are heavy enough to draw), the walled yards further off, nearest first: built, polished and their programs linked (programs stay linked whatever
      is let go), then their buffers and textures let go again, so a cold switch to one only uploads them. The graphics memory
@@ -5802,12 +5802,9 @@ var CYdrev=(()=>{const R={k:1,t0:0,o:0,d:-1,cam:!1,fu:null},v=new P,c=new ie,S=n
   return f})();
 
 var CYserCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
-/* pre: the savanna's script run and its island built hidden while the desert is in view (CYP's background work); its warm-up
-   (programs, uploads: it shows the savanna for them) is left owed (pw) and done on the switch to it, under the page turn's poster */
-function CYser(on,pre){CYser.on=on;if((on||pre)&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{const pre=new Set(Jt.children);let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}CYP.own("serengeti",pre);const d=()=>{CYP.own("serengeti",pre);CYser.d=1;res()},c=()=>{const v=window.__serWarm;if(v&&!CYser.on){CYser.pw=1;d();return}v?Promise.resolve().then(()=>v(()=>CYser.on)).then(d,d):d()};Promise.resolve(w).then(c,c)};s.onerror=()=>{CYser.p=null;CYser.d=1;res()};document.head.appendChild(s)})}
-if(pre)return CYser.p;
-if(on&&CYser.p)CYser.p=CYser.p.then(()=>{if(CYser.pw&&CYser.on&&window.__serWarm){CYser.pw=0;window.__serShow&&window.__serShow(true);return window.__serWarm(()=>CYser.on)}}).catch(()=>{});
+function CYser(on){CYser.on=on;if(on&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{const pre=new Set(Jt.children);let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}CYP.own("serengeti",pre);const d=()=>{CYP.own("serengeti",pre);CYser.d=1;res()},c=()=>{const v=window.__serWarm;v?Promise.resolve().then(()=>v(()=>CYser.on)).then(d,d):d()};Promise.resolve(w).then(c,c)};s.onerror=()=>{CYser.p=null;CYser.d=1;res()};document.head.appendChild(s)})}
 if(CYser.p)CYser.p.then(()=>window.__serShow&&window.__serShow(CYser.on));window.__serShow&&window.__serShow(on);if(on&&CYser.d&&window.__serRewarm){const r=window.__serRewarm(()=>CYser.on);if(r)CYser.p=CYser.p.then(()=>r).catch(()=>{})}}
+
 /* pre: the sea's script run and its ocean built hidden while a scene beside it is in view; hidden, it leaves the camera's
    layers as the scene in view has them (its hide sets them for the walled yards) */
 function CYsea(on,pre){CYsea.on=on;if((on||pre)&&!CYsea.p&&(window.CY||{}).sea){CYsea.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.sea||"");s.onload=()=>{const pre=new Set(Jt.children);try{window.__seaInit&&window.__seaInit(CYX)}catch(e){}CYP.own("sea",pre);if(!CYsea.on&&window.__seaShow){const m=De.layers.mask;window.__seaShow(!1);De.layers.mask=m}CYsea.d=1;res()};s.onerror=()=>{CYsea.p=null;res()};document.head.appendChild(s)})}

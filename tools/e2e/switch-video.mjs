@@ -44,7 +44,7 @@ const parts = [];let rec = null;const film = async () => {const f = SETTLE ? `${
 const ready = c => page.evaluate(c => {const q = window.__cyPrep && window.__cyPrep();if (q && !q.warm) return true;if (!q || q.busy || q.pre) return false;
   const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
   const M = !!window.__cyModPre;
-  return [k[i - 1], k[i + 1]].every(n => !n || (Y.includes(n) || M && n === "sea" ? !!q.warm[n] : M && n === "serengeti" ? !!window.__serReady : true))}, c).catch(() => false);
+  return [k[i - 1], k[i + 1]].every(n => !n || (Y.includes(n) || M && n === "sea" && c === "eu" ? !!q.warm[n] : true))}, c).catch(() => false);
 if (!SETTLE) await film();
 const log = [];let cur = START;
 for (const y of ORDER) {

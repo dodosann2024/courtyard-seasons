@@ -11,7 +11,8 @@
 // the screen (the page turn starting), ms = click to the switch done; warm = the new scene was ready beforehand (nothing to
 // prepare), prep = the scene's own preparation (app.js), pill = when the progress pill came up; the --max-first, --max-warm and
 // --max-prep limits apply to warm switches into walled yards, which must also show no pill before the 1 s fallback.
-// --far: settling also waits for the walled yards further off to be built, polished and their programs linked in the background.
+// --far: in a walled yard, settling also waits for the walled yards further off to be built, polished and their programs linked in
+// the background (the app does that only while a walled yard is in view).
 // --max-any-first applies to every switch, cold or warm (first frame: the page turn onto the new scene's poster starting;
 // live = when the poster starts fading into the live scene).
 // --pace keeps the page's own pacing of software-GL frames (without it every frame is drawn, to measure their cost).
@@ -90,10 +91,10 @@ for (let r = 0; r < ROUNDS; r++) for (const y of ORDER) {
   if (y === cur) continue;
   if (SETTLE) {const w0 = Date.now();while (Date.now() - w0 < SETTLE && !(await page.evaluate(([c, F]) => {const q = window.__cyPrep && window.__cyPrep();
     if (q && !q.warm) return true;if (!q || q.busy || q.pre) return false;const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
-    /* where the app builds them in the background (__cyModPre): the sea made ready beside its neighbours, the savanna built hidden beside the desert */
+    /* where the app builds it in the background (__cyModPre): the sea made ready beside the eu yard */
     const M = !!window.__cyModPre;
-    return [k[i - 1], k[i + 1]].every(n => !n || (Y.includes(n) || M && n === "sea" ? !!q.warm[n] : M && n === "serengeti" ? !!window.__serReady : true)) &&
-      (!F || !q.lk || Y.every(n => n === c || q.warm[n] || q.lk[n]))}, [cur, FAR]).then(r => r).catch(() => false))) await sleep(5000)
+    return [k[i - 1], k[i + 1]].every(n => !n || (Y.includes(n) || M && n === "sea" && c === "eu" ? !!q.warm[n] : true)) &&
+      (!F || !q.lk || !Y.includes(c) || Y.every(n => n === c || q.warm[n] || q.lk[n]))}, [cur, FAR]).then(r => r).catch(() => false))) await sleep(5000)
     if (Date.now() - w0 >= SETTLE) console.log(`settle timed out in ${cur}:`, JSON.stringify(await page.evaluate(() => {const q = window.__cyPrep();return {warm: q.warm, pre: q.pre, log: q.prelog}})))}
   /* the panel opens, and the button is pressed once the page has taken the scene in view for the turn (as it does while
      a visitor looks over the panel) */

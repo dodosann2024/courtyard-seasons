@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-14]
+        os: [macos-15]
         cfg:
           - {name: webkit, args: "--browser webkit"}
           - {name: webkit-iphone, args: "--browser webkit --mobile"}

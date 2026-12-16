@@ -7,7 +7,7 @@
   if (window.__glp) return;
   const now = () => performance.now();
   const C = {draws: 0, tris: 0, inst: 0, link: 0, compile: 0, progSyncMs: 0, upMs: 0, upBytes: 0, bufMs: 0, bufBytes: 0,
-    readMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0};
+    readMs: 0, drawMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0};
   const P = window.__glp = {C, frames: [], marks: [], lt: [], slow: [], renderer: "", t0: now()};
   /* a GL call that held the page over 40 ms: where it was called from (WebKit has no profiler here; this is its attribution) */
   const slow = (n, t0) => {const d = now() - t0;if (d > 40 && P.slow.length < 400) P.slow.push({n, ms: Math.round(d), t: Math.round(t0), st: (new Error().stack || "").split("\n").slice(2, 18).map(x => x.trim().replace(/https?:\/\/[^/]+\//, "")).join(" < ")})};
@@ -20,11 +20,11 @@
   function wrap(proto) {
     if (!proto) return;
     const W = (name, f) => {const o = proto[name];if (o) proto[name] = function (...a) {return f.call(this, o, a)}};
-    W("drawArrays", function (o, a) {C.draws++;C.tris += triN(a[0], a[2]);return o.apply(this, a)});
-    W("drawElements", function (o, a) {C.draws++;C.tris += triN(a[0], a[1]);return o.apply(this, a)});
-    W("drawArraysInstanced", function (o, a) {C.draws++;C.inst += a[3];C.tris += triN(a[0], a[2]) * a[3];return o.apply(this, a)});
-    W("drawElementsInstanced", function (o, a) {C.draws++;C.inst += a[4];C.tris += triN(a[0], a[1]) * a[4];return o.apply(this, a)});
-    W("drawRangeElements", function (o, a) {C.draws++;C.tris += triN(a[0], a[3]);return o.apply(this, a)});
+    W("drawArrays", function (o, a) {C.draws++;C.tris += triN(a[0], a[2]);const t = now();try {return o.apply(this, a)} finally {C.drawMs += now() - t;slow("drawArrays", t)}});
+    W("drawElements", function (o, a) {C.draws++;C.tris += triN(a[0], a[1]);const t = now();try {return o.apply(this, a)} finally {C.drawMs += now() - t;slow("drawElements", t)}});
+    W("drawArraysInstanced", function (o, a) {C.draws++;C.inst += a[3];C.tris += triN(a[0], a[2]) * a[3];const t = now();try {return o.apply(this, a)} finally {C.drawMs += now() - t;slow("drawArraysInstanced", t)}});
+    W("drawElementsInstanced", function (o, a) {C.draws++;C.inst += a[4];C.tris += triN(a[0], a[1]) * a[4];const t = now();try {return o.apply(this, a)} finally {C.drawMs += now() - t;slow("drawElementsInstanced", t)}});
+    W("drawRangeElements", function (o, a) {C.draws++;C.tris += triN(a[0], a[3]);const t = now();try {return o.apply(this, a)} finally {C.drawMs += now() - t;slow("drawRangeElements", t)}});
     W("compileShader", function (o, a) {C.compile++;return o.apply(this, a)});
     W("linkProgram", function (o, a) {C.link++;return o.apply(this, a)});
     W("createProgram", function (o, a) {C.progs++;return o.apply(this, a)});
@@ -69,7 +69,7 @@
   function frame(t) {
     const d = {t: Math.round(t * 10) / 10, dt: lt ? Math.round((t - lt) * 10) / 10 : 0, draws: C.draws - last.draws, tris: C.tris - last.tris,
       link: C.link - last.link, sync: Math.round((C.progSyncMs - last.progSyncMs) * 10) / 10, up: Math.round((C.upMs - last.upMs) * 10) / 10,
-      upB: C.upBytes - last.upBytes, buf: Math.round((C.bufMs - last.bufMs) * 10) / 10, rd: Math.round((C.readMs - last.readMs) * 10) / 10};
+      upB: C.upBytes - last.upBytes, buf: Math.round((C.bufMs - last.bufMs) * 10) / 10, rd: Math.round((C.readMs - last.readMs) * 10) / 10, dr: Math.round((C.drawMs - last.drawMs) * 10) / 10};
     lt = t;last = {...C};P.frames.push(d);if (P.frames.length > MAX) P.frames.splice(0, P.frames.length - MAX);
     requestAnimationFrame(frame)}
   requestAnimationFrame(frame);

@@ -49,11 +49,11 @@ const pct = (a, p) => {if (!a.length) return 0;const s = [...a].sort((x, y) => x
 const r1 = x => Math.round(x * 10) / 10;
 function frameStats(fr) {
   const dts = fr.map(f => f.dt).filter(x => x > 0);
-  const longF = fr.filter(f => f.dt > 50).map(f => ({t: Math.round(f.t), dt: f.dt, link: f.link, sync: f.sync, up: f.up, upMB: r1(f.upB / 1048576), buf: f.buf, rd: f.rd, draws: f.draws}));
+  const longF = fr.filter(f => f.dt > 50).map(f => ({t: Math.round(f.t), dt: f.dt, link: f.link, sync: f.sync, up: f.up, upMB: r1(f.upB / 1048576), buf: f.buf, rd: f.rd, dr: f.dr, draws: f.draws}));
   return {n: dts.length, p50: r1(pct(dts, 50)), p95: r1(pct(dts, 95)), p99: r1(pct(dts, 99)), max: r1(Math.max(0, ...dts)), over33: dts.filter(x => x > 33.4).length,
     over50: dts.filter(x => x > 50).length, drawsAvg: Math.round(fr.reduce((s, f) => s + f.draws, 0) / Math.max(1, fr.length)),
     trisAvg: Math.round(fr.reduce((s, f) => s + f.tris, 0) / Math.max(1, fr.length)), link: fr.reduce((s, f) => s + f.link, 0),
-    syncMs: r1(fr.reduce((s, f) => s + f.sync, 0)), upMs: r1(fr.reduce((s, f) => s + f.up, 0)), upMB: r1(fr.reduce((s, f) => s + f.upB, 0) / 1048576),
+    syncMs: r1(fr.reduce((s, f) => s + f.sync, 0)), drawMs: r1(fr.reduce((s, f) => s + (f.dr || 0), 0)), upMs: r1(fr.reduce((s, f) => s + f.up, 0)), upMB: r1(fr.reduce((s, f) => s + f.upB, 0) / 1048576),
     bufMs: r1(fr.reduce((s, f) => s + f.buf, 0)), readMs: r1(fr.reduce((s, f) => s + f.rd, 0)), longest: longF.sort((a, b) => b.dt - a.dt).slice(0, 8)};
 }
 

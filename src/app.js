@@ -5586,7 +5586,7 @@ const CYgate=(()=>{let ok=new WeakSet,pend=new WeakMap,on=0,PAR=null,fr=0,key=""
    whole scene; then linked one by one (with KHR_parallel_shader_compile the driver links them off the main thread and each is
    collected once done); the textures uploaded; the buffers by draws into a target of one pixel, some 60k vertices at a time;
    the first frame; and the GPU let finish. Its steps and the programs there are by then are kept in window.__cyWarmT. on() false stops it (false returned); p(f) is told how far it is */
-async function CYwarm(on,p,all,clip,bg){const SK=new Set(bg||[]);const WT=bg?[]:window.__cyWarmT=[["start",performance.now()]],ph=k=>WT.push([k+" p"+Cn.info.programs.length,performance.now()]);const rt=Ta.readBuffer||null,PR=Cn.properties,M=De.layers.mask,L=[[],[],[],[]],ms=[],seen=new Set,dk=new Set,mats=new Set,vm=new Set;
+async function CYwarm(on,p,all,clip,bg,lk){const SK=new Set(bg||[]);const WT=bg?[]:window.__cyWarmT=[["start",performance.now()]],ph=k=>WT.push([k+" p"+Cn.info.programs.length,performance.now()]);const rt=Ta.readBuffer||null,PR=Cn.properties,M=De.layers.mask,L=[[],[],[],[]],ms=[],seen=new Set,dk=new Set,mats=new Set,vm=new Set;
   let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
   const put=o=>{if(seen.has(o)||!o.material)return;seen.add(o);const q=Object.create(o);q.children=[];L[0].push(q);
     o.geometry&&ms.push(o);for(const m of[].concat(o.material))vm.add(m);const d=CYtwin(o,dk);d&&L[1].push(d)};
@@ -5616,7 +5616,7 @@ async function CYwarm(on,p,all,clip,bg){const SK=new Set(bg||[]);const WT=bg?[]:
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>(kn?9e3:6e3);
     for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
     p(.4+.2*(1-G.length/g0));await CYtick()}
-  ph("linked "+g0);const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
+  ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
   const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
   ph("textures "+T.length);if(rt&&ms.length){const r=rt.clone();r.samples=0;r.setSize(1,1);
@@ -5681,7 +5681,9 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   /* the walled yards beside a scene in the panel's order are kept built and made ready (programs linked, textures and buffers
      on the GPU) while it is in view, so a switch to one has nothing left to do: at most the scene in view and its two
      neighbours hold graphics memory, the rest let go of it as before (evict) */
-  const WY=new Set(Y.filter(y=>!mod(y))),warm={},NB=y=>{const i=Y.indexOf(y);return[Y[i+1],Y[i-1]].filter(k=>k&&WY.has(k))},KS=y=>new Set([y,...NB(y)]);
+  /* the sea counts among them once its script has run (built hidden beside a scene next to it: see bgRun); the desert and the
+     savanna, which hold far more, do not */
+  const WY=new Set(Y.filter(y=>!mod(y))),warm={},KN=k=>WY.has(k)||k==="sea"&&!!CYsea.d,NB=y=>{const i=Y.indexOf(y);return[Y[i+1],Y[i-1]].filter(k=>k&&KN(k))},KS=y=>new Set([y,...NB(y)]);
   /* a walled yard built a piece at a time: one left part-way (a switch, or the scene in view changing) is carried on from there */
   const BG={};
   async function build(y,on){if(y==="jp"){if(!jp()){Ci=qy();Ci.visible=Qc==="jp";YX.rc=0}if(!YX.rc){YX.rc=1;const G=jp();try{XjpRain(G)}catch(e){}try{XjpBridgeClear(G)}catch(e){}try{XjpGravel(G)}catch(e){}try{XjpHL()}catch(e){}}await CYnext();return}
@@ -5694,15 +5696,38 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   const bg={y:null,g:0,log:[]};let bgT=0;
   function bgKick(ms){clearTimeout(bgT);bgT=setTimeout(()=>(window.requestIdleCallback||setTimeout)(bgRun,{timeout:2e3}),ms)}
   async function bgRun(){if(bg.y||st.busy||lost||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
-    const cur=Qc,y=NB(cur).find(k=>!warm[k]);if(!y)return;
+    const cur=Qc,y=NB(cur).find(k=>!warm[k]);if(!y){modPre(cur)||far(cur);return}
     const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost(),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
-    try{await build(y,on);if(!on())return;ph("build");
-      await window.__XP.prep(y,on);if(!on())return;ph("polish");
-      const R=roots(y),H=Y.filter(k=>k!==y).flatMap(roots);if(await CYwarm(on,()=>{},R,pd(R),H)&&on()){warm[y]=res[y]=1;ph("warm")}}
+    /* the sea draws on camera layer 2 only: enabled while it is made ready (its root stays hidden between the slices) */
+    const sea=y==="sea",lm=De.layers.mask;
+    try{if(!sea){await build(y,on);if(!on())return;ph("build");
+      await window.__XP.prep(y,on);if(!on())return;ph("polish")}
+      sea&&De.layers.enable(2);
+      const R=roots(y),H=Y.filter(k=>k!==y).flatMap(roots);if(await CYwarm(on,()=>{},R,sea?null:pd(R),H)&&on()){warm[y]=res[y]=1;ph("warm")}}
     catch(e){L.err=String(e&&e.message||e)}
-    finally{bg.y=null;on()&&bgKick(400)}}
-  async function prep(y,why){const g=++st.gen,on=()=>g===st.gen&&!gl().isContextLost(),t0=performance.now(),L={y,why,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
+    finally{sea&&Qc===cur&&(De.layers.mask=lm);bg.y=null;on()&&bgKick(400)}}
+  /* with the walled yards beside it ready, the module scene beside the one in view is loaded and built hidden: the sea beside
+     the eu yard or the desert, the savanna beside the desert once the desert is all in (its models parsed) */
+  function modPre(cur){const i=Y.indexOf(cur),n=[Y[i+1],Y[i-1]],cn=navigator.connection||{};if(cn.saveData||window.__cyNoPre)return!1;
+    const m=n.includes("sea")&&!CYsea.p&&(window.CY||{}).sea?"sea":n.includes("serengeti")&&!CYser.p&&cur==="desert"&&CYdesert.d?"serengeti":null;if(!m)return!1;
+    const g=bg.g,t0=performance.now(),L={y:m,from:cur,mod:1,t:[]};bg.y=m;bg.log.push(L);bg.log.length>24&&bg.log.shift();
+    const p=m==="sea"?CYsea(Qc==="sea",!0):CYser(Qc==="serengeti",!0);
+    Promise.resolve(p).then(()=>{L.t.push(["module",Math.round(performance.now()-t0)])},()=>{}).then(()=>{bg.y=null;g===bg.g&&!st.busy&&Qc===cur&&bgKick(400)});return!0}
+  /* then the walled yards further off, nearest first: built, polished and their programs linked (programs stay linked whatever
+     is let go), then their buffers and textures let go again, so a cold switch to one only uploads them. The graphics memory
+     holds one such yard at a time beside the scene in view and its neighbours, while it is polished (its top-down passes) */
+  const lk={};
+  async function far(cur){if(window.__cyNoPre||(navigator.connection||{}).saveData)return;const i=Y.indexOf(cur);
+    const y=[...WY].filter(k=>!lk[k]&&!warm[k]&&!KS(cur).has(k)).sort((a,b)=>Math.abs(Y.indexOf(a)-i)-Math.abs(Y.indexOf(b)-i))[0];if(!y)return;
+    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost(),t0=performance.now(),L={y,from:cur,far:1,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
+    bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
+    try{window.__cyFd&&window.__cyFd(y);await build(y,on);if(!on())return;ph("build");
+      await window.__XP.prep(y,on);if(!on())return;ph("polish");
+      const R=roots(y),H=Y.filter(k=>k!==y).flatMap(roots);if(await CYwarm(on,()=>{},R,pd(R),H,1)&&on()){lk[y]=1;ph("linked")}}
+    catch(e){L.err=String(e&&e.message||e)}
+    finally{res[y]=1;if(!st.busy)try{await evict(KS(Qc),()=>!st.busy&&!gl().isContextLost());ph("evict")}catch(e){}bg.y=null;on()&&bgKick(400)}}
+  async function prep(y,why){WY.has(y)&&window.__cyFd&&window.__cyFd(y);const g=++st.gen,on=()=>g===st.gen&&!gl().isContextLost(),t0=performance.now(),L={y,why,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     st.y=y;st.busy=1;st.p=0;st.hold=1;st.log.push(L);st.log.length>24&&st.log.shift();
     const P=(a,b)=>f=>{on()&&(st.p=Math.max(st.p,a+(b-a)*Math.min(1,Math.max(0,f))))};
     try{await CYnext();
@@ -5713,6 +5738,8 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
         const ser=y==="serengeti",prog=()=>{const f=window.__serProg;ser&&f&&P(.02,first?.85:.3)(f())};
         if(M.p){let done=0;M.p.then(()=>{done=1},()=>{done=1});while(!done&&on()){prog();await CYtick()}}
         if(!on())return;ph("module");
+        /* made ready in the background beside the last scene and still on the GPU */
+        if(warm[y]&&res[y]){P(0,1)(1);CYgate.mark();L.hit=1;return}
         if(y==="desert"&&first){for(const t=performance.now();!CYdesert.d&&on()&&performance.now()-t<6e4;)await CYtick();res[y]=1;return}
         if(ser&&first){res[y]=1;return}}
       else if(WY.has(y)){const w=warm[y];await build(y,on);if(!on())return;ph("build");
@@ -5727,18 +5754,18 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   /* the scene drawn with what it has (ui.js's watchdog: a preparation that has not finished in time) */
   function release(){if(!st.busy)return;st.gen++;st.busy=0;st.hold=0;st.p=1;st.log.length&&(st.log[st.log.length-1].wd=1)}
   let lost=0;{const k=()=>window.__firstFrame?bgKick(3e3):setTimeout(k,500);k()}
-  Cn.domElement.addEventListener("webglcontextlost",()=>{lost=1;st.gen++;bg.g++;st.busy=0;st.hold=0;for(const y of Y)res[y]=warm[y]=0;CYgate.lost()});
+  Cn.domElement.addEventListener("webglcontextlost",()=>{lost=1;st.gen++;bg.g++;st.busy=0;st.hold=0;for(const y of Y)res[y]=warm[y]=lk[y]=0;CYgate.lost()});
   /* back from a lost context: every program, texture and buffer is gone; the scene in view is prepared again under the
      pill ("场景恢复中…"), then drawn ("ready") */
   Cn.domElement.addEventListener("webglcontextrestored",()=>{lost=0;st.p=0;st.busy=1;st.hold=1;setTimeout(()=>{prep(Qc,"restored").then(()=>document.dispatchEvent(new CustomEvent("cy-gl",{detail:"ready"})))},50)});
   return{
     /* a switch to y (nr): prepared from now on; the first load (nr's first call) is left to its own path */
-    go(y,prev){const L=st.log[st.log.length-1];prev&&(seen.add(prev),res[prev]=1,WY.has(prev)&&!st.busy&&!(L&&L.y===prev&&(L.wd||L.err||!(L.hit||L.t.some(t=>t[0]==="warm"))))&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
+    go(y,prev){const L=st.log[st.log.length-1];prev&&(seen.add(prev),res[prev]=1,KN(prev)&&!st.busy&&!(L&&L.y===prev&&(L.wd||L.err||!(L.hit||L.t.some(t=>t[0]==="warm"))))&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
     own(y,pre){const a=Jt.children.filter(c=>!pre.has(c));own[y]=[...new Set([...(own[y]||[]),...a])]},
     mark(y){res[y]=1;WY.has(y)&&(warm[y]=1);bgKick(2500)},
     lazy:()=>!!st.sw,hold:()=>!!st.hold,release,wait:()=>st.w||null,
-    q:()=>({y:st.y,busy:st.busy,p:+st.p.toFixed(3),hold:st.hold,res:{...res},warm:{...warm},pre:bg.y,prelog:bg.log,log:st.log})}})();
-window.__cyPrep=()=>CYP.q();window.__cyIdle=ms=>CYidle(ms);/[?&]debug=1(&|$)/.test(location.search)&&(window.__cyDbg={Cn,Jt,De});window.__cyProgs=()=>Cn.info.programs.map(p=>p.id+":"+p.name);window.__cyPrepRelease=()=>CYP.release();
+    q:()=>({y:st.y,busy:st.busy,p:+st.p.toFixed(3),hold:st.hold,res:{...res},warm:{...warm},lk:{...lk},pre:bg.y,prelog:bg.log,log:st.log})}})();
+window.__cyPrep=()=>CYP.q();window.__cyModPre=1;window.__cyIdle=ms=>CYidle(ms);/[?&]debug=1(&|$)/.test(location.search)&&(window.__cyDbg={Cn,Jt,De});window.__cyProgs=()=>Cn.info.programs.map(p=>p.id+":"+p.name);window.__cyPrepRelease=()=>CYP.release();
 /* the desert comes out of a warm haze over some two and a half seconds while the view eases in from a little further out, as the savanna does,
    once nothing covers it any more (the loading screen starting to fade, the page turn or the desert's cover gone): the air
    starts thick with sand (the near dunes in it, the far side lost) and clears, the far side last. Applied after the desert's
@@ -5772,9 +5799,16 @@ var CYdrev=(()=>{const R={k:1,t0:0,o:0,d:-1,cam:!1,fu:null},v=new P,c=new ie,S=n
   return f})();
 
 var CYserCam=[[-11.2,30,52.9],[0,0,0],[-4.16,11.13,19.58],[0,0,0]];
-function CYser(on){CYser.on=on;if(on&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{const pre=new Set(Jt.children);let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}CYP.own("serengeti",pre);const d=()=>{CYP.own("serengeti",pre);CYser.d=1;res()},c=()=>{const v=window.__serWarm;v?Promise.resolve().then(()=>v(()=>CYser.on)).then(d,d):d()};Promise.resolve(w).then(c,c)};s.onerror=()=>{CYser.p=null;CYser.d=1;res()};document.head.appendChild(s)})}
+/* pre: the savanna's script run and its island built hidden while the desert is in view (CYP's background work); its warm-up
+   (programs, uploads: it shows the savanna for them) is left owed (pw) and done on the switch to it, under the page turn's poster */
+function CYser(on,pre){CYser.on=on;if((on||pre)&&!CYser.p&&(window.CY||{}).serengeti){CYser.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.serengeti||"");s.onload=()=>{const pre=new Set(Jt.children);let w=null;try{w=window.__serInit&&window.__serInit(CYX)}catch(e){}CYP.own("serengeti",pre);const d=()=>{CYP.own("serengeti",pre);CYser.d=1;res()},c=()=>{const v=window.__serWarm;if(v&&!CYser.on){CYser.pw=1;d();return}v?Promise.resolve().then(()=>v(()=>CYser.on)).then(d,d):d()};Promise.resolve(w).then(c,c)};s.onerror=()=>{CYser.p=null;CYser.d=1;res()};document.head.appendChild(s)})}
+if(pre)return CYser.p;
+if(on&&CYser.p)CYser.p=CYser.p.then(()=>{if(CYser.pw&&CYser.on&&window.__serWarm){CYser.pw=0;window.__serShow&&window.__serShow(true);return window.__serWarm(()=>CYser.on)}}).catch(()=>{});
 if(CYser.p)CYser.p.then(()=>window.__serShow&&window.__serShow(CYser.on));window.__serShow&&window.__serShow(on);if(on&&CYser.d&&window.__serRewarm){const r=window.__serRewarm(()=>CYser.on);if(r)CYser.p=CYser.p.then(()=>r).catch(()=>{})}}
-function CYsea(on){CYsea.on=on;if(on&&!CYsea.p&&(window.CY||{}).sea){CYsea.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.sea||"");s.onload=()=>{const pre=new Set(Jt.children);try{window.__seaInit&&window.__seaInit(CYX)}catch(e){}CYP.own("sea",pre);res()};s.onerror=()=>{CYsea.p=null;res()};document.head.appendChild(s)})}
+/* pre: the sea's script run and its ocean built hidden while a scene beside it is in view; hidden, it leaves the camera's
+   layers as the scene in view has them (its hide sets them for the walled yards) */
+function CYsea(on,pre){CYsea.on=on;if((on||pre)&&!CYsea.p&&(window.CY||{}).sea){CYsea.p=new Promise(res=>{const C=window.CY,s=document.createElement("script");s.src=(C.root||"")+(C.sea||"");s.onload=()=>{const pre=new Set(Jt.children);try{window.__seaInit&&window.__seaInit(CYX)}catch(e){}CYP.own("sea",pre);if(!CYsea.on&&window.__seaShow){const m=De.layers.mask;window.__seaShow(!1);De.layers.mask=m}CYsea.d=1;res()};s.onerror=()=>{CYsea.p=null;res()};document.head.appendChild(s)})}
+if(pre)return CYsea.p;
 if(CYsea.p)CYsea.p.then(()=>window.__seaShow&&window.__seaShow(CYsea.on));window.__seaShow&&window.__seaShow(on)}
 function CYX(){return{T:{Mesh:j,Group:fe,V2:pt,V3:P,V4:qe,Color:ie,M4:ee,Quat:me,BG:ge,BA:Re,IM:Ve,Points:Si,LS:Jo,SM:Ne,MSM:xe,LBM:Qo,LAM:ps,CTex:Ko,Plane:sn,Cyl:ue,Box:we,Sphere:Ze,Lathe:Xo,Cone:Gi,Tube:fs,Curve:mn,Torus:ii,PL:ms,OC:Or,MDM:zr},
 Jt,De,Ce,Cn,Ta,Ue,Ct,qt,jt,pi,dc,vd,Dc,qc,sr,Ca,Wt,kn,Ui,dbg:CYdbg}}
@@ -6218,17 +6252,30 @@ function XPinit(){
     G.traverse(o=>{if(!o.visible)return;if(o.isPoints||o.isSprite||o.isLine){hid.push(o);return}
       if(o.isMesh&&o.geometry&&f(o)){let b;if(o.isInstancedMesh){o.computeBoundingBox();b=o.boundingBox.clone()}else{o.geometry.boundingBox||o.geometry.computeBoundingBox();b=o.geometry.boundingBox.clone()}
         b.applyMatrix4(o.matrixWorld);if(f(o,b))hid.push(o)}});return hid}
-  async function freeMask(G){
+  /* the two top-down passes are deterministic per yard and device class, so the build ships them (tools/e2e/bake-fields.mjs, CY.fd);
+     a missing or unreadable file falls back to rendering them here */
+  const BAKE=/[?&]bake=1/.test(location.search),FD={},FO=window.__fdOut={};
+  function fdGet(y){const u=!BAKE&&y&&window.CY&&window.CY.fd&&window.CY.fd[y+"."+(MOB?"m":"d")];if(!u||typeof DecompressionStream=="undefined")return Promise.resolve(null);
+    return FD[y]||(FD[y]=fetch((window.CY.root||"")+u).then(r=>r.ok?new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer():null).then(b=>{
+      if(!b||b.byteLength<4)return null;const v=new DataView(b),nm=v.getUint16(0,true),nh=v.getUint16(2,true),o=4+nm*nm;if(b.byteLength!==o+nh*nh*3)return null;
+      return{nm,nh,mask:new Uint8Array(b,4,nm*nm),h:new Uint16Array(b.slice(o,o+nh*nh*2)),gr:new Uint8Array(b,o+nh*nh*2,nh*nh)}}).catch(()=>null))}
+  window.__cyFd=fdGet;
+  async function freeMask(G,y){
+    const B=await fdGet(y);if(B&&B.nm===192){const N=192,E=9.6,m=B.mask;
+      return(x,z)=>{const i=Math.floor((x+E)/(2*E)*N),k=Math.floor((E-z)/(2*E)*N);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=i+dx,b=k+dy;if(a<0||b<0||a>=N||b>=N||m[b*N+a])return false}return true}}
     const N=192,E=9.6,hid=hideList(G,(o,b)=>!b||b.min.y>.45||b.max.y-b.min.y<.16&&b.max.y<.1&&b.max.x-b.min.x>10);
     const sc=new Gr(),ov=freeMask.m||(freeMask.m=new Ne({side:be,vertexShader:"#include <common>\nvoid main(){\n#include <begin_vertex>\n#include <project_vertex>\n}",fragmentShader:"void main(){gl_FragColor=vec4(1.);}"}));
     const cam=new Or(-E,E,E,-E,.1,80);cam.position.set(0,40,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);cam.updateMatrixWorld();
     await passProgs(G,cam,sc,ov,hid);const rt=new Ln(N,N);let px;
     try{FNCv=FNC.map(o=>o.visible);px=await readWait(topDraw(G,sc,cam,rt,hid,1,ov,1))}finally{rt.dispose()}
-    S.mask=S.mask||{};S.mask[S.cur]=px;
+    if(BAKE&&y){const m=new Uint8Array(N*N);for(let k=0;k<N*N;k++)m[k]=px[k*4]>127?1:0;(FO[y]=FO[y]||{}).mask=m}
     return(x,z)=>{const i=Math.floor((x+E)/(2*E)*N),k=Math.floor((E-z)/(2*E)*N);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=i+dx,b=k+dy;if(a<0||b<0||a>=N||b>=N||px[(b*N+a)*4]>127)return false}return true}}
   /* top-down height field of a yard (canopies, roofs and effects left out): 16-bit height per ~3.7 cm cell */
-  async function heightField(G){
-    const N=MOB?384:512,E=9.6,H0=-.4,HR=1.2,hid=hideList(G,(o,b)=>o.layers.mask!==0&&(!b||b.min.y>.45||o.material&&o.material.transparent&&!o.material.alphaTest));
+  async function heightField(G,y){
+    const N=MOB?384:512,E=9.6,H0=-.4,HR=1.2,B=await fdGet(y);
+    if(B&&B.nh===N){const h=new Float32Array(N*N),q=B.h;for(let k=0;k<N*N;k++)h[k]=q[k]===65535?-9:H0+((q[k]>>8)+(q[k]&255)/255)/255*HR;
+      return{N,E,h,gr:B.gr,at:(x,z)=>{const i=Math.floor((x+E)/(2*E)*N),k=Math.floor((E-z)/(2*E)*N);return i<0||k<0||i>=N||k>=N?-9:h[k*N+i]}}}
+    const hid=hideList(G,(o,b)=>o.layers.mask!==0&&(!b||b.min.y>.45||o.material&&o.material.transparent&&!o.material.alphaTest));
     const sc=new Gr(),ov=heightField.m||(heightField.m=new Ne({side:be,vertexShader:"#include <common>\nvarying float vY;\nvoid main(){\n#include <begin_vertex>\nvec4 wp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwp=instanceMatrix*wp;\n#endif\nvY=(modelMatrix*wp).y;\n#include <project_vertex>\n}",
       fragmentShader:"varying float vY;void main(){float h=clamp((vY-("+H0.toFixed(2)+"))/"+HR.toFixed(2)+",0.,1.)*255.;gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.);}"}));
     const cam=new Or(-E,E,E,-E,.1,80);cam.position.set(0,40,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);cam.updateMatrixWorld();
@@ -6240,6 +6287,7 @@ function XPinit(){
     const gr=new Uint8Array(N*N);for(let k=0;k<N*N;k++){const r=pc[k*4],g=pc[k*4+1],b=pc[k*4+2];gr[k]=g>r*1.04&&g>b*1.12?1:0}
     await CYyield();
     const h=new Float32Array(N*N);for(let k=0;k<N*N;k++)h[k]=px[k*4+3]?H0+(px[k*4]+px[k*4+1]/255)/255*HR:-9;
+    if(BAKE&&y){const q=new Uint16Array(N*N);for(let k=0;k<N*N;k++)q[k]=px[k*4+3]?px[k*4]*256+px[k*4+1]:65535;Object.assign(FO[y]=FO[y]||{},{nh:N,h:q,gr})}
     return{N,E,h,gr,at:(x,z)=>{const i=Math.floor((x+E)/(2*E)*N),k=Math.floor((E-z)/(2*E)*N);return i<0||k<0||i>=N||k>=N?-9:h[k*N+i]}}}
   let SG=null;
   function scatterGeos(){if(SG)return SG;const rng=Xrng(912),rv=(a,b)=>a+(b-a)*rng();SG={};
@@ -6256,7 +6304,7 @@ function XPinit(){
       B.add(st,null,C("#efe6d2"));B.add(cap,new ee().makeTranslation(0,.045,0),C("#ffffff"));SG.mush=B.geo()}
     return SG}
   async function buildScatter(y){
-    const G=yardGroup(y);if(!G)return null;const free=await freeMask(G);await CYyield();
+    const G=yardGroup(y);if(!G)return null;const free=await freeMask(G,y);await CYyield();
     const g=scatterGeos(),rng=Xrng(5003+y.charCodeAt(0)*31+y.charCodeAt(1)),rv=(a,b)=>a+(b-a)*rng(),Q=MOB?.5:1,pts=[];
     for(let k=0;k<5200*Q&&pts.length<900*Q;k++){const r=Math.sqrt(rv(7*7,8.99*8.99)),a=rng()*TAU,x=Math.cos(a)*r,z=Math.sin(a)*r;if(free(x,z))pts.push([x,z,rng()])}
     const out=new fe(),M={};
@@ -6288,7 +6336,7 @@ function XPinit(){
     {SG.petal=Xleaf({len:.034,w:.027,seg:2,c0:"#ffffff",c1:"#ffffff",curl:.15,fold:.2})}
     {const g=new An(1,10);g.rotateX(-Math.PI/2);SG.disc=g}}
   async function buildInner(y,out,M){const cfg=INNER[y];if(!cfg)return;innerGeos();
-    const G=yardGroup(y),F=await heightField(G),N=F.N,E=F.E,h=F.h,cs=2*E/N,rng=Xrng(611+y.charCodeAt(0)*7),rv=(a,b)=>a+(b-a)*rng(),Q=MOB?.55:1;
+    const G=yardGroup(y),F=await heightField(G,y),N=F.N,E=F.E,h=F.h,cs=2*E/N,rng=Xrng(611+y.charCodeAt(0)*7),rv=(a,b)=>a+(b-a)*rng(),Q=MOB?.55:1;
     await CYyield();const hs=[];for(let k=0;k<N*N;k+=7){const i=k%N,j=k/N|0,x=-E+(i+.5)*cs,z=E-(j+.5)*cs;if(x*x+z*z<cfg.r*cfg.r&&h[k]>-8)hs.push(h[k])}hs.sort((a,b)=>a-b);const gnd=hs[hs.length*.35|0];
     const cell=(x,z)=>[Math.floor((x+E)/cs),Math.floor((E-z)/cs)],H=(i,j)=>i<0||j<0||i>=N||j>=N?-9:h[j*N+i];
     const nb=(i,j,R)=>{let lo=9,hi=-9;for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){const v=H(i+a,j+b);if(v<-8)continue;lo=Math.min(lo,v);hi=Math.max(hi,v)}return[lo,hi]};

@@ -52,7 +52,8 @@ async function session(label, mobile) {
     return s;
   };
   await page.goto(ORIGIN + "/?nosw=1", {waitUntil: "domcontentloaded", timeout: 120000});
-  await page.waitForFunction(() => window.__ready, {timeout: SWITCH_MS});
+  /* the panel is under the loading screen until the first scene is made ready: a visitor's first click comes after it lifts */
+  await page.waitForFunction(() => window.__ready && !document.getElementById("ld"), {timeout: SWITCH_MS});
   const yards = await page.$$eval("#gy [data-y]", bs => bs.map(b => b.dataset.y));
   if (!yards.includes("desert")) fail(`${label}: no desert button in the scene panel (${yards})`);
   const order = mobile ? ["desert", "sea", "desert"] : [...yards.filter(y => y !== "def"), "def", "desert"];

@@ -42,7 +42,8 @@ const glide = async (x, y, n = 18) => {for (let i = 1; i <= n; i++) {const t = i
 const parts = [];let rec = null;const film = async () => {const f = SETTLE ? `${OUT}.${parts.length}.webm` : OUT;parts.push(f);rec = await page.screencast({path: f});await sleep(1500)};
 const ready = c => page.evaluate(c => {const q = window.__cyPrep && window.__cyPrep();if (q && !q.warm) return true;if (!q || q.busy || q.pre) return false;
   const Y = ["def", "jp", "cn", "kr", "eu"], k = [...Y, "sea", "desert", "serengeti"], i = k.indexOf(c);
-  return [k[i - 1], k[i + 1]].filter(n => Y.includes(n)).every(n => q.warm[n])}, c).catch(() => false);
+  const M = !!window.__cyModPre;
+  return [k[i - 1], k[i + 1]].every(n => !n || (Y.includes(n) || M && n === "sea" ? !!q.warm[n] : M && n === "serengeti" ? !!window.__serReady : true))}, c).catch(() => false);
 if (!SETTLE) await film();
 const log = [];let cur = START;
 for (const y of ORDER) {
@@ -51,13 +52,15 @@ for (const y of ORDER) {
   /* the sheet slides up: its button is pressed once it stands still on the screen */
   const box = await page.waitForFunction(y => {const b = document.querySelector(`#gy [data-y="${y}"]`), r = b.getBoundingClientRect(), k = r.top + "," + r.left;
     const ok = r.bottom < innerHeight - 8 && window.__vk === k;window.__vk = k;return ok && [r.left + r.width / 2, r.top + r.height / 2]}, {timeout: 60000, polling: 300}, y).then(h => h.jsonValue());
+  /* the page takes the scene in view for the turn as the panel opens */
+  {const w0 = Date.now();while (Date.now() - w0 < 3e4 && !(await page.evaluate(() => !window.__cyPreOk || window.__cyPreOk()).catch(() => true))) await sleep(200)}
   await sleep(300);await glide(box[0], box[1]);await sleep(250);
   const t0 = await page.evaluate(() => performance.now());
   await page.mouse.down();await sleep(70);await page.mouse.up();
   await sleep(350);await page.evaluate(() => document.body.classList.add("col"));await glide(215, 860, 14);
   let t1 = 0;const w0 = Date.now();while (!t1 && Date.now() - w0 < SW_MS) {await sleep(250);t1 = await done(y).catch(() => 0)}
-  const tf = await page.evaluate(() => window.__cySw && window.__cySw.tf || 0);cur = y;
-  log.push(`${y}: ${t1 ? Math.round(t1 - t0) : -1} ms (first frame ${tf ? Math.round(tf - t0) : -1} ms)`);console.log(log[log.length - 1]);
+  const [tf, td] = await page.evaluate(() => [window.__cySw && window.__cySw.tf || 0, window.__cySw && window.__cySw.td || 0]);cur = y;
+  log.push(`${y}: ${t1 ? Math.round(t1 - t0) : -1} ms (first frame ${tf ? Math.round(tf - t0) : -1} ms, live ${td ? Math.round(td - t0) : -1} ms)`);console.log(log[log.length - 1]);
   await sleep(4000);
 }
 if (ORBIT > 0) {await page.evaluate(() => window.__orbit && window.__orbit(true));await sleep(ORBIT * 1000)}

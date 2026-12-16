@@ -46,8 +46,12 @@ jobs:
       - name: Install the browser driver
         working-directory: tools/e2e
         run: npm install --no-audit --no-fund --no-package-lock
-      - name: Switching to a neighbour made ready in the background prepares nothing and shows no pill within 1 s
-        run: node tools/e2e/switch-stress.mjs --cpu 1 --pace --settle 480000 --order jp,cn,jp,def --all-warm --max-prep 500 --max-first 30000 --max-warm 60000 --max-growth 100
+      - name: Switching to a neighbour made ready in the background prepares nothing, turns at once and shows no pill within 1 s
+        run: node tools/e2e/switch-stress.mjs --cpu 1 --pace --settle 480000 --order jp,cn,jp,def --all-warm --max-prep 500 --max-first 500 --max-warm 60000 --max-growth 100
+        env:
+          CHROME: /usr/bin/google-chrome
+      - name: Every switch, cold ones too (scenes not beside the last, the sea, the desert), shows its first frame within 500 ms
+        run: node tools/e2e/switch-stress.mjs --cpu 1 --pace --settle 900000 --far --order sea,kr,desert,def --max-any-first 500
         env:
           CHROME: /usr/bin/google-chrome
   music-level:

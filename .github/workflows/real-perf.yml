@@ -1,7 +1,7 @@
 name: real-perf
 on:
   push:
-    branches: [main, "cursor/real-engine-perf-5a2b"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 # one run going and one waiting per branch: a newer push replaces the one waiting (macOS arm64 runners are scarce)
@@ -50,36 +50,30 @@ jobs:
         with:
           name: perf-macos-15${{ env.BASE != '' && '-base' || '' }}
           path: perf-*.json
-  # fixed-camera screenshots, every scene in every season, before (main at ede0c68, taken twice: the second take sets the floor)
-  # and after, on the same renderer; SSIM and side-by-sides
-  visual:
-    runs-on: macos-15
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # fixed-camera screenshots, every scene in every season, before (main at ede0c68, taken twice: the second take sets the
+      # floor) and after, on the same renderer; SSIM and side-by-sides
       - run: git worktree add base ede0c68
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+        if: always()
       - uses: actions/setup-python@v5
+        if: always()
         with:
           python-version: "3.12"
       - run: pip install numpy pillow
-      - name: Install Playwright
-        working-directory: tools/perf
-        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit
+        if: always()
       - name: Before
+        if: always()
         timeout-minutes: 40
         run: node tools/perf/shots.mjs --root base --out shots/base
       - name: Before, second take
+        if: always()
         timeout-minutes: 40
         run: node tools/perf/shots.mjs --root base --out shots/base2
       - name: After
+        if: always()
         timeout-minutes: 40
         run: node tools/perf/shots.mjs --root . --out shots/head
       - name: SSIM
+        if: always()
         run: python3 tools/perf/shots-ssim.py shots/base shots/head shots/cmp --ref shots/base2
       - uses: actions/upload-artifact@v4
         if: always()

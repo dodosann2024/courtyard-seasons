@@ -123,6 +123,16 @@ def main():
     ser_js = "\n".join(rd(f"serengeti/{fn}") for fn in sorted(os.listdir(sdir)) if fn.endswith(".js"))
     serengeti_rel = emit("", "serengeti", "js", audio_refs(ser_js))
     thumbs = {y: emit("thumbs", y, "webp", rd(f"thumbs/{y}.webp", "rb")) for y in YARDS}
+    # each scene from its default camera, per season, portrait (p) and landscape (l): the page a switch turns to while the
+    # scene is made ready (tools/e2e/posters.mjs renders them)
+    pdir = os.path.join(SRC, "posters")
+    posters = {fn[:-5]: emit("posters", fn[:-5], "webp", rd(f"posters/{fn}", "rb"))
+               for fn in sorted(os.listdir(pdir)) if fn.endswith(".webp")} if os.path.isdir(pdir) else {}
+    # each walled yard's scatter mask and height field per device class (m phone, d desktop), deflated
+    # (tools/e2e/bake-fields.mjs renders them; without them the app renders and reads them back itself)
+    fdir = os.path.join(SRC, "fields")
+    fields = {fn[:-4]: emit("fields", fn[:-4], "bin", rd(f"fields/{fn}", "rb"))
+              for fn in sorted(os.listdir(fdir)) if fn.endswith(".bin")} if os.path.isdir(fdir) else {}
 
     css = rd("style.css") + rd("ui.css")
     boot = rd("boot.js").strip()
@@ -143,7 +153,7 @@ def main():
 
     for y in [None] + YARDS[1:]:
         p = "" if y is None else "../"
-        cy = {"p": p, "yard": y or "", "app": app_rel, "sea": sea_rel, "desert": desert_rel, "serengeti": serengeti_rel, "th": thumbs, "ms": msz, "au": {k: audio[k] for k in PREFETCH_AUDIO}}
+        cy = {"p": p, "yard": y or "", "app": app_rel, "sea": sea_rel, "desert": desert_rel, "serengeti": serengeti_rel, "th": thumbs, "po": posters, "fd": fields, "ms": msz, "au": {k: audio[k] for k in PREFETCH_AUDIO}}
         if y == "serengeti":
             cy["sm"] = ssm
         title = "天空之境 | Sky Haven" if y is None else f"{NAMES[y]} · 天空之境 | Sky Haven"
@@ -170,7 +180,7 @@ def main():
     dh = re.search(r"desert\.(\w{6})", desert_rel).group(1)
     version = dh + "-" + vh.hexdigest()[:10]
     warm = sorted("assets/" + os.path.relpath(os.path.join(d, f), ASSETS).replace(os.sep, "/")
-                  for sub in ("trees", "tex") for d, _, fs in os.walk(os.path.join(ASSETS, sub)) for f in fs) + [sea_rel, serengeti_rel]
+                  for sub in ("trees", "tex") for d, _, fs in os.walk(os.path.join(ASSETS, sub)) for f in fs) + [sea_rel, serengeti_rel] + [v for k, v in posters.items() if k.endswith("0")] + list(fields.values())
     sw = rd("sw.js").replace("{{VERSION}}", version).replace("{{CORE}}", json.dumps(core)).replace("{{WARM}}", json.dumps(warm))
     write("sw.js", sw)
 

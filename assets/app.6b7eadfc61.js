@@ -5699,7 +5699,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
     const cur=Qc,y=NB(cur).find(k=>!warm[k]),n=performance.now();if(bg.c!==cur||cur==="desert"&&!CYdesert.d){bg.c=cur;bg.at=n}
     /* the scenes beyond the neighbours wait until the one in view has had the page to itself for a while (the desert from
        when its models are all in): their loading and uploads take frame time from it */
-    if(!y){if(n-bg.at<45e3){bgKick(5e3);return}modPre(cur)||far(cur);return}
+    if(!y){if(n-bg.at<45e3){bgKick(5e3);return}modPre(cur)||WY.has(cur)&&far(cur);return}
     const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost(),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     /* the sea draws on camera layer 2 only: enabled while it is made ready (its root stays hidden between the slices) */
@@ -5717,7 +5717,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
     const g=bg.g,t0=performance.now(),L={y:m,from:cur,mod:1,t:[]};bg.y=m;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     const p=m==="sea"?CYsea(Qc==="sea",!0):CYser(Qc==="serengeti",!0);
     Promise.resolve(p).then(()=>{L.t.push(["module",Math.round(performance.now()-t0)])},()=>{}).then(()=>{bg.y=null;g===bg.g&&!st.busy&&Qc===cur&&bgKick(400)});return!0}
-  /* then the walled yards further off, nearest first: built, polished and their programs linked (programs stay linked whatever
+  /* then, while a walled yard is in view (the module scenes are heavy enough to draw), the walled yards further off, nearest first: built, polished and their programs linked (programs stay linked whatever
      is let go), then their buffers and textures let go again, so a cold switch to one only uploads them. The graphics memory
      holds one such yard at a time beside the scene in view and its neighbours, while it is polished (its top-down passes) */
   const lk={};

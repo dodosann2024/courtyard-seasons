@@ -7,7 +7,7 @@ on:
 # one run going and one waiting per branch: a newer push replaces the one waiting (macOS arm64 runners are scarce)
 concurrency:
   group: real-perf-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   # one job, the engines one after another: macOS arm64 runners (the hosted runners with a GPU, Apple's paravirtual one)
   # are scarce, and jobs left waiting for a second or third runner are cancelled

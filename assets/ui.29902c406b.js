@@ -31,7 +31,7 @@ const ldSet=p=>{ldP=Math.max(ldP,Math.min(1,p));ldBar.style.transform="scaleX("+
 /* the desert goes on loading in place under its own pill once the screen is gone: the bar shows the pill's own number */
 const desNow=()=>{const g=window.__desProg;return g?g():desPreProg()};
 function ldStage(){if(cur==="desert"){const s=desNow();return s?[s.p,s.p]:[.04,.1]}
-  if(!window.__ready)return[.3,.42];if(ready)return[.88,.97];const f=cur==="serengeti"&&serPre.n?serPre.d/serPre.n:null;
+  if(!window.__ready){const q=window.__cyPrep&&window.__cyPrep();return q&&q.busy?[.42+.44*q.p,.88]:[.3,.42]}if(ready)return[.88,.97];const f=cur==="serengeti"&&serPre.n?serPre.d/serPre.n:null;
   return[f==null?.45:.45+.4*Math.min(1,f),.86]}
 if(ldBar){const m=/matrix\(([-\d.e]+)/.exec(getComputedStyle(ldBar).transform);ldSet(m?+m[1]:.04);ldE.classList.add("js");
   ldI=setInterval(()=>{if(!ldE.isConnected){clearInterval(ldI);return}const[lo,hi]=ldStage();ldSet(Math.max(ldP,lo)+(hi-Math.max(ldP,lo))*.025)},120)}

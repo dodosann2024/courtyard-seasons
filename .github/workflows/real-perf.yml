@@ -35,11 +35,14 @@ jobs:
         working-directory: tools/perf
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
       - name: WebKit, desktop
+        timeout-minutes: 50
         run: node tools/perf/real-perf.mjs --root "$ROOT" --browser webkit --orbit 30 --out perf-webkit.json
       - name: WebKit, iPhone emulation
+        timeout-minutes: 50
         if: always()
         run: node tools/perf/real-perf.mjs --root "$ROOT" --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
       - name: Chrome (ANGLE on Metal)
+        timeout-minutes: 50
         if: always()
         run: node tools/perf/real-perf.mjs --root "$ROOT" --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
       - uses: actions/upload-artifact@v4
@@ -68,10 +71,13 @@ jobs:
         working-directory: tools/perf
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit
       - name: Before
+        timeout-minutes: 40
         run: node tools/perf/shots.mjs --root base --out shots/base
       - name: Before, second take
+        timeout-minutes: 40
         run: node tools/perf/shots.mjs --root base --out shots/base2
       - name: After
+        timeout-minutes: 40
         run: node tools/perf/shots.mjs --root . --out shots/head
       - name: SSIM
         run: python3 tools/perf/shots-ssim.py shots/base shots/head shots/cmp --ref shots/base2

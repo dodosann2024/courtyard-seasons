@@ -92,6 +92,11 @@ html body{background:transparent}
 @keyframes ldP{from{transform:scaleX(.04)}to{transform:scaleX(.3)}}
 @keyframes ldSw{from{transform:translateX(-100%)}to{transform:translateX(280%)}}
 @keyframes ldBr{from{opacity:.8}to{opacity:1}}
+#ld>.po{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s ease}
+#ld.po>.po{opacity:1}
+#ld.po::before,#ld.po::after{display:none}
+#ld.po .mk{text-shadow:0 1px 18px rgba(20,16,24,.55),0 0 2px rgba(20,16,24,.3)}
+#ld.po .bar{background:rgba(255,255,255,.34);box-shadow:0 0 10px rgba(20,16,24,.25)}
 #ld.gone{opacity:0}#ld.gone .mk{transform:translate(-50%,-50%) scale(1.04)}
 .t{transition:opacity 1s ease .15s}html.ldg .t,html.ldg #tp{opacity:0;transition:none}
 body.col #ld .mk{top:40%}

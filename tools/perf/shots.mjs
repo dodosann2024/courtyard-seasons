@@ -13,6 +13,7 @@ import {fileURLToPath} from "node:url";
 const arg = (k, d) => {const i = process.argv.indexOf("--" + k);return i > 0 ? process.argv[i + 1] : d};
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(arg("root", path.resolve(HERE, "../..")));
 const OUT = path.resolve(arg("out", "shots")), BR = arg("browser", "webkit");
+const FAKEPAR = process.argv.includes("--fake-par");
 const SCENES = arg("scenes", "def,jp,cn,kr,eu,sea,desert,serengeti").split(","), SEASONS = arg("seasons", "0,1,2,3").split(",").map(Number);
 const T = 37.25, W = 1280, H = 800;
 fs.mkdirSync(OUT, {recursive: true});
@@ -38,6 +39,17 @@ for (const y of SCENES) {
   const ctx = await browser.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1});
   /* no scene made ready in the background while the shots are taken (both builds honour it): its work would only slow the frames */
   await ctx.addInitScript(() => {window.__cyNoPre = true});
+  /* --fake-par: software GL made to report KHR_parallel_shader_compile, each program "linking" for 400 ms, so the path a GPU
+     driver takes (programs not ready on their first use) is taken here too */
+  if (FAKEPAR) await ctx.addInitScript(() => {
+    const C = 0x91B1, born = new WeakMap();
+    for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) {
+      const ge = P.getExtension, gp = P.getProgramParameter, lk = P.linkProgram;
+      P.getExtension = function (n) {return n === "KHR_parallel_shader_compile" ? {COMPLETION_STATUS_KHR: C, MAX_SHADER_COMPILER_THREADS_KHR: 0x91B0, maxShaderCompilerThreadsKHR() {}} : ge.call(this, n)};
+      P.linkProgram = function (p) {born.set(p, performance.now());return lk.call(this, p)};
+      P.getProgramParameter = function (p, k) {return k === C ? performance.now() - (born.get(p) || 0) > 400 : gp.call(this, p, k)};
+    }
+  });
   const page = await ctx.newPage();
   page.on("console", m => {if (m.type() === "error" && /Shader Error|program not valid/.test(m.text())) bad.push(y + ": " + m.text().slice(0, 200))});
   page.on("pageerror", e => log(y, "pageerror", String(e).slice(0, 200)));

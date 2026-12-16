@@ -1,0 +1,73 @@
+// Injected before any page script (Playwright addInitScript). Counts what every WebGL context on the page does, whichever
+// renderer owns it (the app's, the desert's, the sea's, the page turn's): draw calls and triangles per frame, programs
+// compiled and linked and the time the page waits on them, texture and buffer uploads (bytes and time) and the GPU bytes
+// alive, plus one record per animation frame so long frames can be matched with the GL work inside them. Works the same in
+// WebKit and Chromium (nothing here needs CDP).
+(() => {
+  if (window.__glp) return;
+  const now = () => performance.now();
+  const C = {draws: 0, tris: 0, inst: 0, link: 0, compile: 0, progSyncMs: 0, upMs: 0, upBytes: 0, bufMs: 0, bufBytes: 0,
+    readMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0};
+  const P = window.__glp = {C, frames: [], marks: [], lt: [], renderer: "", t0: now()};
+  const tex = new WeakMap(), buf = new WeakMap(), bound = new WeakMap();
+  const st = gl => {let s = bound.get(gl);if (!s) {s = {unit: 0, t: {}, b: {}};bound.set(gl, s)}return s};
+  const triN = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
+  const texSet = (gl, target, bytes) => {const s = st(gl), k = s.unit + ":" + (target === gl.TEXTURE_CUBE_MAP_POSITIVE_X || (target > 34068 && target < 34075) ? gl.TEXTURE_CUBE_MAP : target), t = s.t[k];
+    if (!t) return;const o = tex.get(t) || 0;tex.set(t, o + bytes);C.texBytes += bytes};
+  const dim = a => {for (const x of a) if (x && typeof x === "object" && ("width" in x || "videoWidth" in x)) return [x.videoWidth || x.naturalWidth || x.width || 0, x.videoHeight || x.naturalHeight || x.height || 0];return null};
+  function wrap(proto) {
+    if (!proto) return;
+    const W = (name, f) => {const o = proto[name];if (o) proto[name] = function (...a) {return f.call(this, o, a)}};
+    W("drawArrays", function (o, a) {C.draws++;C.tris += triN(a[0], a[2]);return o.apply(this, a)});
+    W("drawElements", function (o, a) {C.draws++;C.tris += triN(a[0], a[1]);return o.apply(this, a)});
+    W("drawArraysInstanced", function (o, a) {C.draws++;C.inst += a[3];C.tris += triN(a[0], a[2]) * a[3];return o.apply(this, a)});
+    W("drawElementsInstanced", function (o, a) {C.draws++;C.inst += a[4];C.tris += triN(a[0], a[1]) * a[4];return o.apply(this, a)});
+    W("drawRangeElements", function (o, a) {C.draws++;C.tris += triN(a[0], a[3]);return o.apply(this, a)});
+    W("compileShader", function (o, a) {C.compile++;return o.apply(this, a)});
+    W("linkProgram", function (o, a) {C.link++;return o.apply(this, a)});
+    W("createProgram", function (o, a) {C.progs++;return o.apply(this, a)});
+    W("deleteProgram", function (o, a) {if (a[0]) C.progs--;return o.apply(this, a)});
+    for (const n of ["getProgramParameter", "getShaderParameter", "getProgramInfoLog", "getShaderInfoLog"])
+      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.progSyncMs += now() - t}});
+    W("activeTexture", function (o, a) {st(this).unit = a[0];return o.apply(this, a)});
+    W("bindTexture", function (o, a) {st(this).t[st(this).unit + ":" + a[0]] = a[1];return o.apply(this, a)});
+    W("createTexture", function (o, a) {C.texN++;return o.apply(this, a)});
+    W("deleteTexture", function (o, a) {const b = a[0] && tex.get(a[0]);if (b) {C.texBytes -= b;tex.delete(a[0])}if (a[0]) C.texN--;return o.apply(this, a)});
+    for (const n of ["texImage2D", "texImage3D", "compressedTexImage2D", "compressedTexImage3D", "texStorage2D", "texStorage3D"])
+      W(n, function (o, a) {const t = now();let bytes = 0;
+        if (/^compressed/.test(n)) {const d = a[a.length - 1];bytes = d && d.byteLength || 0}
+        else if (/^texStorage2D/.test(n)) bytes = a[3] * a[4] * 4 * (a[1] > 1 ? 1.33 : 1);
+        else if (/^texStorage3D/.test(n)) bytes = a[3] * a[4] * a[5] * 4;
+        else if (n === "texImage3D") bytes = a[3] * a[4] * a[5] * 4;
+        else {const d = a.length >= 8 ? [a[3], a[4]] : dim(a);bytes = d ? d[0] * d[1] * 4 : 0}
+        try {return o.apply(this, a)} finally {const dt = now() - t;C.upMs += dt;if (!/^texStorage/.test(n)) C.upBytes += bytes;if (a[1] === 0 || /^texStorage/.test(n)) texSet(this, a[0], bytes)}});
+    for (const n of ["texSubImage2D", "texSubImage3D", "compressedTexSubImage2D", "generateMipmap"])
+      W(n, function (o, a) {const t = now();let bytes = 0;if (n === "texSubImage2D") {const d = a.length >= 9 ? [a[4], a[5]] : dim(a);bytes = d ? d[0] * d[1] * 4 : 0}
+        try {return o.apply(this, a)} finally {C.upMs += now() - t;C.upBytes += bytes}});
+    W("bindBuffer", function (o, a) {st(this).b[a[0]] = a[1];return o.apply(this, a)});
+    W("bufferData", function (o, a) {const t = now(), b = st(this).b[a[0]], n = typeof a[1] === "number" ? a[1] : a[1] && a[1].byteLength || 0;
+      try {return o.apply(this, a)} finally {C.bufMs += now() - t;C.bufBytes += n;if (b) {C.bufAlive += n - (buf.get(b) || 0);buf.set(b, n)}}});
+    W("bufferSubData", function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.bufMs += now() - t;C.bufBytes += a[2] && a[2].byteLength || 0}});
+    W("deleteBuffer", function (o, a) {const n = a[0] && buf.get(a[0]);if (n) {C.bufAlive -= n;buf.delete(a[0])}return o.apply(this, a)});
+    W("readPixels", function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.readMs += now() - t}});
+  }
+  wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
+  wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);
+  const gc = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (k, o) {const c = gc.call(this, k, o);
+    if (c && /webgl/.test(k) && !c.__glp) {c.__glp = 1;C.ctx++;if (!P.renderer) try {const e = c.getExtension("WEBGL_debug_renderer_info");
+      P.renderer = (e ? c.getParameter(e.UNMASKED_VENDOR_WEBGL) + " | " + c.getParameter(e.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)) + " | " + c.getParameter(c.VERSION);
+      P.par = !!c.getExtension("KHR_parallel_shader_compile")} catch {}}
+    return c};
+  let last = {...C}, lt = 0;
+  const MAX = 40000;
+  function frame(t) {
+    const d = {t: Math.round(t * 10) / 10, dt: lt ? Math.round((t - lt) * 10) / 10 : 0, draws: C.draws - last.draws, tris: C.tris - last.tris,
+      link: C.link - last.link, sync: Math.round((C.progSyncMs - last.progSyncMs) * 10) / 10, up: Math.round((C.upMs - last.upMs) * 10) / 10,
+      upB: C.upBytes - last.upBytes, buf: Math.round((C.bufMs - last.bufMs) * 10) / 10, rd: Math.round((C.readMs - last.readMs) * 10) / 10};
+    lt = t;last = {...C};P.frames.push(d);if (P.frames.length > MAX) P.frames.splice(0, P.frames.length - MAX);
+    requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);
+  try {new PerformanceObserver(l => {for (const e of l.getEntries()) {P.lt.push({t: Math.round(e.startTime), d: Math.round(e.duration),
+    a: (e.attribution || []).map(x => x.containerType + ":" + (x.containerSrc || x.containerName || x.name)).join(",")});if (P.lt.length > 5000) P.lt.shift()}}).observe({type: "longtask", buffered: true})} catch {}
+})();

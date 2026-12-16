@@ -90,6 +90,63 @@ function snap(){return new Promise(res=>requestAnimationFrame(()=>{
     while(bw>96){const nw=Math.max(48,bw>>1),nh=Math.max(24,Math.round(bh*nw/bw)),c=document.createElement("canvas");c.width=nw;c.height=nh;const cx=c.getContext("2d");cx.imageSmoothingQuality="high";cx.drawImage(b,0,0,nw,nh);b=c;bw=nw;bh=nh}
     res({sharp:a,blur:b})}
 }))}
+/* a page for the turn from any picture: fitted to the screen's shape (cover, centred) at most 1200 px tall, with the small
+   blurred copy the curl's back and shadow sample */
+function page(img,iw,ih,g){const W=innerWidth,H=innerHeight,ch=Math.min(1200,Math.round(H*Math.min(devicePixelRatio||1,2))),cw=Math.max(2,Math.round(ch*W/H));
+  const a=document.createElement("canvas");a.width=cw;a.height=ch;const x=a.getContext("2d"),k=Math.max(cw/iw,ch/ih);
+  x.imageSmoothingQuality="high";x.drawImage(img,(cw-iw*k)/2,(ch-ih*k)/2,iw*k,ih*k);
+  if(g&&g.w){x.globalCompositeOperation="saturation";x.fillStyle="rgba(128,128,128,.55)";x.fillRect(0,0,cw,ch);
+    x.globalCompositeOperation="source-over";x.fillStyle=g.w>1?"rgba(225,230,238,.28)":"rgba(150,160,172,.3)";x.fillRect(0,0,cw,ch)}
+  if(g&&g.n){x.globalCompositeOperation="multiply";x.fillStyle=`rgba(34,46,92,${g.n})`;x.fillRect(0,0,cw,ch);
+    x.globalCompositeOperation="source-over";x.fillStyle=`rgba(6,10,26,${g.n*.3})`;x.fillRect(0,0,cw,ch)}
+  x.globalCompositeOperation="source-over";
+  let b=a,bw=cw,bh=ch;
+  while(bw>96){const nw=Math.max(48,bw>>1),nh=Math.max(24,Math.round(bh*nw/bw)),c=document.createElement("canvas");c.width=nw;c.height=nh;const cx=c.getContext("2d");cx.imageSmoothingQuality="high";cx.drawImage(b,0,0,nw,nh);b=c;bw=nw;bh=nh}
+  return{sharp:a,blur:b,w:W,h:H}}
+/* the scene as it is, made small: the old page of a switch. A fresh frame is drawn for it (the drawing buffer is not kept) */
+function snapLow(){return new Promise(res=>requestAnimationFrame(()=>{
+  const src=sceneCanvas();const dc=src&&src.width?countDraws(src):null;if(!dc){res(null);return}
+  try{window.__cyDraw&&window.__cyDraw()}catch{}dc.off();
+  res(dc.n&&src.width?page(src,src.width,src.height):null)}))}
+/* ---------- posters: the page a switch turns to ----------
+   A switch turns at once onto a picture of the new scene from its default view while app.js makes the scene ready under it,
+   and the picture fades into the live scene once that has drawn. The picture is the scene as it was when last arrived at in
+   this session, if the season, night and weather match; otherwise the build's poster for the season (C.po, rendered from the
+   same default view in clear daylight). The old page is taken when the panel opens or a scene button is pressed, so the
+   click itself does not draw the scene */
+const stKey=()=>{const s=$("[data-s].on"),m=$("[data-m].on"),c=window.__cel&&window.__cel();return(s?s.dataset.s:"0")+"|"+(c&&c.N>.5?"n":"d")+"|"+(m?m.dataset.m:"sun")};
+const poOr=()=>innerWidth/innerHeight<.8?"p":"l";
+const poUrl=y=>{const se=($("[data-s].on")||{dataset:{s:"0"}}).dataset.s;return C.po&&(C.po[y+"."+poOr()+se]||C.po[y+"."+poOr()+"0"])||C.th[y]};
+/* the files are kept (tens of kB each), decoded pictures only for the last three asked for (a few MB each) */
+const BL={},BM=new Map(),SES={};let PRE=null,touchT=0;
+function poBlob(u){if(!BL[u])BL[u]=fetch(C.root+u).then(r=>r.ok?r.blob():null).catch(()=>null).then(b=>{if(!b)delete BL[u];return b});return BL[u]}
+function poImg(u){if(BM.has(u)){const p=BM.get(u);BM.delete(u);BM.set(u,p);return p}
+  const p=poBlob(u).then(b=>b&&createImageBitmap(b)).catch(()=>null);BM.set(u,p);p.then(b=>{if(!b&&BM.get(u)===p)BM.delete(u)});
+  while(BM.size>3){const[k,v]=BM.entries().next().value;BM.delete(k);v.then(b=>b&&b.close&&b.close())}return p}
+async function poster(y){const k=stKey(),s=SES[y];
+  if(s&&s.k===k&&s.p.w===innerWidth&&s.p.h===innerHeight)return s.p;
+  const u=C.po&&poUrl(y);if(!u||u===C.th[y])return null;
+  const b=await poImg(u);if(!b)return null;
+  const g=poGrade(),c=poster.c||(poster.c={});const ck=u+"|"+innerWidth+"x"+innerHeight+"|"+g.n+g.w;
+  if(!c[ck]){for(const x in c)delete c[x];c[ck]=page(b,b.width,b.height,g)}return c[ck]}
+/* the posters are clear daylight: dimmed for night and greyed for weather so the turn lands near the live scene's light */
+function poGrade(){const c=window.__cel&&window.__cel(),m=($("[data-m].on")||{dataset:{m:"sun"}}).dataset.m;
+  return{n:Math.round(Math.min(1,Math.max(0,c&&c.N||0))*10)/10,w:m==="sun"?0:/snow|hail/.test(m)?2:1}}
+/* the posters of the scenes beside this one are decoded ahead (the neighbours in the panel and the walled yards) */
+function poWarm(){if(!C.po)return;const i=Y.indexOf(cur);for(const y of Y)if(y!==cur){const u=poUrl(y);if(u!==C.th[y])poBlob(u)}
+  for(const y of[Y[i-1],Y[i+1]])if(y){const u=poUrl(y);if(u!==C.th[y])poImg(u)}}
+function preCap(){if(busy||!ready||!window.__firstFrame)return;const n=performance.now();if(PRE&&PRE.y===cur&&n-PRE.t<1500&&PRE.at>=touchT)return;
+  const p={y:cur,t:n,at:n};p.p=snapLow().catch(()=>null);p.p.then(v=>p.ok=!!v);PRE=p}
+window.__cyPreOk=()=>!!(PRE&&PRE.ok&&PRE.y===cur&&PRE.at>=touchT);
+/* the scene captured once it is in, from its default view and with nothing turned by hand, for the next switch back to it */
+function sesCap(y){const k=stKey(),t0=touchT;setTimeout(()=>(window.requestIdleCallback||setTimeout)(async()=>{
+  if(cur!==y||busy||touchT!==t0||document.hidden||stKey()!==k)return;if(window.__cySlow&&window.__cySlow())return;
+  const p=await snapLow();if(p&&cur===y&&touchT===t0){delete SES[y];SES[y]={k,p};const ks=Object.keys(SES);if(ks.length>4)delete SES[ks[0]]}},{timeout:3e3}),2500)}
+/* a touch, drag or wheel on the scene moves the view off its default: captures taken before it are stale */
+for(const e of["pointerdown","wheel"])addEventListener(e,ev=>{if(ev.target===sceneCanvas())touchT=performance.now()},{capture:true,passive:true});
+/* the old page is taken as the panel opens or a scene button is pressed */
+addEventListener("pointerdown",ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest("[data-y]");if(b){preCap();b.dataset.y!==cur&&poster(b.dataset.y)}},{capture:true,passive:true});
+new MutationObserver(()=>{if(!document.body.classList.contains("col")){preCap();poWarm()}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
 
 /* ---------- page-curl renderer (raw WebGL on an overlay canvas) ---------- */
 const VS=`attribute vec2 aUV;uniform vec2 uSize,uN;uniform float uC,uR,uPage;varying vec2 vUV,vS;varying float vTh;
@@ -146,7 +203,7 @@ function fit(){const{cv}=G,W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRa
 function draw(c,R,mode,shf=0){
   const{gl,U,cv}=G,W=innerWidth,H=innerHeight;fit();
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  const n=G.nv;gl.uniform2f(U.uSize,W,H);gl.uniform2f(U.uN,n[0],n[1]);gl.uniform1f(U.uC,c);gl.uniform1f(U.uR,R);gl.uniform1f(U.uUnOn,mode<0?1:0);gl.uniform1f(U.uFF,G.ff);gl.uniform1f(U.uSh,shf);gl.uniform2f(U.uBT,G.bt[0],G.bt[1]);
+  const n=G.nv;gl.uniform2f(U.uSize,W,H);gl.uniform2f(U.uN,n[0],n[1]);gl.uniform1f(U.uC,c);gl.uniform1f(U.uR,R);gl.uniform1f(U.uUnOn,mode<0||G.un?1:0);gl.uniform1f(U.uFF,G.ff);gl.uniform1f(U.uSh,shf);gl.uniform2f(U.uBT,G.bt[0],G.bt[1]);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
   gl.uniform1f(U.uPage,0);gl.bindBuffer(gl.ARRAY_BUFFER,G.qb);gl.vertexAttribPointer(G.al,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -156,22 +213,24 @@ function draw(c,R,mode,shf=0){
    dir<0 (history back): the new page turns back in from the left over a still of the old yard. */
 function geom(){const W=innerWidth,H=innerHeight,n=[1,.22],l=Math.hypot(n[0],n[1]);G.nv=[n[0]/l,n[1]/l];const R0=Math.min(W,H)*.17,cMax=W*G.nv[0]+H*G.nv[1]+2;return{R0,c0:cMax,c1:-R0*1.25-6}}
 function frameAt(t,g,mode){const e=.5*(t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2)+.5*(1-Math.pow(1-t,2.4)),R=g.R0*(.75+.45*Math.sin(Math.PI*t));const shf=Math.min(1,t/.12)*(1-Math.max(0,(t-.78)/.22));draw(g.c0+(g.c1-g.c0)*e,R,mode,shf*shf*(3-2*shf))}
-function setTex(oldS,newS,dir){
-  if(dir>0){upload(0,oldS.sharp);upload(1,oldS.blur);upload(3,newS.blur);G.bt=[1.2/oldS.blur.width,1.2/oldS.blur.height]}
+/* keep: the new page is a picture (a poster) rather than the live scene, laid under the turning page and left flat at the end */
+function setTex(oldS,newS,dir,keep){G.un=dir>0&&keep?1:0;
+  if(dir>0){upload(0,oldS.sharp);upload(1,oldS.blur);if(keep)upload(2,newS.sharp);upload(3,newS.blur);G.bt=[1.2/oldS.blur.width,1.2/oldS.blur.height]}
   else{upload(0,newS.sharp);upload(1,newS.blur);upload(2,oldS.sharp);upload(3,oldS.blur);G.bt=[1.2/newS.blur.width,1.2/newS.blur.height]}
 }
 function showFlat(s){initGL();if(G.fail)return false;G.ff=G.ff??1;upload(0,s.sharp);upload(1,s.blur);upload(3,s.blur);G.bt=[1.2/s.blur.width,1.2/s.blur.height];const g=geom();G.cv.style.opacity="1";G.cv.style.transition="none";G.cv.classList.add("on");draw(g.c0,g.R0,1);return true}
-function hideGL(){if(G&&G.cv){G.cv.classList.remove("on");G.cv.style.opacity="";if(!window.__keepTurn&&G.gl){const z=new Uint8Array(4);[0,1,2,3].forEach(i=>{G.gl.activeTexture(G.gl.TEXTURE0+i);G.gl.bindTexture(G.gl.TEXTURE_2D,G.tx[i]);G.gl.texImage2D(G.gl.TEXTURE_2D,0,G.gl.RGBA,1,1,0,G.gl.RGBA,G.gl.UNSIGNED_BYTE,z)})}}}
-async function turn(oldS,newS,dir,reduce){
+function hideGL(){if(G&&G.cv){G.un=0;G.cv.classList.remove("on");G.cv.style.opacity="";if(!window.__keepTurn&&G.gl){const z=new Uint8Array(4);[0,1,2,3].forEach(i=>{G.gl.activeTexture(G.gl.TEXTURE0+i);G.gl.bindTexture(G.gl.TEXTURE_2D,G.tx[i]);G.gl.texImage2D(G.gl.TEXTURE_2D,0,G.gl.RGBA,1,1,0,G.gl.RGBA,G.gl.UNSIGNED_BYTE,z)})}}}
+async function turn(oldS,newS,dir,reduce,keep){
   if(reduce||!oldS||!newS||!G||G.fail){
     if(G&&G.cv&&G.cv.classList.contains("on")){G.cv.style.transition="opacity .38s ease";G.cv.style.opacity="0";await sleep(400)}
     hideGL();return}
-  setTex(oldS,newS,dir);const g=geom(),T=600,mode=dir>0?1:-1;
+  setTex(oldS,newS,dir,keep);const g=geom(),T=600,mode=dir>0?1:-1;
   window.__turnP=0;
   /* the clock starts on the frame after the first curl frame (uploading the snapshots can take most of a turn on a slow GPU),
      and a frame advances it at most a sixth: where frames are that slow the turn takes longer rather than skipping to its end */
   frameAt(dir>0?0:1,g,mode);window.__cySw&&!window.__cySw.tf&&(window.__cySw.tf=performance.now());
   await new Promise(res=>{let t=0,last=0;const step=now=>{t=last?Math.min(1,t+Math.min(1/6,(now-last)/T)):0;last=now;window.__turnP=t;frameAt(dir>0?t:1-t,g,mode);if(t<1)requestAnimationFrame(step);else res()};requestAnimationFrame(step)});
+  if(keep){showFlat(newS);window.__turnP=1;return}
   if(dir<0){draw(g.c0,g.R0,mode);await raf()}
   hideGL();window.__turnP=1;
 }
@@ -236,7 +295,7 @@ let dc=null,dcT=0,cvN=0,cvMs=0,cvI=0,cvCap=false;
 function cvLog(why){cvCap=true;const r={why,reshows:cvN,coverMs:Math.round(cvMs),t:Math.round(performance.now())};
   (window.__cyCover||(window.__cyCover=[])).push(r);console.warn("[cy] desert cover cap",r)}
 function dcSet(on){clearTimeout(dcT);
-  if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+C.th.desert+")");
+  if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+poUrl("desert")+")");
       const cv=sceneCanvas(),l=$("#ld");l?l.before(dc):cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");return}
   if(dc&&dc.isConnected&&!dc.classList.contains("out")){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
 const dcUp=()=>!!dc&&dc.isConnected&&!dc.classList.contains("out");
@@ -338,7 +397,7 @@ async function go(y,dir,push){
      the desert's canvas resize all wait behind the frame the old scene has on the GPU, and a snapshot needs a fresh frame
      drawn, which on a slow GPU (software GL) held the switch up by a frame or two of seconds each; the desert's cover shows
      instead. The steps wait on short timeouts, not frames, since a frame does not come until that GPU frame is done */
-  const flat=toD;if(flat){window.__cyHold=1;veil(1);cover(1,1)}else if(window.__cyVeil){veil(0);cover(0,1)}
+  const flat=toD;if(flat){window.__cyHold=1;veil(1);cover(1,1);if(C.po)sw.tf=performance.now()}else if(window.__cyVeil){veil(0);cover(0,1)}
   const nx=flat?()=>sleep(40):raf;
   /* capturing the old scene can hold the main thread for a moment: let the panel finish closing first */
   if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
@@ -351,6 +410,37 @@ async function go(y,dir,push){
        pill comes up without its fade: the next frame on the screen may be seconds away, and should show it whole (not for a
        scene made ready beside the last one, which has nothing to prepare: only the 1 s fallback can bring it up) */
     const rdy=(q=>!!(q&&q.warm&&q.warm[y]))(window.__cyPrep&&window.__cyPrep());
+    /* the poster turn: the page turns at the click onto the new scene's picture, which stays as a still while the scene is
+       made ready under it (a scene kept ready beside this one is shown under the turn already), then fades into it once the
+       scene has drawn. Nothing on the way to the first frame waits on the GPU: the old page was taken before the click, the
+       poster was decoded ahead (its decode is given a quarter of a second, else the switch takes the path below) */
+    const newP=flat||reduce?null:await Promise.race([poster(y),sleep(250).then(()=>null)]);
+    if(newP){
+      const pre=PRE&&PRE.y===cur&&PRE.at>=touchT&&performance.now()-PRE.t<1e4?PRE.p:null;PRE=null;
+      const oldS=(pre&&await pre)||await snapLow();ph("snap");
+      if(oldS&&showFlat(oldS)){window.__cyTurn=1;
+        if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newP];
+        const sty=()=>{window.__style(y);cur=y;ph("style")};
+        if(rdy)sty();
+        await turn(oldS,newP,dir,false,true);ph("turn");
+        if(!rdy)sty();
+        {const f=window.__cyPrep&&window.__cyPrep(),d=Math.max(0,1e3-(performance.now()-sw.t0));twT=setTimeout(()=>f&&f.busy?prog(y):pill(1,y),d)}
+        {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}ph("ready");
+        if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
+        document.title=title(y);document.documentElement.dataset.yard=y;
+        /* the scene draws again under the poster; the fade starts once that frame is on the screen (two page frames on; on a
+           slow GPU, once it is done there), and the scene holds still while the poster fades where its frames are slow */
+        window.__cyTurn=0;try{window.__cyDraw&&window.__cyDraw()}catch{}await raf();await raf();
+        slow=!!(window.__cySlow&&window.__cySlow());if(slow&&window.__cyIdle)await window.__cyIdle(3e3);
+        clearTimeout(twT);if(!desWant)pill(0);
+        sw.td=performance.now();ph("live");
+        if(slow)window.__cyFade=1;G.cv.style.transition="opacity .45s ease";G.cv.style.opacity="0";await sleep(470);hideGL();
+        if(slow){window.__cyFade=0;window.__cyRest&&window.__cyRest()}
+        window.__turnP=1;sesCap(y);
+        window.__cyHold=0;window.__cyTurn=0;busy=false;sw.t1=performance.now();window.__ready=true;
+        if(pending){const p=pending;pending=null;go(...p)}else{netPre();poWarm()}
+        return}
+      hideGL();window.__cyTurn=0}
     if(!flat&&window.__cySlow&&window.__cySlow()){slow=true;window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";rdy||pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
     const oldS=flat?null:await snap();ph("snap");
     /* from here the turn's overlay covers the scene: app.js stops drawing it (the new page's snapshot draws its own frame),
@@ -425,7 +515,7 @@ window.__cyLoad=()=>{if(swPend)return window.__serBusy||window.__cyPrep&&window.
 (async function wait(){if(!window.__ready){setTimeout(wait,25);return}
   const on=document.querySelector("[data-y].on");if(on&&on.dataset.y!==cur&&window.__style)window.__style(cur);
   {const w=window.__styleWait&&window.__styleWait(cur);if(w){swPend=true;try{await w}finally{swPend=false}}}
-  ready=true;window.__cyIdleWarm();setTimeout(netPre,4e3);
+  ready=true;window.__cyIdleWarm();setTimeout(netPre,4e3);setTimeout(()=>(window.requestIdleCallback||setTimeout)(poWarm),3e3);setTimeout(()=>sesCap(cur),3e3);
   document.title=title(cur);
   try{const s=history.state||{};history.replaceState({cy:cur,i:typeof s.i=="number"?s.i:0},"",C.canon&&cur===C.cur?C.canon:location.href)}catch{}
   panels();

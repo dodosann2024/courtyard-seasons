@@ -43,3 +43,36 @@ jobs:
         with:
           name: perf-macos-15${{ env.BASE != '' && '-base' || '' }}
           path: perf-*.json
+  # fixed-camera screenshots, every scene in every season, before (main at ede0c68, taken twice: the second take sets the floor)
+  # and after, on the same renderer; SSIM and side-by-sides
+  visual:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git worktree add base ede0c68
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pillow
+      - name: Install Playwright
+        working-directory: tools/perf
+        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit
+      - name: Before
+        run: node tools/perf/shots.mjs --root base --out shots/base
+      - name: Before, second take
+        run: node tools/perf/shots.mjs --root base --out shots/base2
+      - name: After
+        run: node tools/perf/shots.mjs --root . --out shots/head
+      - name: SSIM
+        run: python3 tools/perf/shots-ssim.py shots/base shots/head shots/cmp --ref shots/base2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-webkit
+          path: shots

@@ -17,7 +17,7 @@ import {chromium, webkit, devices} from "playwright";
 
 const arg = (k, d) => {const i = process.argv.indexOf("--" + k);return i > 0 ? process.argv[i + 1] : d};
 const has = k => process.argv.includes("--" + k);
-const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, "../..");
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(arg("root", path.resolve(HERE, "../..")));
 const BR = arg("browser", "webkit"), MOBILE = has("mobile"), ORBIT = +arg("orbit", 30), DWELL = +arg("dwell", 6000);
 const Y = ["def", "jp", "cn", "kr", "eu", "sea", "desert", "serengeti"];
 const SCENES = arg("scenes", Y.join(",")).split(",");

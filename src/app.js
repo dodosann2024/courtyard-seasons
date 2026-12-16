@@ -6635,7 +6635,7 @@ function XPinit(){
 }
 XPinit();
 /* interactive (__ready: ui.js lifts the loading screen, the panel takes clicks) once the first scene is made ready */
-{const w=CYP.boot(Qc),r=()=>{window.__ready=!0};w?w.then(r,r):r()}
+{const w=CYP.boot((window.CY||{}).cur||Qc),r=()=>{window.__ready=!0};w?w.then(r,r):r()}
 })();
 /*! Bundled license information:
 

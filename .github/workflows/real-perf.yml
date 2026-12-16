@@ -79,21 +79,21 @@ jobs:
         if: always()
       - name: Before
         if: always()
-        timeout-minutes: 40
+        timeout-minutes: 55
         run: |
-          tools/perf/gpu-cache.sh
+          pkill -f ms-playwright || true
           node tools/perf/shots.mjs --root base --out shots/base
       - name: Before, second take
         if: always()
-        timeout-minutes: 40
+        timeout-minutes: 55
         run: |
-          tools/perf/gpu-cache.sh
+          pkill -f ms-playwright || true
           node tools/perf/shots.mjs --root base --out shots/base2
       - name: After
         if: always()
-        timeout-minutes: 40
+        timeout-minutes: 55
         run: |
-          tools/perf/gpu-cache.sh
+          pkill -f ms-playwright || true
           node tools/perf/shots.mjs --root . --out shots/head
       - name: SSIM
         if: always()

@@ -33,11 +33,13 @@ const B = BR === "chromium" ? chromium : webkit;
 const browser = await B.launch(BR === "chromium" ? {channel: arg("channel", undefined), args: ["--ignore-gpu-blocklist", "--use-angle=metal"]} : {});
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const res = [];
+const bad = [];
 for (const y of SCENES) {
   const ctx = await browser.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 1});
   /* no scene made ready in the background while the shots are taken (both builds honour it): its work would only slow the frames */
   await ctx.addInitScript(() => {window.__cyNoPre = true});
   const page = await ctx.newPage();
+  page.on("console", m => {if (m.type() === "error" && /Shader Error|program not valid/.test(m.text())) bad.push(y + ": " + m.text().slice(0, 200))});
   page.on("pageerror", e => log(y, "pageerror", String(e).slice(0, 200)));
   await page.goto(srv.url + (y === "def" ? "" : y + "/") + "?debug=1");
   const ok = await page.waitForFunction(y => {
@@ -65,3 +67,4 @@ for (const y of SCENES) {
 }
 fs.writeFileSync(path.join(OUT, "shots.json"), JSON.stringify(res, null, 1));
 await browser.close();srv.s.close();
+if (bad.length) {log("shader errors:", bad.length, bad[0]);process.exit(3)}

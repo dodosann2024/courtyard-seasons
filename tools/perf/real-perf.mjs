@@ -174,4 +174,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
 }
 save();
 await Promise.race([ctx.close().then(() => browser.close()), sleep(30000)]);srv && srv.close();
-log("saved", OUT);process.exit(0);
+log("saved", OUT);
+const bad = result.errors.filter(e => /Shader Error|program not valid/.test(e));
+if (bad.length) {log("shader errors:", bad.length, bad[0].slice(0, 300));process.exit(3)}
+process.exit(0);

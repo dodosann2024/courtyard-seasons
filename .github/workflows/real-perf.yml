@@ -14,18 +14,14 @@ jobs:
   profile:
     runs-on: macos-15
     timeout-minutes: 300
-    env:
-      # a head commit marked [perf-base] profiles the site as it was before this work (main at ede0c68) with this commit's
-      # tools, for a before/after on the same kind of runner
-      BASE: ${{ contains(github.event.head_commit.message, '[perf-base]') && 'ede0c68' || '' }}
-      ROOT: ${{ contains(github.event.head_commit.message, '[perf-base]') && 'site' || '.' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: The site at another ref
-        if: env.BASE != ''
-        run: git worktree add site "$BASE"
+      # main as it was before this work, profiled on the same machine right after this build: runners differ by tens of
+      # percent from one to the next, so a before/after is only taken within one job
+      - name: main at ede0c68
+        run: git worktree add base ede0c68
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -36,24 +32,30 @@ jobs:
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
       - name: WebKit, desktop
         timeout-minutes: 50
-        run: node tools/perf/real-perf.mjs --root "$ROOT" --browser webkit --orbit 30 --out perf-webkit.json
+        run: node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
       - name: WebKit, iPhone emulation
         timeout-minutes: 50
         if: always()
-        run: node tools/perf/real-perf.mjs --root "$ROOT" --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
+        run: node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
       - name: Chrome (ANGLE on Metal)
         timeout-minutes: 50
         if: always()
-        run: node tools/perf/real-perf.mjs --root "$ROOT" --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
+        run: node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
+      - name: WebKit, desktop (main)
+        timeout-minutes: 50
+        if: always()
+        run: node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit.json
+      - name: WebKit, iPhone emulation (main)
+        timeout-minutes: 50
+        if: always()
+        run: node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: perf-macos-15${{ env.BASE != '' && '-base' || '' }}
+          name: perf-macos-15
           path: perf-*.json
       # fixed-camera screenshots, every scene in every season, before (main at ede0c68, taken twice: the second take sets the
       # floor) and after, on the same renderer; SSIM and side-by-sides
-      - run: git worktree add base ede0c68
-        if: always()
       - uses: actions/setup-python@v5
         if: always()
         with:

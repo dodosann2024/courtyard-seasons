@@ -2,7 +2,7 @@
 // the panel opens, the scene's button is pressed, the panel folds away and the page turn, its progress pill and the new
 // scene's reveal are filmed until the scene is in; optionally the savanna's orbit at the end.
 // node tools/e2e/switch-video.mjs --order desert,serengeti,cn --out /tmp/switch.webm [--origin URL] [--orbit 20] [--dpr 1]
-//   [--pace] [--settle ms]   (--pace: the page's own pacing of software-GL frames; --settle: before each switch, wait until the
+//   [--pace] [--settle ms] [--set '{"mode":"full","weather":"rain"}']   (--pace: the page's own pacing of software-GL frames; --settle: before each switch, wait until the
 //   scene in view has made its neighbours ready, filming only the switches and joining the pieces with ffmpeg)
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -33,6 +33,7 @@ await page.evaluateOnNewDocument(noHold => {
 page.on("pageerror", e => console.log("  [pageerror]", String(e).slice(0, 300)));
 await page.goto(`${ORIGIN}/${START === "def" ? "" : START + "/"}?nosw=1`, {waitUntil: "domcontentloaded", timeout: 600000});
 await page.waitForFunction(() => window.__ready && window.__firstFrame, {timeout: SW_MS, polling: 250});
+if (arg("set")) await page.evaluate(s => window.__set(JSON.parse(s)), arg("set"));
 await sleep(3000);
 const done = y => page.evaluate(y => {const s = window.__cySw;if (!s || s.y !== y || !s.t1 || !window.__ready) return 0;
   if (y === "desert" && window.__desProg && !window.__desProg().done) return 0;

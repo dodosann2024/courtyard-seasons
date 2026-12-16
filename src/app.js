@@ -5697,13 +5697,18 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   /* the next neighbour of the scene in view made ready a slice at a time while the page is idle; a switch stops it (and carries
      its build on) */
   const bg={y:null,g:0,log:[],c:null,at:0};let bgT=0;
+  /* only while the page is truly idle: no touch, wheel or key for a moment and the view standing still (an orbit, by hand or
+     the automatic one, moves it); the moment that changes a preparation in the background stops (its build is carried on later) */
+  let still=0;const hands=()=>{still=performance.now()};Ce.addEventListener("change",hands);
+  for(const e of["pointerdown","pointermove","wheel","touchstart","keydown"])addEventListener(e,ev=>{(e!=="pointermove"||ev.buttons)&&hands()},{capture:!0,passive:!0});
+  const quiet=()=>performance.now()-still>1500;
   function bgKick(ms){clearTimeout(bgT);bgT=setTimeout(()=>(window.requestIdleCallback||setTimeout)(bgRun,{timeout:2e3}),ms)}
-  async function bgRun(){if(bg.y||st.busy||lost||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
+  async function bgRun(){if(bg.y||st.busy||lost||!quiet()||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
     const cur=Qc,y=NB(cur).find(k=>!warm[k]),n=performance.now();if(bg.c!==cur||cur==="desert"&&!CYdesert.d){bg.c=cur;bg.at=n}
     /* the scenes beyond the neighbours wait until the one in view has had the page to itself for a while (the desert from
        when its models are all in): their loading and uploads take frame time from it */
     if(!y){if(n-bg.at<45e3){bgKick(5e3);return}modPre(cur)||WY.has(cur)&&far(cur);return}
-    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost(),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
+    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&quiet(),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     /* the sea draws on camera layer 2 only: enabled while it is made ready (its root stays hidden between the slices) */
     const sea=y==="sea",lm=De.layers.mask;
@@ -5712,7 +5717,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
       sea&&De.layers.enable(2);
       const R=roots(y),H=Y.filter(k=>k!==y).flatMap(roots);if(await CYwarm(on,()=>{},R,sea?null:pd(R),H)&&on()){warm[y]=res[y]=1;ph("warm")}}
     catch(e){L.err=String(e&&e.message||e)}
-    finally{sea&&Qc===cur&&(De.layers.mask=lm);bg.y=null;on()&&bgKick(400)}}
+    finally{sea&&Qc===cur&&(De.layers.mask=lm);bg.y=null;g===bg.g&&!st.busy&&bgKick(on()?400:1e3)}}
   /* with the walled yards beside it ready, the sea beside the eu yard is loaded and built hidden. Not beside the desert: a
      module's script runs in one long task, which shows in the desert's frames, and under a switch's poster it does not */
   function modPre(cur){const cn=navigator.connection||{};if(cn.saveData||window.__cyNoPre)return!1;
@@ -5726,13 +5731,13 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   const lk={};
   async function far(cur){if(window.__cyNoPre||(navigator.connection||{}).saveData)return;const i=Y.indexOf(cur);
     const y=[...WY].filter(k=>!lk[k]&&!warm[k]&&!KS(cur).has(k)).sort((a,b)=>Math.abs(Y.indexOf(a)-i)-Math.abs(Y.indexOf(b)-i))[0];if(!y)return;
-    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost(),t0=performance.now(),L={y,from:cur,far:1,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
+    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&quiet(),t0=performance.now(),L={y,from:cur,far:1,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     try{window.__cyFd&&window.__cyFd(y);await build(y,on);if(!on())return;ph("build");
       await window.__XP.prep(y,on);if(!on())return;ph("polish");
       const R=roots(y),H=Y.filter(k=>k!==y).flatMap(roots);if(await CYwarm(on,()=>{},R,pd(R),H,1)&&on()){lk[y]=1;ph("linked")}}
     catch(e){L.err=String(e&&e.message||e)}
-    finally{res[y]=1;if(!st.busy)try{await evict(KS(Qc),()=>!st.busy&&!gl().isContextLost());ph("evict")}catch(e){}bg.y=null;on()&&bgKick(400)}}
+    finally{res[y]=1;if(!st.busy)try{await evict(KS(Qc),()=>!st.busy&&!gl().isContextLost());ph("evict")}catch(e){}bg.y=null;g===bg.g&&!st.busy&&bgKick(on()?400:1e3)}}
   async function prep(y,why){WY.has(y)&&window.__cyFd&&window.__cyFd(y);const g=++st.gen,on=()=>g===st.gen&&!gl().isContextLost(),t0=performance.now(),L={y,why,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     st.y=y;st.busy=1;st.p=0;st.hold=1;st.log.push(L);st.log.length>24&&st.log.shift();
     const P=(a,b)=>f=>{on()&&(st.p=Math.max(st.p,a+(b-a)*Math.min(1,Math.max(0,f))))};

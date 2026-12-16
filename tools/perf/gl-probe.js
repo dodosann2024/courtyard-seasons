@@ -8,12 +8,14 @@
   const now = () => performance.now();
   const C = {draws: 0, tris: 0, inst: 0, link: 0, compile: 0, progSyncMs: 0, upMs: 0, upBytes: 0, bufMs: 0, bufBytes: 0,
     readMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0};
-  const P = window.__glp = {C, frames: [], marks: [], lt: [], renderer: "", t0: now()};
+  const P = window.__glp = {C, frames: [], marks: [], lt: [], slow: [], renderer: "", t0: now()};
+  /* a GL call that held the page over 40 ms: where it was called from (WebKit has no profiler here; this is its attribution) */
+  const slow = (n, t0) => {const d = now() - t0;if (d > 40 && P.slow.length < 400) P.slow.push({n, ms: Math.round(d), t: Math.round(t0), st: (new Error().stack || "").split("\n").slice(2, 18).map(x => x.trim().replace(/https?:\/\/[^/]+\//, "")).join(" < ")})};
   const tex = new WeakMap(), buf = new WeakMap(), bound = new WeakMap();
   const st = gl => {let s = bound.get(gl);if (!s) {s = {unit: 0, t: {}, b: {}};bound.set(gl, s)}return s};
   const triN = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
   const texSet = (gl, target, bytes) => {const s = st(gl), k = s.unit + ":" + (target === gl.TEXTURE_CUBE_MAP_POSITIVE_X || (target > 34068 && target < 34075) ? gl.TEXTURE_CUBE_MAP : target), t = s.t[k];
-    if (!t) return;const o = tex.get(t) || 0;tex.set(t, o + bytes);C.texBytes += bytes};
+    if (!t) return;const o = tex.get(t) || 0;tex.set(t, bytes);C.texBytes += bytes - o};
   const dim = a => {for (const x of a) if (x && typeof x === "object" && ("width" in x || "videoWidth" in x)) return [x.videoWidth || x.naturalWidth || x.width || 0, x.videoHeight || x.naturalHeight || x.height || 0];return null};
   function wrap(proto) {
     if (!proto) return;
@@ -28,7 +30,7 @@
     W("createProgram", function (o, a) {C.progs++;return o.apply(this, a)});
     W("deleteProgram", function (o, a) {if (a[0]) C.progs--;return o.apply(this, a)});
     for (const n of ["getProgramParameter", "getShaderParameter", "getProgramInfoLog", "getShaderInfoLog"])
-      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.progSyncMs += now() - t}});
+      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.progSyncMs += now() - t;slow(n, t)}});
     W("activeTexture", function (o, a) {st(this).unit = a[0];return o.apply(this, a)});
     W("bindTexture", function (o, a) {st(this).t[st(this).unit + ":" + a[0]] = a[1];return o.apply(this, a)});
     W("createTexture", function (o, a) {C.texN++;return o.apply(this, a)});
@@ -40,7 +42,7 @@
         else if (/^texStorage3D/.test(n)) bytes = a[3] * a[4] * a[5] * 4;
         else if (n === "texImage3D") bytes = a[3] * a[4] * a[5] * 4;
         else {const d = a.length >= 8 ? [a[3], a[4]] : dim(a);bytes = d ? d[0] * d[1] * 4 : 0}
-        try {return o.apply(this, a)} finally {const dt = now() - t;C.upMs += dt;if (!/^texStorage/.test(n)) C.upBytes += bytes;if (a[1] === 0 || /^texStorage/.test(n)) texSet(this, a[0], bytes)}});
+        try {return o.apply(this, a)} finally {const dt = now() - t;slow(n, t);C.upMs += dt;if (!/^texStorage/.test(n)) C.upBytes += bytes;if (a[1] === 0 || /^texStorage/.test(n)) texSet(this, a[0], bytes)}});
     for (const n of ["texSubImage2D", "texSubImage3D", "compressedTexSubImage2D", "generateMipmap"])
       W(n, function (o, a) {const t = now();let bytes = 0;if (n === "texSubImage2D") {const d = a.length >= 9 ? [a[4], a[5]] : dim(a);bytes = d ? d[0] * d[1] * 4 : 0}
         try {return o.apply(this, a)} finally {C.upMs += now() - t;C.upBytes += bytes}});
@@ -49,7 +51,10 @@
       try {return o.apply(this, a)} finally {C.bufMs += now() - t;C.bufBytes += n;if (b) {C.bufAlive += n - (buf.get(b) || 0);buf.set(b, n)}}});
     W("bufferSubData", function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.bufMs += now() - t;C.bufBytes += a[2] && a[2].byteLength || 0}});
     W("deleteBuffer", function (o, a) {const n = a[0] && buf.get(a[0]);if (n) {C.bufAlive -= n;buf.delete(a[0])}return o.apply(this, a)});
-    W("readPixels", function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.readMs += now() - t}});
+    W("readPixels", function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.readMs += now() - t;slow("readPixels", t)}});
+    W("linkProgram", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("linkProgram", t)}});
+    W("getError", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("getError", t)}});
+    W("clientWaitSync", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("clientWaitSync", t)}});
   }
   wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
   wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);

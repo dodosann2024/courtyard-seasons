@@ -91,6 +91,7 @@ function profileTop(prof, n = 15) {
 const prof0 = async cdp => {if (cdp) await cdp.send("Profiler.start")};
 const prof1 = async cdp => cdp ? profileTop((await cdp.send("Profiler.stop")).profile) : null;
 const glSnap = page => page.evaluate(() => {const P = window.__glp;return P ? {...P.C, renderer: P.renderer, par: P.par, nf: P.frames.length, nlt: P.lt.length} : null});
+const slowSince = (page, t) => page.evaluate(t => (window.__glp ? window.__glp.slow.filter(f => f.t >= t).sort((a, b) => b.ms - a.ms).slice(0, 12) : []), t);
 const framesSince = (page, t) => page.evaluate(t => (window.__glp ? window.__glp.frames.filter(f => f.t >= t) : []), t);
 const framesBetween = (page, a, b) => page.evaluate(([a, b]) => (window.__glp ? window.__glp.frames.filter(f => f.t >= a && f.t <= b) : []), [a, b]);
 const ltBetween = (page, a, b) => page.evaluate(([a, b]) => (window.__glp ? window.__glp.lt.filter(f => f.t + f.d >= a && f.t <= b) : []), [a, b]);
@@ -116,7 +117,7 @@ async function visit(ctx, y, kind) {
   const fr = await framesBetween(page, 0, it + 1000), lt = await ltBetween(page, 0, it + 1000);
   const p = await prof1(cdp);
   const r = {y, firstFrame: Math.round(ff), ready: Math.round(rd), interactive: Math.round(it), wallMs: Date.now() - tNav, ...nav, netMB: r1(net.bytes / 1048576), requests: net.n,
-    frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), gl: await glSnap(page), mem: await memMB(page, cdp), profile: p};
+    frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), gl: await glSnap(page), slowGL: await slowSince(page, 0), mem: await memMB(page, cdp), profile: p};
   log(`${kind} ${y}: first frame ${r.firstFrame} ms, interactive ${r.interactive} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), net ${r.netMB} MB in ${r.requests}, links ${r.gl && r.gl.link}`);
   if (!result.renderer && r.gl) {result.renderer = r.gl.renderer;result.parallelCompile = r.gl.par;log("renderer:", r.gl.renderer, "KHR_parallel_shader_compile:", r.gl.par)}
   await page.close();
@@ -142,7 +143,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     await sleep(ORBIT * 1000);
     const t1 = await page.evaluate(() => {window.__orbit && window.__orbit(false);return performance.now()});
     const fr = await framesBetween(page, t0 + 500, t1), lt = await ltBetween(page, t0, t1);
-    const r = {y, s: ORBIT, frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), mem: await memMB(page, null), profile: await prof1(cdp)};
+    const r = {y, s: ORBIT, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), mem: await memMB(page, null), profile: await prof1(cdp)};
     result.orbits.push(r);log(`orbit ${y}: p50 ${r.frames.p50} p95 ${r.frames.p95} p99 ${r.frames.p99} ms, over 33 ms ${r.frames.over33}/${r.frames.n}, draws ${r.frames.drawsAvg}, tris ${r.frames.trisAvg}`)};
   await orbit("def");
   let cur = "def";
@@ -156,7 +157,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     const fr = await framesBetween(page, t0, (t1 || t0 + 90000) + 1000), lt = await ltBetween(page, t0, (t1 || t0 + 90000) + 1000);
     const live = sw.td ? sw.td + 450 : t1;
     const r = {from: cur, y, firstFrame: sw.tf ? Math.round(sw.tf - t0) : -1, live: live ? Math.round(live - t0) : -1, done: t1 ? Math.round(t1 - t0) : -1,
-      ph: sw.ph, frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
+      ph: sw.ph, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
       prep: await page.evaluate(() => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1];return L ? {y: L.y, t: L.t, hit: L.hit} : null}),
       mem: await memMB(page, cdp), profile: await prof1(cdp)};
     result.switches.push(r);

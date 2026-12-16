@@ -5693,10 +5693,13 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   const pd=R=>{const q=XW.ponds.filter(o=>R.includes(o.G));return q.length?{p:[new ci(XV(0,1,0),0)],ex:new Set(q.map(o=>o.mesh))}:null};
   /* the next neighbour of the scene in view made ready a slice at a time while the page is idle; a switch stops it (and carries
      its build on) */
-  const bg={y:null,g:0,log:[]};let bgT=0;
+  const bg={y:null,g:0,log:[],c:null,at:0};let bgT=0;
   function bgKick(ms){clearTimeout(bgT);bgT=setTimeout(()=>(window.requestIdleCallback||setTimeout)(bgRun,{timeout:2e3}),ms)}
   async function bgRun(){if(bg.y||st.busy||lost||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
-    const cur=Qc,y=NB(cur).find(k=>!warm[k]);if(!y){modPre(cur)||far(cur);return}
+    const cur=Qc,y=NB(cur).find(k=>!warm[k]),n=performance.now();if(bg.c!==cur||cur==="desert"&&!CYdesert.d){bg.c=cur;bg.at=n}
+    /* the scenes beyond the neighbours wait until the one in view has had the page to itself for a while (the desert from
+       when its models are all in): their loading and uploads take frame time from it */
+    if(!y){if(n-bg.at<45e3){bgKick(5e3);return}modPre(cur)||far(cur);return}
     const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost(),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     /* the sea draws on camera layer 2 only: enabled while it is made ready (its root stays hidden between the slices) */

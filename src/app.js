@@ -5539,7 +5539,7 @@ async function CYlink(mats,on=()=>!0,p){const PR=Cn.properties,G=[];let PAR=!1;t
 /* the next slice of a warm-up: at the next page frame (or in 50 ms). A slice is some 10 ms; when the page is held far longer than
    that between two slices by other work (a test driving the scene in long calls), a quarter of that wait, at most a second, so
    the warm-up still gets through */
-const CYtick=()=>{const a=performance.now();return Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,50))]).then(()=>{CYtick.b=Math.min(1e3,Math.max(10,(performance.now()-a)/4))})},CYSHS=[1,0,2];CYtick.b=10;
+const CYtick=()=>{const a=performance.now();return Promise.race([new Promise(r=>requestAnimationFrame(r)),new Promise(r=>setTimeout(r,50))]).then(()=>{CYtick.b=CYtick.fast?45:Math.min(1e3,Math.max(10,(performance.now()-a)/4))})},CYSHS=[1,0,2];CYtick.b=10;
 /* the shadow pass draws a caster with a depth material set up from its own (side, alpha map and test, map) or with its
    customDepthMaterial: a stand-in for the caster with that material has its program made (one per kind) */
 function CYtwin(o,dk){const m=o.material;if(!o.castShadow||!m||Array.isArray(m)||!o.geometry)return null;let c=o.customDepthMaterial;
@@ -5606,7 +5606,7 @@ async function CYwarm(on,p,all,clip,bg,lk){const SK=new Set(bg||[]);const WT=bg?
   const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null;
   const gpu=async()=>{if(!fz)return;for(const t=performance.now();on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(kn?8e3:5e3);)await CYtick();gl.deleteSync(fz);fz=null},
     fence=()=>{W2&&(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush())};
-  const bud=all?()=>Math.min(CYtick.b,8):()=>CYtick.b,CYe=clip&&new Gr,r1=clip&&new Ln(1,1);
+  const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b,CYe=clip&&new Gr,r1=clip&&new Ln(1,1);
   const n0=L[0].length+L[1].length+L[2].length+L[3].length+L[4].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<5;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget(),ocp=Cn.clippingPlanes;
       if(d===4){Cn.clippingPlanes=clip.p;Cn.setRenderTarget(r1);Cn.render(CYe,De)}Cn.setRenderTarget(d===2?null:rt);Jt.fog=d===1?null:fog;const un=bg?CYiso(all,bg):null;
@@ -5614,7 +5614,7 @@ async function CYwarm(on,p,all,clip,bg,lk){const SK=new Set(bg||[]);const WT=bg?
           for(const m of ps?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt))mats.add(m)}}
       finally{un&&un();Jt.fog=fog;Cn.clippingPlanes=ocp;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick()}ph("d"+d+":"+A.length)}
   r1&&r1.dispose();ph("compiled "+n);const G=[];for(const m of mats){const r=PR.get(m);r.currentProgram&&!G.includes(r.currentProgram)&&G.push(r.currentProgram);if(r.programs)for(const g of r.programs.values())G.includes(g)||G.push(g)}
-  all&&!PAR&&G.length&&await CYidle(kn?9e3:6e3);
+  all&&!PAR&&G.length&&!CYtick.fast&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
     for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
@@ -5622,7 +5622,7 @@ async function CYwarm(on,p,all,clip,bg,lk){const SK=new Set(bg||[]);const WT=bg?
   ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
   const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
-  ph("textures "+T.length);if(rt&&ms.length){const r=rt.clone();r.samples=0;r.setSize(1,1);
+  ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
     const px=()=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,un=bg?CYiso(all,bg):null;Cn.shadowMap.autoUpdate=Cn.shadowMap.needsUpdate=!1;
       try{Cn.setRenderTarget(r);Cn.render(Jt,De)}finally{un&&un();Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
     try{for(let i=0;i<ms.length;){await gpu();if(!on())return!1;const t=performance.now();
@@ -5773,8 +5773,8 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
     /* a switch to y (nr): prepared from now on; the first load (nr's first call) is left to its own path */
     go(y,prev){const L=st.log[st.log.length-1];prev&&(seen.add(prev),res[prev]=1,KN(prev)&&!st.busy&&!(L&&L.y===prev&&(L.wd||L.err||!(L.hit||L.t.some(t=>t[0]==="warm"))))&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
     /* the first load of a walled yard: made ready like a switch's (its programs linked off the main thread where the driver can),
-       under the loading screen and its poster, instead of all in its first frame */
-    boot(y){if(!WY.has(y)||st.busy)return null;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"boot")},
+       under the loading screen and its poster, instead of all in its first frame; in larger steps (CYtick.fast), nothing being on screen to keep smooth */
+    boot(y){if(!WY.has(y)||st.busy)return null;st.p=0;st.busy=1;st.hold=1;st.y=y;CYtick.fast=1;st.w=prep(y,"boot");st.w.finally(()=>{CYtick.fast=0});return st.w},
     own(y,pre){const a=Jt.children.filter(c=>!pre.has(c));own[y]=[...new Set([...(own[y]||[]),...a])]},
     mark(y){res[y]=1;WY.has(y)&&(warm[y]=1);bgKick(2500)},
     lazy:()=>!!st.sw,hold:()=>!!st.hold,release,wait:()=>st.w||null,

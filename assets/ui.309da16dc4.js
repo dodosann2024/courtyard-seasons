@@ -98,8 +98,8 @@ function page(img,iw,ih,g){const W=innerWidth,H=innerHeight,ch=Math.min(1200,Mat
   x.imageSmoothingQuality="high";x.drawImage(img,(cw-iw*k)/2,(ch-ih*k)/2,iw*k,ih*k);
   if(g&&g.w){x.globalCompositeOperation="saturation";x.fillStyle="rgba(128,128,128,.55)";x.fillRect(0,0,cw,ch);
     x.globalCompositeOperation="source-over";x.fillStyle=g.w>1?"rgba(225,230,238,.28)":"rgba(150,160,172,.3)";x.fillRect(0,0,cw,ch)}
-  if(g&&g.n){x.globalCompositeOperation="multiply";x.fillStyle=`rgba(34,46,92,${g.n})`;x.fillRect(0,0,cw,ch);
-    x.globalCompositeOperation="source-over";x.fillStyle=`rgba(6,10,26,${g.n*.3})`;x.fillRect(0,0,cw,ch)}
+  /* night: the live scenes at night are about .38 of the daylight poster's light (.3 under weather), near neutral in colour */
+  if(g&&g.n){x.globalCompositeOperation="multiply";x.fillStyle=g.w?`rgba(76,76,82,${g.n})`:`rgba(98,95,108,${g.n})`;x.fillRect(0,0,cw,ch)}
   x.globalCompositeOperation="source-over";
   let b=a,bw=cw,bh=ch;
   while(bw>96){const nw=Math.max(48,bw>>1),nh=Math.max(24,Math.round(bh*nw/bw)),c=document.createElement("canvas");c.width=nw;c.height=nh;const cx=c.getContext("2d",{willReadFrequently:true});cx.imageSmoothingQuality="high";cx.drawImage(b,0,0,nw,nh);b=c;bw=nw;bh=nh}
@@ -301,7 +301,9 @@ function cvLog(why){cvCap=true;const r={why,reshows:cvN,coverMs:Math.round(cvMs)
   (window.__cyCover||(window.__cyCover=[])).push(r);console.warn("[cy] desert cover cap",r)}
 function dcSet(on){clearTimeout(dcT);
   if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+poUrl("desert")+")");
-      const cv=sceneCanvas(),l=$("#ld");l?l.before(dc):cv?cv.after(dc):document.body.prepend(dc)}dc.classList.remove("out");return}
+      const cv=sceneCanvas(),l=$("#ld");l?l.before(dc):cv?cv.after(dc):document.body.prepend(dc)}
+    const g=poGrade(),n=document.documentElement.classList.contains("ldn")?0:g.n,v=(g.w?.9:1)*(1-n)+(g.w?.3:.4)*n;
+    dc.style.filter=n||g.w?`saturate(${g.w?.5:1-.2*n}) brightness(${v.toFixed(2)})`:"";dc.classList.remove("out");return}
   if(dc&&dc.isConnected&&!dc.classList.contains("out")){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
 const dcUp=()=>!!dc&&dc.isConnected&&!dc.classList.contains("out");
 /* a check that comes back good while the desert draws lifts the cover in WebKit: the desert stops drawing (__cyFade), the fade

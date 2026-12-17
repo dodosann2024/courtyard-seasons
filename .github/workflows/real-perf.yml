@@ -30,35 +30,50 @@ jobs:
       - name: Install Playwright
         working-directory: tools/perf
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
-      - name: WebKit, desktop
-        timeout-minutes: 75
+      # the first engine run on a fresh runner is slower by tens of percent whatever it profiles (seen in every run of this job so far), so a
+      # throwaway first load comes first, then main and this build alternate: desktop main first, iPhone this build first
+      - name: Runner warm-up (not recorded)
+        timeout-minutes: 15
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --abl def,kr,eu,cn,jp --out perf-webkit.json
-      - name: WebKit, iPhone emulation
-        timeout-minutes: 50
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
-      - name: Chrome (ANGLE on Metal)
-        timeout-minutes: 50
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
+          node tools/perf/real-perf.mjs --root base --browser webkit --skip cold,switch,orbit --out warmup.json || true
       - name: WebKit, desktop (main)
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit.json
+      - name: WebKit, desktop
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
+      - name: WebKit, iPhone emulation
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
       - name: WebKit, iPhone emulation (main)
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
+      # where a desktop orbit frame's time goes (each part taken out in turn)
+      - name: WebKit, desktop ablation
+        timeout-minutes: 40
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,switch,orbit --abl def,kr,eu,cn,jp --out perf-ablation.json
+      - name: Chrome (ANGLE on Metal)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
       - name: Before/after
         if: always()
         run: |

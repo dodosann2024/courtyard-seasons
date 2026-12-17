@@ -31,7 +31,7 @@ jobs:
         working-directory: tools/perf
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
       # the first engine run on a fresh runner is slower by tens of percent whatever it profiles (seen in every run of this job so far), so a
-      # throwaway first load comes first, then main and this build alternate: desktop main first, iPhone this build first
+      # throwaway first load comes first, then main and this build in the order A B B A for each engine (each first in one pair)
       - name: Runner warm-up (not recorded)
         timeout-minutes: 15
         run: |
@@ -49,6 +49,18 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
+      - name: WebKit, desktop, second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit-2.json
+      - name: WebKit, desktop (main), second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit-2.json
       - name: WebKit, iPhone emulation
         timeout-minutes: 50
         if: always()
@@ -61,6 +73,18 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
+      - name: WebKit, iPhone emulation (main), second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone-2.json
+      - name: WebKit, iPhone emulation, second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone-2.json
       # where a desktop orbit frame's time goes (each part taken out in turn)
       - name: WebKit, desktop ablation
         timeout-minutes: 40
@@ -77,8 +101,10 @@ jobs:
       - name: Before/after
         if: always()
         run: |
-          python3 tools/perf/compare.py perf-main-webkit.json perf-webkit.json --md "$GITHUB_STEP_SUMMARY"
-          python3 tools/perf/compare.py perf-main-webkit-iphone.json perf-webkit-iphone.json --md "$GITHUB_STEP_SUMMARY"
+          for p in "" -2; do
+            python3 tools/perf/compare.py perf-main-webkit$p.json perf-webkit$p.json --md "$GITHUB_STEP_SUMMARY"
+            python3 tools/perf/compare.py perf-main-webkit-iphone$p.json perf-webkit-iphone$p.json --md "$GITHUB_STEP_SUMMARY"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

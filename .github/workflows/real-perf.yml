@@ -100,7 +100,7 @@ jobs:
           node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
       # first and cold loads of this build with one change put back at a time (multisampled canvas; bloom blended in its own
       # pass), against main and this build, in the order A B C D D C B A: which change, if any, the loads' timings follow
-      - name: WebKit, desktop cold loads by change
+      - name: WebKit, iPhone emulation cold loads by change
         timeout-minutes: 60
         if: always()
         run: |
@@ -113,7 +113,7 @@ jobs:
           for v in main head aa nofold nofold aa head main; do
             i=$((i+1)); r=.; [ $v = main ] && r=base; [ $v = aa ] && r=v-aa; [ $v = nofold ] && r=v-nofold
             tools/perf/gpu-cache.sh
-            node tools/perf/real-perf.mjs --root $r --browser webkit --skip switch,orbit --scenes def,jp,cn,kr,eu --out perf-cold-$i-$v.json || true
+            node tools/perf/real-perf.mjs --root $r --browser webkit --mobile --skip switch,orbit --scenes def,jp,cn,kr,eu --out perf-cold-$i-$v.json || true
           done
       - name: Before/after
         if: always()

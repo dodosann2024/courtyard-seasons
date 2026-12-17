@@ -182,7 +182,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
 /* ablation: where an orbit frame's time goes. Each yard is opened on its own and left to finish its polish and triangle budget;
    then the camera orbits for --abls seconds as it is and once with each part taken out or changed (and put back after):
    the pond reflection, the shadow map's re-render (kept from the first frame, or redrawn every other frame), the bloom,
-   the drawing buffer at 1x, and the triangle budget's chunks hidden. Per take: frame times, frames actually drawn per second
+   the drawing buffer at 1x, the meshes merged into one draw per material, and the triangle budget's chunks hidden. Per take: frame times, frames actually drawn per second
    (the pacing leaves a frame undrawn while the last one is on the GPU), draws per drawn frame, the GPU time of a frame as the
    pacing's fence sees it, and the JS time of the composer's render and of the reflection's */
 const ABL = arg("abl", "").split(",").filter(Boolean), ABLS = +arg("abls", 8);
@@ -194,6 +194,26 @@ if (ABL.length) {
     shadowHalf: [() => {const sm = window.__cyDbg.Cn.shadowMap, r = sm.render;let n = 0;sm.__r = r;sm.render = function (...a) {if (n++ % 2 === 0) return r.apply(this, a)}}, () => {const sm = window.__cyDbg.Cn.shadowMap;sm.render = sm.__r}],
     noBloom: [() => {window.__cyDbg.Ty.enabled = false}, () => {window.__cyDbg.Ty.enabled = true}],
     dpr1: [() => {const {Cn, Ta} = window.__cyDbg;window.__abDpr = Cn.getPixelRatio();Cn.setPixelRatio(1);Ta.setPixelRatio(1)}, () => {const {Cn, Ta} = window.__cyDbg;Cn.setPixelRatio(window.__abDpr);Ta.setPixelRatio(window.__abDpr)}],
+    /* every opaque, non-instanced mesh drawn as it stands merged into one draw per material and draw state, baked into world
+       space (their levels and visibility held for the take): what the draws themselves cost, the triangles and pixels the same */
+    merged: [() => {const G = new Map(), out = window.__abM = [], vis = o => {for (; o; o = o.parent) if (!o.visible) return false;return true};
+      window.__cyDbg.Jt.updateMatrixWorld(true);
+      window.__cyDbg.Jt.traverse(o => {if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.layers.mask || !vis(o) || Array.isArray(o.material) || o.material.transparent || !o.geometry.attributes.position || o.geometry.morphAttributes.position) return;
+        const g = o.geometry, k = [o.material.uuid, o.castShadow, o.receiveShadow, o.customDepthMaterial ? o.customDepthMaterial.uuid : "", o.renderOrder, !!g.index, Object.keys(g.attributes).sort().map(a => a + g.attributes[a].itemSize).join()].join("|");
+        (G.get(k) || G.set(k, []).get(k)).push(o)});
+      for (const L of G.values()) {if (L.length < 2) continue;const g0 = L[0].geometry, nm = Object.keys(g0.attributes), BA = g0.attributes.position.constructor;let nv = 0, ni = 0, ok = true;
+        for (const o of L) {for (const a of nm) if (o.geometry.attributes[a].isInterleavedBufferAttribute) ok = false;nv += o.geometry.attributes.position.count;ni += o.geometry.index ? o.geometry.index.count : 0}
+        if (!ok) continue;const geo = new g0.constructor(), M = L[0].matrixWorld.constructor, N3 = new (window.__cyDbg.De.normalMatrix.constructor)(), v = window.__cyDbg.De.position.clone();
+        for (const a of nm) {const A = g0.attributes[a], D = new Float32Array(nv * A.itemSize);let off = 0;
+          for (const o of L) {const B = o.geometry.attributes[a];N3.getNormalMatrix(o.matrixWorld);
+            for (let k = 0; k < B.count; k++) {if (a === "position" || a === "normal") {v.set(B.getX(k), B.getY(k), B.getZ(k));if (a === "position") v.applyMatrix4(o.matrixWorld);else v.applyMatrix3(N3).normalize();D[off++] = v.x;D[off++] = v.y;D[off++] = v.z}
+              else for (let c = 0; c < A.itemSize; c++) D[off++] = [B.getX, B.getY, B.getZ, B.getW][c].call(B, k)}}
+          geo.setAttribute(a, new BA(D, A.itemSize))}
+        if (g0.index) {const I = new Uint32Array(ni);let io = 0, vo = 0;for (const o of L) {const X = o.geometry.index, c = X.count;for (let k = 0; k < c; k++) I[io + k] = X.getX(k) + vo;io += c;vo += o.geometry.attributes.position.count}geo.setIndex(new BA(I, 1))}
+        geo.computeBoundingSphere();const m = new L[0].constructor(geo, L[0].material);
+        Object.assign(m, {castShadow: L[0].castShadow, receiveShadow: L[0].receiveShadow, customDepthMaterial: L[0].customDepthMaterial, customDistanceMaterial: L[0].customDistanceMaterial, renderOrder: L[0].renderOrder});
+        window.__cyDbg.Jt.add(m);out.push([m, L]);for (const o of L) o.layers.mask = 0}
+      window.__abMN = [out.length, out.reduce((a, [, L]) => a + L.length, 0)]}, () => {for (const [m, L] of window.__abM) {m.parent.remove(m);m.geometry.dispose();for (const o of L) o.layers.mask = 1}}],
     noBudChunks: [() => {window.__abH = [];window.__cyDbg.Jt.traverse(o => {if (o.isMesh && o.userData._bud && o.layers.mask) {window.__abH.push(o);o.layers.mask = 0}})}, () => {for (const o of window.__abH) o.layers.mask = 1}]
   };
   const ctxA = await browser.newContext(ctxOpts);
@@ -217,7 +237,7 @@ if (ABL.length) {
         return {t1: performance.now(), ta: A.nta ? A.ta / A.nta : 0, nta: A.nta, rf: A.nrf ? A.rf / A.nrf : 0, nrf: A.nrf, gpu: T.length ? T.reduce((a, b) => a + b, 0) / T.length : 0}});
       const fr = await framesBetween(page, t0 + 300, s.t1), st = frameStats(fr), drawn = fr.filter(f => f.draws > 0);
       const rec = {y, v: k, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
-        trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
+        trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), merged: k === "merged" ? await E(page, () => window.__abMN) : undefined, gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
       result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms`);
       if (k !== "base") await E(page, V[k][1]);
     }

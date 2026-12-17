@@ -5612,7 +5612,7 @@ const CYgate=(()=>{let ok=new WeakSet,pend=new WeakMap,on=0,PAR=null,fr=0,key=""
    of what the view draws (what is hidden, another weather's rain or dust, is made when it is first shown, as before), of the
    shadow pass and of the composer's passes, for the scene as it is drawn (its lights and fog, the composer's target), a few objects per call so no call walks the
    whole scene; then linked one by one (with KHR_parallel_shader_compile the driver links them off the main thread and each is
-   collected once done); the textures uploaded; the buffers by draws into a target of one pixel, some 60k vertices at a time;
+   collected once done); the textures uploaded; the buffers by draws into a target of one pixel, some 240k vertices at a time;
    the first frame; and the GPU let finish. Its steps and the programs there are by then are kept in window.__cyWarmT. on() false stops it (false returned); p(f) is told how far it is */
 async function CYwarm(on,p,all,bg,lk){const SK=new Set(bg||[]);const WT=bg?[]:window.__cyWarmT=[["start",performance.now()]],ph=k=>WT.push([k+" p"+Cn.info.programs.length,performance.now()]);const rt=Ta.readBuffer||null,PR=Cn.properties,M=De.layers.mask,L=[[],[],[],[]],ms=[],seen=new Set,dk=new Set,mats=new Set,vm=new Set;
   let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
@@ -5625,8 +5625,8 @@ async function CYwarm(on,p,all,bg,lk){const SK=new Set(bg||[]);const WT=bg?[]:wi
   if(!bg)for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([]):[])L[sc?2:3].push(q);
   /* on a switch the uploads and draws go on only once the GPU is through the last ones: a call behind a GPU queue seconds deep
      waits for all of it, the page with it */
-  const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null;
-  const gpu=async()=>{if(!fz)return;for(const t=performance.now();on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(kn?8e3:5e3);)await CYtick();gl.deleteSync(fz);fz=null},
+  const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0;
+  const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
     fence=()=>{W2&&(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush())};
   const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b;
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
@@ -5647,14 +5647,15 @@ async function CYwarm(on,p,all,bg,lk){const SK=new Set(bg||[]);const WT=bg?[]:wi
   ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
     const px=()=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,un=bg?CYiso(all,bg):null;Cn.shadowMap.autoUpdate=Cn.shadowMap.needsUpdate=!1;
       try{Cn.setRenderTarget(r);Cn.render(Jt,De)}finally{un&&un();Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
-    try{for(let i=0;i<ms.length;){await gpu();if(!on())return!1;const t=performance.now();
+    let it=0,nb=0,cpu=0;gw=0;
+    try{for(let i=0;i<ms.length;){await gpu();if(!on())return!1;const t=performance.now();it++;
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;
-        try{for(;i<ms.length&&performance.now()-t<bud()+2;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<6e4);e++){const o=ms[e],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
+        try{for(;i<ms.length&&performance.now()-t<bud()+2;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<24e4);e++){const o=ms[e],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
             for(let k=i;k<e;k++)ms[k].visible=vis[k]||al.has(ms[k]);
-            try{px()}finally{for(let k=i;k<e;k++)ms[k].visible=!1}i=e}}
+            try{px();nb++}finally{for(let k=i;k<e;k++)ms[k].visible=!1}i=e}}
         finally{ms.forEach((o,k)=>{o.visible=vis[k]})}
-        fence();p(.75+.2*i/ms.length);await CYtick()}
-      await gpu();ph("buffers "+ms.length)}finally{r.dispose()}}
+        cpu+=performance.now()-t;fence();p(.75+.2*i/ms.length);await CYtick()}
+      await gpu();ph("buffers "+ms.length+" it"+it+" b"+nb+" cpu"+Math.round(cpu)+" gw"+Math.round(gw))}finally{r.dispose()}}
   if(bg){p(1);return on()}
   /* then, once the GPU is through that (waited for here rather than in the frame's own calls, which would hold the page for
      it), the first frame itself, with its shadows and through every pass of the composer (a yard's own passes keep their

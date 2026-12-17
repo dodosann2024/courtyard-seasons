@@ -1,0 +1,105 @@
+name: real-perf
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+# one run going and one waiting per branch: a newer push replaces the one waiting (macOS arm64 runners are scarce)
+concurrency:
+  group: real-perf-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # one job, the engines one after another: macOS arm64 runners (the hosted runners with a GPU, Apple's paravirtual one)
+  # are scarce, and jobs left waiting for a second or third runner are cancelled
+  profile:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # main as it was before this work, profiled on the same machine right after this build: runners differ by tens of
+      # percent from one to the next, so a before/after is only taken within one job
+      - name: main at ede0c68
+        run: git worktree add base ede0c68
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: The machine's GPU
+        run: system_profiler SPDisplaysDataType || true
+      - name: Install Playwright
+        working-directory: tools/perf
+        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
+      - name: WebKit, desktop
+        timeout-minutes: 50
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
+      - name: WebKit, iPhone emulation
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
+      - name: Chrome (ANGLE on Metal)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
+      - name: WebKit, desktop (main)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit.json
+      - name: WebKit, iPhone emulation (main)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
+      - name: Before/after
+        if: always()
+        run: |
+          python3 tools/perf/compare.py perf-main-webkit.json perf-webkit.json --md "$GITHUB_STEP_SUMMARY"
+          python3 tools/perf/compare.py perf-main-webkit-iphone.json perf-webkit-iphone.json --md "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-macos-15
+          path: perf-*.json
+      # fixed-camera screenshots, every scene in every season, before (main at ede0c68, taken twice: the second take sets the
+      # floor) and after, on the same renderer; SSIM and side-by-sides
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pillow
+        if: always()
+      - name: Before
+        if: always()
+        timeout-minutes: 55
+        run: |
+          pkill -f ms-playwright || true
+          node tools/perf/shots.mjs --root base --out shots/base
+      - name: Before, second take
+        if: always()
+        timeout-minutes: 55
+        run: |
+          pkill -f ms-playwright || true
+          node tools/perf/shots.mjs --root base --out shots/base2
+      - name: After
+        if: always()
+        timeout-minutes: 55
+        run: |
+          pkill -f ms-playwright || true
+          node tools/perf/shots.mjs --root . --out shots/head
+      - name: SSIM
+        if: always()
+        run: python3 tools/perf/shots-ssim.py shots/base shots/head shots/cmp --ref shots/base2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-webkit
+          path: shots

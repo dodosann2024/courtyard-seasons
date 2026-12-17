@@ -16,7 +16,11 @@ d.classList.add("ldg");
 C.ld=()=>{const B=document.body;let sp=null,cl=null;try{sp=localStorage.getItem("cySoundPanel");cl=localStorage.getItem("cyCol")}catch{}
 if(innerWidth<=600&&cl!=="1"&&sp!=="0"){sp="0";try{localStorage.setItem("cySoundPanel","0")}catch{}}
 sp==="0"&&B.classList.add("snc");cl==="1"&&B.classList.add("col");
-const l=document.getElementById("ld");if(!l)return;l.querySelector(".nm").textContent=C.names[y]};
+const l=document.getElementById("ld");if(!l)return;l.querySelector(".nm").textContent=C.names[y];
+/* the scene's poster (its default view in the spring daylight every visit opens on) is the loading screen's picture from the
+   first paint: the live scene is made ready under it and fades in over it */
+const u=C.po&&C.po[y+"."+(innerWidth/innerHeight<.8?"p":"l")+"0"];
+if(u){const i=new Image();i.className="po";i.alt="";i.decoding="async";i.fetchPriority="high";i.onload=()=>l.classList.add("po");i.src=C.root+u;l.prepend(i)}};
 /* Loading watchdog. It lives here, inline, because what it guards against includes ui.js itself being downloaded and never
    run. ui.js reports what is loading (window.__cyLoad: the app or a yard's script not run yet, the desert's progress,
    main-thread "work" that never counts; null once nothing is loading); with neither that nor the finished downloads

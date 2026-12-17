@@ -1,0 +1,180 @@
+// Real-engine performance profile: Playwright WebKit (Safari's engine) or Chromium, on whatever GPU the machine has (the
+// WebGL renderer string is recorded, so a software fallback shows). Phases:
+//   first: a first visit to each scene in a fresh profile (nothing cached; the service worker installs)
+//   cold:  a later visit to each scene in that profile (assets in the HTTP cache / service worker)
+//   switch: scene switches on one page in the order given, with a dwell between them (as a visitor would look around)
+//   orbit: on the first arrival at each scene, the camera orbits for --orbit seconds
+// Per phase: time to first frame and to interactive, frames (p50/p95/p99 frame time, frames over 33 and 50 ms, the longest),
+// draw calls and triangles per frame, programs linked and the time spent waiting on them, texture and buffer uploads, GPU
+// bytes alive, network bytes; on Chromium also long tasks and a CPU profile per phase (top self time by function, GC).
+// node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
+//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args]
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {chromium, webkit, devices} from "playwright";
+
+const arg = (k, d) => {const i = process.argv.indexOf("--" + k);return i > 0 ? process.argv[i + 1] : d};
+const has = k => process.argv.includes("--" + k);
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(arg("root", path.resolve(HERE, "../..")));
+const BR = arg("browser", "webkit"), MOBILE = has("mobile"), ORBIT = +arg("orbit", 30), DWELL = +arg("dwell", 6000);
+const Y = ["def", "jp", "cn", "kr", "eu", "sea", "desert", "serengeti"];
+const SCENES = arg("scenes", Y.join(",")).split(",");
+const ORDER = arg("order", "jp,cn,kr,eu,sea,desert,serengeti,def,kr,sea,cn,desert,jp,eu,def").split(",");
+const SKIP = new Set(arg("skip", "").split(",").filter(Boolean));
+const OUT = arg("out", `perf-${BR}${MOBILE ? "-mobile" : ""}.json`);
+const PROBE = fs.readFileSync(path.join(HERE, "gl-probe.js"), "utf8");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const log = (...a) => console.log(`[${BR}${MOBILE ? "/mobile" : ""}]`, ...a);
+
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
+  ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ktx2": "image/ktx2", ".glb": "model/gltf-binary", ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".bin": "application/octet-stream"};
+// GitHub Pages' caching: ten minutes for every file
+function serve(root) {
+  return new Promise(r => {const s = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);if (p.endsWith("/")) p += "index.html";
+    const f = path.join(root, p);
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {res.writeHead(404);res.end();return}
+    res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "max-age=600", "content-length": fs.statSync(f).size});
+    fs.createReadStream(f).pipe(res)});
+  s.listen(0, "127.0.0.1", () => r({url: `http://127.0.0.1:${s.address().port}`, close: () => s.close()}))})
+}
+const srv = arg("origin") ? null : await serve(ROOT);
+const ORIGIN = arg("origin", srv && srv.url);
+const url = (y, q = "") => `${ORIGIN}/${y === "def" ? "" : y + "/"}?debug=1${q}`;
+
+const pct = (a, p) => {if (!a.length) return 0;const s = [...a].sort((x, y) => x - y);return s[Math.min(s.length - 1, Math.floor(p / 100 * s.length))]};
+const r1 = x => Math.round(x * 10) / 10;
+function frameStats(fr) {
+  const dts = fr.map(f => f.dt).filter(x => x > 0);
+  const longF = fr.filter(f => f.dt > 50).map(f => ({t: Math.round(f.t), dt: f.dt, link: f.link, sync: f.sync, up: f.up, upMB: r1(f.upB / 1048576), buf: f.buf, rd: f.rd, dr: f.dr, draws: f.draws}));
+  return {n: dts.length, p50: r1(pct(dts, 50)), p95: r1(pct(dts, 95)), p99: r1(pct(dts, 99)), max: r1(Math.max(0, ...dts)), over33: dts.filter(x => x > 33.4).length,
+    over50: dts.filter(x => x > 50).length, drawsAvg: Math.round(fr.reduce((s, f) => s + f.draws, 0) / Math.max(1, fr.length)),
+    trisAvg: Math.round(fr.reduce((s, f) => s + f.tris, 0) / Math.max(1, fr.length)), link: fr.reduce((s, f) => s + f.link, 0),
+    syncMs: r1(fr.reduce((s, f) => s + f.sync, 0)), drawMs: r1(fr.reduce((s, f) => s + (f.dr || 0), 0)), upMs: r1(fr.reduce((s, f) => s + f.up, 0)), upMB: r1(fr.reduce((s, f) => s + f.upB, 0) / 1048576),
+    bufMs: r1(fr.reduce((s, f) => s + f.buf, 0)), readMs: r1(fr.reduce((s, f) => s + f.rd, 0)), longest: longF.sort((a, b) => b.dt - a.dt).slice(0, 8)};
+}
+
+const launchArgs = BR === "chromium" ? {args: has("gpu-args") ? ["--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-webgpu", "--use-angle=metal"] : ["--ignore-gpu-blocklist"], channel: arg("channel", undefined)} : {};
+const browser = await (BR === "chromium" ? chromium : webkit).launch({headless: !has("headed"), ...launchArgs});
+const ctxOpts = MOBILE ? {...devices["iPhone 15 Pro Max"], ...(BR === "chromium" ? {} : {})} : {viewport: {width: 1440, height: 900}, deviceScaleFactor: 2};
+if (BR !== "webkit") delete ctxOpts.defaultBrowserType;
+const result = {browser: BR, version: browser.version(), mobile: MOBILE, platform: process.platform + "/" + process.arch, origin: ORIGIN, first: [], cold: [], switches: [], orbits: [], errors: []};
+
+async function newPage(ctx) {
+  const page = await ctx.newPage();
+  const net = {bytes: 0, n: 0};
+  page.on("requestfinished", async r => {try {const s = await r.sizes();net.bytes += s.responseBodySize + s.responseHeadersSize;net.n++} catch {}});
+  page.on("pageerror", e => {result.errors.push(String(e).slice(0, 400));log("pageerror", String(e).slice(0, 300))});
+  page.on("console", m => {if (m.type() === "error") result.errors.push("console: " + m.text().slice(0, 300))});
+  let cdp = null;
+  if (BR === "chromium") {cdp = await ctx.newCDPSession(page);await cdp.send("Profiler.enable");await cdp.send("Profiler.setSamplingInterval", {interval: 500});await cdp.send("Performance.enable")}
+  return {page, net, cdp};
+}
+const SRC = {};
+function snippet(u, line, col) {
+  try {const p = new URL(u).pathname;if (!SRC[p]) SRC[p] = fs.readFileSync(path.join(ROOT, p), "utf8").split("\n");
+    const l = SRC[p][line] || "";return l.slice(Math.max(0, col - 50), col + 70).replace(/\s+/g, " ")} catch {return ""}
+}
+function profileTop(prof, n = 15) {
+  const self = new Map(), byId = new Map(prof.nodes.map(x => [x.id, x]));
+  const dt = prof.timeDeltas;let total = 0;
+  for (let i = 0; i < prof.samples.length; i++) {const nd = byId.get(prof.samples[i]);const d = (dt[i + 1] || 0) / 1000;total += d;
+    const f = nd.callFrame, k = f.functionName + "|" + f.url + "|" + f.lineNumber + "|" + f.columnNumber;self.set(k, (self.get(k) || 0) + d)}
+  const top = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, ms]) => {const [fn, u, l, c] = k.split("|");
+    return {ms: r1(ms), fn: fn || "(anon)", at: u ? path.basename(new URL(u).pathname) + ":" + (+l + 1) + ":" + (+c + 1) : "", src: u ? snippet(u, +l, +c) : ""}});
+  const sum = k => r1([...self.entries()].filter(([x]) => x.startsWith(k + "|")).reduce((s, [, v]) => s + v, 0));
+  return {totalMs: r1(total), gcMs: sum("(garbage collector)"), programMs: sum("(program)"), idleMs: sum("(idle)"), top};
+}
+const prof0 = async cdp => {if (cdp) await cdp.send("Profiler.start")};
+const prof1 = async cdp => cdp ? profileTop((await cdp.send("Profiler.stop")).profile) : null;
+const glSnap = page => E(page, () => {const P = window.__glp;return P ? {...P.C, renderer: P.renderer, par: P.par, nf: P.frames.length, nlt: P.lt.length} : null});
+const slowSince = (page, t) => E(page, t => (window.__glp ? window.__glp.slow.filter(f => f.t >= t).sort((a, b) => b.ms - a.ms).slice(0, 12) : []), t);
+/* a page whose main thread or GPU process hangs must not hang the run: every call into it gives up after 45 s */
+const E = (page, f, a) => Promise.race([page.evaluate(f, a), new Promise((_, j) => setTimeout(() => j(new Error("page did not answer in 45 s")), 45000))]);
+const framesSince = (page, t) => E(page, t => (window.__glp ? window.__glp.frames.filter(f => f.t >= t) : []), t);
+const framesBetween = (page, a, b) => E(page, ([a, b]) => (window.__glp ? window.__glp.frames.filter(f => f.t >= a && f.t <= b) : []), [a, b]);
+const ltBetween = (page, a, b) => E(page, ([a, b]) => (window.__glp ? window.__glp.lt.filter(f => f.t + f.d >= a && f.t <= b) : []), [a, b]);
+const memMB = async (page, cdp) => {if (cdp) {try {await cdp.send("HeapProfiler.collectGarbage")} catch {}}
+  return E(page, () => ({heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null,
+    tex: Math.round(window.__glp.C.texBytes / 1048576 * 10) / 10, buf: Math.round(window.__glp.C.bufAlive / 1048576 * 10) / 10, progs: window.__glp.C.progs,
+    texN: window.__glp.C.texN, slow: window.__cySlow ? !!window.__cySlow() : null, appProgs: window.__cyDbg ? window.__cyDbg.Cn.info.programs.length : null}))};
+const settled = (page, y, sw) => E(page, ([y, sw]) => {const s = window.__cySw;if (sw ? !s || s.y !== y || !s.t1 : s && s.y !== y) return 0;if (!window.__ready) return 0;
+  if (y === "desert" && window.__desProg && !window.__desProg().done) return 0;if (window.__cyPrep && window.__cyPrep().busy) return 0;return performance.now()}, [y, sw]);
+
+async function visit(ctx, y, kind) {
+  const {page, net, cdp} = await newPage(ctx);
+  await page.addInitScript(PROBE);
+  await prof0(cdp);
+  const tNav = Date.now();
+  try {await page.goto(url(y), {waitUntil: "domcontentloaded", timeout: 120000})} catch (e) {result.errors.push(`${kind} ${y}: ${e.message}`)}
+  let ff = 0, rd = 0;const w0 = Date.now();
+  while (Date.now() - w0 < 120000) {const s = await E(page, () => [window.__firstFrame || 0, window.__ready ? performance.now() : 0]).catch(() => [0, 0]);
+    if (s[0] && !ff) ff = s[0];if (s[0] && s[1]) {rd = s[1];break}await sleep(50)}
+  let it = 0;const w1 = Date.now();while (Date.now() - w1 < 120000) {const t = await settled(page, y).catch(() => 0);if (t) {it = t;break}await sleep(100)}
+  const nav = await E(page, () => {const n = performance.getEntriesByType("navigation")[0];return n ? {dcl: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd)} : {}});
+  await sleep(1000);
+  const fr = await framesBetween(page, 0, it + 1000), lt = await ltBetween(page, 0, it + 1000);
+  const p = await prof1(cdp);
+  const r = {y, firstFrame: Math.round(ff), ready: Math.round(rd), interactive: Math.round(it), wallMs: Date.now() - tNav, ...nav, netMB: r1(net.bytes / 1048576), requests: net.n,
+    frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), gl: await glSnap(page), slowGL: await slowSince(page, 0), mem: await memMB(page, cdp), profile: p};
+  log(`${kind} ${y}: first frame ${r.firstFrame} ms, interactive ${r.interactive} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), net ${r.netMB} MB in ${r.requests}, links ${r.gl && r.gl.link}`);
+  if (!result.renderer && r.gl) {result.renderer = r.gl.renderer;result.parallelCompile = r.gl.par;log("renderer:", r.gl.renderer, "KHR_parallel_shader_compile:", r.gl.par)}
+  await Promise.race([page.close(), sleep(20000)]);
+  return r;
+}
+
+/* saved after every record: a run cut short still leaves what it measured */
+const save = () => fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
+const ctx = await browser.newContext(ctxOpts);
+// a first visit to the front page, in a fresh profile (nothing cached), then the scenes
+if (!SKIP.has("first")) {try {result.first.push(await visit(ctx, "def", "first"))} catch (e) {result.errors.push(`first def: ${e.message}`)}save();await sleep(15000)}
+if (!SKIP.has("cold")) for (const y of SCENES) {try {result.cold.push(await visit(ctx, y, "cold"))} catch (e) {result.errors.push(`cold ${y}: ${e.message}`)}save()}
+
+if (!SKIP.has("switch") || !SKIP.has("orbit")) {
+  const {page, net, cdp} = await newPage(ctx);
+  await page.addInitScript(PROBE);
+  await page.goto(url("def"), {waitUntil: "domcontentloaded", timeout: 120000});
+  await page.waitForFunction(() => window.__ready && window.__firstFrame, null, {timeout: 120000, polling: 100});
+  {const w = Date.now();while (Date.now() - w < 120000 && !(await settled(page, "def").catch(() => 0))) await sleep(200)}
+  const mem0 = await memMB(page, cdp);result.mem0 = mem0;
+  const orbited = new Set();
+  const orbit = async y => {
+    if (SKIP.has("orbit") || orbited.has(y) || !SCENES.includes(y)) return;orbited.add(y);await sleep(2000);
+    await prof0(cdp);const t0 = await E(page, () => {window.__orbit && window.__orbit(true);return performance.now()});
+    await sleep(ORBIT * 1000);
+    const t1 = await E(page, () => {window.__orbit && window.__orbit(false);return performance.now()});
+    const fr = await framesBetween(page, t0 + 500, t1), lt = await ltBetween(page, t0, t1);
+    const r = {y, s: ORBIT, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), mem: await memMB(page, null), profile: await prof1(cdp)};
+    result.orbits.push(r);save();log(`orbit ${y}: p50 ${r.frames.p50} p95 ${r.frames.p95} p99 ${r.frames.p99} ms, over 33 ms ${r.frames.over33}/${r.frames.n}, draws ${r.frames.drawsAvg}, tris ${r.frames.trisAvg}`)};
+  const orb = y => orbit(y).catch(e => {result.errors.push(`orbit ${y}: ${e.message}`);log("orbit", y, e.message)});
+  await orb("def");
+  let cur = "def";
+  for (const y of SKIP.has("switch") ? SCENES.filter(s => s !== "def") : ORDER) try {
+    await sleep(DWELL);
+    const b0 = net.bytes;await prof0(cdp);
+    const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
+    let t1 = 0;const w0 = Date.now();while (Date.now() - w0 < 90000) {t1 = await settled(page, y, 1).catch(() => 0);if (t1) break;await sleep(50)}
+    const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph} : {});
+    await sleep(1200);
+    const fr = await framesBetween(page, t0, (t1 || t0 + 90000) + 1000), lt = await ltBetween(page, t0, (t1 || t0 + 90000) + 1000);
+    const live = sw.td ? sw.td + 450 : t1;
+    const r = {from: cur, y, firstFrame: sw.tf ? Math.round(sw.tf - t0) : -1, live: live ? Math.round(live - t0) : -1, done: t1 ? Math.round(t1 - t0) : -1,
+      ph: sw.ph, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
+      prep: await E(page, () => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1];return L ? {y: L.y, t: L.t, hit: L.hit} : null}),
+      mem: await memMB(page, cdp), profile: await prof1(cdp)};
+    result.switches.push(r);save();
+    log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);
+    cur = y;
+    await orb(y);
+  } catch (e) {result.errors.push(`switch to ${y}: ${e.message}`);log("switch to", y, e.message);save();break}
+  await Promise.race([page.close(), sleep(20000)]);
+}
+save();
+await Promise.race([ctx.close().then(() => browser.close()), sleep(30000)]);srv && srv.close();
+log("saved", OUT);
+const bad = result.errors.filter(e => /Shader Error|program not valid/.test(e));
+if (bad.length) {log("shader errors:", bad.length, bad[0].slice(0, 300));process.exit(3)}
+process.exit(0);

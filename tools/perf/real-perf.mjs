@@ -201,14 +201,14 @@ if (ABL.length) {
       window.__cyDbg.Jt.traverse(o => {if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.layers.mask || !vis(o) || Array.isArray(o.material) || o.material.transparent || !o.geometry.attributes.position || o.geometry.morphAttributes.position) return;
         const g = o.geometry, k = [o.material.uuid, o.castShadow, o.receiveShadow, o.customDepthMaterial ? o.customDepthMaterial.uuid : "", o.renderOrder, !!g.index, Object.keys(g.attributes).sort().map(a => a + g.attributes[a].itemSize).join()].join("|");
         (G.get(k) || G.set(k, []).get(k)).push(o)});
-      for (const L of G.values()) {if (L.length < 2) continue;const g0 = L[0].geometry, nm = Object.keys(g0.attributes), BA = g0.attributes.position.constructor;let nv = 0, ni = 0, ok = true;
+      for (const L of G.values()) {if (L.length < 2) continue;const g0 = L[0].geometry, nm = Object.keys(g0.attributes), C0 = g0.attributes.position.constructor, P0 = Object.getPrototypeOf(C0.prototype).constructor, BA = P0 === Object ? C0 : P0;let nv = 0, ni = 0, ok = true;
         for (const o of L) {for (const a of nm) if (o.geometry.attributes[a].isInterleavedBufferAttribute) ok = false;nv += o.geometry.attributes.position.count;ni += o.geometry.index ? o.geometry.index.count : 0}
         if (!ok) continue;const geo = new g0.constructor(), M = L[0].matrixWorld.constructor, N3 = new (window.__cyDbg.De.normalMatrix.constructor)(), v = window.__cyDbg.De.position.clone();
         for (const a of nm) {const A = g0.attributes[a], D = new Float32Array(nv * A.itemSize);let off = 0;
           for (const o of L) {const B = o.geometry.attributes[a];N3.getNormalMatrix(o.matrixWorld);
             for (let k = 0; k < B.count; k++) {if (a === "position" || a === "normal") {v.set(B.getX(k), B.getY(k), B.getZ(k));if (a === "position") v.applyMatrix4(o.matrixWorld);else v.applyMatrix3(N3).normalize();D[off++] = v.x;D[off++] = v.y;D[off++] = v.z}
               else for (let c = 0; c < A.itemSize; c++) D[off++] = [B.getX, B.getY, B.getZ, B.getW][c].call(B, k)}}
-          geo.setAttribute(a, new BA(D, A.itemSize))}
+          geo.setAttribute(a, new BA(D, A.itemSize, A.normalized))}
         if (g0.index) {const I = new Uint32Array(ni);let io = 0, vo = 0;for (const o of L) {const X = o.geometry.index, c = X.count;for (let k = 0; k < c; k++) I[io + k] = X.getX(k) + vo;io += c;vo += o.geometry.attributes.position.count}geo.setIndex(new BA(I, 1))}
         geo.computeBoundingSphere();const m = new L[0].constructor(geo, L[0].material);
         Object.assign(m, {castShadow: L[0].castShadow, receiveShadow: L[0].receiveShadow, customDepthMaterial: L[0].customDepthMaterial, customDistanceMaterial: L[0].customDistanceMaterial, renderOrder: L[0].renderOrder});
@@ -227,8 +227,10 @@ if (ABL.length) {
     await E(page, () => {const {Cn, Ta, XW} = window.__cyDbg, A = window.__abC = {ta: 0, nta: 0, rf: 0, nrf: 0};const tr = Ta.render.bind(Ta);
       Ta.render = function (...a) {const t = performance.now();try {return tr(...a)} finally {A.ta += performance.now() - t;A.nta++}};
       const cr = Cn.render.bind(Cn);Cn.render = function (sc, cam) {if (XW.rt && Cn.getRenderTarget() === XW.rt && sc && sc.isScene) {const t = performance.now();try {return cr(sc, cam)} finally {A.rf += performance.now() - t;A.nrf++}}return cr(sc, cam)}});
-    for (const k of ["base", ...Object.keys(V)]) {
-      if (k !== "base") await E(page, V[k][0]);
+    /* a first orbit thrown away (the GPU is still busy with what the load left it), then the plain take again at the end */
+    for (const k of ["warm", "base", ...Object.keys(V), "base2"]) {
+      const plain = !V[k];
+      if (!plain) await E(page, V[k][0]);
       await sleep(1500);
       const t0 = await E(page, () => {window.__orbit && window.__orbit(true);const A = window.__abC;A.ta = A.nta = A.rf = A.nrf = 0;window.__abT = [];
         window.__abI = setInterval(() => {const p = window.__cyDbg.pace();window.__abT.push(p[0])}, 250);return performance.now()});
@@ -238,8 +240,8 @@ if (ABL.length) {
       const fr = await framesBetween(page, t0 + 300, s.t1), st = frameStats(fr), drawn = fr.filter(f => f.draws > 0);
       const rec = {y, v: k, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
         trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), merged: k === "merged" ? await E(page, () => window.__abMN) : undefined, gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
-      result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms`);
-      if (k !== "base") await E(page, V[k][1]);
+      if (k !== "warm") result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms`);
+      if (!plain) await E(page, V[k][1]);
     }
     await Promise.race([page.close(), sleep(20000)]);
   } catch (e) {result.errors.push(`ablation ${y}: ${e.message}`);log("ablation", y, e.message)}

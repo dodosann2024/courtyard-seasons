@@ -8,7 +8,7 @@
 // draw calls and triangles per frame, programs linked and the time spent waiting on them, texture and buffer uploads, GPU
 // bytes alive, network bytes; on Chromium also long tasks and a CPU profile per phase (top self time by function, GC).
 // node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
-//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args]
+//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8]
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -115,6 +115,10 @@ async function visit(ctx, y, kind) {
     if (s[0] && !ff) ff = s[0];if (s[0] && s[1]) {rd = s[1];break}await sleep(50)}
   let it = 0;const w1 = Date.now();while (Date.now() - w1 < 120000) {const t = await settled(page, y).catch(() => 0);if (t) {it = t;break}await sleep(100)}
   const nav = await E(page, () => {const n = performance.getEntriesByType("navigation")[0];return n ? {dcl: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd)} : {}});
+  /* where the time to interactive goes: the app script's download, its start, and the yard's boot phases from the prep log */
+  nav.boot = await E(page, () => {const R = performance.getEntriesByType("resource").filter(r => /\/assets\/(app|ui)\.[0-9a-f]+\.js/.test(r.name))
+      .map(r => ({f: r.name.split("/").pop().split(".")[0], start: Math.round(r.startTime), end: Math.round(r.responseEnd), kB: Math.round((r.encodedBodySize || 0) / 1024)}));
+    const q = window.__cyPrep && window.__cyPrep();return {js: R, appStart: Math.round(window.__cyT0 || 0), firstFrame: Math.round(window.__firstFrame || 0), prep: q ? q.log.slice(0, 3) : null}}).catch(() => null);
   await sleep(1000);
   const fr = await framesBetween(page, 0, it + 1000), lt = await ltBetween(page, 0, it + 1000);
   const p = await prof1(cdp);
@@ -171,6 +175,53 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     await orb(y);
   } catch (e) {result.errors.push(`switch to ${y}: ${e.message}`);log("switch to", y, e.message);save();break}
   await Promise.race([page.close(), sleep(20000)]);
+}
+
+/* ablation: where an orbit frame's time goes. Each yard is opened on its own and left to finish its polish and triangle budget;
+   then the camera orbits for --abls seconds as it is and once with each part taken out or changed (and put back after):
+   the pond reflection, the shadow map's re-render (kept from the first frame, or redrawn every other frame), the bloom,
+   the drawing buffer at 1x, and the triangle budget's chunks hidden. Per take: frame times, frames actually drawn per second
+   (the pacing leaves a frame undrawn while the last one is on the GPU), draws per drawn frame, the GPU time of a frame as the
+   pacing's fence sees it, and the JS time of the composer's render and of the reflection's */
+const ABL = arg("abl", "").split(",").filter(Boolean), ABLS = +arg("abls", 8);
+if (ABL.length) {
+  result.ablation = [];
+  const V = {
+    noRefl: [() => {const X = window.__cyDbg.XW;Object.defineProperty(X, "need", {configurable: true, get: () => 0, set() {}})}, () => {const X = window.__cyDbg.XW;delete X.need;X.need = 1}],
+    shadowFrozen: [() => {const sm = window.__cyDbg.Cn.shadowMap, r = sm.render;let n = 0;sm.__r = r;sm.render = function (...a) {if (n++ < 1) return r.apply(this, a)}}, () => {const sm = window.__cyDbg.Cn.shadowMap;sm.render = sm.__r}],
+    shadowHalf: [() => {const sm = window.__cyDbg.Cn.shadowMap, r = sm.render;let n = 0;sm.__r = r;sm.render = function (...a) {if (n++ % 2 === 0) return r.apply(this, a)}}, () => {const sm = window.__cyDbg.Cn.shadowMap;sm.render = sm.__r}],
+    noBloom: [() => {window.__cyDbg.Ty.enabled = false}, () => {window.__cyDbg.Ty.enabled = true}],
+    dpr1: [() => {const {Cn, Ta} = window.__cyDbg;window.__abDpr = Cn.getPixelRatio();Cn.setPixelRatio(1);Ta.setPixelRatio(1)}, () => {const {Cn, Ta} = window.__cyDbg;Cn.setPixelRatio(window.__abDpr);Ta.setPixelRatio(window.__abDpr)}],
+    noBudChunks: [() => {window.__abH = [];window.__cyDbg.Jt.traverse(o => {if (o.isMesh && o.userData._bud && o.layers.mask) {window.__abH.push(o);o.layers.mask = 0}})}, () => {for (const o of window.__abH) o.layers.mask = 1}]
+  };
+  const ctxA = await browser.newContext(ctxOpts);
+  for (const y of ABL) try {
+    const {page} = await newPage(ctxA);
+    await page.addInitScript(PROBE);
+    await page.goto(url(y), {waitUntil: "domcontentloaded", timeout: 120000});
+    {const w = Date.now();while (Date.now() - w < 180000) {const ok = await E(page, ([y]) => {if (!window.__ready || !window.__firstFrame) return 0;const q = window.__cyPrep && window.__cyPrep();if (q && q.busy) return 0;
+      const X = window.__XP;return !X || !X.S || !X.S.bq ? 1 : 0}, [y]).catch(() => 0);if (ok) break;await sleep(500)}}
+    await sleep(3000);
+    await E(page, () => {const {Cn, Ta, XW} = window.__cyDbg, A = window.__abC = {ta: 0, nta: 0, rf: 0, nrf: 0};const tr = Ta.render.bind(Ta);
+      Ta.render = function (...a) {const t = performance.now();try {return tr(...a)} finally {A.ta += performance.now() - t;A.nta++}};
+      const cr = Cn.render.bind(Cn);Cn.render = function (sc, cam) {if (XW.rt && Cn.getRenderTarget() === XW.rt && sc && sc.isScene) {const t = performance.now();try {return cr(sc, cam)} finally {A.rf += performance.now() - t;A.nrf++}}return cr(sc, cam)}});
+    for (const k of ["base", ...Object.keys(V)]) {
+      if (k !== "base") await E(page, V[k][0]);
+      await sleep(1500);
+      const t0 = await E(page, () => {window.__orbit && window.__orbit(true);const A = window.__abC;A.ta = A.nta = A.rf = A.nrf = 0;window.__abT = [];
+        window.__abI = setInterval(() => {const p = window.__cyDbg.pace();window.__abT.push(p[0])}, 250);return performance.now()});
+      await sleep(ABLS * 1000);
+      const s = await E(page, () => {window.__orbit && window.__orbit(false);clearInterval(window.__abI);const A = window.__abC, T = window.__abT;
+        return {t1: performance.now(), ta: A.nta ? A.ta / A.nta : 0, nta: A.nta, rf: A.nrf ? A.rf / A.nrf : 0, nrf: A.nrf, gpu: T.length ? T.reduce((a, b) => a + b, 0) / T.length : 0}});
+      const fr = await framesBetween(page, t0 + 300, s.t1), st = frameStats(fr), drawn = fr.filter(f => f.draws > 0);
+      const rec = {y, v: k, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
+        trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
+      result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms`);
+      if (k !== "base") await E(page, V[k][1]);
+    }
+    await Promise.race([page.close(), sleep(20000)]);
+  } catch (e) {result.errors.push(`ablation ${y}: ${e.message}`);log("ablation", y, e.message)}
+  await Promise.race([ctxA.close(), sleep(20000)]);
 }
 save();
 await Promise.race([ctx.close().then(() => browser.close()), sleep(30000)]);srv && srv.close();

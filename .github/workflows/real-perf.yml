@@ -18,10 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # main as it was before this work (#262 merged), profiled on the same machine right after this build: runners differ by tens of
+      # main as it was before this work (#264 merged), profiled on the same machine right after this build: runners differ by tens of
       # percent from one to the next, so a before/after is only taken within one job
-      - name: main at 5dbeb74
-        run: git worktree add base 5dbeb74
+      - name: main at 9278124
+        run: git worktree add base 9278124
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -31,10 +31,10 @@ jobs:
         working-directory: tools/perf
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
       - name: WebKit, desktop
-        timeout-minutes: 50
+        timeout-minutes: 75
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --abl def,kr,eu,cn,jp --out perf-webkit.json
       - name: WebKit, iPhone emulation
         timeout-minutes: 50
         if: always()
@@ -69,7 +69,7 @@ jobs:
         with:
           name: perf-macos-15
           path: perf-*.json
-      # fixed-camera screenshots, every scene in every season, before (main at 5dbeb74, taken twice: the second take sets the
+      # fixed-camera screenshots, every scene in every season, before (main at 9278124, taken twice: the second take sets the
       # floor) and after, on the same renderer; SSIM and side-by-sides
       - uses: actions/setup-python@v5
         if: always()

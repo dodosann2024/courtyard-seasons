@@ -118,7 +118,8 @@ async function visit(ctx, y, kind) {
   /* where the time to interactive goes: the app script's download, its start, and the yard's boot phases from the prep log */
   nav.boot = await E(page, () => {const R = performance.getEntriesByType("resource").filter(r => /\/assets\/(app|ui)\.[0-9a-f]+\.js/.test(r.name))
       .map(r => ({f: r.name.split("/").pop().split(".")[0], start: Math.round(r.startTime), end: Math.round(r.responseEnd), kB: Math.round((r.encodedBodySize || 0) / 1024)}));
-    const q = window.__cyPrep && window.__cyPrep();return {js: R, appStart: Math.round(window.__cyT0 || 0), firstFrame: Math.round(window.__firstFrame || 0), prep: q ? q.log.slice(0, 3) : null}}).catch(() => null);
+    const q = window.__cyPrep && window.__cyPrep();const W = window.__cyWarmT;
+    return {js: R, appStart: Math.round(window.__cyT0 || 0), firstFrame: Math.round(window.__firstFrame || 0), prep: q ? q.log.slice(0, 3) : null, warm: W ? W.map(([k, t]) => [k, Math.round(t)]) : null}}).catch(() => null);
   await sleep(1000);
   const fr = await framesBetween(page, 0, it + 1000), lt = await ltBetween(page, 0, it + 1000);
   const p = await prof1(cdp);
@@ -167,7 +168,8 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     const live = sw.td ? sw.td + 450 : t1;
     const r = {from: cur, y, firstFrame: sw.tf ? Math.round(sw.tf - t0) : -1, live: live ? Math.round(live - t0) : -1, done: t1 ? Math.round(t1 - t0) : -1,
       ph: sw.ph, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
-      prep: await E(page, () => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1];return L ? {y: L.y, t: L.t, hit: L.hit} : null}),
+      prep: await E(page, t0 => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1], W = window.__cyWarmT;
+        return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),
       mem: await memMB(page, cdp), profile: await prof1(cdp)};
     result.switches.push(r);save();
     log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);

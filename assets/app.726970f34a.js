@@ -5829,7 +5829,9 @@ function CYfin(s,r){this.__cyO&&this.__cyO(s,r);const V="vec3 cyVP(){return vec3
   F="highp vec4 cyFin(highp vec4 c){return any(equal(floatBitsToUint(c)&uvec4(0x7f800000u),uvec4(0x7f800000u)))?vec4(0.):c;}\nvec4 cyTex(sampler2D t,vec2 u){return cyFin(texture(t,u));}\nvec4 cyTex(sampler2D t,vec2 u,float b){return cyFin(texture(t,u,b));}\n#undef texture2D\n#define texture2D cyTex\n";
   this.isRawShaderMaterial?(s.vertexShader="#define attribute in\n#define varying out\n"+V+s.vertexShader.replace(/attribute\s+vec[23]\s+(position|uv)\s*;/g,""),s.fragmentShader="precision highp float;\n#define varying in\nout highp vec4 cyOut;\n#define gl_FragColor cyOut\n"+F+s.fragmentShader):(s.vertexShader=V+s.vertexShader,s.fragmentShader=F+s.fragmentShader)}
 /* no WebGL: ui.js leaves the yard's picture and a note instead of the loading screen */
-function CYgl(){try{return new qo({antialias:!0})}catch(e){document.dispatchEvent(new CustomEvent("cy-gl",{detail:"nogl"}));throw e}}
+/* no multisampling on the canvas: every frame reaches it as the composer's last full-screen quad, whose pixels come out the
+   same without it, and a 4x buffer at desktop resolution is resolved every frame for nothing */
+function CYgl(){try{return new qo({antialias:!1})}catch(e){document.dispatchEvent(new CustomEvent("cy-gl",{detail:"nogl"}));throw e}}
 /* ---------- render guard ----------
    Quality tier: on a phone the desert is drawn at a lower pixel ratio and with a smaller sun shadow map, since its models
    and textures already take most of the graphics memory there; other yards keep the full tier. A lost context comes back

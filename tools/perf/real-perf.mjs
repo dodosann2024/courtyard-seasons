@@ -57,7 +57,7 @@ function readyToLive(sw, t0, live) {
   for (const [k, t] of ph.slice(i + 1)) {if (t > end) break;steps.push([k, t - prev]);prev = t}
   if (end > prev) steps.push([sw.td ? "fade" : "turn", end - prev]);
   const g = steps.findIndex(([k]) => k === "gpu" || k === "idle"), sum = a => a.reduce((s, [, ms]) => s + ms, 0);
-  return {total: end - ph[i][1], steps, gpuWait: g < 0 ? 0 : steps[g][1], afterGpu: sum(steps.slice(g + 1)), slow: sw.slow == null ? null : !!sw.slow,
+  return {total: end - ph[i][1], steps, gpuWait: g < 0 ? null : steps[g][1], afterGpu: g < 0 ? null : sum(steps.slice(g + 1)), slow: sw.slow == null ? null : !!sw.slow,
     tw: sw.tw && sw.tw[0] >= t0 ? Math.round(sw.tw[1] - sw.tw[0]) : null, pace: sw.pace, resting: sw.resting};
 }
 /* --pipe, in the page: __styleWait wrapped so that once it settles (the new yard ready) and before ui.js draws its first live frame,

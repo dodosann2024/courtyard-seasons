@@ -13,8 +13,8 @@ def main():
         return
     out = sys.argv[sys.argv.index("--md") + 1] if "--md" in sys.argv else None
     rows = [f"### Ablation, {sys.argv[1]} ({d.get('renderer', '')})", "",
-            "| yard | take | p50 / p95 (ms) | drawn/s | draws per drawn | GPU per frame (ms) | composer JS (ms) | vs plain: drawn/s, GPU | detail |",
-            "|---|---|---|---|---|---|---|---|---|"]
+            "| yard | take | settled after (s) | p50 / p95 (ms) | drawn/s | draws per drawn | GPU per frame (ms) | composer JS (ms) | vs plain: drawn/s, GPU | detail |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
     by = {}
     for r in d.get("ablation", []):
         by.setdefault(r["y"], []).append(r)
@@ -26,7 +26,7 @@ def main():
             dv = "" if r["v"] in ("base", "base2") or not plain else \
                 f"{r['drawnFps'] - fps0:+.1f}, {r['gpuMs'] - gpu0:+.1f} ms"
             ex = r.get("extra") or r.get("merged") or ""
-            rows.append(f"| {y} | {r['v']} | {r['p50']} / {r['p95']} | {r['drawnFps']} | {r['drawsPerDrawn']} | {r['gpuMs']} | {r['composerJsMs']} | {dv} | "
+            rows.append(f"| {y} | {r['v']} | {r.get('settleMs', 0) / 1000:.1f} | {r['p50']} / {r['p95']} | {r['drawnFps']} | {r['drawsPerDrawn']} | {r['gpuMs']} | {r['composerJsMs']} | {dv} | "
                         f"{json.dumps(ex) if ex else ''} |")
     text = "\n".join(rows) + "\n"
     print(text)

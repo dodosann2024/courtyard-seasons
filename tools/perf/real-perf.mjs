@@ -282,8 +282,15 @@ if (ABL.length) {
             boundingBox: g.boundingBox, boundingSphere: g.boundingSphere, userData: g.userData});if ("instanceCount" in g) h.instanceCount = g.instanceCount;o.geometry = h;out.push([o, g])}}
       window.__abX = {shells: out.length, sharedGeometries: shared, instanced: [...G.values()].reduce((a, L) => a + L.length, 0)}}, () => {for (const [o, g] of window.__abS) o.geometry = g}]
   };
-  /* settling time before a take: hiding lights changes the light count every program is built for, so they are made again first */
-  const SETTLE = {noZeroLights: 4000};
+  /* before a take and after a part is put back, the page is left until it draws steadily again (at least 1.5 s; then five frames
+     drawn in the last second and the last frame's fence under 250 ms, twice in a row; at most 60 s): hiding lights changes the
+     light count every program is built for, so they are all made again first, a second or more a frame on the GPU, and the
+     pacing then holds three times that; a take started meanwhile measured the rebuild */
+  const steady = async page => {const t = Date.now();await sleep(1500);let ok = 0;
+    while (Date.now() - t < 60000) {const s = await E(page, () => {const now = performance.now(), F = window.__glp.frames;let n = 0;
+        for (let i = F.length - 1; i >= 0 && F[i].t > now - 1000; i--) if (F[i].draws > 0) n++;return n >= 5 && window.__cyDbg.pace()[0] < 250}).catch(() => false);
+      if (s && ++ok >= 2) break;if (!s) ok = 0;await sleep(250)}
+    return Date.now() - t};
   const ctxA = await browser.newContext(ctxOpts);
   for (const y of ABL) try {
     const {page} = await newPage(ctxA);
@@ -299,17 +306,17 @@ if (ABL.length) {
     for (const k of ["warm", "base", ...Object.keys(V), "base2"]) {
       const plain = !V[k];
       if (!plain) await E(page, V[k][0]);
-      await sleep(SETTLE[k] || 1500);
+      const settleMs = await steady(page);
       const t0 = await E(page, () => {window.__orbit && window.__orbit(true);const A = window.__abC;A.ta = A.nta = A.rf = A.nrf = 0;window.__abT = [];
         window.__abI = setInterval(() => {const p = window.__cyDbg.pace();window.__abT.push(p[0])}, 250);return performance.now()});
       await sleep(ABLS * 1000);
       const s = await E(page, () => {window.__orbit && window.__orbit(false);clearInterval(window.__abI);const A = window.__abC, T = window.__abT;
         return {t1: performance.now(), ta: A.nta ? A.ta / A.nta : 0, nta: A.nta, rf: A.nrf ? A.rf / A.nrf : 0, nrf: A.nrf, gpu: T.length ? T.reduce((a, b) => a + b, 0) / T.length : 0}});
       const fr = await framesBetween(page, t0 + 300, s.t1), st = frameStats(fr), drawn = fr.filter(f => f.draws > 0);
-      const rec = {y, v: k, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
+      const rec = {y, v: k, settleMs, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
         trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), merged: k === "merged" ? await E(page, () => window.__abMN) : undefined, extra: plain ? undefined : await E(page, () => {const x = window.__abX;window.__abX = undefined;return x}), gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
       if (k !== "warm") result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms${rec.extra ? " " + JSON.stringify(rec.extra) : ""}`);
-      if (!plain) await E(page, V[k][1]);
+      if (!plain) {await E(page, V[k][1]);await steady(page)}
     }
     await Promise.race([page.close(), sleep(20000)]);
   } catch (e) {result.errors.push(`ablation ${y}: ${e.message}`);log("ablation", y, e.message)}

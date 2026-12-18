@@ -39,9 +39,9 @@ const boot = async u => {await page.goto(ORIGIN + u, {waitUntil: "domcontentload
 await boot("/?nosw=1&debug=1");
 /* the address against the switch's own phases: pushState's time from the switch's start, and the "ready" phase's */
 await page.evaluate(() => {const ps = history.pushState.bind(history);window.__push = [];history.pushState = (s, t, u) => {window.__push.push([String(u), performance.now()]);return ps(s, t, u)}});
-await page.evaluate(() => window.__go("jp"));
-const mid = await page.evaluate(() => ({path: location.pathname, yard: document.documentElement.dataset.yard}));
-check("the address is the new yard's as the switch starts", mid.path === "/jp/" && mid.yard !== "jp", mid);
+await page.evaluate(() => {window.__go("jp")});
+const mid = await page.evaluate(() => ({path: location.pathname, running: !window.__cySw.t1, ready: window.__cySw.ph.some(([k]) => k === "ready")}));
+check("the address is the new yard's as the switch starts", mid.path === "/jp/" && mid.running && !mid.ready, mid);
 await settle("jp");
 const ph = await page.evaluate(() => {const s = window.__cySw, r = (s.ph.find(([k]) => k === "ready") || [])[1];return {push: window.__push.map(([u, t]) => [u, Math.round(t - s.t0)]), ready: r}});
 check("one entry pushed, before the new yard was ready", ph.push.length === 1 && ph.push[0][1] <= 5 && ph.ready > ph.push[0][1], ph);
@@ -56,26 +56,36 @@ check("the queued yard is the one shown, the address with it", sq.yard === "kr" 
 check("history: jp, cn, kr pushed", (await page.evaluate(() => window.__push.map(([u]) => u.replace(/^.*\/\/[^/]+/, "")))).join() === "/jp/,/cn/,/kr/");
 
 /* back in the middle of a switch: the address goes back with it and the yard shown ends up the one the address names */
-await page.evaluate(() => window.__go("eu"));
+await page.evaluate(() => {window.__go("eu")});
 await sleep(50);
 await page.goBack();
 const sb = await settle("kr");
 check("back during a switch: lands on the address's yard", sb.yard === "kr" && sb.path === "/kr/", sb);
 
 /* a reload in the middle of a switch opens the yard asked for */
-await page.evaluate(() => window.__go("cn"));
+await page.evaluate(() => {window.__go("cn")});
 await sleep(50);
 await page.reload({waitUntil: "domcontentloaded"});
 await page.waitForFunction(() => window.__ready && window.__firstFrame, {timeout: 300000, polling: 200});
 const sr = await settle("cn");
 check("reload during a switch: opens the yard asked for", sr.yard === "cn" && sr.path === "/cn/", sr);
 
-/* a window dragged to a new size: 30 resize events a frame apart */
+/* a window dragged to a new size: 30 resize events a frame apart (the page opened again with ?debug=1: the address the app
+   writes leaves the query out) */
+await boot("/cn/?nosw=1&debug=1");await settle("cn");
 await page.evaluate(() => {const {Ta} = window.__cyDbg, f = Ta.setSize.bind(Ta);window.__rs = 0;Ta.setSize = (...a) => {window.__rs++;return f(...a)}});
+/* the burst fired in the page, a frame apart (a viewport change from here can take longer than the 150 ms between two) */
+await page.evaluate(() => new Promise(r => {let n = 0;const k = setInterval(() => {dispatchEvent(new Event("resize"));if (++n === 30) {clearInterval(k);r()}}, 16)}));
+await sleep(600);
+const burst = await page.evaluate(() => window.__rs);
+check("a burst of 30 resize events remakes the targets twice, not 30 times", burst === 2, {calls: burst});
+/* and the window really resized, step by step: the canvas and the camera fit it once it stops */
+await page.evaluate(() => {window.__rs = 0;window.__ev = 0;addEventListener("resize", () => window.__ev++)});
 for (let i = 1; i <= 30; i++) {await page.setViewport({width: 800 + i * 8, height: 500 + i * 4});await sleep(16)}
 await sleep(600);
-const rs = await page.evaluate(() => {const {Cn, De} = window.__cyDbg, c = Cn.domElement;return {calls: window.__rs, css: [c.clientWidth, c.clientHeight], win: [innerWidth, innerHeight], aspect: +De.aspect.toFixed(4), want: +(innerWidth / innerHeight).toFixed(4)}});
-check("a burst of 30 resizes remakes the targets twice, not 30 times", rs.calls === 2, rs);
+const rs = await page.evaluate(() => {const {Cn, De} = window.__cyDbg, c = Cn.domElement;
+  return {events: window.__ev, calls: window.__rs, css: [c.clientWidth, c.clientHeight], win: [innerWidth, innerHeight], aspect: +De.aspect.toFixed(4), want: +(innerWidth / innerHeight).toFixed(4)}});
+check("a real resize burst: fewer remakes than events", rs.calls < rs.events, rs);
 check("after the burst the canvas and the camera fit the window", rs.css[0] === rs.win[0] && rs.css[1] === rs.win[1] && rs.aspect === rs.want, rs);
 /* a single resize (a phone turned) is applied at once */
 await page.evaluate(() => {window.__rs = 0});

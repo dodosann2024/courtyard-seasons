@@ -5955,16 +5955,25 @@ CYq.style(Qc);window.__cyq=CYq.q;window.__cyCheck=CYq.check;
    scene lets the next frame be drawn at once. No fence is set while the savanna's page draws nothing yet: its build's warm-up work on the GPU is not a frame. While the page turn's overlay covers the scene (__cyTurn) the scene is not
    drawn, so its frames do not hold the turn's off the screen; nor while ui.js fades the desert's cover (__cyFade). __cyNoHold (set by a test) turns this off, so a frame's cost can be measured
    on software GL at the rate the GPU allows */
-const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext,F=[],C=new Map;let m=0,D=null,hold=0;
-  const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();D=null;hold=0};
-  const skip=()=>{if(window.__cyTurn||window.__cyFade)return!0;if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
-    for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s);C.delete(s);
-      s===D&&(D=null,window.__cyDF=n,CYq.first());d||(skip.T=T,skip.S=T>500?Math.max(T,skip.S):skip.S/2);!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T);gl.deleteSync(s)}
+/* P: fences that were on the GPU while their polling was paused (the page turn, the cover's fade, __cyHold, a hidden tab). The
+   time until they are seen done is the pause's, not the GPU's: they are dropped unmeasured (T, S and hold left as they were),
+   else a fast GPU read as one over a second a frame after every page turn and the page stood still for seconds */
+const CYpace=(()=>{const gl=Cn.getContext(),ok=typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext,F=[],C=new Map,P=new Set;let m=0,D=null,hold=0;
+  const des=()=>Qc==="desert"||CYdesert.on||(window.CY||{}).cur==="desert",clr=()=>{for(;F.length;)gl.deleteSync(F.shift());C.clear();P.clear();D=null;hold=0};
+  const stale=()=>{for(const s of F)P.add(s)};
+  const skip=()=>{if(window.__cyTurn||window.__cyFade){stale();return!0}if(!ok)return!1;const d=des()?1:0,on=!d||!!window.__cyVeil;if(d!==m||!on){m=d;clr();if(!on)return!1}
+    for(;F.length&&gl.getSyncParameter(F[0],gl.SYNC_STATUS)===gl.SIGNALED;){const s=F.shift(),n=performance.now(),T=n-C.get(s),st=P.delete(s);C.delete(s);
+      s===D&&(D=null,window.__cyDF=n,CYq.first());st||(d||(skip.T=T,skip.S=T>500?Math.max(T,skip.S):skip.S/2),!d&&T>1e3&&!window.__cyNoHold&&(hold=n+3*T));gl.deleteSync(s)}
     if(F.length||d&&window.__cyDF>0)return!0;if(hold&&(d||window.__cySw&&!window.__cySw.t1))hold=0;return performance.now()<hold};
   skip.f=()=>{if(!ok||CYP.hold()||des()&&!window.__cyVeil||(window.CY||{}).cur==="serengeti"&&!CYser.d)return;const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);F.push(s);C.set(s,performance.now());window.__cyVeil&&window.__cyDF===-1&&(window.__cyDF=-2,D=s)};
   for(const k of["pointerdown","wheel"])Cn.domElement.addEventListener(k,()=>{hold=0},{passive:!0});
   skip.busy=()=>ok&&F.some(s=>gl.getSyncParameter(s,gl.SYNC_STATUS)!==gl.SIGNALED);
-  skip.age=()=>F.length?performance.now()-C.get(F[0]):0;
+  skip.age=()=>{const s=F.find(s=>!P.has(s));return s?performance.now()-C.get(s):0};
+  skip.stale=stale;
+  /* hidden, the page draws nothing and its fences are not polled: on hide and on show the queue is emptied (the desert's
+     first-frame fence kept, unmeasured, for __cyDF) and the hold lifted, so coming back to the tab is not read as a slow frame */
+  skip.drop=()=>{if(!ok||gl.isContextLost())return;for(const s of F.splice(0))s===D?(F.push(s),P.add(s)):(gl.deleteSync(s),C.delete(s),P.delete(s));hold===rt||(hold=0)};
+  document.addEventListener("visibilitychange",skip.drop);
   /* asked once, here, before anything is queued on the GPU: the query waits for everything queued before it, which at the first
      switch's click (the old scene's frames still in flight) held the page for seconds */
   let sw;skip.sw=()=>sw??(sw=(()=>{try{const e=gl.getExtension("WEBGL_debug_renderer_info");return/swiftshader|llvmpipe|softpipe|software/i.test(String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))}catch{return!1}})());
@@ -5992,7 +6001,11 @@ window.__cyIdle=(ms=2e4)=>new Promise(r=>{const t=performance.now(),f=()=>CYpace
 /* a frame drawn now whatever the pacing, for ui.js to copy in the same task (the page turn's snapshots): a paced frame may
    have been skipped, and once a drawn frame has gone to the screen its drawing buffer is cleared */
 window.__cyDraw=()=>{CYq.frame();CYpace.f()};
-Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();return}const pz=CYpz=CYpace();let i=Zy.getDelta(),t=Math.min(i,.05),e=Math.min(i,.25);s0(t),xa-=e;let n=Ia&&xa<=0&&!Sn?1:0;if(Ce.__ar=(Ce.__ar||0)+(n-(Ce.__ar||0))*Math.min(1,e*.8),Ce.__ar>.003){let s=e*6.2832/75*Ce.__ar,r=De.position.clone().sub(Ce.target).applyAxisAngle(new P(0,1,0),s);De.position.copy(Ce.target).add(r)}if(Sn){Sn.u=Math.min(1,Sn.u+t/1.2);let s=Sn.u*Sn.u*(3-2*Sn.u);De.position.lerpVectors(Sn.p0,Sn.p1,s),Ce.target.lerpVectors(Sn.t0,Sn.t1,s),Sn.u>=1&&(Sn=null)}Ce.update(),window.__seaU&&window.__seaU(t),window.__desU&&window.__desU(CYdesDt(t)),CYdrev(),window.__serU&&window.__serU(t),SLx(),pz||(CYq.frame(),CYpace.f())});addEventListener("resize",()=>{Dd.uniforms.scale.value=qc.material.uniforms.scale.value=Gc.material.uniforms.scale.value=Hc.material.uniforms.scale.value=innerHeight*.5,De.aspect=innerWidth/innerHeight,De.updateProjectionMatrix(),Cn.setSize(innerWidth,innerHeight),Ta.setSize(innerWidth,innerHeight)});window.__set=i=>{i.season!==void 0&&Wc(i.season),Object.assign(Ct,{...i,season:Ct.season}),Ad=i.mode?1:0,Ui()};window.__cel=()=>({...Se,N:qt.night});window.__phase=ba;window.__warp=i=>{for(let t=0;t<i;t+=1/30)s0(1/30)};
+Cn.setAnimationLoop(()=>{if(window.__cyHold){Zy.getDelta();CYpace.stale();return}const pz=CYpz=CYpace();let i=Zy.getDelta(),t=Math.min(i,.05),e=Math.min(i,.25);s0(t),xa-=e;let n=Ia&&xa<=0&&!Sn?1:0;if(Ce.__ar=(Ce.__ar||0)+(n-(Ce.__ar||0))*Math.min(1,e*.8),Ce.__ar>.003){let s=e*6.2832/75*Ce.__ar,r=De.position.clone().sub(Ce.target).applyAxisAngle(new P(0,1,0),s);De.position.copy(Ce.target).add(r)}if(Sn){Sn.u=Math.min(1,Sn.u+t/1.2);let s=Sn.u*Sn.u*(3-2*Sn.u);De.position.lerpVectors(Sn.p0,Sn.p1,s),Ce.target.lerpVectors(Sn.t0,Sn.t1,s),Sn.u>=1&&(Sn=null)}Ce.update(),window.__seaU&&window.__seaU(t),window.__desU&&window.__desU(CYdesDt(t)),CYdrev(),window.__serU&&window.__serU(t),SLx(),pz||(CYq.frame(),CYpace.f())});/* a window dragged to a new size sends a resize event every frame, and each one remade every render target of the composer:
+   the first event of a burst is applied at once, the rest once they stop for 150 ms */
+{const rs=()=>{Dd.uniforms.scale.value=qc.material.uniforms.scale.value=Gc.material.uniforms.scale.value=Hc.material.uniforms.scale.value=innerHeight*.5,De.aspect=innerWidth/innerHeight,De.updateProjectionMatrix(),Cn.setSize(innerWidth,innerHeight),Ta.setSize(innerWidth,innerHeight)};
+  let rT=0,rN=0;addEventListener("resize",()=>{if(!rT)rs();else rN=1;clearTimeout(rT);rT=setTimeout(()=>{rT=0;rN&&(rN=0,rs())},150)})}
+window.__set=i=>{i.season!==void 0&&Wc(i.season),Object.assign(Ct,{...i,season:Ct.season}),Ad=i.mode?1:0,Ui()};window.__cel=()=>({...Se,N:qt.night});window.__phase=ba;window.__warp=i=>{for(let t=0;t<i;t+=1/30)s0(1/30)};
 
 
 

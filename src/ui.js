@@ -391,10 +391,15 @@ function desLoad(){const p=tp();clearTimeout(desT);cancelAnimationFrame(desRaf);
     p.classList.add("on");desRaf=requestAnimationFrame(tick)};
   tick(last)}
 let twT=0;
+/* the address follows the click at once, not the new yard's first frame: a reload, back or forward during a switch goes by
+   the yard asked for. at: the yard in the address now (a click queued behind a running switch has pushed its entry already) */
+let at=cur;
+function nav(y){if(y===at)return;at=y;idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
 async function go(y,dir,push){
   if(!Y.includes(y))return;
   if(!ready||!window.__style)return;
-  if(busy){pending=[y,dir,push];return}
+  if(push)nav(y);
+  if(busy){pending=[y,dir,false];return}
   if(y===cur)return;
   busy=true;
   /* not ready while a switch runs: true again once the new yard has drawn (__cySw holds its start and end) */
@@ -433,12 +438,11 @@ async function go(y,dir,push){
         if(!rdy)sty();
         {const f=window.__cyPrep&&window.__cyPrep(),d=Math.max(0,1e3-(performance.now()-sw.t0));twT=setTimeout(()=>f&&f.busy?prog(y):pill(1,y),d)}
         {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}ph("ready");
-        if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
         document.title=title(y);document.documentElement.dataset.yard=y;
         /* the scene draws again under the poster; the fade starts once that frame is on the screen (two page frames on; on a
            slow GPU, once it is done there), and the scene holds still while the poster fades where its frames are slow */
-        window.__cyTurn=0;try{window.__cyDraw&&window.__cyDraw()}catch{}await raf();await raf();
-        slow=!!(window.__cySlow&&window.__cySlow());if(slow&&window.__cyIdle)await window.__cyIdle(3e3);
+        window.__cyTurn=0;try{window.__cyDraw&&window.__cyDraw()}catch{}await raf();await raf();ph("drawn");
+        slow=sw.slow=!!(window.__cySlow&&window.__cySlow());if(slow&&window.__cyIdle)await window.__cyIdle(3e3);ph("gpu");
         clearTimeout(twT);if(!desWant)pill(0);
         sw.td=performance.now();ph("live");
         if(slow)window.__cyFade=1;G.cv.style.transition="opacity .45s ease";G.cv.style.opacity="0";await sleep(470);hideGL();
@@ -460,10 +464,9 @@ async function go(y,dir,push){
     try{window.__style(y)}finally{window.__cyHold=0}cur=y;ph("style");if(toD)unveil();
     if(!toD){const f=window.__cyPrep&&window.__cyPrep();if(f&&f.busy)twT=setTimeout(()=>prog(y),1e3);else if(shown)twT=setTimeout(()=>pill(1,y),1e3)}
     {const w=window.__styleWait&&window.__styleWait(y);if(w){swPend=true;try{await watch(w)}finally{swPend=false}}}ph("ready");
-    if(push){idx++;try{history.pushState({cy:y,i:idx},"",C.url(y))}catch{}}
     document.title=title(y);document.documentElement.dataset.yard=y;
     await nx();await nx();
-    const newS=shown?await snap():null;ph("snap2");
+    sw.slow=slow;const newS=shown?await snap():null;ph("snap2");
     /* the copies queue on the GPU behind the new scene's frame (its first: seconds on a slow GPU, shaders compiling), and so
        would every frame of the turn: it starts once that frame is done, the old page staying up meanwhile, or after 2.5 s
        whatever the GPU (software GL can take far longer, and the page would look stuck) */
@@ -475,6 +478,8 @@ async function go(y,dir,push){
     window.__turnP=1;if(slow&&window.__cyRest)window.__cyRest();
   }catch{clearTimeout(twT);hideGL();if(!desWant)pill(0);const p=tp();if(p)p.style.transition=""}
   window.__cyHold=0;window.__cyTurn=0;busy=false;{const s=window.__cySw;s.t1=performance.now();s.tf=s.tf||s.t1}window.__ready=true;
+  /* a switch that failed before the new yard was put up leaves the address on the yard still shown */
+  if(at===y&&cur!==y){at=cur;try{history.replaceState({cy:cur,i:idx},"",C.url(cur))}catch{}}
   if(pending){const p=pending;pending=null;go(...p)}else netPre()
 }
 /* the scripts and model files of the scenes beside this one in the panel (the sea, the desert, the savanna: app.js keeps the
@@ -491,7 +496,7 @@ window.__go=(y,dir=1)=>go(y,dir,true);
 /* the desert is a long cold load: the panel gets out of the way at once so the progress pill and the island show */
 document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-y]");if(!b)return;e.stopImmediatePropagation();e.preventDefault();
   if(b.dataset.y==="desert"&&cur!=="desert"){document.body.classList.add("col");desPre(1);if(desBusy()){desWant=true;desLoad()}}go(b.dataset.y,1,true)},true);
-addEventListener("popstate",e=>{const s=e.state;let y=s&&s.cy;if(!y){const m=location.pathname.match(/\/([a-z]+)\/?(?:index\.html)?$/);y=m&&Y.includes(m[1])?m[1]:"def"}const i=s&&typeof s.i=="number"?s.i:0;const dir=i<idx?-1:1;idx=i;go(y,dir,false)});
+addEventListener("popstate",e=>{const s=e.state;let y=s&&s.cy;if(!y){const m=location.pathname.match(/\/([a-z]+)\/?(?:index\.html)?$/);y=m&&Y.includes(m[1])?m[1]:"def"}const i=s&&typeof s.i=="number"?s.i:0;const dir=i<idx?-1:1;idx=i;at=y;go(y,dir,false)});
 addEventListener("keydown",e=>{if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"||e.metaKey||e.ctrlKey||e.altKey)return;const k=Y.indexOf(cur);go(Y[(k+(e.key==="ArrowRight"?1:Y.length-1))%Y.length],e.key==="ArrowRight"?1:-1,true)});
 
 /* ---------- panels on narrow screens: one open at a time ---------- */

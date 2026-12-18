@@ -98,23 +98,6 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
-      # first and cold loads of this build with one change put back at a time (multisampled canvas; bloom blended in its own
-      # pass), against main and this build, in the order A B C D D C B A: which change, if any, the loads' timings follow
-      - name: WebKit, iPhone emulation cold loads by change
-        timeout-minutes: 60
-        if: always()
-        run: |
-          A=$(sed -n 's/.*\(assets\/app\.[0-9a-f]*\.js\).*/\1/p' index.html | head -1)
-          for v in aa nofold; do mkdir -p v-$v && cp -R index.html sw.js assets jp cn kr eu sea desert serengeti v-$v/; done
-          perl -0pi -e 's/antialias:!1/antialias:!0/' v-aa/$A
-          perl -0pi -e 's/&&fold\(\)\)return;/&&0)return;/; s/Ty\.enabled&&fold\(\)\?1:0/0/' v-nofold/$A
-          grep -c 'antialias:!0' v-aa/$A; grep -c '&&0)return;' v-nofold/$A
-          i=0
-          for v in main head aa nofold nofold aa head main; do
-            i=$((i+1)); r=.; [ $v = main ] && r=base; [ $v = aa ] && r=v-aa; [ $v = nofold ] && r=v-nofold
-            tools/perf/gpu-cache.sh
-            node tools/perf/real-perf.mjs --root $r --browser webkit --mobile --skip switch,orbit --scenes def,jp,cn,kr,eu --out perf-cold-$i-$v.json || true
-          done
       - name: Before/after
         if: always()
         run: |

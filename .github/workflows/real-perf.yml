@@ -21,7 +21,7 @@ jobs:
       # main as it was before this work (#267 merged), profiled on the same machine beside this build: runners differ by tens of
       # percent from one to the next, so a before/after is only taken within one job
       - name: main at d5cebe3
-        run: git worktree add base d5cebe3
+        run: git worktree add base b2c4ce0
       - uses: actions/setup-node@v4
         with:
           node-version: 20

@@ -5666,9 +5666,18 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();
       Cn.setRenderTarget(d===2?null:rt);Jt.fog=d===1?null:fog;const un=bg?CYiso(all,bg):null;CYzl.f=zf||null;
-      try{for(;i<A.length&&performance.now()-t<bud();){const ps=d===2||d===3,B=A.slice(i,i+(ps?1:8));i+=B.length;n+=B.length;
+      const one=zf&&lk&&!CYzl.u,np=Cn.info.programs.length;
+      try{for(;i<A.length&&performance.now()-t<bud()&&!(one&&Cn.info.programs.length>np);){const ps=d===2||d===3,B=A.slice(i,i+(ps||one?1:8));i+=B.length;n+=B.length;
           for(const m of ps?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt))mats.add(m)}}
-      finally{CYzl.f=null;un&&un();Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick()}ph("d"+d+":"+A.length)}
+      finally{CYzl.f=null;un&&un();Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick();
+      /* a light state's link (zf) in the background goes on once the driver is through what it was given (an object's
+         programs): a switch that stops it then finds that queued at most, not seconds of links its first frame would wait
+         behind (without KHR_parallel_shader_compile the link is run by the GPU and collected after a fence) */
+      if(one&&Cn.info.programs.length>np)if(!PAR){await CYidle(kn?9e3:6e3);if(!on())return!1;
+        for(const m of mats){const r=PR.get(m);if(r.programs)for(const g of r.programs.values())g.getUniforms()}}
+      else for(const t1=performance.now();on()&&performance.now()-t1<CYLATE;){let w=0;
+        for(const m of mats){const r=PR.get(m);if(r.programs)for(const g of r.programs.values())if(!g.isReady()){w=1;break}if(w)break}
+        if(!w)break;await CYtick()}}ph("d"+d+":"+A.length)}
   ph("compiled "+n);const G=[];for(const m of mats){const r=PR.get(m);r.currentProgram&&!G.includes(r.currentProgram)&&G.push(r.currentProgram);if(r.programs)for(const g of r.programs.values())G.includes(g)||G.push(g)}
   all&&!PAR&&G.length&&!CYtick.fast&&!CYzl.u&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
@@ -5770,11 +5779,13 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   /* a warm-up made for the day or night light state (CYzl) counts for it if the state stayed the same throughout */
   const zw=async(y,on,p,R,H,lk,zf)=>{const k=zf||CYzl.m,ok=await CYwarm(on,p,R,H,lk,zf);ok&&(zf||CYzl.m===k)&&WY.has(y)&&CYzl.ok(y,k);return ok};
   /* the other state's programs, linked while the page is idle: the walled yard in view first (the state it is in, then the
-     other), then its neighbours made ready beside it. Until the neighbours are made ready only the state in view, unless the
-     sun is near the horizon (CYzl.s): a switch gains more from them than a dusk an hour off. zpre: the night's for the yard in
-     view at once, the dusk waiting for them */
-  function zjob(cur,cut){if(!WY.has(cur))return null;const m=CYzl.m,K=cut?[m]:[m,m==="D"?"N":"D"];
-    for(const y of cut?[cur]:[cur,...NB(cur).filter(k=>warm[k]&&WY.has(k))])for(const k of K)if(!CYzl.r(y,k))return[y,k];return null}
+     other), then its neighbours made ready beside it. The other state only once the neighbours are made ready and the page
+     has been left for a while, unless the sun is near the horizon (CYzl.s): a switch gains more from them than a dusk an hour
+     off, and a link a click stops leaves the driver busy under the switch's first programs. zpre: the night's for the yard in
+     view at once, the dusk waiting for them. Not while the yard's own preparation is still going on (a switch let through before
+     it is done): that links the state it is in */
+  function zjob(cur,cut){if(!WY.has(cur))return null;const m=CYzl.m,K=CYzl.s||!cut&&performance.now()-still>8e3?[m,m==="D"?"N":"D"]:[m];
+    for(const y of cut?[cur]:[cur,...NB(cur).filter(k=>warm[k]&&WY.has(k))])for(const k of K)if(res[y]&&!CYzl.r(y,k))return[y,k];return null}
   async function zrun(y,k,cur,now){const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&(now||quiet()),t0=performance.now(),L={y,from:cur,z:k,t:[]};
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     try{const R=roots(y),H=Y.filter(q=>q!==y).flatMap(roots);await zw(y,on,()=>{},R,H,1,k)&&on()&&L.t.push(["linked",Math.round(performance.now()-t0)])}

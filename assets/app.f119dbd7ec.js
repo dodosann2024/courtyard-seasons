@@ -5658,24 +5658,22 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   const al=new Set;if(all)for(const r of all)r&&r.traverse(o=>{if(!seen.has(o)&&o.material&&(o.layers.mask&M)!==0){put(o);al.add(o)}});
   if(!bg)for(const[q,sc]of window.__cyPassMats?window.__cyPassMats([]):[])L[sc?2:3].push(q);
   /* on a switch the uploads and draws go on only once the GPU is through the last ones: a call behind a GPU queue seconds deep
-     waits for all of it, the page with it */
+     waits for all of it, the page with it (in the background however long the GPU takes: its batches draw the shadow and
+     reflection passes too, and a click's first call would wait behind what piled up) */
   const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0;
-  const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
+  const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(bg?CYLATE:kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
     fence=()=>{W2&&(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush())};
   const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b;
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();
       Cn.setRenderTarget(d===2?null:rt);Jt.fog=d===1?null:fog;const un=bg?CYiso(all,bg):null;CYzl.f=zf||null;
-      const one=zf&&lk&&!CYzl.u,np=Cn.info.programs.length;
+      const one=zf&&lk&&PAR&&!CYzl.u,np=Cn.info.programs.length;
       try{for(;i<A.length&&performance.now()-t<bud()&&!(one&&Cn.info.programs.length>np);){const ps=d===2||d===3,B=A.slice(i,i+(ps||one?1:8));i+=B.length;n+=B.length;
           for(const m of ps?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt))mats.add(m)}}
       finally{CYzl.f=null;un&&un();Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick();
       /* a light state's link (zf) in the background goes on once the driver is through what it was given (an object's
-         programs): a switch that stops it then finds that queued at most, not seconds of links its first frame would wait
-         behind (without KHR_parallel_shader_compile the link is run by the GPU and collected after a fence) */
-      if(one&&Cn.info.programs.length>np)if(!PAR){await CYidle(kn?9e3:6e3);if(!on())return!1;
-        for(const m of mats){const r=PR.get(m);if(r.programs)for(const g of r.programs.values())g.getUniforms()}}
-      else for(const t1=performance.now();on()&&performance.now()-t1<CYLATE;){let w=0;
+         programs): a switch that stops it then finds that queued at most, not seconds of links its first frame would wait behind */
+      if(one&&Cn.info.programs.length>np)for(const t1=performance.now();on()&&performance.now()-t1<CYLATE;){let w=0;
         for(const m of mats){const r=PR.get(m);if(r.programs)for(const g of r.programs.values())if(!g.isReady()){w=1;break}if(w)break}
         if(!w)break;await CYtick()}}ph("d"+d+":"+A.length)}
   ph("compiled "+n);const G=[];for(const m of mats){const r=PR.get(m);r.currentProgram&&!G.includes(r.currentProgram)&&G.push(r.currentProgram);if(r.programs)for(const g of r.programs.values())G.includes(g)||G.push(g)}
@@ -5783,7 +5781,8 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
      has been left for a while, unless the sun is near the horizon (CYzl.s): a switch gains more from them than a dusk an hour
      off, and a link a click stops leaves the driver busy under the switch's first programs. zpre: the night's for the yard in
      view at once, the dusk waiting for them. Not while the yard's own preparation is still going on (a switch let through before
-     it is done): that links the state it is in */
+     it is done): that links the state it is in. Only with KHR_parallel_shader_compile: without it a link holds the GPU for
+     seconds and a click waits behind it (zpre still runs) */
   function zjob(cur,cut){if(!WY.has(cur))return null;const m=CYzl.m,K=CYzl.s||!cut&&performance.now()-still>8e3?[m,m==="D"?"N":"D"]:[m];
     for(const y of cut?[cur]:[cur,...NB(cur).filter(k=>warm[k]&&WY.has(k))])for(const k of K)if(res[y]&&!CYzl.r(y,k))return[y,k];return null}
   async function zrun(y,k,cur,now){const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&(now||quiet()),t0=performance.now(),L={y,from:cur,z:k,t:[]};
@@ -5794,7 +5793,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   let zu="";function zpre(y,k){if(zu===y+k||lost||st.busy)return;zu=y+k;CYzl.u=1;zrun(y,k,y,1).finally(()=>{zu===y+k&&(zu="",CYzl.u=0)})}
   function bgKick(ms){clearTimeout(bgT);bgT=setTimeout(()=>(window.requestIdleCallback||setTimeout)(bgRun,{timeout:2e3}),ms)}
   async function bgRun(){if(bg.y||st.busy||lost||!quiet()||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
-    {const z=zjob(Qc,!CYzl.s&&NB(Qc).some(k=>!warm[k]));if(z){zrun(z[0],z[1],Qc);return}}
+    {let par=!1;try{par=Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}const z=par&&zjob(Qc,!CYzl.s&&NB(Qc).some(k=>!warm[k]));if(z){zrun(z[0],z[1],Qc);return}}
     const cur=Qc,y=NB(cur).find(k=>!warm[k]),n=performance.now();if(bg.c!==cur||cur==="desert"&&!CYdesert.d){bg.c=cur;bg.at=n}
     /* the scenes beyond the neighbours wait until the one in view has had the page to itself for a while (the desert from
        when its models are all in): their loading and uploads take frame time from it */

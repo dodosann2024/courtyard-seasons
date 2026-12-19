@@ -8,7 +8,12 @@
 // draw calls and triangles per frame, programs linked and the time spent waiting on them, texture and buffer uploads, GPU
 // bytes alive, network bytes; on Chromium also long tasks and a CPU profile per phase (top self time by function, GC).
 // node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
-//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8]
+//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8] [--pipe]
+// Each switch also records where its time from the new yard's ready to its first live frame goes (rl: the steps ui.js marks,
+// the wait on the GPU among them, the pacing's last fence times). --pipe (measurement only): once the new walled yard is
+// ready and before its first live frame, one mesh per (program x vertex layout x blend) is drawn into a 1x1 copy of each
+// target the scene is drawn into (the composer's, the pond reflection's: their type, format and sample count), so the
+// switch's frames show what the GPU's pipeline creation at the first draw costs (its own time is recorded beside them)
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -40,6 +45,47 @@ function serve(root) {
     res.writeHead(200, {"content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "max-age=600", "content-length": fs.statSync(f).size});
     fs.createReadStream(f).pipe(res)});
   s.listen(0, "127.0.0.1", () => r({url: `http://127.0.0.1:${s.address().port}`, close: () => s.close()}))})
+}
+const PIPE = has("pipe");
+/* the switch's last stretch, from the new yard's ready (its first frame made ready) to its first live frame: the steps ui.js marks
+   after "ready" (on the poster turn: drawn = the first frame drawn and two page frames on, gpu = the wait for it on the GPU
+   when the pacing reads the GPU as slow, live = the cover's fade starts, then the fade; on the page turn: snap2, idle = the wait
+   on the GPU for the new page's frame, then the turn), the GPU wait among them and what follows it */
+function readyToLive(sw, t0, live) {
+  const ph = sw.ph || [], i = ph.findIndex(([k]) => k === "ready");if (i < 0 || !live) return null;
+  const end = Math.round(live - t0), steps = [];let prev = ph[i][1];
+  for (const [k, t] of ph.slice(i + 1)) {if (t > end) break;steps.push([k, t - prev]);prev = t}
+  if (end > prev) steps.push([sw.td ? "fade" : "turn", end - prev]);
+  const g = steps.findIndex(([k]) => k === "gpu" || k === "idle"), sum = a => a.reduce((s, [, ms]) => s + ms, 0);
+  return {total: end - ph[i][1], steps, gpuWait: g < 0 ? null : steps[g][1], afterGpu: g < 0 ? null : sum(steps.slice(g + 1)), slow: sw.slow == null ? null : !!sw.slow,
+    tw: sw.tw && sw.tw[0] >= t0 ? Math.round(sw.tw[1] - sw.tw[0]) : null, pace: sw.pace, resting: sw.resting};
+}
+/* --pipe, in the page: __styleWait wrapped so that once it settles (the new yard ready) and before ui.js draws its first live frame,
+   one mesh per (program x vertex layout x blend) of what the view shows is drawn (the rest left out by their layers, the lights
+   kept) into a 1x1 clone of each distinct scene target; programs not made yet are left alone (counted), the shadow pass too */
+function installPipe() {
+  const sw0 = window.__styleWait;if (!sw0 || window.__abPipeOn) return;window.__abPipeOn = 1;
+  const draw = () => {const {Cn, Jt, De, Ta, XW} = window.__cyDbg, PR = Cn.properties, t0 = performance.now(), p0 = Cn.info.programs.length, M = De.layers.mask;
+    const T = [], tk = new Set();
+    for (const r of [Ta.renderTarget1, Ta.renderTarget2, XW && XW.rt]) {if (!r) continue;const k = [r.texture.type, r.texture.format, r.texture.colorSpace, r.samples, r.depthBuffer, r.stencilBuffer].join("/");
+      if (tk.has(k)) continue;tk.add(k);const c = r.clone();c.setSize(1, 1);T.push(c)}
+    const lay = o => {const g = o.geometry, a = Object.keys(g.attributes).sort().map(n => {const A = g.attributes[n], B = A.isInterleavedBufferAttribute ? A.data : A;
+        return n + ":" + A.itemSize + (A.normalized ? "n" : "") + ":" + (B.array ? B.array.constructor.name : "") + (A.isInterleavedBufferAttribute ? "@" + A.data.stride + "+" + A.offset : "")}).join(",");
+      return a + "|" + (g.index ? g.index.array.constructor.name : "-") + "|" + (o.isInstancedMesh ? "I" + (o.instanceColor ? "C" : "") : "") + (o.isSkinnedMesh ? "S" : "") + (o.isPoints ? "P" : o.isLine ? "L" : "")};
+    const G = new Map(), all = [];let skipped = 0;
+    const w = o => {if (!o.visible) return;if ((o.isMesh || o.isPoints || o.isLine) && o.material && o.geometry && (o.layers.mask & M)) {all.push(o);
+        const ms = [].concat(o.material), pr = ms.map(m => {const p = PR.get(m).currentProgram;return p ? p.id : null});
+        if (pr.includes(null)) skipped++;else {const k = pr.join() + "|" + ms.map(m => m.transparent ? m.blending : 0).join() + "|" + lay(o);G.has(k) || G.set(k, o)}}
+      for (const c of o.children) w(c)};
+    w(Jt);
+    const reps = [...G.values()], rs = new Set(reps), mk = all.map(o => o.layers.mask), fc = reps.map(o => o.frustumCulled);
+    const prt = Cn.getRenderTarget(), au = Cn.shadowMap.autoUpdate, nu = Cn.shadowMap.needsUpdate;
+    try {for (const o of all) rs.has(o) || (o.layers.mask = 0);for (const o of reps) o.frustumCulled = false;Cn.shadowMap.autoUpdate = Cn.shadowMap.needsUpdate = false;
+      for (const r of T) {Cn.setRenderTarget(r);Cn.render(Jt, De)}}
+    finally {all.forEach((o, i) => {o.layers.mask = mk[i]});reps.forEach((o, i) => {o.frustumCulled = fc[i]});Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate = au;Cn.shadowMap.needsUpdate = nu;for (const r of T) r.dispose()}
+    return {ms: Math.round((performance.now() - t0) * 10) / 10, groups: reps.length, meshes: all.length, targets: T.length, newProgs: Cn.info.programs.length - p0, skipped, fmts: [...tk]}};
+  const run = y => {if (!["def", "jp", "cn", "kr", "eu"].includes(y)) return;try {window.__abPipe = draw()} catch (e) {window.__abPipe = {err: String(e).slice(0, 200)}}};
+  window.__styleWait = y => {window.__abPipe = null;const w = sw0(y);if (w && typeof w.then === "function") return w.then(v => {run(y);return v});run(y);return w};
 }
 const srv = arg("origin") ? null : await serve(ROOT);
 const ORIGIN = arg("origin", srv && srv.url);
@@ -145,6 +191,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
   await page.waitForFunction(() => window.__ready && window.__firstFrame, null, {timeout: 120000, polling: 100});
   {const w = Date.now();while (Date.now() - w < 120000 && !(await settled(page, "def").catch(() => 0))) await sleep(200)}
   const mem0 = await memMB(page, cdp);result.mem0 = mem0;
+  if (PIPE) {await E(page, installPipe);result.pipe = true}
   const orbited = new Set();
   const orbit = async y => {
     if (SKIP.has("orbit") || orbited.has(y) || !SCENES.includes(y)) return;orbited.add(y);await sleep(2000);
@@ -162,17 +209,21 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     const b0 = net.bytes;await prof0(cdp);
     const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
     let t1 = 0;const w0 = Date.now();while (Date.now() - w0 < 90000) {t1 = await settled(page, y, 1).catch(() => 0);if (t1) break;await sleep(50)}
-    const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph} : {});
+    const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph, slow: window.__cySw.slow,
+      tw: window.__cyTW || null, pace: window.__cyDbg ? window.__cyDbg.pace().map(Math.round) : null, resting: window.__cyResting ? window.__cyResting() : null, pipe: window.__abPipe || null} : {});
     await sleep(1200);
     const fr = await framesBetween(page, t0, (t1 || t0 + 90000) + 1000), lt = await ltBetween(page, t0, (t1 || t0 + 90000) + 1000);
     const live = sw.td ? sw.td + 450 : t1;
+    const rl = readyToLive(sw, t0, live);
     const r = {from: cur, y, firstFrame: sw.tf ? Math.round(sw.tf - t0) : -1, live: live ? Math.round(live - t0) : -1, done: t1 ? Math.round(t1 - t0) : -1,
-      ph: sw.ph, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
+      ph: sw.ph, rl, pipe: PIPE ? sw.pipe : undefined, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
       prep: await E(page, t0 => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1], W = window.__cyWarmT;
         return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),
       mem: await memMB(page, cdp), profile: await prof1(cdp)};
     result.switches.push(r);save();
     log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);
+    if (rl) log(`  ready->live ${rl.total} ms: ${rl.steps.map(([k, ms]) => `${k} +${ms}`).join(", ")}; GPU wait ${rl.gpuWait} ms, after it ${rl.afterGpu} ms; slow ${rl.slow}, fence T/S ${rl.pace ? rl.pace.join("/") : "-"} ms, resting ${rl.resting}`);
+    if (PIPE && sw.pipe) log(`  pipeline pre-draw: ${sw.pipe.ms} ms, ${sw.pipe.groups} groups x ${sw.pipe.targets} targets, programs +${sw.pipe.newProgs}, skipped ${sw.pipe.skipped}`);
     cur = y;
     await orb(y);
   } catch (e) {result.errors.push(`switch to ${y}: ${e.message}`);log("switch to", y, e.message);save();break}
@@ -182,7 +233,8 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
 /* ablation: where an orbit frame's time goes. Each yard is opened on its own and left to finish its polish and triangle budget;
    then the camera orbits for --abls seconds as it is and once with each part taken out or changed (and put back after):
    the pond reflection, the shadow map's re-render (kept from the first frame, or redrawn every other frame), the bloom,
-   the drawing buffer at 1x, the meshes merged into one draw per material, and the triangle budget's chunks hidden. Per take: frame times, frames actually drawn per second
+   the drawing buffer at 1x, the meshes merged into one draw per material, the triangle budget's chunks hidden, the lights at zero intensity hidden, and the
+   instanced chunks sharing a geometry given a geometry shell each (all measurement only: nothing here changes the app). Per take: frame times, frames actually drawn per second
    (the pacing leaves a frame undrawn while the last one is on the GPU), draws per drawn frame, the GPU time of a frame as the
    pacing's fence sees it, and the JS time of the composer's render and of the reflection's */
 const ABL = arg("abl", "").split(",").filter(Boolean), ABLS = +arg("abls", 8);
@@ -214,8 +266,31 @@ if (ABL.length) {
         Object.assign(m, {castShadow: L[0].castShadow, receiveShadow: L[0].receiveShadow, customDepthMaterial: L[0].customDepthMaterial, customDistanceMaterial: L[0].customDistanceMaterial, renderOrder: L[0].renderOrder});
         window.__cyDbg.Jt.add(m);out.push([m, L]);for (const o of L) o.layers.mask = 0}
       window.__abMN = [out.length, out.reduce((a, [, L]) => a + L.length, 0)]}, () => {for (const [m, L] of window.__abM) {m.parent.remove(m);m.geometry.dispose();for (const o of L) o.layers.mask = 1}}],
-    noBudChunks: [() => {window.__abH = [];window.__cyDbg.Jt.traverse(o => {if (o.isMesh && o.userData._bud && o.layers.mask) {window.__abH.push(o);o.layers.mask = 0}})}, () => {for (const o of window.__abH) o.layers.mask = 1}]
+    noBudChunks: [() => {window.__abH = [];window.__cyDbg.Jt.traverse(o => {if (o.isMesh && o.userData._bud && o.layers.mask) {window.__abH.push(o);o.layers.mask = 0}})}, () => {for (const o of window.__abH) o.layers.mask = 1}],
+    /* the lights at zero intensity as the take starts (lamps and lanterns by day) left out of the scene's light lists (held hidden
+       whatever the app sets meanwhile), so every program is built for the lights that light something: what they cost */
+    noZeroLights: [() => {const H = window.__abL = [];window.__cyDbg.Jt.traverse(o => {if (o.isLight && !o.isAmbientLight && o.visible && o.intensity === 0) H.push(o)});
+      for (const o of H) {let v = true;Object.defineProperty(o, "visible", {configurable: true, get: () => false, set(x) {v = x}});o.__abV = () => v}
+      window.__abX = {lights: H.length, kinds: [...new Set(H.map(o => o.type))]}}, () => {for (const o of window.__abL) {const v = o.__abV();delete o.visible;delete o.__abV;o.visible = v}}],
+    /* each instanced chunk after the first of those sharing one geometry given a geometry of its own that holds the same
+       attributes (no buffer made or uploaded again), so each keeps its own vertex array state instead of the chunks rebinding
+       one in turn. The shells are not disposed when put back: a geometry's dispose frees its attributes' buffers, the shared ones */
+    shells: [() => {const G = new Map(), out = window.__abS = [];window.__cyDbg.Jt.traverse(o => {if (o.isInstancedMesh && o.geometry) (G.get(o.geometry) || G.set(o.geometry, []).get(o.geometry)).push(o)});
+      let shared = 0;for (const [g, L] of G) {if (L.length < 2) continue;shared++;
+        for (const o of L.slice(1)) {const h = new g.constructor();for (const k in g.attributes) h.setAttribute(k, g.attributes[k]);
+          Object.assign(h, {index: g.index, morphAttributes: g.morphAttributes, morphTargetsRelative: g.morphTargetsRelative, groups: g.groups, drawRange: g.drawRange,
+            boundingBox: g.boundingBox, boundingSphere: g.boundingSphere, userData: g.userData});if ("instanceCount" in g) h.instanceCount = g.instanceCount;o.geometry = h;out.push([o, g])}}
+      window.__abX = {shells: out.length, sharedGeometries: shared, instanced: [...G.values()].reduce((a, L) => a + L.length, 0)}}, () => {for (const [o, g] of window.__abS) o.geometry = g}]
   };
+  /* before a take and after a part is put back, the page is left until it draws steadily again (at least 1.5 s; then five frames
+     drawn in the last second and the last frame's fence under 250 ms, twice in a row; at most 60 s): hiding lights changes the
+     light count every program is built for, so they are all made again first, a second or more a frame on the GPU, and the
+     pacing then holds three times that; a take started meanwhile measured the rebuild */
+  const steady = async page => {const t = Date.now();await sleep(1500);let ok = 0;
+    while (Date.now() - t < 60000) {const s = await E(page, () => {const now = performance.now(), F = window.__glp.frames;let n = 0;
+        for (let i = F.length - 1; i >= 0 && F[i].t > now - 1000; i--) if (F[i].draws > 0) n++;return n >= 5 && window.__cyDbg.pace()[0] < 250}).catch(() => false);
+      if (s && ++ok >= 2) break;if (!s) ok = 0;await sleep(250)}
+    return Date.now() - t};
   const ctxA = await browser.newContext(ctxOpts);
   for (const y of ABL) try {
     const {page} = await newPage(ctxA);
@@ -231,17 +306,17 @@ if (ABL.length) {
     for (const k of ["warm", "base", ...Object.keys(V), "base2"]) {
       const plain = !V[k];
       if (!plain) await E(page, V[k][0]);
-      await sleep(1500);
+      const settleMs = await steady(page);
       const t0 = await E(page, () => {window.__orbit && window.__orbit(true);const A = window.__abC;A.ta = A.nta = A.rf = A.nrf = 0;window.__abT = [];
         window.__abI = setInterval(() => {const p = window.__cyDbg.pace();window.__abT.push(p[0])}, 250);return performance.now()});
       await sleep(ABLS * 1000);
       const s = await E(page, () => {window.__orbit && window.__orbit(false);clearInterval(window.__abI);const A = window.__abC, T = window.__abT;
         return {t1: performance.now(), ta: A.nta ? A.ta / A.nta : 0, nta: A.nta, rf: A.nrf ? A.rf / A.nrf : 0, nrf: A.nrf, gpu: T.length ? T.reduce((a, b) => a + b, 0) / T.length : 0}});
       const fr = await framesBetween(page, t0 + 300, s.t1), st = frameStats(fr), drawn = fr.filter(f => f.draws > 0);
-      const rec = {y, v: k, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
-        trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), merged: k === "merged" ? await E(page, () => window.__abMN) : undefined, gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
-      if (k !== "warm") result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms`);
-      if (!plain) await E(page, V[k][1]);
+      const rec = {y, v: k, settleMs, p50: st.p50, p95: st.p95, over33: st.over33, n: st.n, drawnFps: r1(drawn.length / ((s.t1 - t0 - 300) / 1000)), drawsPerDrawn: Math.round(drawn.reduce((a, f) => a + f.draws, 0) / Math.max(1, drawn.length)),
+        trisPerDrawn: Math.round(drawn.reduce((a, f) => a + f.tris, 0) / Math.max(1, drawn.length)), merged: k === "merged" ? await E(page, () => window.__abMN) : undefined, extra: plain ? undefined : await E(page, () => {const x = window.__abX;window.__abX = undefined;return x}), gpuMs: r1(s.gpu), composerJsMs: r1(s.ta), reflJsMs: r1(s.rf), reflPerDrawn: r1(s.nrf / Math.max(1, drawn.length))};
+      if (k !== "warm") result.ablation.push(rec);save();log(`ablation ${y} ${k}: p50 ${rec.p50} p95 ${rec.p95}, drawn ${rec.drawnFps}/s, draws ${rec.drawsPerDrawn}, gpu ${rec.gpuMs} ms, composer js ${rec.composerJsMs} ms, refl js ${rec.reflJsMs} ms${rec.extra ? " " + JSON.stringify(rec.extra) : ""}`);
+      if (!plain) {await E(page, V[k][1]);await steady(page)}
     }
     await Promise.race([page.close(), sleep(20000)]);
   } catch (e) {result.errors.push(`ablation ${y}: ${e.message}`);log("ablation", y, e.message)}

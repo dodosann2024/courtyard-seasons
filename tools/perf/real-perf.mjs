@@ -10,7 +10,7 @@
 // node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
 //   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8] [--pipe]
 // Each switch also records where its time from the new yard's ready to its first live frame goes (rl: the steps ui.js marks,
-// the wait on the GPU among them, the pacing's last fence times). --pipe (measurement only): once the new walled yard is
+// the wait on the GPU among them, the pacing's last fence times) and the background preparations run before its click (bg). --pipe (measurement only): once the new walled yard is
 // ready and before its first live frame, one mesh per (program x vertex layout x blend) is drawn into a 1x1 copy of each
 // target the scene is drawn into (the composer's, the pond reflection's: their type, format and sample count), so the
 // switch's frames show what the GPU's pipeline creation at the first draw costs (its own time is recorded beside them)
@@ -207,6 +207,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
   for (const y of SKIP.has("switch") ? SCENES.filter(s => s !== "def") : ORDER) try {
     await sleep(DWELL);
     const b0 = net.bytes;await prof0(cdp);
+    const bgl = await E(page, () => {const q = window.__cyPrep && window.__cyPrep();return q && q.prelog ? q.prelog.slice(-6).map(L => ({y: L.y, from: L.from, z: L.z, far: L.far, t: L.t, err: L.err})) : null}).catch(() => null);
     const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
     let t1 = 0;const w0 = Date.now();while (Date.now() - w0 < 90000) {t1 = await settled(page, y, 1).catch(() => 0);if (t1) break;await sleep(50)}
     const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph, slow: window.__cySw.slow,
@@ -219,7 +220,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
       ph: sw.ph, rl, pipe: PIPE ? sw.pipe : undefined, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
       prep: await E(page, t0 => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1], W = window.__cyWarmT;
         return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),
-      mem: await memMB(page, cdp), profile: await prof1(cdp)};
+      mem: await memMB(page, cdp), profile: await prof1(cdp), bg: bgl};
     result.switches.push(r);save();
     log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);
     if (rl) log(`  ready->live ${rl.total} ms: ${rl.steps.map(([k, ms]) => `${k} +${ms}`).join(", ")}; GPU wait ${rl.gpuWait} ms, after it ${rl.afterGpu} ms; slow ${rl.slow}, fence T/S ${rl.pace ? rl.pace.join("/") : "-"} ms, resting ${rl.resting}`);

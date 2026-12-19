@@ -37,147 +37,83 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --root base --browser webkit --skip cold,switch,orbit --out warmup.json || true
-      - name: WebKit, desktop (main)
+      # temporary experiment (reverted after): which part of the background warm-up costs the first visits on Metal
+      - name: Variants
+        run: |
+          for v in nosr gpucap both; do git worktree add var-$v HEAD; done
+          python3 - <<'PY'
+          import glob
+          R={"nosr":[("const SH=[];bg&&Jt.traverse","const SH=[];!1&&Jt.traverse"),(",rf=bg&&XW.ponds",",rf=!1&&XW.ponds")],
+             "gpucap":[("bg?CYLATE:kn?8e3:5e3","kn?8e3:5e3")]}
+          R["both"]=R["nosr"]+R["gpucap"]
+          for v,rs in R.items():
+              f=glob.glob(f"var-{v}/assets/app.*.js")[0];s=open(f).read()
+              for a,b in rs:
+                  assert s.count(a)==1,(v,a);s=s.replace(a,b)
+              open(f,"w").write(s);print(v,f)
+          PY
+      - name: WebKit, desktop, main take 1
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit.json
-      - name: WebKit, desktop
+          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out exp-main-1.json
+      - name: WebKit, desktop, head take 1
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
-      - name: WebKit, desktop, second take
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out exp-head-1.json
+      - name: WebKit, desktop, nosr take 1
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit-2.json
-      - name: WebKit, desktop (main), second take
+          node tools/perf/real-perf.mjs --root var-nosr --browser webkit --orbit 30 --out exp-nosr-1.json
+      - name: WebKit, desktop, gpucap take 1
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit-2.json
-      # the first iPhone-emulation run is slower too (a new device profile and viewport on the same runner): a throwaway load of
-      # its own, then main and this build in the same order as on the desktop (main, this, this, main)
-      - name: iPhone warm-up (not recorded)
-        timeout-minutes: 15
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
-      - name: WebKit, iPhone emulation (main)
+          node tools/perf/real-perf.mjs --root var-gpucap --browser webkit --orbit 30 --out exp-gpucap-1.json
+      - name: WebKit, desktop, both take 1
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
-      - name: WebKit, iPhone emulation
+          node tools/perf/real-perf.mjs --root var-both --browser webkit --orbit 30 --out exp-both-1.json
+      - name: WebKit, desktop, both take 2
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
-      - name: WebKit, iPhone emulation, second take
+          node tools/perf/real-perf.mjs --root var-both --browser webkit --orbit 30 --out exp-both-2.json
+      - name: WebKit, desktop, gpucap take 2
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone-2.json
-      - name: WebKit, iPhone emulation (main), second take
+          node tools/perf/real-perf.mjs --root var-gpucap --browser webkit --orbit 30 --out exp-gpucap-2.json
+      - name: WebKit, desktop, nosr take 2
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone-2.json
-      # where a desktop orbit frame's time goes (each part taken out in turn)
-      - name: WebKit, desktop ablation
-        timeout-minutes: 40
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,switch,orbit --abl def,kr,eu,cn,jp --out perf-ablation.json
-      # measurement only: switches between walled neighbours as they are, and with one mesh per (program x vertex layout x blend)
-      # drawn into 1x1 copies of the scene's targets between the new yard's ready and its first live frame (the GPU's pipeline
-      # creation taken out of the live frames, if that is where they wait); plain, pre-drawn, pre-drawn, plain
-      - name: WebKit, desktop, switches without the pipeline pre-draw
-        timeout-minutes: 30
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --out perf-abl-pipe-off.json
-      - name: WebKit, desktop, switches with the pipeline pre-draw
-        timeout-minutes: 30
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --pipe --out perf-abl-pipe-on.json
-      - name: WebKit, desktop, switches with the pipeline pre-draw, second take
-        timeout-minutes: 30
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --pipe --out perf-abl-pipe-on-2.json
-      - name: WebKit, desktop, switches without the pipeline pre-draw, second take
-        timeout-minutes: 30
-        if: always()
-        run: |
-          tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --out perf-abl-pipe-off-2.json
-      - name: Chrome (ANGLE on Metal)
+          node tools/perf/real-perf.mjs --root var-nosr --browser webkit --orbit 30 --out exp-nosr-2.json
+      - name: WebKit, desktop, head take 2
         timeout-minutes: 50
         if: always()
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
-      - name: Before/after
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out exp-head-2.json
+      - name: WebKit, desktop, main take 2
+        timeout-minutes: 50
         if: always()
         run: |
-          for p in "" -2; do
-            python3 tools/perf/compare.py perf-main-webkit$p.json perf-webkit$p.json --md "$GITHUB_STEP_SUMMARY"
-            python3 tools/perf/compare.py perf-main-webkit-iphone$p.json perf-webkit-iphone$p.json --md "$GITHUB_STEP_SUMMARY"
-            python3 tools/perf/compare.py perf-abl-pipe-off$p.json perf-abl-pipe-on$p.json --md "$GITHUB_STEP_SUMMARY" --labels "no pre-draw,pipeline pre-draw"
-          done
-          python3 tools/perf/ablation.py perf-ablation.json --md "$GITHUB_STEP_SUMMARY"
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out exp-main-2.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: perf-macos-15
-          path: perf-*.json
-      # fixed-camera screenshots, every scene in every season, before (main at b2c4ce0, taken twice: the second take sets the
-      # floor) and after, on the same renderer; SSIM and side-by-sides
-      - uses: actions/setup-python@v5
-        if: always()
-        with:
-          python-version: "3.12"
-      - run: pip install numpy pillow
-        if: always()
-      - name: Before
-        if: always()
-        timeout-minutes: 55
-        run: |
-          pkill -f ms-playwright || true
-          node tools/perf/shots.mjs --root base --out shots/base
-      - name: Before, second take
-        if: always()
-        timeout-minutes: 55
-        run: |
-          pkill -f ms-playwright || true
-          node tools/perf/shots.mjs --root base --out shots/base2
-      - name: After
-        if: always()
-        timeout-minutes: 55
-        run: |
-          pkill -f ms-playwright || true
-          node tools/perf/shots.mjs --root . --out shots/head
-      - name: SSIM
-        if: always()
-        run: python3 tools/perf/shots-ssim.py shots/base shots/head shots/cmp --ref shots/base2
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shots-webkit
-          path: shots
+          name: exp-macos-15
+          path: exp-*.json

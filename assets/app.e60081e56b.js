@@ -5778,11 +5778,11 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   const zw=async(y,on,p,R,H,lk,zf)=>{const k=zf||CYzl.m,ok=await CYwarm(on,p,R,H,lk,zf);ok&&(zf||CYzl.m===k)&&WY.has(y)&&CYzl.ok(y,k);return ok};
   /* the other light state's programs, linked while the page is idle (the state it is in is made by the preparations): the
      walled yard in view, then its neighbours made ready beside it. Only once the neighbours are made ready and the page has
-     been left for a while, unless the sun is near the horizon (CYzl.s): a switch gains more from them than a dusk an hour off,
+     been left for a while, unless the sun is near the horizon (CYzl.s) and the night's are missing (the day's wait: at dawn the lamps stay in until they are linked): a switch gains more from them than a dusk an hour off,
      and a link a click stops leaves the driver busy under the switch's first programs. Not for a yard whose preparation is
      still going on (a switch let through before it is done). Only with KHR_parallel_shader_compile: without it a link holds
      the GPU for seconds and a click waits behind it. zpre: the night's for the yard in view at once, the dusk waiting for them */
-  function zjob(cur,cut){if(!WY.has(cur)||!CYzl.s&&(cut||performance.now()-still<8e3))return null;const k=CYzl.m==="D"?"N":"D";
+  function zjob(cur,cut){const k=CYzl.m==="D"?"N":"D";if(!WY.has(cur)||!(CYzl.s&&k==="N")&&(cut||performance.now()-still<8e3))return null;
     for(const y of[cur,...NB(cur).filter(n=>warm[n]&&WY.has(n))])if(res[y]&&!CYzl.r(y,k))return[y,k];return null}
   async function zrun(y,k,cur,now){const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&(now||quiet()),t0=performance.now(),L={y,from:cur,z:k,t:[]};
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();

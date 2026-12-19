@@ -3862,23 +3862,24 @@ var CYnoL={directional:[],point:[],spot:[],spotLightMap:[],rectArea:[],hemi:[],d
    sample the shadows of those that cast them), in programs of their own. The state is one of two, "D" (the sun and the sky)
    or "N" (every light, as before), and turns with the night factor: to "N" as the night starts, back to "D" once it is over.
    A turn waits for the yard in view to have its programs for the new state (CYP links them in the background from its first
-   idle moment, and at once when the night comes first): until then the night factor stays where the day left it, at most 1.2 s
-   (2.5 s on a phone), so the dusk starts late rather than with its lamps missing; at dawn the lamps stay in, at no
-   intensity, until the day's are linked. While a switch prepares a yard, before the first frame or in __warp it turns at
-   once. A shadow-casting lamp stays in while a ShadowMaterial is on screen: that shows the shadows of a light of any
-   intensity. f: the state a warm-up's compiles are made for instead (CYwarm's zf) */
+   idle moment, and at once when the night comes first): until then the night factor stays where the day left it, at most
+   3 s (6 s on a phone), so the dusk starts late rather than with its lamps missing or a frame compiling them; at dawn the
+   lamps stay in, at no intensity, until the day's are linked. While a switch prepares a yard, before the first frame or in
+   __warp it turns at once. A shadow-casting lamp stays in while a ShadowMaterial is on screen: that shows the shadows of a
+   light of any intensity. f: the state a warm-up's compiles are made for instead (CYwarm's zf); u: a dusk is waiting
+   (its link does not wait for the GPU to be idle) */
 var CYzl=(()=>{const R={},Z=new WeakMap;let m=null,c=0,L=[],h0=0,raw=0;
   const yd=o=>{let v=Z.get(o);if(v)return v;const jr=Ci,B=YX&&YX.b;
     for(let p=o.parent;p&&!v;p=p.parent)if(p===Ud)v="def";else if(jr&&p===jr)v="jp";else if(B)for(const k of["cn","kr","eu"])if(B[k]&&B[k].G===p){v=k;break}
     v&&Z.set(o,v);return v||null};
   const want=()=>{if(raw>5e-7)return"N";for(const o of L)if(o.intensity>1e-5&&SLv(o))return"N";return"D"};
-  return{f:null,w:0,yd,
+  return{f:null,w:0,u:0,yd,
     get m(){return m===null?(m=want()):m},
     x(o){return(this.f||this.m)==="D"&&!!yd(o)&&!(o.castShadow&&SLm&&SLm.some(SLv))},
     pin(v){raw=v;if(--c<=0){c=60;L=[];const B=YX&&YX.b;for(const r of[Ud,Ci,...["cn","kr","eu"].map(k=>B&&B[k]&&B[k].G)])r&&r.visible&&r.traverse(o=>{o.isLight&&yd(o)&&L.push(o)})}
       const w=want(),y=Qc,P=CYP;if(m===null||w===m){m=w;h0=0;return v}
       if(this.w||!P||!window.__firstFrame||!P.walled(y)||P.busy()||this.r(y,w)){m=w;h0=0;return v}
-      if(w==="D")return v;const t=performance.now();h0||(h0=t,P.zpre(y,w));if(t-h0>(kn?2500:1200)){m=w;h0=0;return v}return Math.min(v,4e-7)},
+      if(w==="D")return v;const t=performance.now();h0||(h0=t,P.zpre(y,w));if(t-h0>(kn?6e3:3e3)){m=w;h0=0;return v}return Math.min(v,4e-7)},
     ok(y,k){(R[y]||(R[y]={}))[k]=1},r(y,k){return!!(R[y]&&R[y][k])},
     lost(){for(const y in R)delete R[y]},q:()=>({m,R:JSON.parse(JSON.stringify(R)),hold:h0?performance.now()-h0:0})}})();
 Cn.setPixelRatio(Math.min(devicePixelRatio,2));Cn.debug.checkShaderErrors=/[?&]debug=1(&|$)/.test(location.search);Cn.setSize(innerWidth,innerHeight);Cn.outputColorSpace=nn;Cn.toneMapping=oa;Cn.shadowMap.enabled=!0;Cn.shadowMap.type=vu;document.body.prepend(Cn.domElement);var Jt=new Gr,ey=new Nr(Cn);Jt.environment=ey.fromScene(new Ql,.04).texture;Jt.environmentIntensity=.35;Jt.fog=new bl(14541800,30,90);var De=new xn(36,innerWidth/innerHeight,.1,400),Xs=innerWidth/innerHeight<.8;De.position.set(...Xs?[-16,17,57]:[-7.4,13.2,23.4]);var Ce=new Yl(De,Cn.domElement);Ce.target.set(...Xs?[.8,3.9,.6]:[.6,2.7,.6]);Ce.enableDamping=!0;Ce.dampingFactor=.06;Ce.minDistance=1.2;Ce.maxDistance=Xs?66:54;Ce.maxPolarAngle=1.92;Ce.minPolarAngle=.15;Ce.enablePan=!0;Ce.screenSpacePanning=!0;Ce.zoomToCursor=!0;Ce.autoRotateSpeed=.8;var lm=[De.position.clone(),Ce.target.clone()];Ce.addEventListener("change",()=>{let i=Ce.target,t=Math.hypot(i.x,i.z);t>9&&(i.x*=9/t,i.z*=9/t),i.y=Math.min(Math.max(i.y,0),30),De.position.y<.25&&(De.position.y=.25);let e=De.position.length();e>70&&De.position.multiplyScalar(70/e)});var Ue={uTime:{value:0},uWind:{value:.35},uSnow:{value:0},uWet:{value:0},uRim:{value:new ie(1,.85,.6)},uSnowC:{value:new ie(.92,.94,.98)}},vm=`float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -5669,7 +5670,7 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
           for(const m of ps?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt))mats.add(m)}}
       finally{CYzl.f=null;un&&un();Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick()}ph("d"+d+":"+A.length)}
   ph("compiled "+n);const G=[];for(const m of mats){const r=PR.get(m);r.currentProgram&&!G.includes(r.currentProgram)&&G.push(r.currentProgram);if(r.programs)for(const g of r.programs.values())G.includes(g)||G.push(g)}
-  all&&!PAR&&G.length&&!CYtick.fast&&await CYidle(kn?9e3:6e3);
+  all&&!PAR&&G.length&&!CYtick.fast&&!CYzl.u&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
     for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
@@ -5777,7 +5778,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
     try{const R=roots(y),H=Y.filter(q=>q!==y).flatMap(roots);await zw(y,on,()=>{},R,H,1,k)&&on()&&L.t.push(["linked",Math.round(performance.now()-t0)])}
     catch(e){L.err=String(e&&e.message||e)}
     finally{bg.y=null;g===bg.g&&!st.busy&&bgKick(on()?400:1e3)}}
-  let zu="";function zpre(y,k){if(zu===y+k||lost||st.busy)return;zu=y+k;zrun(y,k,y,1).finally(()=>{zu===y+k&&(zu="")})}
+  let zu="";function zpre(y,k){if(zu===y+k||lost||st.busy)return;zu=y+k;CYzl.u=1;zrun(y,k,y,1).finally(()=>{zu===y+k&&(zu="",CYzl.u=0)})}
   function bgKick(ms){clearTimeout(bgT);bgT=setTimeout(()=>(window.requestIdleCallback||setTimeout)(bgRun,{timeout:2e3}),ms)}
   async function bgRun(){if(bg.y||st.busy||lost||!quiet()||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
     {const z=zjob(Qc);if(z){zrun(z[0],z[1],Qc);return}}

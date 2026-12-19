@@ -4611,7 +4611,9 @@ function XrefInit(){if(XW.rt)return;const f=()=>{XW.need=1;requestAnimationFrame
    of the turn's frames would wait behind one on a slow GPU */
 /* nor on a page frame the pacing leaves undrawn (CYpz): the next drawn one renders it again before it is shown, so this one
    would only be GPU work for nothing */
-function XrefRender(G){const pd=XW.ponds.find(q=>q.G===G);if(!pd){XW.refOn.value=0;return}XrefInit();if(!XW.need||CYpz||window.__cyTurn||CYP.hold()||window.__cyResting&&window.__cyResting())return;XW.need=0;if(kn&&(XW.fr=(XW.fr||0)+1)%2)return;
+function XrefRender(G){const pd=XW.ponds.find(q=>q.G===G);if(!pd){XW.refOn.value=0;return}XrefInit();if(!XW.need||CYpz||window.__cyTurn||CYP.hold()||window.__cyResting&&window.__cyResting())return;XW.need=0;if(kn&&(XW.fr=(XW.fr||0)+1)%2)return;XrefDraw(G,pd)}
+/* the reflection drawn: by the frame above, and once by a yard's warm-up before its first frame (CYwarm) */
+function XrefDraw(G,pd){
  const cam=De,y=pd.y,n=XV(0,1,0),cp=new P().setFromMatrixPosition(cam.matrixWorld);if(cp.y<y+.02){XW.refOn.value=0;return}const rp=XV(0,y,0);const v=rp.clone().sub(cp);v.reflect(n).negate().add(rp);v.y=2*y-cp.y;v.x=cp.x;v.z=cp.z;
  const rm=new ee().extractRotation(cam.matrixWorld),la=XV(0,0,-1).applyMatrix4(rm).add(cp);const tg=la.clone();tg.y=2*y-la.y;const up=XV(0,1,0).applyMatrix4(rm);up.y=-up.y;
  const vc=XW.cam;vc.position.copy(v);vc.up.copy(up);vc.lookAt(tg);vc.far=cam.far;vc.updateMatrixWorld();vc.projectionMatrix.copy(cam.projectionMatrix);
@@ -5676,8 +5678,15 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
   const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
   ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
-    const px=()=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,un=bg?CYiso(all,bg):null;Cn.shadowMap.autoUpdate=Cn.shadowMap.needsUpdate=!1;
-      try{Cn.setRenderTarget(r);Cn.render(Jt,De)}finally{un&&un();Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
+    /* in the background each batch is drawn into the shadow maps too (targets of one pixel lent to its lights, their own
+       maps left as they are) and, for a yard with a pond, into a pixel of the reflection's kind: the first frame after a switch
+       then draws none of them for the first time either */
+    const SH=[];bg&&Jt.traverse(o=>{o.isLight&&o.castShadow&&o.shadow&&SH.push(o.shadow)});
+    const sr=SH.length?new Ln(1,1,{minFilter:1003,magFilter:1003}):null,rf=bg&&XW.ponds.some(q=>{for(let o=q.mesh;o;o=o.parent)if(all.includes(o))return!0;return!1})?new Ln(1,1):null;
+    const px=()=>{const prt=Cn.getRenderTarget(),au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,un=bg?CYiso(all,bg):null,sm=SH.map(h=>[h.map,h.needsUpdate]);Cn.shadowMap.autoUpdate=!1;Cn.shadowMap.needsUpdate=!!sr;
+      for(const h of SH){h.map=sr;h.needsUpdate=!0}
+      try{Cn.setRenderTarget(r);Cn.render(Jt,De);if(rf){Cn.shadowMap.needsUpdate=!1;Cn.setRenderTarget(rf);Cn.render(Jt,De)}}
+      finally{SH.forEach((h,k)=>{h.map=sm[k][0];h.needsUpdate=sm[k][1]});un&&un();Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
     let it=0,nb=0,cpu=0;gw=0;
     try{for(let i=0;i<ms.length;){await gpu();if(!on())return!1;const t=performance.now();it++;
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;
@@ -5686,14 +5695,16 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
             try{px();nb++}finally{for(let k=i;k<e;k++)ms[k].visible=!1}i=e}}
         finally{ms.forEach((o,k)=>{o.visible=vis[k]})}
         cpu+=performance.now()-t;fence();p(.75+.2*i/ms.length);await CYtick()}
-      await gpu();ph("buffers "+ms.length+" it"+it+" b"+nb+" cpu"+Math.round(cpu)+" gw"+Math.round(gw))}finally{r.dispose()}}
+      await gpu();ph("buffers "+ms.length+" it"+it+" b"+nb+" cpu"+Math.round(cpu)+" gw"+Math.round(gw))}finally{r.dispose();sr&&sr.dispose();rf&&rf.dispose()}}
   if(bg){p(1);return on()}
   /* then, once the GPU is through that (waited for here rather than in the frame's own calls, which would hold the page for
      it), the first frame itself, with its shadows and through every pass of the composer (a yard's own passes keep their
      materials to themselves), drawn while the loading screen or the cover is over the scene: what it still needs is made here
      and the GPU has it done before the frame the scene is shown with */
   if(window.__cyFence)await window.__cyFence(2e4);ph("idle");
-  if(!on())return!1;{const au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate;Cn.shadowMap.needsUpdate=!0;try{Ta.render()}finally{Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}}ph("frame");
+  /* the pond's reflection first, as the yard's frame draws it before the composer's (with the shadows it reads) */
+  if(!on())return!1;{const au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,pd=XW.ponds.find(q=>SLv(q.mesh));
+    try{if(pd){XrefInit();Cn.shadowMap.needsUpdate=!0;XrefDraw(pd.G,pd);XW.need=1;ph("reflection")}Cn.shadowMap.needsUpdate=!0;Ta.render()}finally{Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}}ph("frame");
   p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");p(1);return on()}
 /* the scene as it is with another yard in view (bg: what a scene made ready in the background has its programs made, textures
    uploaded and buffers drawn for, between page frames): its roots shown (with what holds them) and the other scenes' roots

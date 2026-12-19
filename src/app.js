@@ -5776,15 +5776,14 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   const quiet=()=>performance.now()-still>1500;
   /* a warm-up made for the day or night light state (CYzl) counts for it if the state stayed the same throughout */
   const zw=async(y,on,p,R,H,lk,zf)=>{const k=zf||CYzl.m,ok=await CYwarm(on,p,R,H,lk,zf);ok&&(zf||CYzl.m===k)&&WY.has(y)&&CYzl.ok(y,k);return ok};
-  /* the other state's programs, linked while the page is idle: the walled yard in view first (the state it is in, then the
-     other), then its neighbours made ready beside it. The other state only once the neighbours are made ready and the page
-     has been left for a while, unless the sun is near the horizon (CYzl.s): a switch gains more from them than a dusk an hour
-     off, and a link a click stops leaves the driver busy under the switch's first programs. zpre: the night's for the yard in
-     view at once, the dusk waiting for them. Not while the yard's own preparation is still going on (a switch let through before
-     it is done): that links the state it is in. Only with KHR_parallel_shader_compile: without it a link holds the GPU for
-     seconds and a click waits behind it (zpre still runs) */
-  function zjob(cur,cut){if(!WY.has(cur))return null;const m=CYzl.m,K=CYzl.s||!cut&&performance.now()-still>8e3?[m,m==="D"?"N":"D"]:[m];
-    for(const y of cut?[cur]:[cur,...NB(cur).filter(k=>warm[k]&&WY.has(k))])for(const k of K)if(res[y]&&!CYzl.r(y,k))return[y,k];return null}
+  /* the other light state's programs, linked while the page is idle (the state it is in is made by the preparations): the
+     walled yard in view, then its neighbours made ready beside it. Only once the neighbours are made ready and the page has
+     been left for a while, unless the sun is near the horizon (CYzl.s): a switch gains more from them than a dusk an hour off,
+     and a link a click stops leaves the driver busy under the switch's first programs. Not for a yard whose preparation is
+     still going on (a switch let through before it is done). Only with KHR_parallel_shader_compile: without it a link holds
+     the GPU for seconds and a click waits behind it. zpre: the night's for the yard in view at once, the dusk waiting for them */
+  function zjob(cur,cut){if(!WY.has(cur)||!CYzl.s&&(cut||performance.now()-still<8e3))return null;const k=CYzl.m==="D"?"N":"D";
+    for(const y of[cur,...NB(cur).filter(n=>warm[n]&&WY.has(n))])if(res[y]&&!CYzl.r(y,k))return[y,k];return null}
   async function zrun(y,k,cur,now){const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&(now||quiet()),t0=performance.now(),L={y,from:cur,z:k,t:[]};
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     try{const R=roots(y),H=Y.filter(q=>q!==y).flatMap(roots);await zw(y,on,()=>{},R,H,1,k)&&on()&&L.t.push(["linked",Math.round(performance.now()-t0)])}
@@ -5793,7 +5792,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   let zu="";function zpre(y,k){if(zu===y+k||lost||st.busy)return;zu=y+k;CYzl.u=1;zrun(y,k,y,1).finally(()=>{zu===y+k&&(zu="",CYzl.u=0)})}
   function bgKick(ms){clearTimeout(bgT);bgT=setTimeout(()=>(window.requestIdleCallback||setTimeout)(bgRun,{timeout:2e3}),ms)}
   async function bgRun(){if(bg.y||st.busy||lost||!quiet()||!window.__firstFrame||!window.__XP||!window.__XP.S.built||window.__cyNoPre){if(!bg.y)bgKick(1e3);return}
-    {let par=!1;try{par=Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}const z=par&&zjob(Qc,!CYzl.s&&NB(Qc).some(k=>!warm[k]));if(z){zrun(z[0],z[1],Qc);return}}
+    {let par=!1;try{par=Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}const z=par&&zjob(Qc,NB(Qc).some(k=>!warm[k]));if(z){zrun(z[0],z[1],Qc);return}}
     const cur=Qc,y=NB(cur).find(k=>!warm[k]),n=performance.now();if(bg.c!==cur||cur==="desert"&&!CYdesert.d){bg.c=cur;bg.at=n}
     /* the scenes beyond the neighbours wait until the one in view has had the page to itself for a while (the desert from
        when its models are all in): their loading and uploads take frame time from it */

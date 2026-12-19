@@ -3875,7 +3875,7 @@ var CYzl=(()=>{const R={},Z=new WeakMap;let m=null,c=0,L=[],h0=0,raw=0;
   return{f:null,w:0,yd,
     get m(){return m===null?(m=want()):m},
     x(o){return(this.f||this.m)==="D"&&!!yd(o)&&!(o.castShadow&&SLm&&SLm.some(SLv))},
-    pin(v){raw=v;if(--c<=0){c=60;L=[];Jt.traverse(o=>{o.isLight&&yd(o)&&L.push(o)})}
+    pin(v){raw=v;if(--c<=0){c=60;L=[];const B=YX&&YX.b;for(const r of[Ud,Ci,...["cn","kr","eu"].map(k=>B&&B[k]&&B[k].G)])r&&r.visible&&r.traverse(o=>{o.isLight&&yd(o)&&L.push(o)})}
       const w=want(),y=Qc,P=CYP;if(m===null||w===m){m=w;h0=0;return v}
       if(this.w||!P||!window.__firstFrame||!P.walled(y)||P.busy()||this.r(y,w)){m=w;h0=0;return v}
       if(w==="D")return v;const t=performance.now();h0||(h0=t,P.zpre(y,w));if(t-h0>(kn?2500:1200)){m=w;h0=0;return v}return Math.min(v,4e-7)},

@@ -5594,7 +5594,7 @@ function CYidle(ms=6e3){const gl=Cn.getContext();if(!(typeof WebGL2RenderingCont
    compile and link calls queued for them (its process links them meanwhile), one per task */
 /* with KHR_parallel_shader_compile a program is collected only once the driver reports it linked: collecting it earlier
    makes the page wait for the link (seconds on a phone with many); a driver that never reports is given a minute */
-const CYLATE=6e4;
+const CYLATE=6e4,CYXV=(/[?&]cyx=(\w+)/.exec(location.search)||[])[1]||"";
 async function CYlink(pg,on=()=>!0,p){const G=[...pg];let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
   !PAR&&G.length&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
@@ -5681,9 +5681,9 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
      its first frame does not draw and the driver may not have linked yet */
   ph("compiled "+n);const G=[...PG];
   all&&!PAR&&G.length&&!CYtick.fast&&!CYzl.u&&await CYidle(kn?9e3:6e3);
-  const g0=G.length||1,t0=performance.now();
+  const g0=G.length||1,t0=performance.now(),XB=!bg&&CYXV==="b"?()=>40:bud,XK=!bg&&CYXV==="nk";
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
-    for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
+    for(let i=0;i<G.length&&performance.now()-t<XB();)if(late||G[i].isReady()){XK||G[i].getUniforms();G.splice(i,1)}else i++;
     p(.4+.2*(1-G.length/g0));await CYtick()}
   ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}

@@ -1,0 +1,42 @@
+name: link-probe
+on:
+  push:
+    branches: [cursor/metal-link-wait-be67]
+concurrency:
+  group: link-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git worktree add base b2c4ce0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - working-directory: tools/perf
+        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit
+      - name: warm-up
+        timeout-minutes: 15
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --skip cold,switch,orbit --out warmup.json || true
+      - name: takes
+        if: always()
+        run: |
+          O=jp,cn,kr,eu,sea,desert,serengeti,def
+          take() { tools/perf/gpu-cache.sh; timeout 2400 node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order $O "$@" || true; }
+          take --root base --out perf-main.json
+          take --out perf-this.json
+          take --query "&cyx=b" --out perf-b.json
+          take --query "&cyx=nk" --out perf-nk.json
+          take --root base --mobile --out perf-main-iphone.json
+          take --mobile --out perf-this-iphone.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: link-probe
+          path: perf-*.json

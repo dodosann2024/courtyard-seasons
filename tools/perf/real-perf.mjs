@@ -89,7 +89,9 @@ function installPipe() {
 }
 const srv = arg("origin") ? null : await serve(ROOT);
 const ORIGIN = arg("origin", srv && srv.url);
-const url = (y, q = "") => `${ORIGIN}/${y === "def" ? "" : y + "/"}?debug=1${q}`;
+/* --query: appended to every page's address (e.g. "&cyx=b", a measurement variant the app reads) */
+const QUERY = arg("query", "");
+const url = (y, q = "") => `${ORIGIN}/${y === "def" ? "" : y + "/"}?debug=1${QUERY}${q}`;
 
 const pct = (a, p) => {if (!a.length) return 0;const s = [...a].sort((x, y) => x - y);return s[Math.min(s.length - 1, Math.floor(p / 100 * s.length))]};
 const r1 = x => Math.round(x * 10) / 10;
@@ -173,10 +175,29 @@ async function visit(ctx, y, kind) {
     frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), gl: await glSnap(page), slowGL: await slowSince(page, 0), mem: await memMB(page, cdp), profile: p};
   log(`${kind} ${y}: first frame ${r.firstFrame} ms, interactive ${r.interactive} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), net ${r.netMB} MB in ${r.requests}, links ${r.gl && r.gl.link}`);
   if (!result.renderer && r.gl) {result.renderer = r.gl.renderer;result.parallelCompile = r.gl.par;log("renderer:", r.gl.renderer, "KHR_parallel_shader_compile:", r.gl.par)}
+  await seen(page, 0).catch(() => 0);
   await Promise.race([page.close(), sleep(20000)]);
   return r;
 }
 
+/* the shader sources this browser has linked so far, on every page (the GPU's shader cache holds what it compiled for them) */
+const SEEN = new Set();
+const links = (page, i) => E(page, i => (window.__glp ? window.__glp.lk.slice(i) : []), i);
+const seen = async (page, i) => {const L = await links(page, i);for (const [, h] of L) SEEN.add(h);return L.length};
+/* a switch's warm-up link step (from its compiles' end to its programs collected): programs linked in the warm-up up to then and
+   how many of their sources this browser had never linked before, the page frames the step took, and the synchronous calls in
+   them (completion polls; the uniform and attribute reads and logs of a program's first getUniforms) */
+async function linkStep(page, i, t0) {
+  const w = await E(page, t0 => {const W = window.__cyWarmT;if (!W || W[0][1] < t0) return null;const f = p => {const e = W.find(([k]) => k.startsWith(p));return e ? e[1] : 0};
+    return [f("start"), f("compiled"), f("linked")]}, t0);
+  const L = await links(page, i);let n = 0, nov = 0, all = 0, allNov = 0;
+  for (const [t, h] of L) {const v = !SEEN.has(h);all++;if (v) allNov++;if (w && t >= w[0] && t <= w[2]) {n++;if (v) nov++}SEEN.add(h)}
+  if (!w || !w[1] || !w[2]) return {linked: n, novel: nov, switchLinked: all, switchNovel: allNov};
+  const fr = await framesBetween(page, w[1], w[2]);
+  const s = k => r1(fr.reduce((a, f) => a + (f[k] || 0), 0));
+  return {ms: Math.round(w[2] - w[1]), linked: n, novel: nov, switchLinked: all, switchNovel: allNov, frames: fr.length, dtAvg: fr.length ? r1((w[2] - w[1]) / fr.length) : null,
+    cpl: s("cpl"), cplMs: s("cplMs"), intro: s("intro"), introMs: s("introMs")};
+}
 /* saved after every record: a run cut short still leaves what it measured */
 const save = () => fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
 const ctx = await browser.newContext(ctxOpts);
@@ -203,11 +224,12 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     result.orbits.push(r);save();log(`orbit ${y}: p50 ${r.frames.p50} p95 ${r.frames.p95} p99 ${r.frames.p99} ms, over 33 ms ${r.frames.over33}/${r.frames.n}, draws ${r.frames.drawsAvg}, tris ${r.frames.trisAvg}`)};
   const orb = y => orbit(y).catch(e => {result.errors.push(`orbit ${y}: ${e.message}`);log("orbit", y, e.message)});
   await orb("def");
-  let cur = "def";
+  let cur = "def", lki = 0;
   for (const y of SKIP.has("switch") ? SCENES.filter(s => s !== "def") : ORDER) try {
     await sleep(DWELL);
     const b0 = net.bytes;await prof0(cdp);
     const bgl = await E(page, () => {const q = window.__cyPrep && window.__cyPrep();return q && q.prelog ? q.prelog.slice(-6).map(L => ({y: L.y, from: L.from, z: L.z, far: L.far, t: L.t, err: L.err})) : null}).catch(() => null);
+    lki += await seen(page, lki);
     const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
     let t1 = 0;const w0 = Date.now();while (Date.now() - w0 < 90000) {t1 = await settled(page, y, 1).catch(() => 0);if (t1) break;await sleep(50)}
     const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph, slow: window.__cySw.slow,
@@ -221,8 +243,10 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
       prep: await E(page, t0 => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1], W = window.__cyWarmT;
         return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),
       mem: await memMB(page, cdp), profile: await prof1(cdp), bg: bgl};
+    r.link = await linkStep(page, lki, t0);lki += r.link.switchLinked;
     result.switches.push(r);save();
     log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);
+    if (r.link.ms != null) {const k = r.link;log(`  link step ${k.ms} ms: ${k.linked} programs linked in the warm-up (${k.novel} new to this browser; switch ${k.switchLinked}/${k.switchNovel}), ${k.frames} frames (${k.dtAvg} ms), completion polls ${k.cpl} (${k.cplMs} ms), introspection ${k.intro} (${k.introMs} ms)`)}
     if (rl) log(`  ready->live ${rl.total} ms: ${rl.steps.map(([k, ms]) => `${k} +${ms}`).join(", ")}; GPU wait ${rl.gpuWait} ms, after it ${rl.afterGpu} ms; slow ${rl.slow}, fence T/S ${rl.pace ? rl.pace.join("/") : "-"} ms, resting ${rl.resting}`);
     if (PIPE && sw.pipe) log(`  pipeline pre-draw: ${sw.pipe.ms} ms, ${sw.pipe.groups} groups x ${sw.pipe.targets} targets, programs +${sw.pipe.newProgs}, skipped ${sw.pipe.skipped}`);
     cur = y;

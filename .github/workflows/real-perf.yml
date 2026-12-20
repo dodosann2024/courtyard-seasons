@@ -8,7 +8,7 @@ concurrency:
   group: real-perf-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # temporary probe: main (5cd2c20), P1-2 with no fence while linking (47f28dd, no P1-3), and that + P1-3 (this branch),
+  # temporary probe: main (5cd2c20), P1-2 with no fence while linking (47f28dd), and that with one batch at most between two link polls (this branch),
   # switches only, three takes of each per device in the order A C B B C A A B C
   profile:
     runs-on: macos-15

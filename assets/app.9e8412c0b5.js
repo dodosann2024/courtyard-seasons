@@ -5652,6 +5652,11 @@ const CYgate=(()=>{let ok=new WeakSet,pend=new WeakMap,on=0,PAR=null,fr=0,key=""
    the first frame; and the GPU let finish. Its steps and the programs there are by then are kept in window.__cyWarmT. on() false stops it (false returned); p(f) is told how far it is */
 async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]:window.__cyWarmT=[["start",performance.now()]],ph=k=>WT.push([k+" p"+Cn.info.programs.length,performance.now()]);const rt=Ta.readBuffer||null,PR=Cn.properties,M=De.layers.mask,L=[[],[],[],[]],ms=[],seen=new Set,dk=new Set,vm=new Set,PG=new Set;
   let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
+  /* a switch's warm-up with the driver linking off the main thread: the textures go up while the programs link, and each
+     object's buffers as soon as the programs its compile was handed are linked (OP), so the uploads and the links overlap
+     instead of following one another. A draw with a program still linking would wait for that link on the GPU's side, and
+     the next fence read with it, so nothing is drawn before its programs are done */
+  const PP=PAR&&!bg&&!lk&&!!rt&&!CYtick.fast,OP=new Map;
   const put=o=>{if(seen.has(o)||!o.material)return;seen.add(o);const q=Object.create(o);q.children=[];L[0].push(q);
     o.geometry&&ms.push(o);for(const m of[].concat(o.material))vm.add(m);const d=CYtwin(o,dk);d&&L[1].push(d)};
   const walk=o=>{if(!o.visible||SK.has(o))return;(o.layers.mask&M)!==0&&put(o);for(const c of o.children)walk(c)};
@@ -5671,7 +5676,8 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
       Cn.setRenderTarget(d===2?null:rt);Jt.fog=d===1?null:fog;const un=bg?CYiso(all,bg):null;CYzl.f=zf||null;CYpg=PG;
       const one=zf&&lk&&PAR&&!CYzl.u,np=Cn.info.programs.length;
       try{for(;i<A.length&&performance.now()-t<bud()&&!(one&&Cn.info.programs.length>np);){const ps=d===2||d===3,B=A.slice(i,i+(ps||one?1:8));i+=B.length;n+=B.length;
-          ps?Cn.compile(B[0],De,B[0]):Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt)}}
+          if(ps)Cn.compile(B[0],De,B[0]);else{const bs=d===0&&PP?CYpg=new Set:null;Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt);
+            if(bs){CYpg=PG;for(const g of bs)PG.add(g);for(const q of B)OP.set(Object.getPrototypeOf(q),bs)}}}}
       finally{CYpg=null;CYzl.f=null;un&&un();Jt.fog=fog;Cn.setRenderTarget(prt)}p(.4*n/n0);await CYtick();
       /* a light state's link (zf) in the background goes on once the driver is through what it was given (an object's
          programs): a switch that stops it then finds that queued at most, not seconds of links its first frame would wait behind */
@@ -5682,13 +5688,14 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
      its first frame does not draw and the driver may not have linked yet */
   ph("compiled "+n);const G=[...PG];
   all&&!PAR&&G.length&&!CYtick.fast&&!CYzl.u&&await CYidle(kn?9e3:6e3);
-  const g0=G.length||1,t0=performance.now();
-  while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
-    for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
-    p(.4+.2*(1-G.length/g0));await CYtick()}
-  ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
+  const g0=G.length||1,t0=performance.now(),RD=new Set;let lkd=0;
+  const poll=()=>{const t=performance.now(),late=!PAR||t-t0>CYLATE;
+    for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();RD.add(G[i]);G.splice(i,1)}else i++;
+    p(.4+.2*(1-G.length/g0));G.length||lkd||(lkd=1,ph("linked "+g0))};
+  if(!PP){while(G.length){if(!on())return!1;poll();await CYtick()}lkd||(lkd=1,ph("linked "+g0));if(lk)return on()}
+  const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
-  const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
+  const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
   ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
     /* in the background each batch is drawn into the shadow maps too (targets of one pixel lent to its lights, their own
        maps left as they are) and, for a yard with a pond, into a pixel of the reflection's kind: the first frame after a switch
@@ -5699,15 +5706,21 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
       for(const h of SH){h.map=sr;h.needsUpdate=!0}
       try{Cn.setRenderTarget(r);Cn.render(Jt,De);if(rf){Cn.shadowMap.needsUpdate=!1;Cn.setRenderTarget(rf);Cn.render(Jt,De)}}
       finally{SH.forEach((h,k)=>{h.map=sm[k][0];h.needsUpdate=sm[k][1]});un&&un();Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
-    let it=0,nb=0,cpu=0;gw=0;
-    try{for(let i=0;i<ms.length;){await gpu();if(!on())return!1;const t=performance.now();it++;
+    let it=0,nb=0,cpu=0,rest=ms.map((o,k)=>k);gw=0;
+    const ok=o=>{const s=OP.get(o);if(s)for(const g of s)if(!RD.has(g))return!1;return!0};
+    try{for(;rest.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();
+        const A=PP&&G.length?rest.filter(k=>ok(ms[k])):rest;if(!A.length){await CYtick();continue}
+        const t=performance.now();it++;let j=0;
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;
-        try{for(;i<ms.length&&performance.now()-t<bud()+2;){let e=i,nv=0;for(;e<ms.length&&(e===i||nv<24e4);e++){const o=ms[e],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
-            for(let k=i;k<e;k++)ms[k].visible=vis[k]||al.has(ms[k]);
-            try{px();nb++}finally{for(let k=i;k<e;k++)ms[k].visible=!1}i=e}}
+        try{for(;j<A.length&&performance.now()-t<bud()+2;){let e=j,nv=0;for(;e<A.length&&(e===j||nv<24e4);e++){const o=ms[A[e]],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
+            for(let k=j;k<e;k++){const x=A[k];ms[x].visible=vis[x]||al.has(ms[x])}
+            try{px();nb++}finally{for(let k=j;k<e;k++)ms[A[k]].visible=!1}j=e}}
         finally{ms.forEach((o,k)=>{o.visible=vis[k]})}
-        cpu+=performance.now()-t;fence();p(.75+.2*i/ms.length);await CYtick()}
+        if(A===rest)rest=rest.slice(j);else{const dn=new Set(A.slice(0,j));rest=rest.filter(k=>!dn.has(k))}
+        cpu+=performance.now()-t;fence();p(.75+.2*(1-rest.length/ms.length));await CYtick()}
       await gpu();ph("buffers "+ms.length+" it"+it+" b"+nb+" cpu"+Math.round(cpu)+" gw"+Math.round(gw))}finally{r.dispose();sr&&sr.dispose();rf&&rf.dispose()}}
+  /* the programs no object's buffers waited for (the shadow pass's, the composer's) */
+  for(;G.length;){if(!on())return!1;poll();await CYtick()}lkd||(lkd=1,ph("linked "+g0));
   if(bg){p(1);return on()}
   /* then, once the GPU is through that (waited for here rather than in the frame's own calls, which would hold the page for
      it), the first frame itself, with its shadows and through every pass of the composer (a yard's own passes keep their

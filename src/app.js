@@ -5479,10 +5479,7 @@ function XleadM(){if(XleadM.m)return XleadM.m;const t=ze(128,128,(c,w,h)=>{c.cle
 /* the walled yards' builders and the albedo clamp are generators, a step per part of the yard: run straight through (CYrun, the
    first load) or a slice of steps at a time between page frames (CYrunA, a switch: CYP) */
 function CYrun(g){let r=g.next();while(!r.done)r=g.next();return r.value}
-/* while the page turns (ui.js's turn, its frames drawn on the main thread), a slice is 4 ms and the next one waits for the
-   frame after the turn's (painted first), so a build going on under it does not hold its frames */
-const CYturning=()=>!!window.__cyTurn&&window.__turnP<1,CYafter=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
-async function CYrunA(g,on){let r,t=performance.now();for(;;){r=g.next();if(r.done)return r.value;if(r.value&&typeof r.value.then=="function"){await r.value;if(on&&!on())return null;t=performance.now();continue}const tn=CYturning();if(performance.now()-t>(tn?4:8)){await(tn?CYafter():CYnext());if(on&&!on())return null;t=performance.now()}}}
+async function CYrunA(g,on){let r,t=performance.now();for(;;){r=g.next();if(r.done)return r.value;if(r.value&&typeof r.value.then=="function"){await r.value;if(on&&!on())return null;t=performance.now();continue}if(performance.now()-t>8){await CYnext();if(on&&!on())return null;t=performance.now()}}}
 var YXG={cn:()=>XbuildCN(),kr:()=>typeof XbuildKR=="function"?XbuildKR():null,eu:()=>typeof XbuildEU=="function"?XbuildEU():null};
 var YXB={cn:()=>CYrun(YXG.cn()),kr:()=>YXG.kr()&&CYrun(YXG.kr()),eu:()=>YXG.eu()&&CYrun(YXG.eu())};
 function XmapLum(t){if(!t||!t.image)return 1;if(t.userData.__lum!==void 0)return t.userData.__lum;let v=1;try{const c=document.createElement("canvas");c.width=c.height=8;const x=c.getContext("2d",{willReadFrequently:!0});x.drawImage(t.image,0,0,8,8);const d=x.getImageData(0,0,8,8).data;let s=0;for(let k=0;k<d.length;k+=4)s+=(.2126*d[k]+.7152*d[k+1]+.0722*d[k+2])/255;v=s/64}catch(e){}t.userData.__lum=v;return v}
@@ -5795,18 +5792,9 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   /* a walled yard built a piece at a time: one left part-way (a switch, or the scene in view changing) is carried on from there */
   const BG={};
   async function build(y,on){if(y==="jp"){if(!jp()){Ci=qy();Ci.visible=Qc==="jp";YX.rc=0}if(!YX.rc){YX.rc=1;const G=jp();try{XjpRain(G)}catch(e){}try{XjpBridgeClear(G)}catch(e){}try{XjpGravel(G)}catch(e){}try{XjpHL()}catch(e){}}await CYnext();return}
-    /* one run at a time on a yard's build (a build under the page turn, then the switch's; a background one a switch stopped):
-       the next waits for the last to stop, which it does at its next slice, rather than resuming its generator under it */
-    for(let q;(q=BG[y])&&q.r;)await q.r;
     if(!YXG[y]||YX.b[y])return;const q=BG[y]||(BG[y]={g:YXG[y]()});if(!q.g){delete BG[y];return}
-    const run=(async()=>{if(!q.b){const b=await CYrunA(q.g,on);if(!b)return;q.b=b;q.a=XalbG(b.G,.78);if(!on())return}
-      await CYrunA(q.a,on);if(!on())return;delete BG[y];const b=q.b;YX.b[y]=b;YX.se=-1;b.G.visible=YX.cur===y;window.__XP&&YX.cur===y&&window.__XP.show(y)})();
-    q.r=run.catch(()=>{}).then(()=>{q.r=null});return run}
-  /* a cold switch's page turn: the new yard's fields fetched and its build carried on under it (CPU only, the turn's pace:
-     CYrunA), so the switch's own preparation finds it done or under way. Not the jp yard's first build (one long call) */
-  let pt=null;
-  function pre(y){if(lost||st.busy||!WY.has(y)||y==="jp"&&!jp()||warm[y])return;window.__cyFd&&window.__cyFd(y);
-    const tk=pt={y};build(y,()=>pt===tk&&!lost&&!gl().isContextLost()).catch(()=>{})}
+    if(!q.b){const b=await CYrunA(q.g,on);if(!b||!on())return;q.b=b;q.a=XalbG(b.G,.78)}
+    await CYrunA(q.a,on);if(!on())return;delete BG[y];const b=q.b;YX.b[y]=b;YX.se=-1;b.G.visible=YX.cur===y;window.__XP&&YX.cur===y&&window.__XP.show(y)}
   /* the next neighbour of the scene in view made ready a slice at a time while the page is idle; a switch stops it (and carries
      its build on) */
   const bg={y:null,g:0,log:[],c:null,at:0};let bgT=0;
@@ -5901,15 +5889,15 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   Cn.domElement.addEventListener("webglcontextrestored",()=>{lost=0;st.p=0;st.busy=1;st.hold=1;setTimeout(()=>{prep(Qc,"restored").then(()=>document.dispatchEvent(new CustomEvent("cy-gl",{detail:"ready"})))},50)});
   return{
     /* a switch to y (nr): prepared from now on; the first load (nr's first call) is left to its own path */
-    go(y,prev){pt&&pt.y!==y&&(pt=null);const L=st.log[st.log.length-1];prev&&(seen.add(prev),res[prev]=1,KN(prev)&&!st.busy&&!(L&&L.y===prev&&(L.wd||L.err||!(L.hit||L.t.some(t=>t[0]==="warm"))))&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
+    go(y,prev){const L=st.log[st.log.length-1];prev&&(seen.add(prev),res[prev]=1,KN(prev)&&!st.busy&&!(L&&L.y===prev&&(L.wd||L.err||!(L.hit||L.t.some(t=>t[0]==="warm"))))&&(warm[prev]=1));st.sw=1;st.p=0;st.busy=1;st.hold=1;st.y=y;return st.w=prep(y,"switch")},
     /* the first load of a walled yard: made ready like a switch's (its programs linked off the main thread where the driver can),
        under the loading screen and its poster, instead of all in its first frame; in larger steps (CYtick.fast), nothing being on screen to keep smooth */
     boot(y){if(!WY.has(y)||st.busy)return null;st.p=0;st.busy=1;st.hold=1;st.y=y;CYtick.fast=1;st.w=prep(y,"boot");st.w.finally(()=>{CYtick.fast=0});return st.w},
     own(y,pre){const a=Jt.children.filter(c=>!pre.has(c));own[y]=[...new Set([...(own[y]||[]),...a])]},
     mark(y){res[y]=1;WY.has(y)&&(warm[y]=1,CYzl.ok(y,CYzl.m));bgKick(2500)},walled:y=>WY.has(y),busy:()=>!!st.busy,zpre,
-    lazy:()=>!!st.sw,hold:()=>!!st.hold,release,wait:()=>st.w||null,pre,
+    lazy:()=>!!st.sw,hold:()=>!!st.hold,release,wait:()=>st.w||null,
     q:()=>({y:st.y,busy:st.busy,p:+st.p.toFixed(3),hold:st.hold,res:{...res},warm:{...warm},lk:{...lk},pre:bg.y,prelog:bg.log,log:st.log})}})();
-window.__cyPrep=()=>CYP.q();window.__cyPreTurn=y=>CYP.pre(y);window.__cyModPre=1;window.__cyIdle=ms=>CYidle(ms);/[?&]debug=1(&|$)/.test(location.search)&&(window.__cyDbg={Cn,Jt,De,Ta,Ty,XW,pi,Zl:CYzl,pace:()=>[CYpace.T,CYpace.S]});window.__cyProgs=()=>Cn.info.programs.map(p=>p.id+":"+p.name);window.__cyPrepRelease=()=>CYP.release();
+window.__cyPrep=()=>CYP.q();window.__cyModPre=1;window.__cyIdle=ms=>CYidle(ms);/[?&]debug=1(&|$)/.test(location.search)&&(window.__cyDbg={Cn,Jt,De,Ta,Ty,XW,pi,Zl:CYzl,pace:()=>[CYpace.T,CYpace.S]});window.__cyProgs=()=>Cn.info.programs.map(p=>p.id+":"+p.name);window.__cyPrepRelease=()=>CYP.release();
 /* the desert comes out of a warm haze over some two and a half seconds while the view eases in from a little further out, as the savanna does,
    once nothing covers it any more (the loading screen starting to fade, the page turn or the desert's cover gone): the air
    starts thick with sand (the near dunes in it, the far side lost) and clears, the far side last. Applied after the desert's

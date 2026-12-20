@@ -8,7 +8,7 @@
 // draw calls and triangles per frame, programs linked and the time spent waiting on them, texture and buffer uploads, GPU
 // bytes alive, network bytes; on Chromium also long tasks and a CPU profile per phase (top self time by function, GC).
 // node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
-//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8] [--pipe]
+//   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8] [--pipe] [--query "&k=v"]
 // Each switch also records where its time from the new yard's ready to its first live frame goes (rl: the steps ui.js marks,
 // the wait on the GPU among them, the pacing's last fence times) and the background preparations run before its click (bg). --pipe (measurement only): once the new walled yard is
 // ready and before its first live frame, one mesh per (program x vertex layout x blend) is drawn into a 1x1 copy of each
@@ -89,7 +89,7 @@ function installPipe() {
 }
 const srv = arg("origin") ? null : await serve(ROOT);
 const ORIGIN = arg("origin", srv && srv.url);
-/* --query: appended to every page's address (e.g. "&cyx=b", a measurement variant the app reads) */
+/* --query: appended to every page's address, after "?debug=1" (so it starts with "&") */
 const QUERY = arg("query", "");
 const url = (y, q = "") => `${ORIGIN}/${y === "def" ? "" : y + "/"}?debug=1${QUERY}${q}`;
 
@@ -229,7 +229,8 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     await sleep(DWELL);
     const b0 = net.bytes;await prof0(cdp);
     const bgl = await E(page, () => {const q = window.__cyPrep && window.__cyPrep();return q && q.prelog ? q.prelog.slice(-6).map(L => ({y: L.y, from: L.from, z: L.z, far: L.far, t: L.t, err: L.err})) : null}).catch(() => null);
-    lki += await seen(page, lki);    const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
+    lki += await seen(page, lki);
+    const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
     let t1 = 0;const w0 = Date.now();while (Date.now() - w0 < 90000) {t1 = await settled(page, y, 1).catch(() => 0);if (t1) break;await sleep(50)}
     const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph, slow: window.__cySw.slow,
       tw: window.__cyTW || null, pace: window.__cyDbg ? window.__cyDbg.pace().map(Math.round) : null, resting: window.__cyResting ? window.__cyResting() : null, pipe: window.__abPipe || null} : {});

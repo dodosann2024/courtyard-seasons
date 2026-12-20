@@ -7,8 +7,9 @@
   if (window.__glp) return;
   const now = () => performance.now();
   const C = {draws: 0, tris: 0, inst: 0, link: 0, compile: 0, progSyncMs: 0, upMs: 0, upBytes: 0, bufMs: 0, bufBytes: 0,
-    readMs: 0, drawMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0};
-  const P = window.__glp = {C, frames: [], marks: [], lt: [], slow: [], renderer: "", t0: now()};
+    readMs: 0, drawMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0, cpl: 0, cplMs: 0, intro: 0, introMs: 0};
+  const P = window.__glp = {C, frames: [], marks: [], lt: [], slow: [], lk: [], renderer: "", t0: now()};
+  const src = new WeakMap(), att = new WeakMap();
   /* a GL call that held the page over 40 ms: where it was called from (WebKit has no profiler here; this is its attribution) */
   const slow = (n, t0) => {const d = now() - t0;if (d > 40 && P.slow.length < 400) P.slow.push({n, ms: Math.round(d), t: Math.round(t0), st: (new Error().stack || "").split("\n").slice(2, 18).map(x => x.trim().replace(/https?:\/\/[^/]+\//, "")).join(" < ")})};
   const tex = new WeakMap(), buf = new WeakMap(), bound = new WeakMap();
@@ -30,7 +31,16 @@
     W("createProgram", function (o, a) {C.progs++;return o.apply(this, a)});
     W("deleteProgram", function (o, a) {if (a[0]) C.progs--;return o.apply(this, a)});
     for (const n of ["getProgramParameter", "getShaderParameter", "getProgramInfoLog", "getShaderInfoLog"])
-      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.progSyncMs += now() - t;slow(n, t)}});
+      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {const d = now() - t;C.progSyncMs += d;slow(n, t);
+        if (n === "getProgramParameter" && a[1] === 0x91B1) {C.cpl++;C.cplMs += d} else {C.intro++;C.introMs += d}}});
+    /* a program's uniforms and attributes read back (three's first getUniforms of each): a synchronous call per uniform */
+    for (const n of ["getActiveUniform", "getUniformLocation", "getActiveAttrib", "getAttribLocation"])
+      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {C.intro++;C.introMs += now() - t}});
+    /* each link with a hash of its shaders' sources: a source the browser has compiled before may come from the GPU's shader cache */
+    W("shaderSource", function (o, a) {let x = 2166136261;const s = a[1] || "";for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
+      src.set(a[0], (x >>> 0).toString(36));return o.apply(this, a)});
+    W("attachShader", function (o, a) {(att.get(a[0]) || att.set(a[0], []).get(a[0])).push(a[1]);return o.apply(this, a)});
+    W("linkProgram", function (o, a) {P.lk.push([Math.round(now()), (att.get(a[0]) || []).map(s => src.get(s)).join("+")]);if (P.lk.length > 20000) P.lk.shift();return o.apply(this, a)});
     W("activeTexture", function (o, a) {st(this).unit = a[0];return o.apply(this, a)});
     W("bindTexture", function (o, a) {st(this).t[st(this).unit + ":" + a[0]] = a[1];return o.apply(this, a)});
     W("createTexture", function (o, a) {C.texN++;return o.apply(this, a)});
@@ -69,7 +79,8 @@
   function frame(t) {
     const d = {t: Math.round(t * 10) / 10, dt: lt ? Math.round((t - lt) * 10) / 10 : 0, draws: C.draws - last.draws, tris: C.tris - last.tris,
       link: C.link - last.link, sync: Math.round((C.progSyncMs - last.progSyncMs) * 10) / 10, up: Math.round((C.upMs - last.upMs) * 10) / 10,
-      upB: C.upBytes - last.upBytes, buf: Math.round((C.bufMs - last.bufMs) * 10) / 10, rd: Math.round((C.readMs - last.readMs) * 10) / 10, dr: Math.round((C.drawMs - last.drawMs) * 10) / 10};
+      upB: C.upBytes - last.upBytes, buf: Math.round((C.bufMs - last.bufMs) * 10) / 10, rd: Math.round((C.readMs - last.readMs) * 10) / 10, dr: Math.round((C.drawMs - last.drawMs) * 10) / 10,
+      cpl: C.cpl - last.cpl, cplMs: Math.round((C.cplMs - last.cplMs) * 10) / 10, intro: C.intro - last.intro, introMs: Math.round((C.introMs - last.introMs) * 10) / 10};
     lt = t;last = {...C};P.frames.push(d);if (P.frames.length > MAX) P.frames.splice(0, P.frames.length - MAX);
     requestAnimationFrame(frame)}
   requestAnimationFrame(frame);

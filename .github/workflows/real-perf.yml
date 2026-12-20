@@ -18,10 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # main as it was before this work (#267 merged), profiled on the same machine beside this build: runners differ by tens of
+      # main as it was before this work (#268 merged), profiled on the same machine beside this build: runners differ by tens of
       # percent from one to the next, so a before/after is only taken within one job
-      - name: main at d5cebe3
-        run: git worktree add base d5cebe3
+      - name: main at b2c4ce0
+        run: git worktree add base b2c4ce0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -147,7 +147,7 @@ jobs:
         with:
           name: perf-macos-15
           path: perf-*.json
-      # fixed-camera screenshots, every scene in every season, before (main at d5cebe3, taken twice: the second take sets the
+      # fixed-camera screenshots, every scene in every season, before (main at b2c4ce0, taken twice: the second take sets the
       # floor) and after, on the same renderer; SSIM and side-by-sides
       - uses: actions/setup-python@v5
         if: always()

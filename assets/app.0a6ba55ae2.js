@@ -3868,8 +3868,9 @@ var CYnoL={directional:[],point:[],spot:[],spotLightMap:[],rectArea:[],hemi:[],d
    3 s (6 s on a phone), so the dusk starts late rather than with its lamps missing or a frame compiling them; at dawn the
    lamps stay in, at no intensity, until the day's are linked. While a switch prepares a yard, before the first frame or in
    __warp it turns at once. A shadow-casting lamp stays in while a ShadowMaterial of its own yard is on screen: that shows the
-   shadows of a light of any intensity (the yards are never drawn together, but a warm-up compiles one beside the one in view). f: the state a warm-up's compiles are made for instead (CYwarm's zf); u: a dusk is waiting
-   (its link does not wait for the GPU to be idle) */
+   shadows of a light of any intensity (the yards are never drawn together, but a warm-up compiles one beside the one in
+   view). f: the state a warm-up's compiles are made for instead (CYwarm's zf); u: a dusk is waiting (its link does not wait
+   for the GPU to be idle) */
 var CYzl=(()=>{const R={},Z=new WeakMap;let m=null,c=0,L=[],h0=0,raw=0;
   const yd=o=>{let v=Z.get(o);if(v)return v;const jr=Ci,B=YX&&YX.b;
     for(let p=o.parent;p&&!v;p=p.parent)if(p===Ud)v="def";else if(jr&&p===jr)v="jp";else if(B)for(const k of["cn","kr","eu"])if(B[k]&&B[k].G===p){v=k;break}
@@ -5594,7 +5595,7 @@ function CYidle(ms=6e3){const gl=Cn.getContext();if(!(typeof WebGL2RenderingCont
    compile and link calls queued for them (its process links them meanwhile), one per task */
 /* with KHR_parallel_shader_compile a program is collected only once the driver reports it linked: collecting it earlier
    makes the page wait for the link (seconds on a phone with many); a driver that never reports is given a minute */
-const CYLATE=6e4,CYXV=(/[?&]cyx=(\w+)/.exec(location.search)||[])[1]||"";
+const CYLATE=6e4;
 async function CYlink(pg,on=()=>!0,p){const G=[...pg];let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
   !PAR&&G.length&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
@@ -5685,11 +5686,7 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
     for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
     p(.4+.2*(1-G.length/g0));await CYtick()}
-  ph("linked "+g0);if(lk)return on();
-  const TW=!bg&&!zf&&PAR&&CYzl.m==="D"&&ms.some(o=>CYzl.yd(o)),twin=async()=>{for(let i=0;i<L[0].length;){if(!on())return;const t=performance.now(),prt=Cn.getRenderTarget(),np=Cn.info.programs.length;
-      Cn.setRenderTarget(rt);CYzl.f="N";try{for(;i<L[0].length&&performance.now()-t<bud();){const B=L[0].slice(i,i+8);i+=B.length;Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt)}}
-      finally{CYzl.f=null;Cn.setRenderTarget(prt)}if(Cn.info.programs.length>np)await CYtick()}ph("twin p"+Cn.info.programs.length)};
-  TW&&CYXV==="tl"&&await twin();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
+  ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
   const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
   ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
@@ -5720,7 +5717,17 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   /* the pond's reflection first, as the yard's frame draws it before the composer's (with the shadows it reads) */
   if(!on())return!1;{const au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,pd=XW.ponds.find(q=>SLv(q.mesh));
     try{if(pd){XrefInit();Cn.shadowMap.needsUpdate=!0;XrefDraw(pd.G,pd);XW.need=1;ph("reflection")}Cn.shadowMap.needsUpdate=!0;Ta.render()}finally{Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}}ph("frame");
-  p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");TW&&CYXV==="tf"&&CYtick().then(twin);p(1);return on()}
+  p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");p(1);
+  /* a walled yard shown by day: its night state's programs (every lamp in) are handed to the driver from the next frame on,
+     not waited for, so its shader cache holds them by the time the yard is shown in that state (at dusk, or once the desert
+     or the savanna has turned the sky to sunset). A first visit in that state otherwise compiles each of them anew, one after
+     another, while its switch waits (seconds on Metal) */
+  if(!bg&&!zf&&PAR&&CYzl.m==="D"&&ms.some(o=>CYzl.yd(o)))CYtick().then(async()=>{
+    for(let i=0;i<L[0].length&&on()&&CYzl.m==="D";){const t=performance.now(),prt=Cn.getRenderTarget();Cn.setRenderTarget(rt);CYzl.f="N";
+      try{for(;i<L[0].length&&performance.now()-t<bud();){const B=L[0].slice(i,i+8);i+=B.length;Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt)}}
+      finally{CYzl.f=null;Cn.setRenderTarget(prt)}await CYtick()}
+    WT.push(["night p"+Cn.info.programs.length,performance.now()])});
+  return on()}
 /* the scene as it is with another yard in view (bg: what a scene made ready in the background has its programs made, textures
    uploaded and buffers drawn for, between page frames): its roots shown (with what holds them) and the other scenes' roots
    hidden, so the lights are the ones it will be drawn with and what all scenes share is made for those too. For calls in the

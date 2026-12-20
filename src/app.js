@@ -5670,15 +5670,9 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   /* on a switch the uploads and draws go on only once the GPU is through the last ones: a call behind a GPU queue seconds deep
      waits for all of it, the page with it (in the background however long the GPU takes: its batches draw the shadow and
      reflection passes too, and a click's first call would wait behind what piled up) */
-  const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0,tf=0,E=0;
-  /* the fence of a batch is made once the GPU's side has had about as long as the last batch took to take its commands in
-     (E, from the flush to fenceSync's return): where WebGL runs in a process of its own (WebKit) fenceSync waits for that
-     process to get through every call before it, the uploads and the pipelines of a batch's first draws, and the page with
-     it (seconds over a switch's batches on a phone). The GPU goes through them meanwhile all the same */
-  const gpu=async()=>{if(!tf)return;const t=performance.now();for(;on()&&performance.now()-tf<E;)await CYtick();
-    const a=performance.now();fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();E=.85*(performance.now()-tf);tf=0;
-    for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-a<(bg?CYLATE:kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
-    fence=()=>{W2&&(tf=performance.now(),gl.flush())};
+  const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0;
+  const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(bg?CYLATE:kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
+    fence=()=>{W2&&(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush())};
   const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b;
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();
@@ -5717,7 +5711,7 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
       finally{SH.forEach((h,k)=>{h.map=sm[k][0];h.needsUpdate=sm[k][1]});un&&un();Cn.setRenderTarget(prt);Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}};
     let it=0,nb=0,cpu=0,rest=ms.map((o,k)=>k);gw=0;
     const ok=o=>{const s=OP.get(o);if(s)for(const g of s)if(!RD.has(g))return!1;return!0};
-    try{await gpu();E=0;for(;rest.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();
+    try{for(;rest.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();
         const A=PP&&G.length?rest.filter(k=>ok(ms[k])):rest;if(!A.length){await CYtick();continue}
         const t=performance.now();it++;let j=0;
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;

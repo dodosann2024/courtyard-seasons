@@ -5655,8 +5655,9 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   /* a switch's warm-up with the driver linking off the main thread: the textures go up while the programs link, and each
      object's buffers as soon as the programs its compile was handed are linked (OP), so the uploads and the links overlap
      instead of following one another. A draw with a program still linking would wait for that link on the GPU's side, and
-     the next fence read with it, so nothing is drawn before its programs are done */
-  const PP=PAR&&!bg&&!lk&&!!rt&&!CYtick.fast,OP=new Map;
+     the next fence read with it, so nothing is drawn before its programs are done. A yard's switch only (all): the desert's
+     own warm-up keeps the order it had */
+  const PP=PAR&&!!all&&!bg&&!lk&&!!rt&&!CYtick.fast,OP=new Map;
   const put=o=>{if(seen.has(o)||!o.material)return;seen.add(o);const q=Object.create(o);q.children=[];L[0].push(q);
     o.geometry&&ms.push(o);for(const m of[].concat(o.material))vm.add(m);const d=CYtwin(o,dk);d&&L[1].push(d)};
   const walk=o=>{if(!o.visible||SK.has(o))return;(o.layers.mask&M)!==0&&put(o);for(const c of o.children)walk(c)};

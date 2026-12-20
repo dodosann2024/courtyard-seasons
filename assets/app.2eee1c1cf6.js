@@ -5670,7 +5670,8 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0,qv=0;
   const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(bg?CYLATE:kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
     /* no fence while programs are still linking: WebKit's fenceSync returns only once the GPU process has the commands before
-       it, the links among them, so it would hold the page for the rest of the links; what is queued meanwhile is capped (qv) */
+       it, the links among them, so it would hold the page for the rest of the links. A link poll waits the same way for what
+       was queued before it (the first draws' pipelines), so between two polls one batch at most is queued (qv) */
     fence=()=>{W2&&(PP&&G.length?gl.flush():(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush(),qv=0))};
   const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b;
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
@@ -5693,7 +5694,7 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   const g0=G.length||1,t0=performance.now(),RD=new Set;let lkd=0;
   const poll=()=>{const t=performance.now(),late=!PAR||t-t0>CYLATE;
     for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();RD.add(G[i]);G.splice(i,1)}else i++;
-    p(.4+.2*(1-G.length/g0));G.length||lkd||(lkd=1,ph("linked "+g0))};
+    qv=0;p(.4+.2*(1-G.length/g0));G.length||lkd||(lkd=1,ph("linked "+g0))};
   if(!PP){while(G.length){if(!on())return!1;poll();await CYtick()}lkd||(lkd=1,ph("linked "+g0));if(lk)return on()}
   const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
@@ -5711,10 +5712,10 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
     let it=0,nb=0,cpu=0,rest=ms.map((o,k)=>k);gw=0;
     const ok=o=>{const s=OP.get(o);if(s)for(const g of s)if(!RD.has(g))return!1;return!0};
     try{for(;rest.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();
-        const A=PP&&G.length?qv>1e6?[]:rest.filter(k=>ok(ms[k])):rest;if(!A.length){await CYtick();continue}
+        const A=PP&&G.length?qv>=24e4?[]:rest.filter(k=>ok(ms[k])):rest;if(!A.length){await CYtick();continue}
         const t=performance.now();it++;let j=0;
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;
-        try{for(;j<A.length&&performance.now()-t<bud()+2;){let e=j,nv=0;for(;e<A.length&&(e===j||nv<24e4);e++){const o=ms[A[e]],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
+        try{for(;j<A.length&&performance.now()-t<bud()+2&&!(PP&&G.length&&qv>=24e4);){let e=j,nv=0;for(;e<A.length&&(e===j||nv<24e4);e++){const o=ms[A[e]],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
             qv+=nv;for(let k=j;k<e;k++){const x=A[k];ms[x].visible=vis[x]||al.has(ms[x])}
             try{px();nb++}finally{for(let k=j;k<e;k++)ms[A[k]].visible=!1}j=e}}
         finally{ms.forEach((o,k)=>{o.visible=vis[k]})}

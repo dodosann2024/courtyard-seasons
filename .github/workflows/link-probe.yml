@@ -8,7 +8,7 @@ concurrency:
 jobs:
   probe:
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,30 +36,36 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh >/dev/null
           node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --out perf-this.json
-      - name: this, burst link
+      - name: this, twin after link
         if: always()
         timeout-minutes: 35
         run: |
           tools/perf/gpu-cache.sh >/dev/null
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --query '&cyx=b' --out perf-b.json
-      - name: this, link without getUniforms
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --query '&cyx=tl' --out perf-tl.json
+      - name: this, twin after frame
         if: always()
         timeout-minutes: 35
         run: |
           tools/perf/gpu-cache.sh >/dev/null
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --query '&cyx=nk' --out perf-nk.json
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --query '&cyx=tf' --out perf-tf.json
       - name: iPhone main
         if: always()
         timeout-minutes: 35
         run: |
           tools/perf/gpu-cache.sh >/dev/null
           node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --root base --mobile --out perf-main-iphone.json
-      - name: iPhone this
+      - name: iPhone twin after link
         if: always()
         timeout-minutes: 35
         run: |
           tools/perf/gpu-cache.sh >/dev/null
-          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --mobile --out perf-this-iphone.json
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --mobile --query '&cyx=tl' --out perf-tl-iphone.json
+      - name: iPhone twin after frame
+        if: always()
+        timeout-minutes: 35
+        run: |
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --mobile --query '&cyx=tf' --out perf-tf-iphone.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

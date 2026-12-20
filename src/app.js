@@ -3867,8 +3867,8 @@ var CYnoL={directional:[],point:[],spot:[],spotLightMap:[],rectArea:[],hemi:[],d
    idle moment, and at once when the night comes first): until then the night factor stays where the day left it, at most
    3 s (6 s on a phone), so the dusk starts late rather than with its lamps missing or a frame compiling them; at dawn the
    lamps stay in, at no intensity, until the day's are linked. While a switch prepares a yard, before the first frame or in
-   __warp it turns at once. A shadow-casting lamp stays in while a ShadowMaterial is on screen: that shows the shadows of a
-   light of any intensity. f: the state a warm-up's compiles are made for instead (CYwarm's zf); u: a dusk is waiting
+   __warp it turns at once. A shadow-casting lamp stays in while a ShadowMaterial of its own yard is on screen: that shows the
+   shadows of a light of any intensity (the yards are never drawn together, but a warm-up compiles one beside the one in view). f: the state a warm-up's compiles are made for instead (CYwarm's zf); u: a dusk is waiting
    (its link does not wait for the GPU to be idle) */
 var CYzl=(()=>{const R={},Z=new WeakMap;let m=null,c=0,L=[],h0=0,raw=0;
   const yd=o=>{let v=Z.get(o);if(v)return v;const jr=Ci,B=YX&&YX.b;
@@ -3877,7 +3877,7 @@ var CYzl=(()=>{const R={},Z=new WeakMap;let m=null,c=0,L=[],h0=0,raw=0;
   const want=()=>{if(raw>5e-7)return"N";for(const o of L)if(o.intensity>1e-5&&SLv(o))return"N";return"D"};
   return{f:null,w:0,u:0,s:0,yd,
     get m(){return m===null?(m=want()):m},
-    x(o){return(this.f||this.m)==="D"&&!!yd(o)&&!(o.castShadow&&SLm&&SLm.some(SLv))},
+    x(o){let y;return(this.f||this.m)==="D"&&!!(y=yd(o))&&!(o.castShadow&&SLm&&SLm.some(s=>yd(s)===y&&SLv(s)))},
     pin(v){raw=v;if(--c<=0){c=60;L=[];const B=YX&&YX.b;for(const r of[Ud,Ci,...["cn","kr","eu"].map(k=>B&&B[k]&&B[k].G)])r&&r.visible&&r.traverse(o=>{o.isLight&&yd(o)&&L.push(o)})}
       const w=want(),y=Qc,P=CYP;if(m===null||w===m){m=w;h0=0;return v}
       if(this.w||!P||!window.__firstFrame||!P.walled(y)||P.busy()||this.r(y,w)){m=w;h0=0;return v}
@@ -5681,11 +5681,15 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
      its first frame does not draw and the driver may not have linked yet */
   ph("compiled "+n);const G=[...PG];
   all&&!PAR&&G.length&&!CYtick.fast&&!CYzl.u&&await CYidle(kn?9e3:6e3);
-  const g0=G.length||1,t0=performance.now(),XB=!bg&&CYXV==="b"?()=>40:bud,XK=!bg&&CYXV==="nk";
+  const g0=G.length||1,t0=performance.now();
   while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
-    for(let i=0;i<G.length&&performance.now()-t<XB();)if(late||G[i].isReady()){XK||G[i].getUniforms();G.splice(i,1)}else i++;
+    for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
     p(.4+.2*(1-G.length/g0));await CYtick()}
-  ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
+  ph("linked "+g0);if(lk)return on();
+  const TW=!bg&&!zf&&PAR&&CYzl.m==="D"&&ms.some(o=>CYzl.yd(o)),twin=async()=>{for(let i=0;i<L[0].length;){if(!on())return;const t=performance.now(),prt=Cn.getRenderTarget(),np=Cn.info.programs.length;
+      Cn.setRenderTarget(rt);CYzl.f="N";try{for(;i<L[0].length&&performance.now()-t<bud();){const B=L[0].slice(i,i+8);i+=B.length;Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt)}}
+      finally{CYzl.f=null;Cn.setRenderTarget(prt)}if(Cn.info.programs.length>np)await CYtick()}ph("twin p"+Cn.info.programs.length)};
+  TW&&CYXV==="tl"&&await twin();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
   const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
   ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
@@ -5716,7 +5720,7 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   /* the pond's reflection first, as the yard's frame draws it before the composer's (with the shadows it reads) */
   if(!on())return!1;{const au=Cn.shadowMap.autoUpdate,nu=Cn.shadowMap.needsUpdate,pd=XW.ponds.find(q=>SLv(q.mesh));
     try{if(pd){XrefInit();Cn.shadowMap.needsUpdate=!0;XrefDraw(pd.G,pd);XW.need=1;ph("reflection")}Cn.shadowMap.needsUpdate=!0;Ta.render()}finally{Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}}ph("frame");
-  p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");p(1);return on()}
+  p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");TW&&CYXV==="tf"&&CYtick().then(twin);p(1);return on()}
 /* the scene as it is with another yard in view (bg: what a scene made ready in the background has its programs made, textures
    uploaded and buffers drawn for, between page frames): its roots shown (with what holds them) and the other scenes' roots
    hidden, so the lights are the ones it will be drawn with and what all scenes share is made for those too. For calls in the

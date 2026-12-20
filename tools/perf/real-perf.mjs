@@ -229,8 +229,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     await sleep(DWELL);
     const b0 = net.bytes;await prof0(cdp);
     const bgl = await E(page, () => {const q = window.__cyPrep && window.__cyPrep();return q && q.prelog ? q.prelog.slice(-6).map(L => ({y: L.y, from: L.from, z: L.z, far: L.far, t: L.t, err: L.err})) : null}).catch(() => null);
-    lki += await seen(page, lki);
-    const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
+    lki += await seen(page, lki);    const t0 = await E(page, y => {const t = performance.now();window.__go(y);return t}, y);
     let t1 = 0;const w0 = Date.now();while (Date.now() - w0 < 90000) {t1 = await settled(page, y, 1).catch(() => 0);if (t1) break;await sleep(50)}
     const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph, slow: window.__cySw.slow,
       tw: window.__cyTW || null, pace: window.__cyDbg ? window.__cyDbg.pace().map(Math.round) : null, resting: window.__cyResting ? window.__cyResting() : null, pipe: window.__abPipe || null} : {});

@@ -5670,9 +5670,11 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   /* on a switch the uploads and draws go on only once the GPU is through the last ones: a call behind a GPU queue seconds deep
      waits for all of it, the page with it (in the background however long the GPU takes: its batches draw the shadow and
      reflection passes too, and a click's first call would wait behind what piled up) */
-  const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0;
+  const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0,qv=0;
   const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(bg?CYLATE:kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
-    fence=()=>{W2&&(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush())};
+    /* no fence while programs are still linking: WebKit's fenceSync returns only once the GPU process has the commands before
+       it, the links among them, so it would hold the page for the rest of the links; what is queued meanwhile is capped (qv) */
+    fence=()=>{W2&&(PP&&G.length?gl.flush():(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush(),qv=0))};
   const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b;
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();
@@ -5712,11 +5714,11 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
     let it=0,nb=0,cpu=0,rest=ms.map((o,k)=>k);gw=0;
     const ok=o=>{const s=OP.get(o);if(s)for(const g of s)if(!RD.has(g))return!1;return!0};
     try{for(;rest.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();
-        const A=PP&&G.length?rest.filter(k=>ok(ms[k])):rest;if(!A.length){await CYtick();continue}
+        const A=PP&&G.length?qv>1e6?[]:rest.filter(k=>ok(ms[k])):rest;if(!A.length){await CYtick();continue}
         const t=performance.now();it++;let j=0;
         const vis=ms.map(o=>o.visible);for(const o of ms)o.visible=!1;
         try{for(;j<A.length&&performance.now()-t<bud()+2;){let e=j,nv=0;for(;e<A.length&&(e===j||nv<24e4);e++){const o=ms[A[e]],a=o.geometry.attributes.position;nv+=(a?a.count:0)+(o.isInstancedMesh?o.count*6:0)}
-            for(let k=j;k<e;k++){const x=A[k];ms[x].visible=vis[x]||al.has(ms[x])}
+            qv+=nv;for(let k=j;k<e;k++){const x=A[k];ms[x].visible=vis[x]||al.has(ms[x])}
             try{px();nb++}finally{for(let k=j;k<e;k++)ms[A[k]].visible=!1}j=e}}
         finally{ms.forEach((o,k)=>{o.visible=vis[k]})}
         if(A===rest)rest=rest.slice(j);else{const dn=new Set(A.slice(0,j));rest=rest.filter(k=>!dn.has(k))}

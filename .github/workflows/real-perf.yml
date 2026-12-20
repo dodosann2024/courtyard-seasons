@@ -4,12 +4,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+# one run going and one waiting per branch: a newer push replaces the one waiting (macOS arm64 runners are scarce)
 concurrency:
   group: real-perf-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # temporary probe: main (5cd2c20), P1-2 with draws gated per object and one batch between link polls (8d9b652), and P1-2
-  # with only the textures overlapping the links (this branch), switches only, three takes each per device
+  # one job, the engines one after another: macOS arm64 runners (the hosted runners with a GPU, Apple's paravirtual one)
+  # are scarce, and jobs left waiting for a second or third runner are cancelled
   profile:
     runs-on: macos-15
     timeout-minutes: 300
@@ -17,10 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Variants
-        run: |
-          git worktree add va 5cd2c20
-          git worktree add vb 8d9b652
+      # main as it was before this work (#270 merged), profiled on the same machine beside this build: runners differ by tens of
+      # percent from one to the next, so a before/after is only taken within one job
+      - name: main at 5cd2c20
+        run: git worktree add base 5cd2c20
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -28,34 +29,155 @@ jobs:
         run: system_profiler SPDisplaysDataType || true
       - name: Install Playwright
         working-directory: tools/perf
-        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit
-      - name: Warm-up (not recorded)
-        timeout-minutes: 20
+        run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit chromium
+      # the first engine run on a fresh runner is slower by tens of percent whatever it profiles (seen in every run of this job so far), so a
+      # throwaway first load comes first, then main and this build in the order A B B A for each engine (each first in one pair)
+      - name: Runner warm-up (not recorded)
+        timeout-minutes: 15
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root va --browser webkit --skip cold,switch,orbit --out warmup.json || true
+          node tools/perf/real-perf.mjs --root base --browser webkit --skip cold,switch,orbit --out warmup.json || true
+      - name: WebKit, desktop (main)
+        timeout-minutes: 50
+        if: always()
+        run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root va --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
-      - name: iPhone switches
-        timeout-minutes: 120
+          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit.json
+      - name: WebKit, desktop
+        timeout-minutes: 50
         if: always()
         run: |
-          i=0
-          for v in va vc vb vb vc va va vb vc; do
-            i=$((i+1)); tools/perf/gpu-cache.sh
-            node tools/perf/real-perf.mjs --root $([ $v = vc ] && echo . || echo $v) --browser webkit --mobile --skip first,cold,orbit --out perf-$v-iphone-$i.json || true
-          done
-      - name: Desktop switches
-        timeout-minutes: 120
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit.json
+      - name: WebKit, desktop, second take
+        timeout-minutes: 50
         if: always()
         run: |
-          i=0
-          for v in va vc vb vb vc va va vb vc; do
-            i=$((i+1)); tools/perf/gpu-cache.sh
-            node tools/perf/real-perf.mjs --root $([ $v = vc ] && echo . || echo $v) --browser webkit --skip first,cold,orbit --out perf-$v-desk-$i.json || true
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --out perf-webkit-2.json
+      - name: WebKit, desktop (main), second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --orbit 30 --out perf-main-webkit-2.json
+      # the first iPhone-emulation run is slower too (a new device profile and viewport on the same runner): a throwaway load of
+      # its own, then main and this build in the same order as on the desktop (main, this, this, main)
+      - name: iPhone warm-up (not recorded)
+        timeout-minutes: 15
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
+      - name: WebKit, iPhone emulation (main)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone.json
+      - name: WebKit, iPhone emulation
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone.json
+      - name: WebKit, iPhone emulation, second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --mobile --orbit 30 --out perf-webkit-iphone-2.json
+      - name: WebKit, iPhone emulation (main), second take
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --orbit 30 --out perf-main-webkit-iphone-2.json
+      # where a desktop orbit frame's time goes (each part taken out in turn)
+      - name: WebKit, desktop ablation
+        timeout-minutes: 40
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,switch,orbit --abl def,kr,eu,cn,jp --out perf-ablation.json
+      # measurement only: switches between walled neighbours as they are, and with one mesh per (program x vertex layout x blend)
+      # drawn into 1x1 copies of the scene's targets between the new yard's ready and its first live frame (the GPU's pipeline
+      # creation taken out of the live frames, if that is where they wait); plain, pre-drawn, pre-drawn, plain
+      - name: WebKit, desktop, switches without the pipeline pre-draw
+        timeout-minutes: 30
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --out perf-abl-pipe-off.json
+      - name: WebKit, desktop, switches with the pipeline pre-draw
+        timeout-minutes: 30
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --pipe --out perf-abl-pipe-on.json
+      - name: WebKit, desktop, switches with the pipeline pre-draw, second take
+        timeout-minutes: 30
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --pipe --out perf-abl-pipe-on-2.json
+      - name: WebKit, desktop, switches without the pipeline pre-draw, second take
+        timeout-minutes: 30
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser webkit --skip first,cold,orbit --order jp,cn,kr,eu,kr,cn,jp,def --out perf-abl-pipe-off-2.json
+      - name: Chrome (ANGLE on Metal)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
+      - name: Before/after
+        if: always()
+        run: |
+          for p in "" -2; do
+            python3 tools/perf/compare.py perf-main-webkit$p.json perf-webkit$p.json --md "$GITHUB_STEP_SUMMARY"
+            python3 tools/perf/compare.py perf-main-webkit-iphone$p.json perf-webkit-iphone$p.json --md "$GITHUB_STEP_SUMMARY"
+            python3 tools/perf/compare.py perf-abl-pipe-off$p.json perf-abl-pipe-on$p.json --md "$GITHUB_STEP_SUMMARY" --labels "no pre-draw,pipeline pre-draw"
           done
+          python3 tools/perf/ablation.py perf-ablation.json --md "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: perf-probe
+          name: perf-macos-15
           path: perf-*.json
+      # fixed-camera screenshots, every scene in every season, before (main at 5cd2c20, taken twice: the second take sets the
+      # floor) and after, on the same renderer; SSIM and side-by-sides
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pillow
+        if: always()
+      - name: Before
+        if: always()
+        timeout-minutes: 55
+        run: |
+          pkill -f ms-playwright || true
+          node tools/perf/shots.mjs --root base --out shots/base
+      - name: Before, second take
+        if: always()
+        timeout-minutes: 55
+        run: |
+          pkill -f ms-playwright || true
+          node tools/perf/shots.mjs --root base --out shots/base2
+      - name: After
+        if: always()
+        timeout-minutes: 55
+        run: |
+          pkill -f ms-playwright || true
+          node tools/perf/shots.mjs --root . --out shots/head
+      - name: SSIM
+        if: always()
+        run: python3 tools/perf/shots-ssim.py shots/base shots/head shots/cmp --ref shots/base2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-webkit
+          path: shots

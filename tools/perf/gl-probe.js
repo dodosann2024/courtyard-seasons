@@ -67,7 +67,7 @@
     W("clientWaitSync", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("clientWaitSync", t)}});
     /* the calls that may wait for the GPU process to catch up with the command stream (WebKit runs WebGL there): the page's
        fences and flushes, timed apart from the draws and uploads */
-    for (const n of ["flush", "finish", "fenceSync", "getSyncParameter", "clientWaitSync", "deleteSync"])
+    for (const n of ["flush", "finish", "fenceSync", "getSyncParameter", "deleteSync"])
       W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {const d = now() - t;C.syncW += d;C.syncN++;slow(n, t)}});
   }
   wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype);

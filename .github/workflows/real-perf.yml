@@ -8,8 +8,8 @@ concurrency:
   group: real-perf-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # temporary probe: is the iPhone warm-up's upload and GPU wait on def->jp and jp->cn (PR #270, 5cd2c20, against its base
-  # b2c4ce0) deterministic? Four takes each, alternating, with the warm-up's steps broken down
+  # temporary probe: main (5cd2c20), P1-2 (792dd1b), P1-2 + P1-3 (913e98c), and those + the deferred fence (02a7463), switches only,
+  # each variant twice per device in the order V0 V3 V2 V1 V1 V2 V3 V0
   profile:
     runs-on: macos-15
     timeout-minutes: 300
@@ -17,8 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: b2c4ce0 (before PR 270)
-        run: git worktree add base b2c4ce0
+      - name: Variants
+        run: |
+          git worktree add v0 5cd2c20
+          git worktree add v1 792dd1b
+          git worktree add v2 913e98c
+          git worktree add v3 02a7463
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -27,20 +31,30 @@ jobs:
       - name: Install Playwright
         working-directory: tools/perf
         run: npm install --no-audit --no-fund --no-package-lock && npx playwright install webkit
-      - name: iPhone warm-up (not recorded)
-        timeout-minutes: 15
+      - name: Warm-up (not recorded)
+        timeout-minutes: 20
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root base --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
-      - name: iPhone takes (B A A B B A A B)
+          node tools/perf/real-perf.mjs --root v0 --browser webkit --skip cold,switch,orbit --out warmup.json || true
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root v0 --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
+      - name: iPhone switches
         timeout-minutes: 120
         if: always()
         run: |
           i=0
-          for r in base . . base base . . base; do
+          for v in v0 v3 v2 v1 v1 v2 v3 v0; do
             i=$((i+1)); tools/perf/gpu-cache.sh
-            n=$([ "$r" = base ] && echo b2c4ce0 || echo head)
-            node tools/perf/real-perf.mjs --root $r --browser webkit --mobile --orbit 30 --out perf-$n-iphone-$i.json || true
+            node tools/perf/real-perf.mjs --root $v --browser webkit --mobile --skip first,cold,orbit --out perf-$v-iphone-$i.json || true
+          done
+      - name: Desktop switches
+        timeout-minutes: 120
+        if: always()
+        run: |
+          i=0
+          for v in v0 v3 v2 v1 v1 v2 v3 v0; do
+            i=$((i+1)); tools/perf/gpu-cache.sh
+            node tools/perf/real-perf.mjs --root $v --browser webkit --skip first,cold,orbit --out perf-$v-desk-$i.json || true
           done
       - uses: actions/upload-artifact@v4
         if: always()

@@ -253,9 +253,14 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
         return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),
       mem: await memMB(page, cdp), profile: await prof1(cdp), bg: bgl};
     r.link = await linkStep(page, lki, t0);lki += r.link.switchLinked;r.steps = await warmSteps(page, t0);
+    /* the poster turn's own frames (from the old page's snapshot to the turn's end): what a build under it costs them */
+    {const P = sw.ph || [], a = P.find(([k]) => k === "snap"), b = P.find(([k]) => k === "turn");
+      if (a && b) {const tf = (await framesBetween(page, t0 + a[1], t0 + b[1])).map(f => f.dt).filter(x => x > 0);
+        r.turn = {ms: b[1] - a[1], n: tf.length, maxDt: r1(Math.max(0, ...tf)), over33: tf.filter(x => x > 33.4).length, p95: r1(pct(tf, 95))}}}
     result.switches.push(r);save();
     log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);
     if (r.link.ms != null) {const k = r.link;log(`  link step ${k.ms} ms: ${k.linked} programs linked in the warm-up (${k.novel} new to this browser; switch ${k.switchLinked}/${k.switchNovel}), ${k.frames} frames (${k.dtAvg} ms), completion polls ${k.cpl} (${k.cplMs} ms), introspection ${k.intro} (${k.introMs} ms)`)}
+    if (r.turn) log(`  turn ${r.turn.ms} ms: ${r.turn.n} frames, p95 ${r.turn.p95} ms, longest ${r.turn.maxDt} ms, over 33 ms ${r.turn.over33}`);
     if (r.steps) log(`  warm-up: ${r.steps.filter(s => s.ms > 30).map(s => `${s.k} ${s.ms} (${s.n} fr, max ${s.maxDt}, sync ${s.sw}/${s.swn}, blk ${s.blk}, draw ${s.dr}, buf ${s.buf})`).join("; ")}`);
     if (rl) log(`  ready->live ${rl.total} ms: ${rl.steps.map(([k, ms]) => `${k} +${ms}`).join(", ")}; GPU wait ${rl.gpuWait} ms, after it ${rl.afterGpu} ms; slow ${rl.slow}, fence T/S ${rl.pace ? rl.pace.join("/") : "-"} ms, resting ${rl.resting}`);
     if (PIPE && sw.pipe) log(`  pipeline pre-draw: ${sw.pipe.ms} ms, ${sw.pipe.groups} groups x ${sw.pipe.targets} targets, programs +${sw.pipe.newProgs}, skipped ${sw.pipe.skipped}`);

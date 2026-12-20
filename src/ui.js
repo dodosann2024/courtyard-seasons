@@ -433,7 +433,7 @@ async function go(y,dir,push){
       if(oldS&&showFlat(oldS)){window.__cyTurn=1;
         if(G&&!G.fail&&window.__keepTurn)G.last=[oldS,newP];
         const sty=()=>{window.__style(y);cur=y;ph("style")};
-        if(rdy)sty();
+        if(rdy)sty();else if(window.__cyPreTurn)try{window.__cyPreTurn(y)}catch{}
         await turn(oldS,newP,dir,false,true);ph("turn");
         if(!rdy)sty();
         {const f=window.__cyPrep&&window.__cyPrep(),d=Math.max(0,1e3-(performance.now()-sw.t0));twT=setTimeout(()=>f&&f.busy?prog(y):pill(1,y),d)}

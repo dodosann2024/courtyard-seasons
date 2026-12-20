@@ -8,8 +8,8 @@ concurrency:
   group: real-perf-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # temporary probe: main (5cd2c20), P1-2 (792dd1b), P1-2 + P1-3 (913e98c), and those + the deferred fence (02a7463), switches only,
-  # each variant twice per device in the order V0 V3 V2 V1 V1 V2 V3 V0
+  # temporary probe: main (5cd2c20), P1-2 with no fence while linking (47f28dd, no P1-3), and that + P1-3 (this branch),
+  # switches only, three takes of each per device in the order A C B B C A A B C
   profile:
     runs-on: macos-15
     timeout-minutes: 300
@@ -19,10 +19,8 @@ jobs:
           fetch-depth: 0
       - name: Variants
         run: |
-          git worktree add v0 5cd2c20
-          git worktree add v1 792dd1b
-          git worktree add v2 913e98c
-          git worktree add v3 02a7463
+          git worktree add va 5cd2c20
+          git worktree add vb 47f28dd
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -35,26 +33,26 @@ jobs:
         timeout-minutes: 20
         run: |
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root v0 --browser webkit --skip cold,switch,orbit --out warmup.json || true
+          node tools/perf/real-perf.mjs --root va --browser webkit --skip cold,switch,orbit --out warmup.json || true
           tools/perf/gpu-cache.sh
-          node tools/perf/real-perf.mjs --root v0 --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
+          node tools/perf/real-perf.mjs --root va --browser webkit --mobile --skip cold,switch,orbit --out warmup-iphone.json || true
       - name: iPhone switches
         timeout-minutes: 120
         if: always()
         run: |
           i=0
-          for v in v0 v3 v2 v1 v1 v2 v3 v0; do
+          for v in va vc vb vb vc va va vb vc; do
             i=$((i+1)); tools/perf/gpu-cache.sh
-            node tools/perf/real-perf.mjs --root $v --browser webkit --mobile --skip first,cold,orbit --out perf-$v-iphone-$i.json || true
+            node tools/perf/real-perf.mjs --root $([ $v = vc ] && echo . || echo $v) --browser webkit --mobile --skip first,cold,orbit --out perf-$v-iphone-$i.json || true
           done
       - name: Desktop switches
         timeout-minutes: 120
         if: always()
         run: |
           i=0
-          for v in v0 v3 v2 v1 v1 v2 v3 v0; do
+          for v in va vc vb vb vc va va vb vc; do
             i=$((i+1)); tools/perf/gpu-cache.sh
-            node tools/perf/real-perf.mjs --root $v --browser webkit --skip first,cold,orbit --out perf-$v-desk-$i.json || true
+            node tools/perf/real-perf.mjs --root $([ $v = vc ] && echo . || echo $v) --browser webkit --skip first,cold,orbit --out perf-$v-desk-$i.json || true
           done
       - uses: actions/upload-artifact@v4
         if: always()

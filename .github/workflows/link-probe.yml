@@ -24,17 +24,42 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --root base --browser webkit --skip cold,switch,orbit --out warmup.json || true
-      - name: takes
+      - name: main
         if: always()
+        timeout-minutes: 35
         run: |
-          O=jp,cn,kr,eu,sea,desert,serengeti,def
-          take() { tools/perf/gpu-cache.sh; timeout 2400 node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order $O "$@" || true; }
-          take --root base --out perf-main.json
-          take --out perf-this.json
-          take --query "&cyx=b" --out perf-b.json
-          take --query "&cyx=nk" --out perf-nk.json
-          take --root base --mobile --out perf-main-iphone.json
-          take --mobile --out perf-this-iphone.json
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --root base --out perf-main.json
+      - name: this
+        if: always()
+        timeout-minutes: 35
+        run: |
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --out perf-this.json
+      - name: this, burst link
+        if: always()
+        timeout-minutes: 35
+        run: |
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --query '&cyx=b' --out perf-b.json
+      - name: this, link without getUniforms
+        if: always()
+        timeout-minutes: 35
+        run: |
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --query '&cyx=nk' --out perf-nk.json
+      - name: iPhone main
+        if: always()
+        timeout-minutes: 35
+        run: |
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --root base --mobile --out perf-main-iphone.json
+      - name: iPhone this
+        if: always()
+        timeout-minutes: 35
+        run: |
+          tools/perf/gpu-cache.sh >/dev/null
+          node tools/perf/real-perf.mjs --browser webkit --orbit 30 --order jp,cn,kr,eu,sea,desert,serengeti,def --mobile --out perf-this-iphone.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

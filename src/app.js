@@ -5652,11 +5652,6 @@ const CYgate=(()=>{let ok=new WeakSet,pend=new WeakMap,on=0,PAR=null,fr=0,key=""
    the first frame; and the GPU let finish. Its steps and the programs there are by then are kept in window.__cyWarmT. on() false stops it (false returned); p(f) is told how far it is */
 async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]:window.__cyWarmT=[["start",performance.now()]],ph=k=>WT.push([k+" p"+Cn.info.programs.length,performance.now()]);const rt=Ta.readBuffer||null,PR=Cn.properties,M=De.layers.mask,L=[[],[],[],[]],ms=[],seen=new Set,dk=new Set,vm=new Set,PG=new Set;
   let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
-  /* a yard's switch with the driver linking off the main thread: its textures go up while the programs link, so the two
-     overlap instead of following one another. Its buffers are drawn once all are linked: on WebKit a draw then, even with
-     programs already linked, holds the GPU process (and the next fence or link query, the page with it) behind the links
-     still going. The desert's own warm-up (no all) keeps the order it had */
-  const PP=PAR&&!!all&&!bg&&!lk&&!!rt&&!CYtick.fast;
   const put=o=>{if(seen.has(o)||!o.material)return;seen.add(o);const q=Object.create(o);q.children=[];L[0].push(q);
     o.geometry&&ms.push(o);for(const m of[].concat(o.material))vm.add(m);const d=CYtwin(o,dk);d&&L[1].push(d)};
   const walk=o=>{if(!o.visible||SK.has(o))return;(o.layers.mask&M)!==0&&put(o);for(const c of o.children)walk(c)};
@@ -5669,9 +5664,7 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
      reflection passes too, and a click's first call would wait behind what piled up) */
   const gl=Cn.getContext(),W2=!!all&&typeof WebGL2RenderingContext<"u"&&gl instanceof WebGL2RenderingContext;let fz=null,gw=0;
   const gpu=async()=>{if(!fz)return;const t=performance.now();for(;on()&&gl.getSyncParameter(fz,gl.SYNC_STATUS)!==gl.SIGNALED&&performance.now()-t<(bg?CYLATE:kn?8e3:5e3);)await CYtick();gw+=performance.now()-t;gl.deleteSync(fz);fz=null},
-    /* no fence while programs are still linking: WebKit's fenceSync returns only once the GPU process has the commands
-       before it, so it could hold the page for the rest of the links */
-    fence=()=>{W2&&(PP&&G.length?gl.flush():(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush()))};
+    fence=()=>{W2&&(fz=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),gl.flush())};
   const bud=all?()=>Math.min(CYtick.b,CYtick.fast?45:8):()=>CYtick.b;
   const n0=L[0].length+L[1].length+L[2].length+L[3].length||1,fog=Jt.fog;let n=0;
   for(let d=0;d<4;d++){const A=L[d];for(let i=0;i<A.length;){if(!on())return!1;const t=performance.now(),prt=Cn.getRenderTarget();
@@ -5690,14 +5683,13 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
   ph("compiled "+n);const G=[...PG];
   all&&!PAR&&G.length&&!CYtick.fast&&!CYzl.u&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
-  const poll=()=>{const t=performance.now(),late=!PAR||t-t0>CYLATE;
+  while(G.length){if(!on())return!1;const t=performance.now(),late=!PAR||t-t0>CYLATE;
     for(let i=0;i<G.length&&performance.now()-t<bud();)if(late||G[i].isReady()){G[i].getUniforms();G.splice(i,1)}else i++;
-    p(.4+.2*(1-G.length/g0))};
-  if(!PP){while(G.length){if(!on())return!1;poll();await CYtick()}ph("linked "+g0);if(lk)return on()}
-  const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
+    p(.4+.2*(1-G.length/g0));await CYtick()}
+  ph("linked "+g0);if(lk)return on();const tx=new Set,add=v=>{v&&v.isTexture&&!v.isRenderTargetTexture&&v.version>0&&tx.add(v)};
   for(const m of vm){for(const k in m)add(m[k]);if(m.uniforms)for(const k in m.uniforms){const u=m.uniforms[k]&&m.uniforms[k].value;Array.isArray(u)?u.forEach(add):add(u)}}
-  const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;PP&&G.length&&poll();const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
-  ph("textures "+T.length);if(PP){for(;G.length;){if(!on())return!1;poll();await CYtick()}ph("linked "+g0)}/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
+  const T=[...tx];for(let i=0;i<T.length;){await gpu();if(!on())return!1;const t=performance.now();for(;i<T.length&&performance.now()-t<bud();i++)Cn.initTexture(T[i]);fence();p(.6+.15*i/T.length);await CYtick()}
+  ph("textures "+T.length);/* the first load uploads its buffers in its first frame (under the loading screen), not batch by batch */if(rt&&ms.length&&!CYtick.fast){const r=rt.clone();r.samples=0;r.setSize(1,1);
     /* in the background each batch is drawn into the shadow maps too (targets of one pixel lent to its lights, their own
        maps left as they are) and, for a yard with a pond, into a pixel of the reflection's kind: the first frame after a switch
        then draws none of them for the first time either */

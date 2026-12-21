@@ -71,11 +71,12 @@ for (const y of SCENES) {
        taken once two frames a second apart are the same */
     const f = path.join(OUT, `${y}-s${s}.png`), fr = () => page.evaluate(() => window.__cyDbg.Cn.info.render.frame);let prev = null, n = 0, t0 = Date.now();
     for (const f0 = await fr();await fr() - f0 < 40 && Date.now() - t0 < 60000;) await page.waitForTimeout(250);
+    const held = Date.now() - t0 >= 60000;
     for (;;) {await page.waitForTimeout(1000);const b = await page.screenshot({timeout: 120000});n++;
       if (prev && b.equals(prev) || Date.now() - t0 > 60000) {fs.writeFileSync(f, b);break}prev = b}
     res.push({y, s, f: path.basename(f), stable: Date.now() - t0 <= 60000, tries: n});log(y, "season", s, "taken after", n)
     /* when the frames stood still: the context, a preparation going on, and the warm-up's last steps */
-    if (Date.now() - t0 > 60000) log(y, "season", s, "frames held:", JSON.stringify(await page.evaluate(() => {const C = window.__cyDbg.Cn, p = window.__cyPrep && window.__cyPrep(), W = window.__cyWarmT;
+    if (held) log(y, "season", s, "frames held:", JSON.stringify(await page.evaluate(() => {const C = window.__cyDbg.Cn, p = window.__cyPrep && window.__cyPrep(), W = window.__cyWarmT;
       return {frame: C.info.render.frame, lost: C.getContext().isContextLost(), busy: p && p.busy, warm: W && W.slice(-4).map(([k, t]) => [k, Math.round(performance.now() - t)])}})))
   }
   await ctx.close();

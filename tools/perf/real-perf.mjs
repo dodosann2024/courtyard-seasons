@@ -198,6 +198,15 @@ async function linkStep(page, i, t0) {
   return {ms: Math.round(w[2] - w[1]), linked: n, novel: nov, switchLinked: all, switchNovel: allNov, frames: fr.length, dtAvg: fr.length ? r1((w[2] - w[1]) / fr.length) : null,
     cpl: s("cpl"), cplMs: s("cplMs"), intro: s("intro"), introMs: s("introMs")};
 }
+/* each step of a switch's warm-up (between two of its marks): its page frames, the longest of them, and what held the page in
+   them: the calls that wait on the GPU process (fences, flushes), draws, buffer and texture uploads, and the main thread's
+   lateness however caused (blk) */
+async function warmSteps(page, t0) {
+  return E(page, t0 => {const W = window.__cyWarmT, F = window.__glp && window.__glp.frames;if (!W || !F || W[0][1] < t0) return null;const out = [];
+    for (let i = 1; i < W.length; i++) {const a = W[i - 1][1], b = W[i][1], fr = F.filter(f => f.t > a && f.t <= b + 0.5), s = k => Math.round(fr.reduce((x, f) => x + (f[k] || 0), 0));
+      out.push({k: W[i][0].split(" ")[0], ms: Math.round(b - a), n: fr.length, maxDt: Math.round(Math.max(0, ...fr.map(f => f.dt))), sw: s("sw"), swn: s("swn"), blk: s("blk"), dr: s("dr"), buf: s("buf"), up: s("up"), draws: s("draws")})}
+    return out}, t0).catch(() => null);
+}
 /* saved after every record: a run cut short still leaves what it measured */
 const save = () => fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
 const ctx = await browser.newContext(ctxOpts);
@@ -243,10 +252,16 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
       prep: await E(page, t0 => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1], W = window.__cyWarmT;
         return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),
       mem: await memMB(page, cdp), profile: await prof1(cdp), bg: bgl};
-    r.link = await linkStep(page, lki, t0);lki += r.link.switchLinked;
+    r.link = await linkStep(page, lki, t0);lki += r.link.switchLinked;r.steps = await warmSteps(page, t0);
+    /* the poster turn's own frames (from the old page's snapshot to the turn's end): what a build under it costs them */
+    {const P = sw.ph || [], a = P.find(([k]) => k === "snap"), b = P.find(([k]) => k === "turn");
+      if (a && b) {const tf = (await framesBetween(page, t0 + a[1], t0 + b[1])).map(f => f.dt).filter(x => x > 0);
+        r.turn = {ms: b[1] - a[1], n: tf.length, maxDt: r1(Math.max(0, ...tf)), over33: tf.filter(x => x > 33.4).length, p95: r1(pct(tf, 95))}}}
     result.switches.push(r);save();
     log(`${cur}->${y}: first frame ${r.firstFrame} ms, live ${r.live} ms, done ${r.done} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), links ${r.frames.link} (${r.frames.syncMs} ms), uploads ${r.frames.upMB} MB (${r.frames.upMs} ms), tex ${r.mem.tex} MB, heap ${r.mem.heap}`);
     if (r.link.ms != null) {const k = r.link;log(`  link step ${k.ms} ms: ${k.linked} programs linked in the warm-up (${k.novel} new to this browser; switch ${k.switchLinked}/${k.switchNovel}), ${k.frames} frames (${k.dtAvg} ms), completion polls ${k.cpl} (${k.cplMs} ms), introspection ${k.intro} (${k.introMs} ms)`)}
+    if (r.turn) log(`  turn ${r.turn.ms} ms: ${r.turn.n} frames, p95 ${r.turn.p95} ms, longest ${r.turn.maxDt} ms, over 33 ms ${r.turn.over33}`);
+    if (r.steps) log(`  warm-up: ${r.steps.filter(s => s.ms > 30).map(s => `${s.k} ${s.ms} (${s.n} fr, max ${s.maxDt}, sync ${s.sw}/${s.swn}, blk ${s.blk}, draw ${s.dr}, buf ${s.buf})`).join("; ")}`);
     if (rl) log(`  ready->live ${rl.total} ms: ${rl.steps.map(([k, ms]) => `${k} +${ms}`).join(", ")}; GPU wait ${rl.gpuWait} ms, after it ${rl.afterGpu} ms; slow ${rl.slow}, fence T/S ${rl.pace ? rl.pace.join("/") : "-"} ms, resting ${rl.resting}`);
     if (PIPE && sw.pipe) log(`  pipeline pre-draw: ${sw.pipe.ms} ms, ${sw.pipe.groups} groups x ${sw.pipe.targets} targets, programs +${sw.pipe.newProgs}, skipped ${sw.pipe.skipped}`);
     cur = y;

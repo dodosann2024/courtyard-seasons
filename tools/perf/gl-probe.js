@@ -7,7 +7,7 @@
   if (window.__glp) return;
   const now = () => performance.now();
   const C = {draws: 0, tris: 0, inst: 0, link: 0, compile: 0, progSyncMs: 0, upMs: 0, upBytes: 0, bufMs: 0, bufBytes: 0,
-    readMs: 0, drawMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0, cpl: 0, cplMs: 0, intro: 0, introMs: 0};
+    readMs: 0, drawMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0, cpl: 0, cplMs: 0, intro: 0, introMs: 0, syncW: 0, syncN: 0, blk: 0};
   const P = window.__glp = {C, frames: [], marks: [], lt: [], slow: [], lk: [], renderer: "", t0: now()};
   const src = new WeakMap(), att = new WeakMap();
   /* a GL call that held the page over 40 ms: where it was called from (WebKit has no profiler here; this is its attribution) */
@@ -65,6 +65,10 @@
     W("linkProgram", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("linkProgram", t)}});
     W("getError", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("getError", t)}});
     W("clientWaitSync", function (o, a) {const t = now();try {return o.apply(this, a)} finally {slow("clientWaitSync", t)}});
+    /* the calls that may wait for the GPU process to catch up with the command stream (WebKit runs WebGL there): the page's
+       fences and flushes, timed apart from the draws and uploads */
+    for (const n of ["flush", "finish", "fenceSync", "getSyncParameter", "deleteSync"])
+      W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {const d = now() - t;C.syncW += d;C.syncN++;slow(n, t)}});
   }
   wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
   wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);
@@ -80,10 +84,13 @@
     const d = {t: Math.round(t * 10) / 10, dt: lt ? Math.round((t - lt) * 10) / 10 : 0, draws: C.draws - last.draws, tris: C.tris - last.tris,
       link: C.link - last.link, sync: Math.round((C.progSyncMs - last.progSyncMs) * 10) / 10, up: Math.round((C.upMs - last.upMs) * 10) / 10,
       upB: C.upBytes - last.upBytes, buf: Math.round((C.bufMs - last.bufMs) * 10) / 10, rd: Math.round((C.readMs - last.readMs) * 10) / 10, dr: Math.round((C.drawMs - last.drawMs) * 10) / 10,
-      cpl: C.cpl - last.cpl, cplMs: Math.round((C.cplMs - last.cplMs) * 10) / 10, intro: C.intro - last.intro, introMs: Math.round((C.introMs - last.introMs) * 10) / 10};
+      cpl: C.cpl - last.cpl, cplMs: Math.round((C.cplMs - last.cplMs) * 10) / 10, intro: C.intro - last.intro, introMs: Math.round((C.introMs - last.introMs) * 10) / 10,
+      sw: Math.round((C.syncW - last.syncW) * 10) / 10, swn: C.syncN - last.syncN, blk: Math.round(C.blk - last.blk)};
     lt = t;last = {...C};P.frames.push(d);if (P.frames.length > MAX) P.frames.splice(0, P.frames.length - MAX);
     requestAnimationFrame(frame)}
   requestAnimationFrame(frame);
+  /* the main thread held: a 25 ms timer's lateness beyond 15 ms, whatever held it (a GL call that waits, a script, the GC) */
+  {let tl = now();setInterval(() => {const t = now(), late = t - tl - 25;if (late > 15) C.blk += late;tl = t}, 25)}
   try {new PerformanceObserver(l => {for (const e of l.getEntries()) {P.lt.push({t: Math.round(e.startTime), d: Math.round(e.duration),
     a: (e.attribution || []).map(x => x.containerType + ":" + (x.containerSrc || x.containerName || x.name)).join(",")});if (P.lt.length > 5000) P.lt.shift()}}).observe({type: "longtask", buffered: true})} catch {}
 })();

@@ -55,11 +55,13 @@ try {
   await page.evaluateOnNewDocument(() => {
     const st = window.setTimeout;
     window.setTimeout = (fn, ms, ...a) => st(fn, ms > 9e4 ? 4000 : ms, ...a);
-    /* every 200 ms: the app's scene, the songs at full voice and the songs still fading out */
+    /* every 200 ms: the app's scene, the songs at full voice and the songs still fading out and audible (their gain, ramped
+       on the audio clock; the voice itself is let go by a timer after the fade, which a long task of a switch's warm-up on
+       software GL can hold back by seconds without a sound being heard) */
     window.__mlog = [];
     setInterval(() => { const s = window.__sound; if (!s || !s.themeVoices) return;
       const V = s.themeVoices.filter(v => v.playing && v.src.startsWith("theme_"));
-      window.__mlog.push({t: performance.now(), yard: s.yard, on: V.filter(v => !v.out).map(v => v.src), out: V.filter(v => v.out).map(v => v.src), bgm: s.bgmPlaying}); }, 200);
+      window.__mlog.push({t: performance.now(), yard: s.yard, on: V.filter(v => !v.out).map(v => v.src), out: V.filter(v => v.out && v.g > .02).map(v => v.src), bgm: s.bgmPlaying}); }, 200);
   });
 
   const snd = () => page.evaluate(() => { const s = window.__sound;

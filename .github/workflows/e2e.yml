@@ -84,5 +84,7 @@ jobs:
         run: npm install --no-audit --no-fund --no-package-lock
       - name: Clear-day desert JS per frame vs main (iPhone 13, 4x CPU throttle)
         run: node tools/e2e/perf.mjs
+        # pr, main, main, pr: with this build always first, the same files measured against themselves came out up to 16% apart
         env:
           CHROME: /usr/bin/google-chrome
+          ORDER: rotate

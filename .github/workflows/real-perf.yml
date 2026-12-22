@@ -181,3 +181,32 @@ jobs:
         with:
           name: shots-webkit
           path: shots
+      # informational, after everything else and never gating (each part goes on if another fails, and stops by itself in time):
+      # what the app compiles and why, per switch (counts), and what a program of each kind costs on this GPU, which turns the
+      # counts into milliseconds; the summary gives a go or a no-go per hypothesis
+      - name: Shader audit (informational)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          set +e
+          pkill -f ms-playwright
+          CHROME="--browser chromium --channel chrome --gpu-args"
+          node tools/perf/shader-audit.mjs --browser webkit --budget 12 --out shader-audit-webkit.json --sources shader-src-webkit.json
+          node tools/perf/shader-audit.mjs --browser webkit --mobile --budget 12 --out shader-audit-webkit-iphone.json --sources shader-src-webkit-iphone.json
+          node tools/perf/shader-audit.mjs $CHROME --orders tour --budget 8 --out shader-audit-chrome.json --sources shader-src-chrome.json
+          node tools/perf/shader-replay.mjs --browser webkit --sources shader-src-webkit.json,shader-src-webkit-iphone.json --out shader-replay-webkit.json
+          node tools/perf/shader-replay.mjs $CHROME --sources shader-src-chrome.json --out shader-replay-chrome.json
+          python3 tools/perf/shader-audit.py shader-audit-*.json shader-replay-*.json --md shader-audit.md
+          cat shader-audit.md >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: shader-audit
+          path: |
+            shader-audit*.json
+            shader-replay-*.json
+            shader-src-*.json
+            shader-audit.md

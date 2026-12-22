@@ -81,7 +81,7 @@ const info = await page.evaluate(used => {
 log("renderer:", info.renderer, "KHR_parallel_shader_compile:", info.par);
 const res = {tool: "shader-replay", browser: BR, version: browser.version(), platform: process.platform + "/" + process.arch, renderer: info.renderer, parallelCompile: info.par, rounds: ROUNDS, samples: [], batch: [], skipped: [], cut: null};
 /* a page that stops answering ends the replay, with what it has: it would hold up every sample after it too */
-const ev = (f, a, s = 60) => Promise.race([page.evaluate(f, a), new Promise((_, j) => setTimeout(() => {res.cut = res.cut || `the page did not answer in ${s} s`;j(new Error(res.cut))}, s * 1000))]);
+const ev = (f, a, s = 60) => {let to;return Promise.race([page.evaluate(f, a), new Promise((_, j) => {to = setTimeout(() => {res.cut = `the page did not answer in ${s} s`;j(new Error(res.cut))}, s * 1000)})]).finally(() => clearTimeout(to))};
 /* the first programs of a process pay for the compiler's own start: thrown away */
 for (const s of main.slice(0, 2)) if (!res.cut) await ev(s => window.__sample(s, 0), s).catch(() => 0);
 for (let r = 0; r < ROUNDS && !res.cut; r++) {

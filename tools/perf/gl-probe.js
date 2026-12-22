@@ -70,8 +70,54 @@
     for (const n of ["flush", "finish", "fenceSync", "getSyncParameter", "deleteSync"])
       W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {const d = now() - t;C.syncW += d;C.syncN++;slow(n, t)}});
   }
+  /* window.__glpAudit (shader-audit.mjs sets it before this script; off otherwise, and then nothing below runs): one record per
+     linked program in P.au.progs, over the counters above (which stay as they are, P.lk too):
+       c context (1, 2, ... in order of creation: the page turn's canvas has its own), t link time, v/f the vertex and the fragment
+       source's hash (texts once each in P.au.src), vl/fl their lengths, cp/lk ms in compileShader and linkProgram, s its call
+       stack (index into P.au.stacks: "file:line" from the innermost frame, "~" before an async one), n completion polls,
+       r when a poll first read true, b the first query that waits for the link [name, start, ms], u first useProgram, x deletion,
+       rs when the audit's own sweep first found it linked (kept apart from r: nothing the page does polls those), z what P.au.tag returns at the link */
+  const rawGP = window.__glpAudit ? [window.WebGLRenderingContext, window.WebGL2RenderingContext].map(K => K && K.prototype.getProgramParameter) : null;
+  function audit() {
+    if (!(Error.stackTraceLimit >= 64)) Error.stackTraceLimit = 64; // Chromium's 10 end inside three.js
+    const A = P.au = {progs: [], src: Object.create(null), stacks: [], tag: null}, shOf = new WeakMap(), at2 = new WeakMap(), rec = new WeakMap(), live = new Map(), ctx = new WeakMap(), stI = new Map();
+    let nctx = 0;
+    const ctxOf = gl => {let c = ctx.get(gl);if (!c) ctx.set(gl, c = ++nctx);return c};
+    const hash = s => {let x = 2166136261;for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
+      let h = (x >>> 0).toString(36);while (h in A.src && A.src[h] !== s) h += "'";A.src[h] = s;return h};
+    const stack = () => {const L = [];for (const l of (new Error().stack || "").split("\n")) {const m = /([^/\s(@]+?)(?:\?[^:]*)?:(\d+):\d+\)?$/.exec(l.trim());
+        if (m && /\.js$/.test(m[1])) L.push((/^\s*at async /.test(l) ? "~" : "") + m[1].replace(/\.[0-9a-f]{10}\.js$/, ".js") + ":" + m[2])}
+      const k = L.join(" ");let i = stI.get(k);if (i === undefined) {i = A.stacks.length;A.stacks.push(k);stI.set(k, i)}return i};
+    const r2 = x => Math.round(x * 100) / 100;
+    A.rec = p => rec.get(p);
+    /* the programs not known to be linked yet, asked with the browser's own call (no counter sees it): the ids of those still
+       linking; null where the driver cannot say (no KHR_parallel_shader_compile) */
+    A.sweep = () => {if (!P.par) return null;const out = [], t = r2(now());
+      for (const [r, [gl, p]] of live) {if (r.r !== undefined || r.rs !== undefined || r.b || gl.isContextLost()) {live.delete(r);continue}
+        if (rawGP[window.WebGL2RenderingContext && gl instanceof WebGL2RenderingContext ? 1 : 0].call(gl, p, 0x91B1)) {r.rs = t;live.delete(r)} else out.push(r.id)}
+      return out};
+    for (const K of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      if (!K) continue;const proto = K.prototype, W = (name, f) => {const o = proto[name];proto[name] = function (...a) {return f.call(this, o, a)}};
+      W("createShader", function (o, a) {const s = o.apply(this, a);if (s) shOf.set(s, {vs: a[0] === 0x8B31, h: "", l: 0, cp: 0});return s});
+      W("shaderSource", function (o, a) {const s = shOf.get(a[0]);if (s) {const x = String(a[1] || "");s.h = hash(x);s.l = x.length}return o.apply(this, a)});
+      W("compileShader", function (o, a) {const t = now();try {return o.apply(this, a)} finally {const s = shOf.get(a[0]);if (s) s.cp += now() - t}});
+      W("attachShader", function (o, a) {const s = shOf.get(a[1]);if (s) (at2.get(a[0]) || at2.set(a[0], []).get(a[0])).push(s);return o.apply(this, a)});
+      W("linkProgram", function (o, a) {const S = at2.get(a[0]) || [], v = S.find(s => s.vs), f = S.find(s => !s.vs), t = now();
+        const r = {id: A.progs.length, c: ctxOf(this), t: r2(t), v: v ? v.h : "", f: f ? f.h : "", vl: v ? v.l : 0, fl: f ? f.l : 0, cp: r2(S.reduce((q, s) => q + s.cp, 0)), s: stack(), n: 0};
+        if (A.tag) try {r.z = A.tag()} catch {}
+        A.progs.push(r);rec.set(a[0], r);live.set(r, [this, a[0]]);const t1 = now();try {return o.apply(this, a)} finally {r.lk = r2(now() - t1)}});
+      W("getProgramParameter", function (o, a) {const r = a[0] && rec.get(a[0]);if (!r) return o.apply(this, a);
+        if (a[1] === 0x91B1) {const v = o.apply(this, a);if (r.r === undefined) {r.n++;if (v) r.r = r2(now())}return v}
+        const t = now();try {return o.apply(this, a)} finally {if (!r.b) r.b = ["getProgramParameter", r2(t), r2(now() - t)]}});
+      for (const n of ["getProgramInfoLog", "getActiveUniform", "getUniformLocation", "getActiveAttrib", "getAttribLocation"])
+        W(n, function (o, a) {const r = a[0] && rec.get(a[0]);if (!r || r.b) return o.apply(this, a);const t = now();try {return o.apply(this, a)} finally {r.b = [n, r2(t), r2(now() - t)]}});
+      W("useProgram", function (o, a) {const r = a[0] && rec.get(a[0]);if (r && r.u === undefined) r.u = r2(now());return o.apply(this, a)});
+      W("deleteProgram", function (o, a) {const r = a[0] && rec.get(a[0]);if (r && r.x === undefined) {r.x = r2(now());live.delete(r)}return o.apply(this, a)});
+    }
+  }
   wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
   wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);
+  if (window.__glpAudit) audit();
   const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (k, o) {const c = gc.call(this, k, o);
     if (c && /webgl/.test(k) && !c.__glp) {c.__glp = 1;C.ctx++;if (!P.renderer) try {const e = c.getExtension("WEBGL_debug_renderer_info");

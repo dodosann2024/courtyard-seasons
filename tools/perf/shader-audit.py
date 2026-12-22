@@ -6,7 +6,8 @@ Files are told apart by what is in them; one that is missing or cut short is rep
 (otherwise the 8-scene take without background work is shown, the others folded).
 
 A verdict is only given on a real GPU: on software GL, or with links made to look slow (--fake-par), the counts hold and the
-times do not, so it is PENDING, with the cost per program it would take. A count of nothing is a NO-GO anywhere."""
+times do not, so it is PENDING, with the cost per program it would take. A count of nothing is a NO-GO anywhere. The two modes get
+a verdict each, over the switches only: what is linked in the background during a stay keeps nobody waiting."""
 import json
 import re
 import statistics
@@ -15,6 +16,7 @@ import sys
 SWITCH_MS, TOUR_MS = 200, 400  # what a fix has to save, in one switch or over the 8-scene tour
 SAME = 0.85                    # "about the same": at least this much of the other's time
 ELEVATED = 1.25                # "elevated": at least this much more
+PROTECTED = ("desert", "sea")  # call sites in the protected scripts
 MIN_MATCHED = 5                # programs a switch must share between its two takes to be compared
 GO, NOGO, PENDING = "GO", "NO-GO", "PENDING"
 
@@ -66,20 +68,45 @@ def mismatches(w):
     return repeats(w, "another cache key")
 
 
-def by_cost(takes, count, cost, soft):
-    """GO when count x cost reaches SWITCH_MS in a switch or TOUR_MS over a whole take."""
-    sw = max(((count(w), f"{t['order']}/{t['mode']} to {w['scene']}") for t in takes for w in windows(t, "switch")), default=(0, "–"))
-    tour = max(((count(t["whole"]), f"{t['order']}/{t['mode']}") for t in takes), default=(0, "–"))
-    visitor = max((count(w) for t in takes if t["mode"] == "default" for w in windows(t, "switch")), default=sw[0])
-    also = f"; at most {visitor} in a default-mode switch" if visitor != sw[0] else ""
-    txt = f"{sw[0]} in the worst switch ({sw[1]}{also}), {tour[0]} in the worst take ({tour[1]})"
+def baked(w):
+    """The literals a change to this repo's own open files could take out: not three.js's bloom kernels, not the protected scripts'."""
+    return sum(g["n"] for g in w["nearDup"] if g["cause"] == "baked literal" and g["origin"] not in PROTECTED and "KERNEL_RADIUS" not in g["at"])
+
+
+def bake_wait(w):
+    return sum(g["syncMs"] for g in w["dupGroups"] if g["cause"].startswith("impGeo"))
+
+
+def in_switches(takes, f):
+    """(the most in one switch, where), (the most over a take's switches, which). Not in it: the boot and the stays, where the
+    default mode prepares the next scene in the background and nobody waits."""
+    sw = max(((f(w), f"{t['order']} to {w['scene']}") for t in takes for w in windows(t, "switch")), default=(0, "–"))
+    return sw, max(((sum(f(w) for w in windows(t, "switch")), t["order"]) for t in takes), default=(0, "–"))
+
+
+def by_cost(takes, count, cost, soft, wait=None):
+    """GO when count x cost reaches SWITCH_MS in a switch or TOUR_MS over a take's switches; with wait (what the page itself was
+    seen to wait on them) only where that reaches it too."""
+    sw, tour = in_switches(takes, count)
+    whole = max((count(t["whole"]) for t in takes), default=0)
     if not tour[0]:
-        return NOGO, "none found"
-    need = min(lim / n for lim, n in ((SWITCH_MS, sw[0]), (TOUR_MS, tour[0])) if n)
+        return NOGO, "none in a switch" + (f" (up to {whole} a take outside them)" if whole else "")
+    txt = f"{sw[0]} in the worst switch ({sw[1]}), {tour[0]} over a take's switches ({tour[1]}; {whole} with the boot and the stays)"
+    need = min(SWITCH_MS / sw[0], TOUR_MS / tour[0])
     if cost is None or soft:
-        return PENDING, f"{txt}; GO needs {need:.1f} ms or more each"
-    ms = (sw[0] * cost, tour[0] * cost)
-    return (GO if ms[0] >= SWITCH_MS or ms[1] >= TOUR_MS else NOGO), f"{txt}; at {cost:.1f} ms each: {ms[0]:.0f} ms and {ms[1]:.0f} ms (GO from {SWITCH_MS} or {TOUR_MS})"
+        return PENDING, f"{txt}; GO needs {need:.1f} ms or more each" + (", and the page seen waiting as long" if wait else "")
+    txt += f"; at {cost:.1f} ms each: {sw[0] * cost:.0f} ms and {tour[0] * cost:.0f} ms (GO from {SWITCH_MS} or {TOUR_MS})"
+    # (the replay's ms, the page's ms, the threshold) of each switch and of each take's switches together
+    ms = [(count(w) * cost, wait(w) if wait else None, SWITCH_MS) for t in takes for w in windows(t, "switch")]
+    ms += [(sum(count(w) for w in windows(t, "switch")) * cost, sum(wait(w) for w in windows(t, "switch")) if wait else None, TOUR_MS) for t in takes]
+    if not wait:
+        return (GO if any(a >= lim for a, _, lim in ms) else NOGO), txt
+    psw, ptour = in_switches(takes, wait)
+    txt += f"; the page was seen to wait {psw[0]:.0f} ms and {ptour[0]:.0f} ms on them"
+    if any(a >= lim and b >= lim for a, b, lim in ms):
+        return GO, txt + ": both reach it"
+    a, b = any(a >= lim for a, _, lim in ms), any(b >= lim for _, b, lim in ms)
+    return NOGO, txt + (": the two do not agree" if a or b else "")
 
 
 def cost_of(rep, kind, cls):
@@ -87,15 +114,14 @@ def cost_of(rep, kind, cls):
     return c["median"] if c else None
 
 
-def h1(d, rep):
-    c = cost_of(rep, "bake", "repeatDrawn")
-    v, why = by_cost(d["takes"], lambda w: repeats(w, "impGeo"), c, software(d))
-    m = max((sum(g["syncMs"] for g in t["whole"]["dupGroups"] if g["cause"].startswith("impGeo")) for t in d["takes"]), default=0)
-    return v, why + ("" if software(d) else f"; the page itself waited {m:.0f} ms on them in the worst take")
+def h1(d, takes, rep):
+    return by_cost(takes, lambda w: repeats(w, "impGeo"), cost_of(rep, "bake", "repeatNet"), software(d), bake_wait)
 
 
 def h2(d):
-    """A switch in the two modes: the programs both linked for the day in it, by what was still linking at the default one's click."""
+    """A switch in the two modes: the programs both linked for the day in it, by what was still linking at the default one's click.
+    Indicative only: the two modes hand the driver queues of different lengths, which alone moves a link's time to ready, and
+    the ratio has no floor in ms."""
     out, pend, seen = [], 0, 0
     for order in dict.fromkeys(t["order"] for t in d["takes"]):
         T = {t["mode"]: t for t in d["takes"] if t["order"] == order}
@@ -123,45 +149,46 @@ def h2(d):
     if not pend:
         return NOGO, "no night program was still linking at any click", out
     hit = [o for o in out if o[1] and o[4] and o[4][2] and o[4][2] >= ELEVATED]
-    cmpd = [o for o in out if o[1] and o[4]]
+    cmpd = [o for o in out if o[1] and o[4] and o[4][2] is not None]
     if not cmpd:
         return PENDING, f"up to {pend} night programs still linking at a click, but no such switch shares {MIN_MATCHED} day programs with its cold take", out
-    worst = max(cmpd, key=lambda o: o[4][2] or 0)
+    worst = max(cmpd, key=lambda o: o[4][2])
     return (GO if hit else NOGO), (f"up to {pend} night programs still linking at a click; day programs' link to ready then at most "
                                    f"{worst[4][2]:.2f}x the idle driver's ({worst[0]}: {worst[4][0]:.0f} against {worst[4][1]:.0f} ms, {worst[3]} programs; GO from {ELEVATED}x)"), out
 
 
-def h3(d, rep):
-    n = max((t["whole"]["novel"]["seenVsNovelFs"] for t in d["takes"]), default=0)
-    txt = f"up to {n} programs a take bring a new fragment source to a vertex source already linked"
+def h3(d, takes, rep):
+    n = in_switches(takes, lambda w: w["novel"]["seenVsNovelFs"])[1][0]
     if not n:
-        return NOGO, "no vertex source is linked with a second fragment source"
-    r = ((rep or {}).get("ratios") or {}).get("main")
-    if not r or software(d) or software(rep):
+        return NOGO, "no switch links a new fragment source with a vertex source already linked"
+    txt = f"up to {n} programs over a take's switches bring a new fragment source to a vertex source already linked"
+    r = ((rep or {}).get("ratios") or {}).get("main") or {}
+    seen, shared, each = r.get("seenVsToNovel"), r.get("sharedVsToSeenVs"), cost_of(rep, "main", "seenVs")
+    if software(d) or None in (seen, shared, each):
         return PENDING, txt
-    seen, shared = r["seenVsToNovel"], r["sharedVsToSeenVs"]
-    same = seen >= SAME
-    cost = (cost_of(rep, "main", "seenVs") or 0) * (1 - shared)
+    same, cost = seen >= SAME, max(0, each * (1 - shared))
     txt += f"; such a program costs {seen:.2f}x a wholly new one (the driver gives {'little or ' if same else ''}{'no' if same else 'some'} credit for the vertex source)"
-    txt += f", and {shared:.2f}x of that with the compiled vertex shader attached again: {max(0, cost):.1f} ms saved each, {max(0, cost) * n:.0f} ms a take"
+    txt += f", and {shared:.2f}x of that with the compiled vertex shader attached again: {cost:.1f} ms saved each, {cost * n:.0f} ms a take"
     return (GO if same and cost * n >= TOUR_MS else NOGO), txt + f" (GO: about the same, from {SAME}x, and {TOUR_MS} ms to save)"
 
 
-def h4(d, rep):
-    return by_cost(d["takes"], literals, cost_of(rep, "main", "numerals"), software(d))
+def h4(d, takes, rep):
+    v, why = by_cost(takes, baked, cost_of(rep, "main", "numerals"), software(d))
+    out = max((literals(t["whole"]) - baked(t["whole"]) for t in takes), default=0)
+    return v, why + (f"; {out} more a take left out, not ours to change (three.js's bloom kernels, the protected scripts)" if out else "")
 
 
-def h5(d, rep):
-    v, why = by_cost(d["takes"], mismatches, cost_of(rep, "main", "repeat"), software(d))
-    k = [t["keyCheck"] for t in d["takes"]]
+def h5(d, takes, rep):
+    v, why = by_cost(takes, mismatches, cost_of(rep, "main", "repeat"), software(d))
+    k = [t["keyCheck"] for t in takes]
     g = max((x["sameTextGroups"] for x in k), default=0)
-    if v == NOGO and why == "none found":
+    if not g:
         n = max((x["distinctKeys"] for x in k), default=0)
-        covered = sorted({s for t in d["takes"] for s in t["scenes"]})
-        why = f"0 texts under more than one cache key, of up to {n} keys a take, over {len(covered)} scenes ({', '.join(covered)})"
+        covered = sorted({w["scene"] for t in takes for w in t["windows"]})
+        return v, f"0 texts under more than one cache key, of up to {n} keys a take, over {len(covered)} scenes ({', '.join(covered)})"
     # three numbers a shader material's text anew once nothing holds it: no other way of making the key would have kept these
-    gone = max((repeats(t["whole"], "another cache key, same text (released)") for t in d["takes"]), default=0)
-    return v, why + (f"; {g} text(s) under several keys, {gone} of the links after the earlier program had been released (three gives the same text a new id then: the release is the cause, not the key)" if g else "")
+    gone = max((repeats(t["whole"], "another cache key, same text (released)") for t in takes), default=0)
+    return v, f"{why}; {g} text(s) under several keys, {gone} of the links after the earlier program had been released (three gives the same text a new id then: the release is the cause, not the key)"
 
 
 TITLES = {"H1": "`impGeo` bake churn (`app.js:6662-6671`): the same program linked again after `bm.dispose()`",
@@ -171,21 +198,33 @@ TITLES = {"H1": "`impGeo` bake churn (`app.js:6662-6671`): the same program link
           "H5": "different cache keys, identical GLSL"}
 
 
+MODES = {"default": "a visitor's switches", "nopre": "every switch cold"}
+
+
 def verdicts(audits, replays):
+    """Each mode by itself: what a visitor meets, and what a switch costs when nothing was prepared."""
     per = {}
     for d in audits:
         rep = next((r for r in replays if r["browser"] == d["browser"] and software(r) == software(d)), None)
-        for h, f in (("H1", h1), ("H2", lambda d, r: h2(d)[:2]), ("H3", h3), ("H4", h4), ("H5", h5)):
-            per.setdefault(h, []).append((d, *f(d, rep)))
-    out = ["| | hypothesis | verdict | where | why |", "|---|---|---|---|---|"]
-    for h in TITLES:
-        L = per.get(h, [])
+        for m in MODES:
+            T = [t for t in d["takes"] if t["mode"] == m]
+            for h, f in (("H1", h1), ("H3", h3), ("H4", h4), ("H5", h5)):
+                per.setdefault((h, m), []).append((d, *(f(d, T, rep) if T else (PENDING, "this mode was not taken"))))
+        per.setdefault(("H2", "default"), []).append((d, *h2(d)[:2]))
+
+    def overall(L):
         # a real GPU's word counts over software GL's, and one GO is a GO
-        real = [x for x in L if not software(x[0])] or L
-        vs = {x[1] for x in real}
-        v = GO if GO in vs else PENDING if PENDING in vs else NOGO
-        for i, (d, vv, why) in enumerate(L):
-            out.append(f"| {h if not i else ''} | {TITLES[h] if not i else ''} | {f'**{v}**' if not i else ''} | {label(d)}: {vv} | {cell(why)} |")
+        vs = {x[1] for x in ([x for x in L if not software(x[0])] or L)}
+        return GO if GO in vs else PENDING if PENDING in vs else NOGO
+    out = ["| | hypothesis | " + " | ".join(f"{m}: {t}" for m, t in MODES.items()) + " |", "|---|---|---|---|"]
+    for h in TITLES:
+        c = [f"**{overall(per[h, m])}**" + (" (indicative only)" if h == "H2" else "") if (h, m) in per else "(what default is held against)" for m in MODES]
+        out.append(f"| {h} | {TITLES[h]} | {' | '.join(c)} |")
+    out += ["", "H2 is indicative only, whichever way it falls: the two modes hand the driver queues of different lengths, which alone moves a program's link to ready, and the ratio has no floor in ms.",
+            "", "| | mode | where | why |", "|---|---|---|---|"]
+    for h in TITLES:
+        for m in MODES:
+            out += [f"| {h} | {m} | {label(d)}: {v}{' (indicative only)' if h == 'H2' else ''} | {cell(why)} |" for d, v, why in per.get((h, m), [])]
     return out
 
 
@@ -247,13 +286,13 @@ def h5_table(audits):
 
 
 def replay_table(R):
-    out = ["| browser | programs | new | exact repeat | one number changed | new fs, seen vs | new fs, vs object shared | bake, new + drawn | bake, repeat + drawn |", "|---|---|---|---|---|---|---|---|---|"]
+    out = ["| browser | programs | new | exact repeat | one number changed | new fs, seen vs | new fs, vs object shared | bake, new + drawn | bake, repeat + drawn | bake, drawn again | bake, repeat alone |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in R:
         for k, c in r["classes"].items():
-            v = [f"{c[x]['median']:.1f} (p90 {c[x]['p90']:.1f})" if x in c else "–" for x in ("novel", "repeat", "numerals", "seenVs", "sharedVs", "novelDrawn", "repeatDrawn")]
+            v = [f"{c[x]['median']:.1f} (p90 {c[x]['p90']:.1f})" if x in c else "–" for x in ("novel", "repeat", "numerals", "seenVs", "sharedVs", "novelDrawn", "repeatDrawn", "warmDraw", "repeatNet")]
             out.append(f"| {r['browser']}{' (software GL)' if software(r) else ''} | {k} (n={c['novel']['n']}) | " + " | ".join(v) + " |")
         if r["batch"]:
-            out.append(f"| {r['browser']} | {r['batch'][0]['n']} new at once | {', '.join(num(float(b['perProgramMs'])) for b in r['batch'])} each | | | | | | |")
+            out.append(f"| {r['browser']} | {r['batch'][0]['n']} new at once | {', '.join(num(float(b['perProgramMs'])) for b in r['batch'])} each | | | | | | | | |")
     return out
 
 
@@ -291,6 +330,8 @@ def main():
                 continue
             if d.get("tool") == "shader-replay":
                 replays.append(d)
+                if d.get("cut"):
+                    notes.append(f"{x}: cut short ({d['cut']})")
             elif d.get("tool") == "shader-audit":
                 for t in d["takes"]:
                     if "whole" not in t:

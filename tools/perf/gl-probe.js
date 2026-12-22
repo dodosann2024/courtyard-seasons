@@ -91,8 +91,8 @@
     const r2 = x => Math.round(x * 100) / 100;
     A.rec = p => rec.get(p);
     /* the programs not known to be linked yet, asked with the browser's own call (no counter sees it): the ids of those still
-       linking; null where the driver cannot say (no KHR_parallel_shader_compile) */
-    A.sweep = () => {if (!P.par) return null;const out = [], t = r2(now());
+       linking; null where the driver cannot say (no KHR_parallel_shader_compile), and then none are kept for asking */
+    A.sweep = () => {if (!P.par) {live.clear();return null}const out = [], t = r2(now());
       for (const [r, [gl, p]] of live) {if (r.r !== undefined || r.rs !== undefined || r.b || gl.isContextLost()) {live.delete(r);continue}
         if (rawGP[window.WebGL2RenderingContext && gl instanceof WebGL2RenderingContext ? 1 : 0].call(gl, p, 0x91B1)) {r.rs = t;live.delete(r)} else out.push(r.id)}
       return out};

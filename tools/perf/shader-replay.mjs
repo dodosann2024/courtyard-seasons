@@ -8,7 +8,8 @@
 //   sharedVs:  as seenVs, with the vertex shader object already compiled attached again instead of compiled from its text
 // Every sample gives all five, so they compare pair by pair; every other sample takes seenVs and sharedVs first. main: programs the
 // scenes draw with; bake: the impostor bakes' (novel, repeat and numerals, and novelDrawn and repeatDrawn: with one triangle drawn and read
-// back, as a bake draws at once with the program it has just made). batch: all the main samples, new, handed over at once.
+// back, as a bake draws at once with the program it has just made; warmDraw: that draw and read again with the program already drawn
+// with, the mean of 8; repeatNet: repeatDrawn less its own warmDraw, what the repeat itself costs). batch: all the main samples, new, handed over at once.
 // Each text is made new by a factor of 1.000xxx on what it writes, drawn anew on each run, so no cache left on the machine can hold it;
 // on macOS the GPU's shader caches are emptied first as well. Except in those two no draw is made: what a driver leaves for the first draw is not in the times.
 // node tools/perf/shader-replay.mjs --sources a.json[,b.json] --browser webkit|chromium [--channel chrome] [--gpu-args] [--n 24] [--rounds 2] [--out file.json]
@@ -65,35 +66,38 @@ const info = await page.evaluate(used => {
      for that: each program is deleted once measured, and a pixel read back (after the deletion in the queue) before the next starts */
   const px = new Uint8Array(4), quiet = async () => {gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);await new Promise(r => setTimeout(r, 4))};
   const one = async (v, f, keep, draw) => {await quiet();const t = performance.now(), P = start(v, f);await done(P);
-    if (draw) {gl.useProgram(P.p);gl.drawArrays(gl.TRIANGLES, 0, 3);gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)}const ms = performance.now() - t;
-    gl.deleteProgram(P.p);gl.deleteShader(P.o[1]);if (!keep && typeof v === "string") gl.deleteShader(P.o[0]);return {ms, vs: P.o[0]}};
+    const tri = () => {gl.useProgram(P.p);gl.drawArrays(gl.TRIANGLES, 0, 3);gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)};if (draw) tri();const ms = performance.now() - t;
+    let warm;if (draw) {const t = performance.now();for (let i = 0; i < 8; i++) tri();warm = (performance.now() - t) / 8}
+    gl.deleteProgram(P.p);gl.deleteShader(P.o[1]);if (!keep && typeof v === "string") gl.deleteShader(P.o[0]);return {ms, warm, vs: P.o[0]}};
   const drop = P => {for (const s of P.o) gl.deleteShader(s);gl.deleteProgram(P.p)};
   window.__sample = async (s, flip) => {const o = {}, A = async () => {const v = vs(s.v, fresh()), f = fs(s.f, fresh());
         o.novel = (await one(v, f)).ms;o.repeat = (await one(v, f)).ms;o.numerals = (await one(v, fs(s.f, fresh()))).ms;
-        if (s.kind === "bake") {const v = vs(s.v, fresh()), f = fs(s.f, fresh());o.novelDrawn = (await one(v, f, false, true)).ms;o.repeatDrawn = (await one(v, f, false, true)).ms}},
+        if (s.kind === "bake") {const v = vs(s.v, fresh()), f = fs(s.f, fresh());o.novelDrawn = (await one(v, f, false, true)).ms;const d = await one(v, f, false, true);o.repeatDrawn = d.ms;o.warmDraw = d.warm;o.repeatNet = Math.max(0, d.ms - d.warm)}},
       B = async () => {if (!s.mate) return;const v = vs(s.v, fresh()), m = await one(v, fs(s.mate, fresh()), true);
         o.seenVs = (await one(v, fs(s.f, fresh()))).ms;o.sharedVs = (await one(m.vs, fs(s.f, fresh()))).ms;gl.deleteShader(m.vs)};
     if (flip) {await B();await A()} else {await A();await B()}return o};
   window.__batch = async L => {const T = L.map(s => [vs(s.v, fresh()), fs(s.f, fresh())]);await quiet();const t = performance.now(), Q = T.map(([v, f]) => start(v, f)), call = performance.now() - t;for (const P of Q) await done(P);const ms = performance.now() - t;Q.forEach(drop);return {n: L.length, ms, call}};
   return {renderer: (e ? gl.getParameter(e.UNMASKED_VENDOR_WEBGL) + " | " + gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + " | " + gl.getParameter(gl.VERSION), par}}, used);
 log("renderer:", info.renderer, "KHR_parallel_shader_compile:", info.par);
-const res = {tool: "shader-replay", browser: BR, version: browser.version(), platform: process.platform + "/" + process.arch, renderer: info.renderer, parallelCompile: info.par, rounds: ROUNDS, samples: [], batch: [], skipped: []};
+const res = {tool: "shader-replay", browser: BR, version: browser.version(), platform: process.platform + "/" + process.arch, renderer: info.renderer, parallelCompile: info.par, rounds: ROUNDS, samples: [], batch: [], skipped: [], cut: null};
+/* a page that stops answering ends the replay, with what it has: it would hold up every sample after it too */
+const ev = (f, a, s = 60) => Promise.race([page.evaluate(f, a), new Promise((_, j) => setTimeout(() => {res.cut = res.cut || `the page did not answer in ${s} s`;j(new Error(res.cut))}, s * 1000))]);
 /* the first programs of a process pay for the compiler's own start: thrown away */
-for (const s of main.slice(0, 2)) await page.evaluate(s => window.__sample(s, 0), s).catch(() => 0);
-for (let r = 0; r < ROUNDS; r++) {
-  for (const [i, s] of [...main, ...bake].entries()) try {const m = await page.evaluate(([s, f]) => window.__sample(s, f), [s, (i + r) % 2]);res.samples.push({round: r, kind: s.kind, nm: s.nm, kB: r2((s.vl + s.fl) / 1024), ...Object.fromEntries(Object.entries(m).map(([k, x]) => [k, r2(x)]))})}
+for (const s of main.slice(0, 2)) if (!res.cut) await ev(s => window.__sample(s, 0), s).catch(() => 0);
+for (let r = 0; r < ROUNDS && !res.cut; r++) {
+  for (const [i, s] of [...main, ...bake].entries()) if (!res.cut) try {const m = await ev(([s, f]) => window.__sample(s, f), [s, (i + r) % 2]);res.samples.push({round: r, kind: s.kind, nm: s.nm, kB: r2((s.vl + s.fl) / 1024), ...Object.fromEntries(Object.entries(m).map(([k, x]) => [k, r2(x)]))})}
     catch (e) {res.skipped.push({v: s.v, f: s.f, err: e.message.slice(0, 300)});log("skipped", s.nm, e.message.slice(0, 200))}
   const ok = main.filter(s => !res.skipped.some(q => q.v === s.v && q.f === s.f));
-  if (ok.length) try {const b = await page.evaluate(L => window.__batch(L), ok);res.batch.push({n: b.n, ms: r2(b.ms), callMs: r2(b.call), perProgramMs: r2(b.ms / b.n)})} catch (e) {log("batch:", e.message)}}
+  if (ok.length && !res.cut) try {const b = await ev(L => window.__batch(L), ok, 180);res.batch.push({n: b.n, ms: r2(b.ms), callMs: r2(b.call), perProgramMs: r2(b.ms / b.n)})} catch (e) {log("batch:", e.message)}}
 const q = (a, p) => {const s = [...a].sort((x, y) => x - y);return s.length ? r2(s[Math.min(s.length - 1, Math.floor(p * s.length))]) : null};
 res.classes = {};res.ratios = {};
 for (const k of ["main", "bake"]) {const S = res.samples.filter(s => s.kind === k);if (!S.length) continue;res.classes[k] = {};
-  for (const c of ["novel", "repeat", "numerals", "seenVs", "sharedVs", "novelDrawn", "repeatDrawn"]) {const V = S.map(s => s[c]).filter(x => x !== undefined);if (V.length) res.classes[k][c] = {n: V.length, median: q(V, .5), mean: r2(V.reduce((a, b) => a + b, 0) / V.length), p90: q(V, .9), byRound: Array.from({length: ROUNDS}, (_, r) => q(S.filter(s => s.round === r && s[c] !== undefined).map(s => s[c]), .5))}}
+  for (const c of ["novel", "repeat", "numerals", "seenVs", "sharedVs", "novelDrawn", "repeatDrawn", "warmDraw", "repeatNet"]) {const V = S.map(s => s[c]).filter(x => x !== undefined);if (V.length) res.classes[k][c] = {n: V.length, median: q(V, .5), mean: r2(V.reduce((a, b) => a + b, 0) / V.length), p90: q(V, .9), byRound: Array.from({length: ROUNDS}, (_, r) => q(S.filter(s => s.round === r && s[c] !== undefined).map(s => s[c]), .5))}}
   /* pair by pair, then the median: a sample's size does not count in it */
   const R = (a, b) => q(S.filter(s => s[a] !== undefined && s[b] > 0).map(s => s[a] / s[b]), .5);
   res.ratios[k] = {repeatToNovel: R("repeat", "novel"), numeralsToNovel: R("numerals", "novel"), seenVsToNovel: R("seenVs", "novel"), sharedVsToSeenVs: R("sharedVs", "seenVs")}}
 fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
 for (const k in res.classes) log(k, Object.entries(res.classes[k]).map(([c, v]) => `${c} ${v.median} ms`).join(", "), JSON.stringify(res.ratios[k]));
-log("batch", JSON.stringify(res.batch));log("saved", OUT);
+if (res.cut) log("cut short:", res.cut);log("batch", JSON.stringify(res.batch));log("saved", OUT);
 await Promise.race([browser.close(), new Promise(r => setTimeout(r, 20000))]);
 process.exit(res.samples.length ? 0 : 3);

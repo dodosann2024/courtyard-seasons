@@ -5596,6 +5596,9 @@ function CYidle(ms=6e3){const gl=Cn.getContext();if(!(typeof WebGL2RenderingCont
 /* with KHR_parallel_shader_compile a program is collected only once the driver reports it linked: collecting it earlier
    makes the page wait for the link (seconds on a phone with many); a driver that never reports is given a minute */
 const CYLATE=6e4;
+/* the early night pass's programs being linked (n: a batch is, t: since when) and how many a batch has: the driver links one at
+   a time, so whatever is linked for the frame meanwhile (an impostor's bake, the reflection, the page turn) waits behind them all */
+var CYnp={n:0,t:0};const CYNF=2;
 async function CYlink(pg,on=()=>!0,p){const G=[...pg];let PAR=!1;try{PAR=!!Cn.extensions.has("KHR_parallel_shader_compile")}catch(e){}
   !PAR&&G.length&&await CYidle(kn?9e3:6e3);
   const g0=G.length||1,t0=performance.now();
@@ -5719,13 +5722,22 @@ async function CYwarm(on,p,all,bg,lk,zf){const SK=new Set(bg||[]);const WT=bg?[]
     try{if(pd){XrefInit();Cn.shadowMap.needsUpdate=!0;XrefDraw(pd.G,pd);XW.need=1;ph("reflection")}Cn.shadowMap.needsUpdate=!0;Ta.render()}finally{Cn.shadowMap.autoUpdate=au;Cn.shadowMap.needsUpdate=nu}}ph("frame");
   p(.97);if(window.__cyFence)await window.__cyFence(2e4);ph("fence");p(1);
   /* a walled yard shown by day: its night state's programs (every lamp in) are handed to the driver from the next frame on,
-     not waited for, so its shader cache holds them by the time the yard is shown in that state (at dusk, or once the desert
+     CYNF at a time and none while the triangle budget has work (its bakes link programs the page waits for; budPump in turn
+     holds them while a batch links), so its shader cache holds them by the time the yard is shown in that state (at dusk, or once the desert
      or the savanna has turned the sky to sunset). A first visit in that state otherwise compiles each of them anew, one after
      another, while its switch waits (seconds on Metal) */
   if(!bg&&!zf&&PAR&&CYzl.m==="D"&&ms.some(o=>CYzl.yd(o)))CYtick().then(async()=>{
-    for(let i=0;i<L[0].length&&on()&&CYzl.m==="D";){const t=performance.now(),prt=Cn.getRenderTarget();Cn.setRenderTarget(rt);CYzl.f="N";
-      try{for(;i<L[0].length&&performance.now()-t<bud();){const B=L[0].slice(i,i+8);i+=B.length;Cn.compile({traverse:f=>{for(const o of B)f(o)},traverseVisible(){}},De,Jt)}}
-      finally{CYzl.f=null;Cn.setRenderTarget(prt)}await CYtick()}
+    const NP=new Set,gl=Cn.getContext();
+    for(let i=0;i<L[0].length&&on()&&CYzl.m==="D";){const S=window.__XP&&window.__XP.S;
+      if(S&&S.bq>0){await CYtick();continue}
+      const t=performance.now(),prt=Cn.getRenderTarget(),np=Cn.info.programs.length;Cn.setRenderTarget(rt);CYzl.f="N";CYpg=NP;
+      try{for(;i<L[0].length&&performance.now()-t<bud()&&Cn.info.programs.length-np<CYNF;i++){const o=L[0][i];Cn.compile({traverse:f=>f(o),traverseVisible(){}},De,Jt)}}
+      finally{CYpg=null;CYzl.f=null;Cn.setRenderTarget(prt)}
+      /* waited for whatever on() says: a switch's own bakes are then held behind this one batch at most */
+      if(Cn.info.programs.length>np){CYnp.n++;CYnp.t=performance.now();
+        try{for(const t1=performance.now();NP.size&&!gl.isContextLost()&&performance.now()-t1<8e3;){await CYtick();for(const g of NP)g.isReady()&&NP.delete(g)}}
+        finally{NP.clear();CYnp.n--}}
+      else{NP.clear();await CYtick()}}
     WT.push(["night p"+Cn.info.programs.length,performance.now()])});
   return on()}
 /* the scene as it is with another yard in view (bg: what a scene made ready in the background has its programs made, textures
@@ -6746,7 +6758,7 @@ function XPinit(){
       const I=want?impGeo(g,M):null;lodInst(y,o,gHi,gLo,f,fl&&gLo!==gHi?BUD.fb:1,I);r.lo+=triN(gLo)*Math.round(k*f)})}
   /* fu: from the frame, which takes up a mesh no sooner than two frames after it is queued, once the yard's season has put its
      colours in (the budget reads instance colours to tell flower beds) */
-  function budPump(fu){try{impPoll()}catch(e){window.__XPerr=e;IMP.shift()}S.bq=BQ.length+IMP.length+GJ.pend;if(!BQ.length)return;S.bud=S.bud||{};const t0=performance.now();
+  function budPump(fu){try{impPoll()}catch(e){window.__XPerr=e;IMP.shift()}S.bq=BQ.length+IMP.length+GJ.pend;if(!BQ.length||CYnp.n&&performance.now()-CYnp.t<1e4)return;S.bud=S.bud||{};const t0=performance.now();
     while(BQ.length&&performance.now()-t0<BUD.ms){const it0=BQ[0],[o,y,sg,Q,G,df]=it0,t1=performance.now();if(fu&&it0[6]>=S.fr-1)break;if(G){let d=true;try{d=G.next().done}catch(e){window.__XPerr=e}if(d){const i=BQ.indexOf(it0);i>=0&&BQ.splice(i,1)}}else{BQ.shift();try{bud1(o,y,sg,Q,df)}catch(e){window.__XPerr=e}}const dt=performance.now()-t1,r=S.bud[y];if(r){r.ms=+(r.ms+dt).toFixed(1);r.max=Math.max(r.max,+dt.toFixed(1))}}
     S.bq=BQ.length+IMP.length+GJ.pend}
   const _cp=new P();

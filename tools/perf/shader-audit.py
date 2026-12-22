@@ -70,7 +70,9 @@ def by_cost(takes, count, cost, soft):
     """GO when count x cost reaches SWITCH_MS in a switch or TOUR_MS over a whole take."""
     sw = max(((count(w), f"{t['order']}/{t['mode']} to {w['scene']}") for t in takes for w in windows(t, "switch")), default=(0, "–"))
     tour = max(((count(t["whole"]), f"{t['order']}/{t['mode']}") for t in takes), default=(0, "–"))
-    txt = f"{sw[0]} in the worst switch ({sw[1]}), {tour[0]} in the worst take ({tour[1]})"
+    visitor = max((count(w) for t in takes if t["mode"] == "default" for w in windows(t, "switch")), default=sw[0])
+    also = f"; at most {visitor} in a default-mode switch" if visitor != sw[0] else ""
+    txt = f"{sw[0]} in the worst switch ({sw[1]}{also}), {tour[0]} in the worst take ({tour[1]})"
     if not tour[0]:
         return NOGO, "none found"
     need = min(lim / n for lim, n in ((SWITCH_MS, sw[0]), (TOUR_MS, tour[0])) if n)
@@ -157,7 +159,9 @@ def h5(d, rep):
         n = max((x["distinctKeys"] for x in k), default=0)
         covered = sorted({s for t in d["takes"] for s in t["scenes"]})
         why = f"0 texts under more than one cache key, of up to {n} keys a take, over {len(covered)} scenes ({', '.join(covered)})"
-    return v, f"{why}{f'; {g} texts under several keys' if g else ''}"
+    # three numbers a shader material's text anew once nothing holds it: no other way of making the key would have kept these
+    gone = max((repeats(t["whole"], "another cache key, same text (released)") for t in d["takes"]), default=0)
+    return v, why + (f"; {g} text(s) under several keys, {gone} of the links after the earlier program had been released (three gives the same text a new id then: the release is the cause, not the key)" if g else "")
 
 
 TITLES = {"H1": "`impGeo` bake churn (`app.js:6662-6671`): the same program linked again after `bm.dispose()`",

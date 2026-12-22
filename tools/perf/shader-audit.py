@@ -7,7 +7,9 @@ Files are told apart by what is in them; one that is missing or cut short is rep
 
 A verdict is only given on a real GPU: on software GL, or with links made to look slow (--fake-par), the counts hold and the
 times do not, so it is PENDING, with the cost per program it would take. A count of nothing is a NO-GO anywhere. The two modes get
-a verdict each, over the switches only: what is linked in the background during a stay keeps nobody waiting."""
+a verdict each, over the switches only: what is linked in the background during a stay keeps nobody waiting. The exception is a
+bake's repeat stuck behind the night pass's links: the bake waits for it there and then, in a stay too, so those stalls are
+reported by themselves, over whole takes, and never averaged into the verdict on the repeats' own cost."""
 import json
 import re
 import statistics
@@ -19,10 +21,16 @@ ELEVATED = 1.25                # "elevated": at least this much more
 PROTECTED = ("desert", "sea")  # call sites in the protected scripts
 MIN_MATCHED = 5                # programs a switch must share between its two takes to be compared
 GO, NOGO, PENDING = "GO", "NO-GO", "PENDING"
+SEEN, NOTSEEN = "SEEN", "NOT SEEN"  # a stall is an observation, not a go: what to do about it is another change's question
+NIGHT = ("night", "bgNight")
 
 
 def med(a):
     return statistics.median(a) if a else None
+
+
+def p90(a):
+    return sorted(a)[min(len(a) - 1, int(len(a) * .9))] if a else None
 
 
 def num(x, unit=""):
@@ -73,8 +81,50 @@ def baked(w):
     return sum(g["n"] for g in w["nearDup"] if g["cause"] == "baked literal" and g["origin"] not in PROTECTED and "KERNEL_RADIUS" not in g["at"])
 
 
-def bake_wait(w):
-    return sum(g["syncMs"] for g in w["dupGroups"] if g["cause"].startswith("impGeo"))
+def waited(p):
+    """What the page itself waited on a program: compileShader, linkProgram and the first query that blocks."""
+    return (p["cp"] or 0) + (p["lk"] or 0) + (p["b"][2] if p["b"] else 0)
+
+
+def baked_wait(t, w):
+    """(at least, at most) what the page waited on the programs baked() counts. The groups do not name their programs, so it is the
+    shortest and the longest waits among the window's new programs of that material (and call site, where the group is one program)."""
+    R, seen, new = rows(t), set(), []
+    for i, p in enumerate(R[:w["range"][1]]):
+        if (p["v"], p["f"]) not in seen and i >= w["range"][0]:
+            new.append(p)
+        seen.add((p["v"], p["f"]))
+    lo = hi = 0
+    for g in w["nearDup"]:
+        if baked({"nearDup": [g]}):
+            c = sorted(waited(p) for p in new if (p["nm"] or "") == g["name"] and (g["n"] > 1 or p["o"] == g["origin"]))
+            lo, hi = lo + sum(c[:g["n"]]), hi + sum(c[-g["n"]:])
+    return lo, hi
+
+
+def bake_repeats(t):
+    """Each repeat of a bake's program after bm.dispose(): its index, what the page waited on it, and the programs of its context
+    linked before it and not known to be done when it was linked, by call site. Done is when the page's poll, a query that waited
+    or the audit's own sweep first said so. The sweep only looks now and then, so "still linking" is at most: the ones that follow
+    a stall count as pending too, though the stall has emptied the queue."""
+    R, seen, out = rows(t), set(), []
+    pairs = {g["pair"] for g in t["whole"]["dupGroups"] if g["cause"].startswith("impGeo")}
+    for i, p in enumerate(R):
+        k = f"{p['v']}+{p['f']}"
+        if p["o"] == "bake" and k in pairs and k in seen:
+            ahead = {}
+            for q in R[:i]:
+                done = [x for x in (q["r"], q["rs"], q["b"] and q["b"][1] + q["b"][2]) if x is not None]
+                if q["c"] == p["c"] and not (q["x"] is not None and q["x"] <= p["t"]) and not (done and min(done) <= p["t"]):
+                    ahead[q["o"]] = ahead.get(q["o"], 0) + 1
+            out.append({"i": i, "ms": waited(p), "ahead": ahead})
+        seen.add(k)
+    return out
+
+
+def idle_waits(d):
+    """The bake's repeats linked with nothing pending, over all of a browser's takes: an idle queue is the same in either mode."""
+    return [b["ms"] for t in d["takes"] for b in bake_repeats(t) if not b["ahead"]] if d.get("parallelCompile") else []
 
 
 def in_switches(takes, f):
@@ -84,9 +134,9 @@ def in_switches(takes, f):
     return sw, max(((sum(f(w) for w in windows(t, "switch")), t["order"]) for t in takes), default=(0, "–"))
 
 
-def by_cost(takes, count, cost, soft, wait=None):
-    """GO when count x cost reaches SWITCH_MS in a switch or TOUR_MS over a take's switches; with wait (what the page itself was
-    seen to wait on them) only where that reaches it too."""
+def by_cost(takes, count, cost, soft, wait=None, how="the page was seen to wait"):
+    """GO when count x cost reaches SWITCH_MS in a switch or TOUR_MS over a take's switches; with wait (take, window -> at least and
+    at most what the page itself waited on them) only where that reaches it too: the driver's time alone holds nobody up."""
     sw, tour = in_switches(takes, count)
     whole = max((count(t["whole"]) for t in takes), default=0)
     if not tour[0]:
@@ -96,16 +146,20 @@ def by_cost(takes, count, cost, soft, wait=None):
     if cost is None or soft:
         return PENDING, f"{txt}; GO needs {need:.1f} ms or more each" + (", and the page seen waiting as long" if wait else "")
     txt += f"; at {cost:.1f} ms each: {sw[0] * cost:.0f} ms and {tour[0] * cost:.0f} ms (GO from {SWITCH_MS} or {TOUR_MS})"
-    # (the replay's ms, the page's ms, the threshold) of each switch and of each take's switches together
-    ms = [(count(w) * cost, wait(w) if wait else None, SWITCH_MS) for t in takes for w in windows(t, "switch")]
-    ms += [(sum(count(w) for w in windows(t, "switch")) * cost, sum(wait(w) for w in windows(t, "switch")) if wait else None, TOUR_MS) for t in takes]
+    # (the replay's ms, the page's at least and at most, the threshold) of each switch and of each take's switches together
+    ms, most = [], [0, 0]
+    for t in takes:
+        W = [(count(w) * cost, *(wait(t, w) if wait else (0, 0))) for w in windows(t, "switch")]
+        ms += [(*x, SWITCH_MS) for x in W] + [(*(sum(c) for c in zip(*W)), TOUR_MS)] if W else []
+        most = [max([most[0]] + [x[2] for x in W]), max(most[1], sum(x[2] for x in W))]
     if not wait:
-        return (GO if any(a >= lim for a, _, lim in ms) else NOGO), txt
-    psw, ptour = in_switches(takes, wait)
-    txt += f"; the page was seen to wait {psw[0]:.0f} ms and {ptour[0]:.0f} ms on them"
-    if any(a >= lim and b >= lim for a, b, lim in ms):
+        return (GO if any(a >= lim for a, _, _, lim in ms) else NOGO), txt
+    txt += f"; {how} {most[0]:.0f} ms and {most[1]:.0f} ms on them"
+    if any(a >= lim and lo >= lim for a, lo, _, lim in ms):
         return GO, txt + ": both reach it"
-    a, b = any(a >= lim for a, _, lim in ms), any(b >= lim for _, b, lim in ms)
+    if any(a >= lim and hi >= lim for a, _, hi, lim in ms):
+        return PENDING, txt + ": that may be other programs' wait"
+    a, b = any(a >= lim for a, _, _, lim in ms), any(hi >= lim for _, _, hi, lim in ms)
     return NOGO, txt + (": the two do not agree" if a or b else "")
 
 
@@ -115,7 +169,41 @@ def cost_of(rep, kind, cls):
 
 
 def h1(d, takes, rep):
-    return by_cost(takes, lambda w: repeats(w, "impGeo"), cost_of(rep, "bake", "repeatNet"), software(d), bake_wait)
+    """The churn itself: what a repeat costs when nothing else holds the driver. The page's side is its typical wait on an idle
+    queue for every repeat; what the ones behind a queue waited is h1_stall's."""
+    idle, n = idle_waits(d), lambda w: repeats(w, "impGeo")
+    if software(d) or not in_switches(takes, n)[1][0]:
+        return by_cost(takes, n, None, True, True)
+    if not idle:
+        return PENDING, by_cost(takes, n, None, True, True)[1] + "; no repeat was linked on a queue known to be idle"
+    each = med(idle)
+    v, why = by_cost(takes, n, cost_of(rep, "bake", "repeatNet"), False, lambda t, w: (n(w) * each,) * 2,
+                     f"on an idle queue the page waits {each:.1f} ms on one (median of {len(idle)} over both modes; p90 {p90(idle):.1f}, most {max(idle):.0f}), so")
+    raw = [[sum(b["ms"] for b in B if w["range"][0] <= b["i"] < w["range"][1] and not b["ahead"]) for w in windows(t, "switch")] for t in takes for B in [bake_repeats(t)]]
+    return v, why + f"; as seen, the idle ones' waits add up to {max((x for W in raw for x in W), default=0):.0f} ms in a switch and {max(map(sum, raw), default=0):.0f} ms over a take's, the few long ones included"
+
+
+def h1_stall(d, takes):
+    """The same repeats linked while other programs were still linking: the page asks at once, and waits for all that is ahead."""
+    if not d.get("parallelCompile"):
+        return PENDING, "this driver does not say when a link is done", 0
+    B = [(b, t, next((w for w in t["windows"] if w["range"][0] <= b["i"] < w["range"][1]), None)) for t in takes for b in bake_repeats(t)]
+    P = sorted((x for x in B if x[0]["ahead"]), key=lambda x: -x[0]["ms"])
+    txt = f"{len(P)} of {len(B)} repeats in {len(takes)} take(s) were linked with other links still pending"
+    if software(d):
+        return PENDING, txt + "; how long they waited means nothing here", 0
+    hit = [x for x in P if x[0]["ms"] >= SWITCH_MS]
+    if not hit:
+        return NOTSEEN, txt + (f"; none waited {SWITCH_MS} ms (most {P[0][0]['ms']:.0f})" if P else ""), 0
+
+    def one(b, t, w):
+        k = sum(b["ahead"].get(o, 0) for o in NIGHT)
+        n = sum(b["ahead"].values())
+        at = {"switch": "the switch to", "dwell": "the stay in"}.get(w and w["window"], "the boot of")
+        return f"{b['ms']:.0f} ms in {at} {w['scene'] if w else '?'} ({t['order']}), {k} night" + (f" and {n - k} other" if n > k else "") + " ahead"
+    rest = [x[0]["ms"] for x in P[len(hit):]]
+    return SEEN, (f"{txt}; {len(hit)} of them waited {SWITCH_MS} ms or more: " + "; ".join(one(*x) for x in hit[:6]) + (f"; and {len(hit) - 6} more" if len(hit) > 6 else "")
+                  + (f". The other {len(rest)}: median {med(rest):.1f} ms, most {max(rest):.0f}" if rest else "")), hit[0][0]["ms"]
 
 
 def h2(d):
@@ -173,7 +261,7 @@ def h3(d, takes, rep):
 
 
 def h4(d, takes, rep):
-    v, why = by_cost(takes, baked, cost_of(rep, "main", "numerals"), software(d))
+    v, why = by_cost(takes, baked, cost_of(rep, "main", "numerals"), software(d), baked_wait, "the page was seen to wait at most")
     out = max((literals(t["whole"]) - baked(t["whole"]) for t in takes), default=0)
     return v, why + (f"; {out} more a take left out, not ours to change (three.js's bloom kernels, the protected scripts)" if out else "")
 
@@ -192,6 +280,7 @@ def h5(d, takes, rep):
 
 
 TITLES = {"H1": "`impGeo` bake churn (`app.js:6662-6671`): the same program linked again after `bm.dispose()`",
+          "H1 stall": f"the same links made while the night pass is still linking: waits of {SWITCH_MS} ms or more behind it, over whole takes (an observation, not a go)",
           "H2": "the night pass still linking under a switch (`:5725-5729`, `:5800-5809`)",
           "H3": "stage sharing (`:3623-3654`): a vertex source compiled again for each fragment source",
           "H4": "numbers baked into the text (`:5524`, `:6674`, `:4646`), expected NO-GO",
@@ -210,21 +299,22 @@ def verdicts(audits, replays):
             T = [t for t in d["takes"] if t["mode"] == m]
             for h, f in (("H1", h1), ("H3", h3), ("H4", h4), ("H5", h5)):
                 per.setdefault((h, m), []).append((d, *(f(d, T, rep) if T else (PENDING, "this mode was not taken"))))
+            per.setdefault(("H1 stall", m), []).append((d, *(h1_stall(d, T) if T else (PENDING, "this mode was not taken", 0))))
         per.setdefault(("H2", "default"), []).append((d, *h2(d)[:2]))
 
     def overall(L):
         # a real GPU's word counts over software GL's, and one GO is a GO
         vs = {x[1] for x in ([x for x in L if not software(x[0])] or L)}
-        return GO if GO in vs else PENDING if PENDING in vs else NOGO
+        return next((v for v in (SEEN, GO, PENDING, NOTSEEN) if v in vs), NOGO)
     out = ["| | hypothesis | " + " | ".join(f"{m}: {t}" for m, t in MODES.items()) + " |", "|---|---|---|---|"]
     for h in TITLES:
-        c = [f"**{overall(per[h, m])}**" + (" (indicative only)" if h == "H2" else "") if (h, m) in per else "(what default is held against)" for m in MODES]
+        c = [f"**{overall(per[h, m])}**" + (" (indicative only)" if h == "H2" else f", up to {max(x[3] for x in per[h, m]):.0f} ms" if overall(per[h, m]) == SEEN else "") if (h, m) in per else "(what default is held against)" for m in MODES]
         out.append(f"| {h} | {TITLES[h]} | {' | '.join(c)} |")
     out += ["", "H2 is indicative only, whichever way it falls: the two modes hand the driver queues of different lengths, which alone moves a program's link to ready, and the ratio has no floor in ms.",
             "", "| | mode | where | why |", "|---|---|---|---|"]
     for h in TITLES:
         for m in MODES:
-            out += [f"| {h} | {m} | {label(d)}: {v}{' (indicative only)' if h == 'H2' else ''} | {cell(why)} |" for d, v, why in per.get((h, m), [])]
+            out += [f"| {h} | {m} | {label(d)}: {v}{' (indicative only)' if h == 'H2' else ''} | {cell(why)} |" for d, v, why, *_ in per.get((h, m), [])]
     return out
 
 
@@ -380,4 +470,5 @@ def main():
             fh.write(text + "\n")
 
 
-main()
+if __name__ == "__main__":
+    main()

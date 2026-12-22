@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      shader_audit:
+        description: "Also run the shader compile audit, after the profile (up to 55 more minutes)"
+        type: boolean
+        default: false
 # one run going and one waiting per branch: a newer push replaces the one waiting (macOS arm64 runners are scarce)
 concurrency:
   group: real-perf-${{ github.ref }}
@@ -181,11 +186,12 @@ jobs:
         with:
           name: shots-webkit
           path: shots
+      # only when asked for (Run workflow, with shader_audit ticked): macOS runners are scarce, and a pull request does not need it.
       # informational, after everything else and never gating (each part goes on if another fails, and stops by itself in time):
       # what the app compiles and why, per switch (counts), and what a program of each kind costs on this GPU, which turns the
       # counts into milliseconds; the summary gives a go or a no-go per hypothesis
       - name: Shader audit (informational)
-        if: always()
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.shader_audit == true }}
         continue-on-error: true
         timeout-minutes: 55
         run: |
@@ -201,7 +207,7 @@ jobs:
           cat shader-audit.md >> "$GITHUB_STEP_SUMMARY"
           exit 0
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.shader_audit == true }}
         continue-on-error: true
         with:
           name: shader-audit

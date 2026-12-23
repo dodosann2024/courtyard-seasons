@@ -138,6 +138,13 @@ jobs:
         run: |
           tools/perf/gpu-cache.sh
           node tools/perf/real-perf.mjs --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-chrome.json
+      # one take each and no warm-up: the first carries the first-run slowness, so it counts against the build under test, not for it
+      - name: Chrome (ANGLE on Metal) (main)
+        timeout-minutes: 50
+        if: always()
+        run: |
+          tools/perf/gpu-cache.sh
+          node tools/perf/real-perf.mjs --root base --browser chromium --channel chrome --gpu-args --orbit 30 --out perf-main-chrome.json
       - name: Before/after
         if: always()
         run: |

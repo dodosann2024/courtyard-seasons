@@ -10,8 +10,13 @@
     readMs: 0, drawMs: 0, progs: 0, texBytes: 0, bufAlive: 0, texN: 0, ctx: 0, cpl: 0, cplMs: 0, intro: 0, introMs: 0, syncW: 0, syncN: 0, blk: 0};
   const P = window.__glp = {C, frames: [], marks: [], lt: [], slow: [], lk: [], renderer: "", t0: now()};
   const src = new WeakMap(), att = new WeakMap();
-  /* a GL call that held the page over 40 ms: where it was called from (WebKit has no profiler here; this is its attribution) */
-  const slow = (n, t0) => {const d = now() - t0;if (d > 40 && P.slow.length < 400) P.slow.push({n, ms: Math.round(d), t: Math.round(t0), st: (new Error().stack || "").split("\n").slice(2, 18).map(x => x.trim().replace(/https?:\/\/[^/]+\//, "")).join(" < ")})};
+  /* a GL call that held the page over 40 ms: where it was called from (WebKit has no profiler here; this is its attribution).
+     Chromium keeps 10 frames of a stack by default, which end inside three.js: the limit is raised for this capture only */
+  const slow = (n, t0) => {const d = now() - t0;if (!(d > 40 && P.slow.length < 400)) return;
+    const l = Error.stackTraceLimit, up = !(l >= 64);let L;
+    if (up) Error.stackTraceLimit = 64;try {L = (new Error().stack || "").split("\n")} finally {if (up) Error.stackTraceLimit = l}
+    const i = /^Error\b/.test(L[0]) ? 3 : 2;
+    P.slow.push({n, ms: Math.round(d), t: Math.round(t0), st: L.slice(i, i + 16).map(x => x.trim().replace(/https?:\/\/[^/]+\//, "")).join(" < ")})};
   const tex = new WeakMap(), buf = new WeakMap(), bound = new WeakMap();
   const st = gl => {let s = bound.get(gl);if (!s) {s = {unit: 0, t: {}, b: {}};bound.set(gl, s)}return s};
   const triN = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;

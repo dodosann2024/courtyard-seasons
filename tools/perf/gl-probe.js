@@ -18,6 +18,14 @@
   const texSet = (gl, target, bytes) => {const s = st(gl), k = s.unit + ":" + (target === gl.TEXTURE_CUBE_MAP_POSITIVE_X || (target > 34068 && target < 34075) ? gl.TEXTURE_CUBE_MAP : target), t = s.t[k];
     if (!t) return;const o = tex.get(t) || 0;tex.set(t, bytes);C.texBytes += bytes - o};
   const dim = a => {for (const x of a) if (x && typeof x === "object" && ("width" in x || "videoWidth" in x)) return [x.videoWidth || x.naturalWidth || x.width || 0, x.videoHeight || x.naturalHeight || x.height || 0];return null};
+  /* P.pending(): how many of the page's programs the driver has not reported linked yet, asked with the browser's own call (no
+     counter above sees it). 0 where the driver cannot say (no KHR_parallel_shader_compile). The extension is asked for on each
+     context: the query is an invalid enum on one that never did (the page turn's), and its program would count for good */
+  const rawGP = [window.WebGLRenderingContext, window.WebGL2RenderingContext].map(K => K && K.prototype.getProgramParameter), unl = new Map();
+  P.pending = () => {if (!P.par) {unl.clear();return 0}
+    for (const [p, gl] of unl) if (gl.isContextLost() || !gl.getExtension("KHR_parallel_shader_compile") ||
+      rawGP[window.WebGL2RenderingContext && gl instanceof WebGL2RenderingContext ? 1 : 0].call(gl, p, 0x91B1)) unl.delete(p);
+    return unl.size};
   function wrap(proto) {
     if (!proto) return;
     const W = (name, f) => {const o = proto[name];if (o) proto[name] = function (...a) {return f.call(this, o, a)}};
@@ -29,7 +37,7 @@
     W("compileShader", function (o, a) {C.compile++;return o.apply(this, a)});
     W("linkProgram", function (o, a) {C.link++;return o.apply(this, a)});
     W("createProgram", function (o, a) {C.progs++;return o.apply(this, a)});
-    W("deleteProgram", function (o, a) {if (a[0]) C.progs--;return o.apply(this, a)});
+    W("deleteProgram", function (o, a) {if (a[0]) C.progs--;unl.delete(a[0]);return o.apply(this, a)});
     for (const n of ["getProgramParameter", "getShaderParameter", "getProgramInfoLog", "getShaderInfoLog"])
       W(n, function (o, a) {const t = now();try {return o.apply(this, a)} finally {const d = now() - t;C.progSyncMs += d;slow(n, t);
         if (n === "getProgramParameter" && a[1] === 0x91B1) {C.cpl++;C.cplMs += d} else {C.intro++;C.introMs += d}}});
@@ -40,7 +48,7 @@
     W("shaderSource", function (o, a) {let x = 2166136261;const s = a[1] || "";for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
       src.set(a[0], (x >>> 0).toString(36));return o.apply(this, a)});
     W("attachShader", function (o, a) {(att.get(a[0]) || att.set(a[0], []).get(a[0])).push(a[1]);return o.apply(this, a)});
-    W("linkProgram", function (o, a) {P.lk.push([Math.round(now()), (att.get(a[0]) || []).map(s => src.get(s)).join("+")]);if (P.lk.length > 20000) P.lk.shift();return o.apply(this, a)});
+    W("linkProgram", function (o, a) {P.lk.push([Math.round(now()), (att.get(a[0]) || []).map(s => src.get(s)).join("+")]);if (P.lk.length > 20000) P.lk.shift();if (a[0]) unl.set(a[0], this);return o.apply(this, a)});
     W("activeTexture", function (o, a) {st(this).unit = a[0];return o.apply(this, a)});
     W("bindTexture", function (o, a) {st(this).t[st(this).unit + ":" + a[0]] = a[1];return o.apply(this, a)});
     W("createTexture", function (o, a) {C.texN++;return o.apply(this, a)});
@@ -77,7 +85,6 @@
        stack (index into P.au.stacks: "file:line" from the innermost frame, "~" before an async one), n completion polls,
        r when a poll first read true, b the first query that waits for the link [name, start, ms], u first useProgram, x deletion,
        rs when the audit's own sweep first found it linked (kept apart from r: nothing the page does polls those), z what P.au.tag returns at the link */
-  const rawGP = window.__glpAudit ? [window.WebGLRenderingContext, window.WebGL2RenderingContext].map(K => K && K.prototype.getProgramParameter) : null;
   function audit() {
     if (!(Error.stackTraceLimit >= 64)) Error.stackTraceLimit = 64; // Chromium's 10 end inside three.js
     const A = P.au = {progs: [], src: Object.create(null), stacks: [], tag: null}, shOf = new WeakMap(), at2 = new WeakMap(), rec = new WeakMap(), live = new Map(), ctx = new WeakMap(), stI = new Map();

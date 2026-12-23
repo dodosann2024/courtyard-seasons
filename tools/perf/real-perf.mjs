@@ -7,6 +7,10 @@
 // Per phase: time to first frame and to interactive, frames (p50/p95/p99 frame time, frames over 33 and 50 ms, the longest),
 // draw calls and triangles per frame, programs linked and the time spent waiting on them, texture and buffer uploads, GPU
 // bytes alive, network bytes; on Chromium also long tasks and a CPU profile per phase (top self time by function, GC).
+// A visit to a walled yard (first, cold) ends once its early night pass is linked, so that whatever the build, the pass's programs
+// are in the browser's shader cache for the switches; that wait comes after everything else of the visit is taken, and is recorded apart
+// (tail: ms, the app's programs and those still linking at its end, whether the pass's mark was seen, the GL stalls in it; null
+// for the other scenes and without KHR_parallel_shader_compile, where the app has no such pass)
 // node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
 //   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8] [--pipe] [--query "&k=v"]
 // Each switch also records where its time from the new yard's ready to its first live frame goes (rl: the steps ui.js marks,
@@ -152,6 +156,18 @@ const memMB = async (page, cdp) => {if (cdp) {try {await cdp.send("HeapProfiler.
 const settled = (page, y, sw) => E(page, ([y, sw]) => {const s = window.__cySw;if (sw ? !s || s.y !== y || !s.t1 : s && s.y !== y) return 0;if (!window.__ready) return 0;
   if (y === "desert" && window.__desProg && !window.__desProg().done) return 0;if (window.__cyPrep && window.__cyPrep().busy) return 0;return performance.now()}, [y, sw]);
 
+/* a load visit's tail: until the early night pass is handed over (its mark) and the driver has linked it, at most 30 s. The page can
+   be held for seconds meanwhile: a poll that fails is asked again. No neighbour yard is prepared from here on: when that starts
+   depends on the build, and its programs would go into the cache too */
+async function nightTail(page) {
+  const w = Date.now(), t0 = await E(page, () => {window.__cyNoPre = 1;return performance.now()}).catch(() => null);
+  let s = {progs: null, pending: null, night: false};
+  for (;;) {
+    s = await E(page, () => ({progs: window.__cyDbg ? window.__cyDbg.Cn.info.programs.length : null, pending: window.__glp.pending(),
+      night: (window.__cyWarmT || []).some(([k]) => k.startsWith("night"))})).catch(() => s);
+    if (s.night && s.pending === 0 || Date.now() - w >= 30000) break;await sleep(250)}
+  return {ms: Date.now() - w, ...s, slowGL: t0 == null ? null : await slowSince(page, t0).catch(() => null)};
+}
 async function visit(ctx, y, kind) {
   const {page, net, cdp} = await newPage(ctx);
   await page.addInitScript(PROBE);
@@ -173,8 +189,10 @@ async function visit(ctx, y, kind) {
   const p = await prof1(cdp);
   const r = {y, firstFrame: Math.round(ff), ready: Math.round(rd), interactive: Math.round(it), wallMs: Date.now() - tNav, ...nav, netMB: r1(net.bytes / 1048576), requests: net.n,
     frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), gl: await glSnap(page), slowGL: await slowSince(page, 0), mem: await memMB(page, cdp), profile: p};
-  log(`${kind} ${y}: first frame ${r.firstFrame} ms, interactive ${r.interactive} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), net ${r.netMB} MB in ${r.requests}, links ${r.gl && r.gl.link}`);
   if (!result.renderer && r.gl) {result.renderer = r.gl.renderer;result.parallelCompile = r.gl.par;log("renderer:", r.gl.renderer, "KHR_parallel_shader_compile:", r.gl.par)}
+  const T = r.tail = r.gl && r.gl.par && ["def", "jp", "cn", "kr", "eu"].includes(y) ? await nightTail(page) : null;
+  log(`${kind} ${y}: first frame ${r.firstFrame} ms, interactive ${r.interactive} ms, frames over 50 ms ${r.frames.over50} (max ${r.frames.max}), net ${r.netMB} MB in ${r.requests}, links ${r.gl && r.gl.link}` +
+    (T ? `, tail ${T.ms} ms (${T.progs} programs, ${T.pending} pending${T.night ? "" : ", no night mark"}, stalls ${T.slowGL && T.slowGL.map(f => f.ms).join("/") || "-"} ms)` : ""));
   await seen(page, 0).catch(() => 0);
   await Promise.race([page.close(), sleep(20000)]);
   return r;

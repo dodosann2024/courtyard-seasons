@@ -296,13 +296,17 @@ document.addEventListener("cy-gl",e=>{const k=e.detail,p=tp();
    Once the desert is in, the cover may come back at most 3 times and stay up 8 s in all; past that it stays away (logged
    in window.__cyCover), so a device whose checks keep coming back dark sees the scene rather than a flickering picture */
 const wkM=/^Apple/.test(navigator.vendor||"")&&/iPhone|iPad|Mobi/.test(navigator.userAgent);
+/* dcP: the cover lies under a page turned onto the poster, so it is graded as that page is (poGrade, by the scene's light) and
+   not by the clock (html.ldn: dark from 19 to 6), else the picture would go dark as the page fades and light again with the scene */
+let dcP=false;
 let dc=null,dcT=0,cvN=0,cvMs=0,cvI=0,cvCap=false;
 function cvLog(why){cvCap=true;const r={why,reshows:cvN,coverMs:Math.round(cvMs),t:Math.round(performance.now())};
   (window.__cyCover||(window.__cyCover=[])).push(r);console.warn("[cy] desert cover cap",r)}
 function dcSet(on){clearTimeout(dcT);
   if(on){if(!dc||!dc.isConnected){dc=document.createElement("div");dc.id="cydc";dc.setAttribute("aria-hidden","true");dc.style.setProperty("--th","url("+C.root+poUrl("desert")+")");
       const cv=sceneCanvas(),l=$("#ld");l?l.before(dc):cv?cv.after(dc):document.body.prepend(dc)}
-    const g=poGrade(),n=document.documentElement.classList.contains("ldn")?0:g.n,v=(g.w?.9:1)*(1-n)+(g.w?.3:.4)*n;
+    const g=poGrade(),n=!dcP&&document.documentElement.classList.contains("ldn")?0:g.n,v=(g.w?.9:1)*(1-n)+(g.w?.3:.4)*n;
+    dc.style.background=dcP?"var(--th) center/cover no-repeat":"";
     dc.style.filter=n||g.w?`saturate(${g.w?.5:1-.2*n}) brightness(${v.toFixed(2)})`:"";dc.classList.remove("out");return}
   if(dc&&dc.isConnected&&!dc.classList.contains("out")){const d=dc;d.classList.add("out");dcT=setTimeout(()=>d.remove(),700)}}
 const dcUp=()=>!!dc&&dc.isConnected&&!dc.classList.contains("out");
@@ -420,7 +424,7 @@ async function go(y,dir,push){
   /* the cover goes up at the click, under the turning page when there is one, and the canvas is hidden: the old scene's last
      frame can still be on the GPU. The steps wait on short timeouts, not frames, since a frame does not come until that GPU
      frame is done */
-  const flat=toD;if(flat){window.__cyHold=1;veil(1);cover(1,1);if(C.po&&!dT)sw.tf=performance.now()}else if(window.__cyVeil){veil(0);cover(0,1)}
+  const flat=toD;if(flat){window.__cyHold=1;dcP=!!dT;veil(1);cover(1,1);if(C.po&&!dT)sw.tf=performance.now()}else if(window.__cyVeil){veil(0);cover(0,1)}
   if(dT)try{ph("snap");if(dcUp()&&G.cv.previousElementSibling!==dc)G.cv.before(dc);if(window.__keepTurn)G.last=dT;
     await turn(dT[0],dT[1],dir,false,true);ph("turn");
     /* the cover under the page is the same picture: the page fades into it, and its snapshots are let go before the desert's

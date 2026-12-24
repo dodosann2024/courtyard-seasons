@@ -10,8 +10,10 @@
 // A visit to a walled yard (first, cold) ends once its early night pass and the triangle budget's bakes are linked, so that whatever
 // the build, their programs are in the browser's shader cache for the switches; that wait comes after everything else of the visit
 // is taken, and is recorded apart (tail: ms, the app's programs, those still linking and the budget's queue (bq) at its end, whether
-// the pass's mark was seen, the neighbour yards whose preparation had begun (pre: their programs are in the cache too), the GL stalls
+// the pass's mark was seen, the neighbour yards whose preparation had begun (pre: must stay empty, see below), the GL stalls
 // in it; null for the other scenes and without KHR_parallel_shader_compile, where the app has no such pass)
+// No load visit, whatever the scene, prepares its neighbours (__cyNoPre, set before the page's scripts): when that begins depends
+// on the build, and the neighbours' programs would be in the cache too. The switch and orbit page prepares them as a visitor's does
 // node tools/perf/real-perf.mjs --browser webkit|chromium [--mobile] [--orbit 30] [--dwell 6000] [--order a,b,c]
 //   [--scenes a,b] [--skip first,cold,switch,orbit] [--out file.json] [--origin URL] [--gpu-args] [--abl a,b] [--abls 8] [--pipe] [--query "&k=v"]
 // Each switch also records where its time from the new yard's ready to its first live frame goes (rl: the steps ui.js marks,
@@ -160,10 +162,10 @@ const settled = (page, y, sw) => E(page, ([y, sw]) => {const s = window.__cySw;i
 /* a load visit's tail: until the early night pass is handed over (its mark), the triangle budget's queue is empty (bakes, impostors
    read back, geometry jobs) and the driver has linked it all, on two polls in a row (a bake's result queues the next step), at most
    30 s. Both, because builds differ in which goes first. The page can be held for seconds meanwhile: a poll that fails is asked
-   again. No neighbour yard's preparation begins from here on: when it does depends on the build, and its programs would go into the
-   cache too (one already begun goes on: pre) */
+   again. No neighbour yard's preparation begins during the visit (visit() sets __cyNoPre before the page's scripts); pre lists any
+   that did all the same, and must stay empty */
 async function nightTail(page) {
-  const w = Date.now(), t0 = await E(page, () => {window.__cyNoPre = 1;return performance.now()}).catch(() => null);
+  const w = Date.now(), t0 = await E(page, () => performance.now()).catch(() => null);
   let s = {progs: null, pending: null, bq: null, night: false, pre: null}, ok = 0;
   for (;;) {
     const q = await E(page, () => ({progs: window.__cyDbg ? window.__cyDbg.Cn.info.programs.length : null, pending: window.__glp.pending(), bq: window.__XP ? window.__XP.S.bq : null,
@@ -175,6 +177,7 @@ async function nightTail(page) {
 async function visit(ctx, y, kind) {
   const {page, net, cdp} = await newPage(ctx);
   await page.addInitScript(PROBE);
+  await page.addInitScript("window.__cyNoPre = 1;");
   await prof0(cdp);
   const tNav = Date.now();
   try {await page.goto(url(y), {waitUntil: "domcontentloaded", timeout: 120000})} catch (e) {result.errors.push(`${kind} ${y}: ${e.message}`)}

@@ -5799,7 +5799,11 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
      the automatic one, moves it); the moment that changes a preparation in the background stops (its build is carried on later) */
   let still=0;const hands=()=>{still=performance.now()};Ce.addEventListener("change",hands);
   for(const e of["pointerdown","pointermove","wheel","touchstart","keydown"])addEventListener(e,ev=>{(e!=="pointermove"||ev.buttons)&&hands()},{capture:!0,passive:!0});
-  const quiet=()=>performance.now()-still>1500;
+  /* nor from the click of a yard switch until its new scene is live (ui.js's __cySw: t0 its start, t1 its end): a switch by
+     back/forward, one queued behind another, or a page turn longer than the moment above has no input event to stop it. The
+     yard the switch goes to (y) is carried on, the switch needs it. Ten seconds at most: a switch that never ends (t1 never
+     set) cannot stop the background for good */
+  const quiet=y=>{const n=performance.now(),s=window.__cySw;return n-still>1500&&!(s&&!s.t1&&s.y!==y&&n-s.t0<1e4)};
   /* a warm-up made for the day or night light state (CYzl) counts for it if the state stayed the same throughout */
   const zw=async(y,on,p,R,H,lk,zf)=>{const k=zf||CYzl.m,ok=await CYwarm(on,p,R,H,lk,zf);ok&&(zf||CYzl.m===k)&&WY.has(y)&&CYzl.ok(y,k);return ok};
   /* the other light state's programs, linked while the page is idle (the state it is in is made by the preparations): the
@@ -5823,7 +5827,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
     /* the scenes beyond the neighbours wait until the one in view has had the page to itself for a while (the desert from
        when its models are all in): their loading and uploads take frame time from it */
     if(!y){if(n-bg.at<45e3){bgKick(5e3);return}modPre(cur)||WY.has(cur)&&far(cur);return}
-    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&quiet(),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
+    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&quiet(y),t0=performance.now(),L={y,from:cur,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     /* the sea draws on camera layer 2 only: enabled while it is made ready (its root stays hidden between the slices) */
     const sea=y==="sea",lm=De.layers.mask;
@@ -5846,7 +5850,7 @@ var CYP=(()=>{const Y=["def","jp","cn","kr","eu","sea","desert","serengeti"],own
   const lk={};
   async function far(cur){if(window.__cyNoPre||(navigator.connection||{}).saveData)return;const i=Y.indexOf(cur);
     const y=[...WY].filter(k=>!lk[k]&&!warm[k]&&!KS(cur).has(k)).sort((a,b)=>Math.abs(Y.indexOf(a)-i)-Math.abs(Y.indexOf(b)-i))[0];if(!y)return;
-    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&quiet(),t0=performance.now(),L={y,from:cur,far:1,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
+    const g=++bg.g,on=()=>g===bg.g&&!st.busy&&Qc===cur&&!gl().isContextLost()&&quiet(y),t0=performance.now(),L={y,from:cur,far:1,t:[]},ph=k=>L.t.push([k,Math.round(performance.now()-t0)]);
     bg.y=y;bg.log.push(L);bg.log.length>24&&bg.log.shift();
     try{window.__cyFd&&window.__cyFd(y);await build(y,on);if(!on())return;ph("build");
       await window.__XP.prep(y,on);if(!on())return;ph("polish");

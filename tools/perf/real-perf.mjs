@@ -232,6 +232,8 @@ async function warmSteps(page, t0) {
       out.push({k: W[i][0].split(" ")[0], ms: Math.round(b - a), n: fr.length, maxDt: Math.round(Math.max(0, ...fr.map(f => f.dt))), sw: s("sw"), swn: s("swn"), blk: s("blk"), dr: s("dr"), buf: s("buf"), up: s("up"), draws: s("draws")})}
     return out}, t0).catch(() => null);
 }
+/* the yards' light state ("D" day, "N" lamps lit: the programs each is built for differ), null without the app's debug hook */
+const lightZ = page => E(page, () => {const Z = window.__cyDbg && window.__cyDbg.Zl;return Z ? Z.q().m : null}).catch(() => null);
 /* saved after every record: a run cut short still leaves what it measured */
 const save = () => fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
 const ctx = await browser.newContext(ctxOpts);
@@ -242,9 +244,13 @@ if (!SKIP.has("cold")) for (const y of SCENES) {try {result.cold.push(await visi
 if (!SKIP.has("switch") || !SKIP.has("orbit")) {
   const {page, net, cdp} = await newPage(ctx);
   await page.addInitScript(PROBE);
-  await page.goto(url("def"), {waitUntil: "domcontentloaded", timeout: 120000});
+  /* the yard is named: the cold visits left theirs in this profile (cyStyle), and the root address alone would open the last of them */
+  await page.goto(url("def", "&yard=def"), {waitUntil: "domcontentloaded", timeout: 120000});
   await page.waitForFunction(() => window.__ready && window.__firstFrame, null, {timeout: 120000, polling: 100});
   {const w = Date.now();while (Date.now() - w < 120000 && !(await settled(page, "def").catch(() => 0))) await sleep(200)}
+  result.start = {y: await E(page, () => window.CY ? window.CY.cur : null).catch(() => null), z: await lightZ(page)};
+  log(`switch page: ${result.start.y}, light ${result.start.z}`);
+  if (result.start.y !== "def") {const m = `switch page started on ${result.start.y}, not def: its switches and memory are not comparable`;result.errors.push(m);log(m)}
   const mem0 = await memMB(page, cdp);result.mem0 = mem0;
   if (PIPE) {await E(page, installPipe);result.pipe = true}
   const orbited = new Set();
@@ -261,6 +267,7 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
   let cur = "def", lki = 0;
   for (const y of SKIP.has("switch") ? SCENES.filter(s => s !== "def") : ORDER) try {
     await sleep(DWELL);
+    const z0 = await lightZ(page);
     const b0 = net.bytes;await prof0(cdp);
     const bgl = await E(page, () => {const q = window.__cyPrep && window.__cyPrep();return q && q.prelog ? q.prelog.slice(-6).map(L => ({y: L.y, from: L.from, z: L.z, far: L.far, t: L.t, err: L.err})) : null}).catch(() => null);
     lki += await seen(page, lki);
@@ -269,10 +276,11 @@ if (!SKIP.has("switch") || !SKIP.has("orbit")) {
     const sw = await E(page, () => window.__cySw ? {tf: window.__cySw.tf || 0, td: window.__cySw.td || 0, t1: window.__cySw.t1 || 0, ph: window.__cySw.ph, slow: window.__cySw.slow,
       tw: window.__cyTW || null, pace: window.__cyDbg ? window.__cyDbg.pace().map(Math.round) : null, resting: window.__cyResting ? window.__cyResting() : null, pipe: window.__abPipe || null} : {});
     await sleep(1200);
+    const z1 = await lightZ(page);
     const fr = await framesBetween(page, t0, (t1 || t0 + 90000) + 1000), lt = await ltBetween(page, t0, (t1 || t0 + 90000) + 1000);
     const live = sw.td ? sw.td + 450 : t1;
     const rl = readyToLive(sw, t0, live);
-    const r = {from: cur, y, firstFrame: sw.tf ? Math.round(sw.tf - t0) : -1, live: live ? Math.round(live - t0) : -1, done: t1 ? Math.round(t1 - t0) : -1,
+    const r = {from: cur, y, z0, z1, firstFrame: sw.tf ? Math.round(sw.tf - t0) : -1, live: live ? Math.round(live - t0) : -1, done: t1 ? Math.round(t1 - t0) : -1,
       ph: sw.ph, rl, pipe: PIPE ? sw.pipe : undefined, slowGL: await slowSince(page, t0), frames: frameStats(fr), longTasks: lt.length, longTaskMax: Math.max(0, ...lt.map(x => x.d)), netMB: r1((net.bytes - b0) / 1048576),
       prep: await E(page, t0 => {const q = window.__cyPrep && window.__cyPrep();const L = q && q.log[q.log.length - 1], W = window.__cyWarmT;
         return L ? {y: L.y, t: L.t, hit: L.hit, warm: W && W[0][1] >= t0 ? W.map(([k, t]) => [k, Math.round(t - t0)]) : null} : null}, t0),

@@ -223,7 +223,7 @@ function setTex(oldS,newS,dir,keep){G.un=dir>0&&keep?1:0;
   if(dir>0){upload(0,oldS.sharp);upload(1,oldS.blur);if(keep)upload(2,newS.sharp);upload(3,newS.blur);G.bt=[1.2/oldS.blur.width,1.2/oldS.blur.height]}
   else{upload(0,newS.sharp);upload(1,newS.blur);upload(2,oldS.sharp);upload(3,oldS.blur);G.bt=[1.2/newS.blur.width,1.2/newS.blur.height]}
 }
-function showFlat(s){initGL();if(G.fail)return false;G.ff=G.ff??1;upload(0,s.sharp);upload(1,s.blur);upload(3,s.blur);G.bt=[1.2/s.blur.width,1.2/s.blur.height];const g=geom();G.cv.style.opacity="1";G.cv.style.transition="none";G.cv.classList.add("on");draw(g.c0,g.R0,1);return true}
+function showFlat(s){clearTimeout(tnT);initGL();if(G.fail)return false;G.ff=G.ff??1;upload(0,s.sharp);upload(1,s.blur);upload(3,s.blur);G.bt=[1.2/s.blur.width,1.2/s.blur.height];const g=geom();G.cv.style.opacity="1";G.cv.style.transition="none";G.cv.classList.add("on");draw(g.c0,g.R0,1);return true}
 function hideGL(){if(G&&G.cv){G.un=0;G.cv.classList.remove("on");G.cv.style.opacity="";if(!window.__keepTurn&&G.gl){const z=new Uint8Array(4);[0,1,2,3].forEach(i=>{G.gl.activeTexture(G.gl.TEXTURE0+i);G.gl.bindTexture(G.gl.TEXTURE_2D,G.tx[i]);G.gl.texImage2D(G.gl.TEXTURE_2D,0,G.gl.RGBA,1,1,0,G.gl.RGBA,G.gl.UNSIGNED_BYTE,z)})}}}
 async function turn(oldS,newS,dir,reduce,keep){
   if(reduce||!oldS||!newS||!G||G.fail){
@@ -390,7 +390,7 @@ function desLoad(){const p=tp();clearTimeout(desT);cancelAnimationFrame(desRaf);
     else{if(txt!=="go"){sp.textContent="前往 · "+C.names.desert;txt="go"}p.classList.remove("pr")}
     p.classList.add("on");desRaf=requestAnimationFrame(tick)};
   tick(last)}
-let twT=0;
+let twT=0,tnT=0;
 /* the address follows the click at once, not the new yard's first frame: a reload, back or forward during a switch goes by
    the yard asked for. at: the yard in the address now (a click queued behind a running switch has pushed its entry already) */
 let at=cur;
@@ -405,15 +405,30 @@ async function go(y,dir,push){
   /* not ready while a switch runs: true again once the new yard has drawn (__cySw holds its start and end) */
   window.__ready=false;const sw=window.__cySw={y,t0:performance.now(),t1:0,ph:[]},ph=k=>sw.ph.push([k,Math.round(performance.now()-sw.t0)]);
   const toD=y==="desert";desWant=toD;if(toD)desPre(1);
-  /* the desert comes in without the page turn, and the old scene stops drawing at once: its snapshot, the turn's context and
-     the desert's canvas resize all wait behind the frame the old scene has on the GPU, and a snapshot needs a fresh frame
-     drawn, which on a slow GPU (software GL) held the switch up by a frame or two of seconds each; the desert's cover shows
-     instead. The steps wait on short timeouts, not frames, since a frame does not come until that GPU frame is done */
-  const flat=toD;if(flat){window.__cyHold=1;veil(1);cover(1,1);if(C.po)sw.tf=performance.now()}else if(window.__cyVeil){veil(0);cover(0,1)}
+  const reduce=reduceM();let slow=false,dT=null;
+  /* the desert turns like a page too, onto its poster, and then comes in under its cover as before. The old scene stops
+     drawing at once: a frame of it on a slow GPU (software GL) is seconds, and the desert's canvas resize waits behind it. So
+     the turn runs only with what is at hand at the click: the turn's context made already (made now, beside the desert's
+     models streaming in, it can leave the scene canvas black in WebKit), the poster decoded (a quarter of a second is given)
+     and the old page taken before the click; a fresh one (it draws the old scene once more) only where the GPU is not slow.
+     Without them the cover goes up alone */
+  if(toD){window.__cyHold=1;
+    try{if(!reduce&&C.po&&G&&!G.fail){const pre=preOk(3e4)?PRE.p:null;PRE=null;
+      const newP=await Promise.race([poster(y),sleep(250).then(()=>null)]);
+      const oldS=newP&&((pre&&await pre)||(window.__cySlow&&window.__cySlow()?null:await snapLow()));
+      if(oldS&&showFlat(oldS))dT=[oldS,newP]}}catch{dT=null;hideGL()}}
+  /* the cover goes up at the click, under the turning page when there is one, and the canvas is hidden: the old scene's last
+     frame can still be on the GPU. The steps wait on short timeouts, not frames, since a frame does not come until that GPU
+     frame is done */
+  const flat=toD;if(flat){window.__cyHold=1;veil(1);cover(1,1);if(C.po&&!dT)sw.tf=performance.now()}else if(window.__cyVeil){veil(0);cover(0,1)}
+  if(dT)try{ph("snap");if(dcUp()&&G.cv.previousElementSibling!==dc)G.cv.before(dc);if(window.__keepTurn)G.last=dT;
+    await turn(dT[0],dT[1],dir,false,true);ph("turn");
+    /* the cover under the page is the same picture: the page fades into it, and its snapshots are let go before the desert's
+       models are uploaded */
+    if(dcUp()){G.cv.style.transition="opacity .3s ease";G.cv.style.opacity="0";clearTimeout(tnT);tnT=setTimeout(hideGL,320)}}catch{hideGL()}
   const nx=flat?()=>sleep(40):raf;
-  /* capturing the old scene can hold the main thread for a moment: let the panel finish closing first */
-  if(toD&&desBusy()){desLoad();await nx();if(document.body.classList.contains("col")&&!reduceM())await sleep(460)}
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;let slow=false;
+  /* without the turn there is nothing over the panel's closing: let it finish first, as before */
+  if(toD&&desBusy()){desLoad();await nx();if(!dT&&document.body.classList.contains("col")&&!reduceM())await sleep(460)}
   try{
     /* on a slow GPU the old page's snapshot draws a frame that keeps the screen still for seconds: the scene stops drawing
        (the snapshot draws its own frame) and the pill goes up first, so the click shows as soon as the GPU can show anything.

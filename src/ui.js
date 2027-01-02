@@ -405,7 +405,7 @@ async function go(y,dir,push){
   if(push)nav(y);
   if(busy){pending=[y,dir,false];return}
   if(y===cur)return;
-  busy=true;
+  dpGo();busy=true;
   /* not ready while a switch runs: true again once the new yard has drawn (__cySw holds its start and end) */
   window.__ready=false;const sw=window.__cySw={y,t0:performance.now(),t1:0,ph:[]},ph=k=>sw.ph.push([k,Math.round(performance.now()-sw.t0)]);
   const toD=y==="desert";desWant=toD;if(toD)desPre(1);
@@ -468,7 +468,7 @@ async function go(y,dir,push){
         if(slow){window.__cyFade=0;window.__cyRest&&window.__cyRest()}
         window.__turnP=1;sesCap(y);
         window.__cyHold=0;window.__cyTurn=0;busy=false;sw.t1=performance.now();window.__ready=true;
-        if(pending){const p=pending;pending=null;go(...p)}else{netPre();poWarm()}
+        if(pending){const p=pending;pending=null;go(...p)}else{netPre();diskPre();poWarm()}
         return}
       hideGL();window.__cyTurn=0}
     if(!flat&&window.__cySlow&&window.__cySlow()){slow=true;window.__cyTurn=1;const p=tp();if(p)p.style.transition="none";rdy||pill(1,y);if(window.__cyIdle)await window.__cyIdle(2e4);await raf().then(raf)}
@@ -499,7 +499,7 @@ async function go(y,dir,push){
   window.__cyHold=0;window.__cyTurn=0;busy=false;{const s=window.__cySw;s.t1=performance.now();s.tf=s.tf||s.t1}window.__ready=true;
   /* a switch that failed before the new yard was put up leaves the address on the yard still shown */
   if(at===y&&cur!==y){at=cur;try{history.replaceState({cy:cur,i:idx},"",C.url(cur))}catch{}}
-  if(pending){const p=pending;pending=null;go(...p)}else netPre()
+  if(pending){const p=pending;pending=null;go(...p)}else{netPre();diskPre()}
 }
 /* the scripts and model files of the scenes beside this one in the panel (the sea, the desert, the savanna: app.js keeps the
    walled yards beside it built and ready) pulled into the cache while the page is idle, a few at a time and at low priority, so
@@ -511,6 +511,30 @@ function netPre(){const cn=navigator.connection||{};if(cn.saveData||/2g/.test(cn
       if(y==="desert"){desWarm();const ms=C.ms||{};if(!window.__desPre)for(const k in ms)if(/_mobile$/.test(k)?mob:!(mob&&ms[k+"_mobile"]))q.push("assets/models/"+k+".glb")}
       if(y==="serengeti"){q.push(C.serengeti,...gltfMods());const sm=C.sm||[];if(!window.__serPre)for(const k of sm){if(/_mobile$/.test(k))continue;const f=k+(mob?"_mobile":"");sm.includes(f)&&q.push("assets/models/"+f+".glb")}}}
     let n=0;const run=()=>{while(n<2&&q.length){const f=q.shift();if(!f)continue;n++;fetch(C.root+f,{priority:"low"}).then(r=>r.arrayBuffer()).catch(()=>{}).then(()=>{n--;run()})}};run()},{timeout:4e3})}
+/* every model of the desert and the savanna put on the disk ahead by the worker (sw.js, one file at a time) while nobody touches
+   the page, so a later switch or visit reads them from there. Asked for only where it costs the visitor nothing: a desktop-class
+   line, room on the disk, the page in view and no switch running; on a phone only from the session's second switch on. Any
+   input stops it until five seconds have gone by without one, a switch also drops the file in flight, and it waits while the
+   scene in view is still loading its own models */
+const dpM=/Mobi|iPhone|iPad|Android/i.test(navigator.userAgent),dpEv=["pointerdown","pointerup","wheel","keydown","touchstart","touchend","visibilitychange"];
+let dpN=0,dpOn=false,dpEnd=false,dpL=false,dpHeld=false,dpAt=-1e9,dpG=0,dpT=0;try{dpN=+sessionStorage.getItem("cySwN")||0}catch{}
+const dpSw=()=>navigator.serviceWorker&&navigator.serviceWorker.controller;
+const dpPost=m=>{const c=dpSw();if(c)c.postMessage({t:"mpre",...m})};
+const dpLater=ms=>{clearTimeout(dpT);dpT=setTimeout(diskPre,ms)};
+const dpOk=()=>{const cn=navigator.connection||{};return!!dpSw()&&!window.__cyNoPre&&!cn.saveData&&(!cn.effectiveType||cn.effectiveType==="4g")&&cn.type!=="cellular"&&
+  document.visibilityState==="visible"&&!busy&&!!(navigator.storage&&navigator.storage.estimate)&&!(dpM&&dpN<2)};
+function dpIn(e){const k=e.type;if(k==="pointerdown"||k==="touchstart")dpHeld=true;else if(k==="pointerup")dpHeld=false;else if(k==="touchend")dpHeld=e.touches.length>0;
+  dpAt=performance.now();dpG++;if(dpOn){dpOn=false;dpPost({on:0})}dpLater(5e3)}
+function dpMsg(e){const d=e.data;if(!d||d.t!=="mpre"||!d.done)return;dpEnd=true;dpOn=false;clearTimeout(dpT);
+  for(const k of dpEv)removeEventListener(k,dpIn,{capture:true});navigator.serviceWorker.removeEventListener("message",dpMsg)}
+function dpGo(){dpN++;try{sessionStorage.setItem("cySwN",dpN)}catch{}dpG++;dpOn=false;dpPost({on:0,abort:1})}
+async function diskPre(){if(dpEnd||!dpOk()||dpHeld)return;
+  const left=dpAt+5e3-performance.now();if(left>0){dpLater(left);return}
+  if(cur==="desert"?desBusy()&&!window.__desErr:cur==="serengeti"&&!window.__serMd&&performance.now()-(window.__cySw?window.__cySw.t0:0)<9e4){dpLater(5e3);return}
+  const g=++dpG,s=await navigator.storage.estimate().catch(()=>null);
+  if(g!==dpG||dpEnd||!dpOk()||!s||!(s.quota-s.usage>=200*1024*1024))return;
+  if(!dpL){dpL=true;for(const k of dpEv)addEventListener(k,dpIn,{capture:true,passive:true});navigator.serviceWorker.addEventListener("message",dpMsg)}
+  dpOn=true;dpPost({on:1,mob:dpM})}
 window.__go=(y,dir=1)=>go(y,dir,true);
 /* the desert is a long cold load: the panel gets out of the way at once so the progress pill and the island show */
 document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-y]");if(!b)return;e.stopImmediatePropagation();e.preventDefault();
@@ -546,7 +570,7 @@ window.__cyLoad=()=>{if(swPend)return window.__serBusy||window.__cyPrep&&window.
 (async function wait(){if(!window.__ready){setTimeout(wait,25);return}
   const on=document.querySelector("[data-y].on");if(on&&on.dataset.y!==cur&&window.__style)window.__style(cur);
   {const w=window.__styleWait&&window.__styleWait(cur);if(w){swPend=true;try{await w}finally{swPend=false}}}
-  ready=true;window.__cyIdleWarm();setTimeout(netPre,4e3);setTimeout(()=>(window.requestIdleCallback||setTimeout)(poWarm),3e3);setTimeout(()=>sesCap(cur),3e3);
+  ready=true;window.__cyIdleWarm();setTimeout(netPre,4e3);setTimeout(diskPre,4e3);setTimeout(()=>(window.requestIdleCallback||setTimeout)(poWarm),3e3);setTimeout(()=>sesCap(cur),3e3);
   document.title=title(cur);
   try{const s=history.state||{};history.replaceState({cy:cur,i:typeof s.i=="number"?s.i:0},"",C.canon&&cur===C.cur?C.canon:location.href)}catch{}
   panels();

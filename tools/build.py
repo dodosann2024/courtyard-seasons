@@ -151,6 +151,13 @@ def main():
     ssm = [fn[:-4] for fn in sorted(os.listdir(mdir)) if fn.endswith(".glb") and
            (fn[:-4] in ser_files or fn[:-4].endswith("_mobile") and fn[:-11] in ser_files)] if os.path.isdir(mdir) else []
 
+    # the live models by content for the worker's model cache (sw.js), the savanna's first: a file is kept there across releases
+    # until its own hash changes
+    models = {}
+    for k in ssm + list(msz):
+        with open(os.path.join(mdir, k + ".glb"), "rb") as f:
+            models[k] = hashlib.sha256(f.read()).hexdigest()[:16]
+
     for y in [None] + YARDS[1:]:
         p = "" if y is None else "../"
         cy = {"p": p, "yard": y or "", "app": app_rel, "sea": sea_rel, "desert": desert_rel, "serengeti": serengeti_rel, "th": thumbs, "po": posters, "fd": fields, "ms": msz, "au": {k: audio[k] for k in PREFETCH_AUDIO}}
@@ -181,7 +188,7 @@ def main():
     version = dh + "-" + vh.hexdigest()[:10]
     warm = sorted("assets/" + os.path.relpath(os.path.join(d, f), ASSETS).replace(os.sep, "/")
                   for sub in ("trees", "tex") for d, _, fs in os.walk(os.path.join(ASSETS, sub)) for f in fs) + [sea_rel, serengeti_rel] + [v for k, v in posters.items() if k.endswith("0")] + list(fields.values())
-    sw = rd("sw.js").replace("{{VERSION}}", version).replace("{{CORE}}", json.dumps(core)).replace("{{WARM}}", json.dumps(warm))
+    sw = rd("sw.js").replace("{{VERSION}}", version).replace("{{CORE}}", json.dumps(core)).replace("{{WARM}}", json.dumps(warm)).replace("{{MODELS}}", json.dumps(models))
     write("sw.js", sw)
 
     for d, _, files in os.walk(ASSETS):
